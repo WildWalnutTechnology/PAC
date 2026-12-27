@@ -46,14 +46,7 @@ import {
   highlightTermsOf,
   splitEverythingHighlights,
 } from "./everything.logic";
-import {
-  allowAppFile,
-  displayPath,
-  downloadEntry,
-  openInBrowserTab,
-  openOnComputer,
-  runOp,
-} from "./fileActions";
+import { allowAppFile, displayPath, downloadEntry, openInBrowserTab, runOp } from "./fileActions";
 import {
   fileDisplayName,
   formatSize,
@@ -948,13 +941,6 @@ export function FilesEverything(props: {
               });
             });
           }}
-          onOpenOnComputer={
-            hasComputer
-              ? (entry) => {
-                  void openOnComputer(api, entry);
-                }
-              : null
-          }
         />
       ) : null}
     </div>

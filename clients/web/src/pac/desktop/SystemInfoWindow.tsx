@@ -276,7 +276,6 @@ export function SystemInfoWindow(props: {
         refreshResources();
         capabilities.reload();
       }}
-      onOpenComputer={() => props.onOpenApp(PAC_APP_IDS.computer, entryTitle("computer", null))}
     />
   );
   const cleanupPanel =
@@ -694,18 +693,6 @@ export function SystemInfoWindow(props: {
                 <SectionCard
                   title={gt`Network & connectivity`}
                   icon={<NetworkIcon className="size-4 text-muted-foreground" />}
-                  action={
-                    <button
-                      type="button"
-                      onClick={() =>
-                        props.onOpenApp(PAC_APP_IDS.network, entryTitle("network", null))
-                      }
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground"
-                    >
-                      {entryTitle("network", null)}
-                      <ChevronRightIcon aria-hidden className="size-3" />
-                    </button>
-                  }
                 >
                   <KeyValues>
                     <KV
@@ -875,7 +862,6 @@ export function SystemInfoWindow(props: {
       refreshing={refreshing}
       refresh={refreshAll}
       copy={copySummary}
-      openNetwork={() => props.onOpenApp(PAC_APP_IDS.network, entryTitle("network", null))}
       onCleanup={(mode) => {
         if (props.api && !readOnly) setPicker({ api: props.api, mode });
       }}

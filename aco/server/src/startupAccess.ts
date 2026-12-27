@@ -12,7 +12,6 @@ import {
 } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { QrCode } from "@t3tools/shared/qrCode";
-import { buildPairingAppLink } from "@t3tools/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,7 +26,6 @@ import { resolveBaseDir } from "./os-jank.ts";
 
 export interface HeadlessServeAccessInfo {
   readonly connectionString: string;
-  readonly token: string;
   readonly pairingUrl: string;
 }
 
@@ -269,9 +267,8 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
   [
     "Pac server is ready.",
     `Connection string: ${accessInfo.connectionString}`,
-    `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
-    `App link: ${buildPairingAppLink(accessInfo.pairingUrl)}`,
+    "Open the full link in a browser or paste it into PAC Community. Keep it private.",
     ...(accessInfo.connectionString.startsWith("https://") ||
     isLoopbackHost(new URL(accessInfo.connectionString).hostname)
       ? []
@@ -337,7 +334,6 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
 
   return {
     connectionString,
-    token: issued.credential,
     pairingUrl: buildPairingUrl(connectionString, issued.credential),
   } satisfies HeadlessServeAccessInfo;
 });

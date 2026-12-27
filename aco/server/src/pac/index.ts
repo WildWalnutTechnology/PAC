@@ -336,9 +336,6 @@ export const layer = Layer.effect(
         retry: () => Effect.runPromiseWith(databaseContext)(retry),
       },
       origin: `http://${loopbackHostOf(config.host)}:${config.port}`,
-      // PAC: 网页访问地址 (aco/runtime/src/web-access): a browser the PAC account vouched for.
-      issueBrowserPairingCredential: (label) =>
-        run(auth.issuePairingCredential({ label }).pipe(Effect.map((issued) => issued.credential))),
       mcpAuthorization: (label, onIssued) =>
         run(
           auth

@@ -67,7 +67,7 @@ import {
   updateAppearance,
 } from "./appearanceStore";
 import { AppearancePanel } from "./AppearancePanel";
-import { warmAppOpen, warmComputer } from "./appWarmup";
+import { warmAppOpen } from "./appWarmup";
 import { AppWindow, WindowCover } from "./AppWindow";
 import { registerLiveDesktop } from "./liveDesktopSource";
 import { useDesktopDragEscape } from "./useDesktopDragEscape";
@@ -867,8 +867,6 @@ export function DesktopView(
                   onCloseWindow={close}
                   onOpen={openEntry}
                   onSystem={() => open(PAC_APP_IDS.system, entryTitle("system", null))}
-                  onCloud={() => open(PAC_APP_IDS.computer, entryTitle("computer", null))}
-                  onNetwork={() => open(PAC_APP_IDS.network, entryTitle("network", null))}
                   onAppDetails={showInAppCenter}
                   onOpenFile={(path, title) => open(PAC_APP_IDS.files, title, path)}
                   onDesktop={() => setFullDesktop(true)}
@@ -926,7 +924,7 @@ export function DesktopView(
                           api,
                           cache.apps?.find((app) => app.id === entry.id),
                         );
-                      } else if (entry.kind === "computer") warmComputer(api);
+                      }
                     },
                   })}
                   onOpen={openEntry}

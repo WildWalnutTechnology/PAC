@@ -1,12 +1,11 @@
 import { SYSTEM, type PacSystemDetails } from "@t3tools/pac-contracts";
 import { useGT, useLocale } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon, CpuIcon, GaugeIcon, RadioIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, CpuIcon, GaugeIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { formatBytes } from "~/lib/formatBytes";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { useDesktopReading } from "../desktop/useDesktopWidget";
 import { hudUsage } from "../notch/NotchPresenter.logic";
-import { latencyLabel } from "../shell/accountMenu.logic";
 import type { PhoneHomeProps } from "./PhoneWidgets";
 
 type DetailProps = {
@@ -235,34 +234,5 @@ export function TodayProcesses({ home, visible, title, expanded, toggle }: Detai
         </button>
       )}
     </section>
-  );
-}
-
-export function TodayNetwork({ home, title }: { home: PhoneHomeProps; title: string }) {
-  const gt = useGT();
-  const { tone, path, latencyMs, relayRegion } = home.readout;
-  const online = tone === "online";
-  const status = !online
-    ? tone === "connecting"
-      ? gt`Connecting…`
-      : gt`Offline`
-    : path === "direct"
-      ? gt({ context: "connection path, peer to peer" })`Direct`
-      : path === "relay"
-        ? gt({ context: "connection path through a relay server" })`Relay`
-        : gt`Connected`;
-  return (
-    <button type="button" data-today-meter="network" onClick={home.onNetwork}>
-      <span data-today-meter-head="">
-        <RadioIcon size={18} aria-hidden />
-        <strong>{title}</strong>
-        <ChevronRightIcon size={15} aria-hidden />
-      </span>
-      <span data-cpu-value="">{online && latencyMs !== null ? latencyLabel(latencyMs) : "–"}</span>
-      <span data-network-route="">
-        {status}
-        {online && path === "relay" && relayRegion && " · " + relayRegion}
-      </span>
-    </button>
   );
 }

@@ -7,7 +7,6 @@ import {
   FolderIcon,
   ListChecksIcon,
   MessageCircleIcon,
-  MonitorIcon,
   PanelsTopLeftIcon,
   SettingsIcon,
   XIcon,
@@ -179,16 +178,6 @@ export function PhoneLibraryMenu({
             )}
           </div>
           <footer>
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                void router.navigate({ to: pacPagePath("computers") });
-              }}
-            >
-              <MonitorIcon size={22} aria-hidden />
-              {gt`Computers`}
-            </button>
             <button
               type="button"
               onClick={() => {

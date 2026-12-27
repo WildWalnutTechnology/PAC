@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import manifest from "../package.json" with { type: "json" };
 
@@ -23,4 +23,11 @@ for (const [dir, task] of [["clients/web", "build"], ["aco/server", "build:bundl
 cpSync("clients/web/dist", "aco/server/dist/client", { recursive: true });
 for (const file of ["bin.mjs", "client/index.html"]) {
   if (!existsSync("aco/server/dist/" + file)) throw new Error("Missing build output " + file);
+}
+// A transitive import can silently reintroduce device mirroring into the web bundle.
+const assets = "aco/server/dist/client/assets/";
+for (const file of readdirSync(assets)) {
+  if (file.endsWith(".js") && /\b(?:RTCPeerConnection|RTCSessionDescription|RTCIceCandidate)\b/.test(readFileSync(assets + file, "utf8"))) {
+    throw new Error("Unexpected WebRTC code in " + file);
+  }
 }

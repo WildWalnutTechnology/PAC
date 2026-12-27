@@ -49,9 +49,6 @@ const PreviewPanel = lazyPanel(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
 }));
 const DiffPanel = lazyPanel(() => import("../DiffPanel"));
-const DevicePanel = lazyPanel(async () => ({
-  default: (await import("../device/DevicePanel")).DevicePanel,
-}));
 const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 
@@ -455,22 +452,8 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           onClose={() => onCloseSurface(surface)}
         />
       );
+    // PAC: stale device tabs cannot mount a mirroring session.
     case "device":
-      return (
-        <Suspense fallback={null}>
-          <DevicePanel
-            mode="embedded"
-            threadRef={threadRef}
-            key={surface.id}
-            surface={surface}
-            visible={visible}
-            onDismissSetup={() => {
-              props.onCloseSurface(surface);
-              useRightPanelStore.getState().show(threadRef);
-            }}
-          />
-        </Suspense>
-      );
     case "files":
     case "file":
       return null;

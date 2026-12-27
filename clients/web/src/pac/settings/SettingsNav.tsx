@@ -1,13 +1,10 @@
 import type { ServerProvider } from "@t3tools/contracts";
 import { PacSearchInput } from "../PacSearchInput";
-import { Popover } from "@base-ui/react/popover";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import {
   ArrowUpCircleIcon,
   BellIcon,
   CalendarClockIcon,
-  CheckIcon,
-  ChevronsUpDownIcon,
   CpuIcon,
   GitBranchIcon,
   ImagePlayIcon,
@@ -29,15 +26,11 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
-import {
-  scrollToSettingsTarget,
-  useSettingsSearchTarget,
-} from "~/components/settings/settingsLayout";
+import { scrollToSettingsTarget } from "~/components/settings/settingsLayout";
 import { useAvailableSettingsSearchItems } from "~/components/settings/useAvailableSettingsSearchItems";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
-import { switchPacComputer } from "../connection/computerActions";
 import type { PacComputer } from "../workspace/computers.logic";
 import {
   PAC_SETTINGS_DOMAIN_LABELS,
@@ -48,7 +41,6 @@ import {
 } from "./nav.logic";
 import { searchPacSettings, suggestedSettings, type NavSearchMatch } from "./settingsSearch.logic";
 import { computerTone, StatusDot } from "./ui";
-import { useCloudComputerChoices } from "./useBridgeComputer";
 import { usePageIntent } from "../usePageIntent";
 import { SETTINGS_PANELS } from "./panels";
 
@@ -109,102 +101,6 @@ function NavItem(props: {
         </span>
       ) : null}
     </button>
-  );
-}
-
-export function ComputerPicker(props: {
-  readonly computer: PacComputer | null;
-  readonly computers: ReadonlyArray<PacComputer>;
-  readonly phoneRow?: ReactNode;
-}) {
-  const gt = useGT();
-  const switchLabel = gt`Switch cloud computer`;
-  const pickerTarget = useSettingsSearchTarget<HTMLButtonElement>("switch-computer");
-  const [open, setOpen] = useState(false);
-  const choices =
-    useCloudComputerChoices(props.computers) ??
-    props.computers.map((computer) => ({
-      ...computer,
-      id: computer.environmentId,
-      enabled: true,
-      choose: () => switchPacComputer(computer),
-    }));
-  const statusLabel = (computer: Pick<PacComputer, "status">) =>
-    computer.status === "online"
-      ? gt({ context: "PAC computer state" })`Running`
-      : computer.status === "connecting"
-        ? gt({ context: "PAC computer connection" })`Connecting`
-        : gt({ context: "PAC computer connection" })`Not connected`;
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      {props.phoneRow ? (
-        <Popover.Trigger
-          ref={pickerTarget}
-          data-phone-setting-row=""
-          data-icon=""
-          aria-label={switchLabel}
-        >
-          {props.phoneRow}
-        </Popover.Trigger>
-      ) : (
-        <Popover.Trigger
-          id="switch-computer"
-          aria-label={switchLabel}
-          aria-description={props.computer?.label}
-          className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-sidebar-foreground/12 bg-card px-1.5 text-left outline-none transition-colors hover:border-sidebar-foreground/20 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-sidebar-foreground/40"
-        >
-          <StatusDot tone={computerTone(props.computer)} />
-          <span className="min-w-0 flex-1 truncate text-pac-sm font-medium leading-4.5 text-sidebar-foreground">
-            {props.computer?.label ?? gt`No computer yet`}
-          </span>
-          <ChevronsUpDownIcon className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
-        </Popover.Trigger>
-      )}
-      <Popover.Portal>
-        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[130]">
-          <Popover.Popup className="flex w-[272px] flex-col overflow-clip rounded-pac-card border border-popover-foreground/16 bg-popover p-1.5 text-xs shadow-xl shadow-black/15 outline-none dark:shadow-black/60">
-            <div className="px-2.5 pt-1.5 pb-2 text-xs leading-4 text-muted-foreground">
-              {switchLabel}
-            </div>
-            {choices.map((computer) => {
-              const selected =
-                props.computer !== null && computer.environmentId === props.computer.environmentId;
-              return (
-                <button
-                  key={computer.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  disabled={!computer.enabled}
-                  onClick={() => {
-                    if (!selected || computer.status !== "online") computer.choose();
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    "flex h-[50px] items-center gap-2.5 rounded-lg px-2.5 text-left outline-none hover:bg-popover-foreground/5 focus-visible:bg-popover-foreground/5",
-                    selected && "bg-popover-foreground/6",
-                  )}
-                >
-                  <StatusDot tone={computerTone(computer)} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm font-medium leading-4.5 text-popover-foreground">
-                      {computer.label}
-                    </span>
-                    <span className="truncate text-xs leading-4 text-muted-foreground">
-                      {statusLabel(computer)}
-                      {computer.platform ? ` · ${computer.platform}` : ""}
-                    </span>
-                  </span>
-                  {selected ? (
-                    <CheckIcon className="size-3.5 shrink-0 text-popover-foreground" />
-                  ) : null}
-                </button>
-              );
-            })}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
   );
 }
 
@@ -473,7 +369,12 @@ export function SettingsNav(props: {
                       {group}
                     </h2>
                     {domain === "computer" && (
-                      <ComputerPicker computer={props.computer} computers={props.computers} />
+                      <div className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-sidebar-foreground/12 bg-card px-1.5 text-sm">
+                        <StatusDot tone={computerTone(props.computer)} />
+                        <span className="truncate">
+                          {props.computer?.label ?? window.location.host}
+                        </span>
+                      </div>
                     )}
                   </div>
                   {pacSettingsDomainSections(domain)

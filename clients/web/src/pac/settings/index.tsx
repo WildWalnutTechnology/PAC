@@ -36,7 +36,7 @@ export interface PacSettingsPageProps {
 
 export type PacMemoryViewId = keyof typeof MEMORY_VIEWS;
 
-export { default as ComputersPage, ComputerScope } from "./ComputersPage";
+export { ComputerScope } from "./ComputersPage";
 
 /**
  * A capability page drawn inside AIOS (Skills, Connectors and CLI tools), scoped to

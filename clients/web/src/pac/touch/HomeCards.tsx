@@ -13,7 +13,7 @@ import { useDesktopConversations } from "../desktop/DesktopActivityWidgets";
 import { useDesktopMinute } from "../desktop/useDesktopWidget";
 import { usePacNewProjectDialog } from "../newProjectDialog";
 import { pacPagePath } from "../pages.logic";
-import { PacAccountMenu } from "../shell/PacAccountMenu";
+import { PacSettingsButton } from "../shell/PacSettingsButton";
 import { usePacSidebarThreads } from "../shell/usePacSidebarThreads";
 import { pacProjectKey, resolvePacThreadStatus } from "../shell/workspaceSidebar.logic";
 import { usePacSpaceEnabled } from "../spaceFeature";
@@ -42,8 +42,7 @@ export function HomeProfile() {
   const router = useRouter();
   return (
     <div data-pac-touch-profile="">
-      <PacAccountMenu
-        popupSide="bottom"
+      <PacSettingsButton
         settingsActive={false}
         onOpenSettings={() => void router.navigate({ to: pacPagePath("settings") })}
       />

@@ -56,7 +56,7 @@ import {
   type WindowArrangement,
   type WindowSlot,
 } from "./desktopPlacement";
-import { prepareVnc } from "./vncAccess";
+import { isRemoteApp } from "../community";
 
 interface SingleWindowIntent {
   readonly spaceId?: string;
@@ -1768,6 +1768,7 @@ export async function openDesktopWindow(input: {
   readonly background?: boolean;
 }): Promise<void> {
   if (input.background) return openWindow(input);
+  if (isRemoteApp(canonicalDesktopAppId(input.appId))) return;
   const finish = measureAppOperation(input.key, "app_launch", canonicalDesktopAppId(input.appId));
   try {
     await openWindow(input, finish);
@@ -1867,10 +1868,6 @@ async function openWindow(
     if (entryKindOf(appId) !== "app") openLocally();
     else finish?.("failure");
     return;
-  }
-  // Shortcuts can skip the icon's warm-up. Bot desktops must check their identity first.
-  if (appId === PAC_APP_IDS.computer && !background && input.target === undefined) {
-    prepareVnc(api);
   }
   // Shown at once: the window (and its launch screen) appears on click, while the runtime is
   // asked to open it for every device; its answer replaces this window without remounting it.

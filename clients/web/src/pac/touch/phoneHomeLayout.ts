@@ -6,14 +6,12 @@ export const defaultWidgets = [
   "activity",
   "quota",
   "processes",
-  "devices",
-  "cloud",
   "work",
   "bots",
   "calendar",
   "files",
 ] as const;
-export const extraWidgets = ["clock", "computer", "week", "network"] as const;
+export const extraWidgets = ["clock", "computer", "week"] as const;
 const todayWidgets = [...defaultWidgets, ...extraWidgets] as const;
 export type TodayWidget = (typeof todayWidgets)[number];
 export type TodayCard = (typeof todayCards)[number];

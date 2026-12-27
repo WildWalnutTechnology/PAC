@@ -96,7 +96,6 @@ import {
   downloadEntry,
   installedAppFor,
   openInBrowserTab,
-  openOnComputer,
   runOp,
 } from "./fileActions";
 import {
@@ -492,13 +491,6 @@ export function FilesBrowser(props: {
       ]);
     };
     void open().catch(fail(gt`Could not open the file`));
-  };
-  const openOnAgentComputer = (entry: FileEntry) => {
-    if (!api) return;
-    void Promise.all([
-      openOnComputer(api, { path: entry.path, with: "computer" }),
-      !props.windowNavigation && router.navigate({ to: pacPagePath("desktop") }),
-    ]).catch(fail(gt`Could not open the file`));
   };
   const openInNewTab = (entry: FileEntry, appId: string | null) => {
     if (!api || entry.type === "dir" || !moves.isCurrent()) return;
@@ -1564,10 +1556,6 @@ export function FilesBrowser(props: {
           onOpenWith={(entry, appId) => {
             setPreview(null);
             openWithApp(entry, appId);
-          }}
-          onOpenOnComputer={(entry) => {
-            setPreview(null);
-            openOnAgentComputer(entry);
           }}
         />
       ) : null}

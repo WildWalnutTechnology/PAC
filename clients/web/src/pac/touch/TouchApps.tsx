@@ -150,9 +150,6 @@ export function TouchApps(props: TouchAppsProps) {
                 onClick={() => void router.navigate({ to: pacPagePath("docs") })}
               >{gt`Documentation`}</MenuItem>
               <MenuItem
-                onClick={() => void router.navigate({ to: pacPagePath("computers") })}
-              >{gt`Computers`}</MenuItem>
-              <MenuItem
                 onClick={() => void router.navigate({ to: pacPagePath("settings") })}
               >{gt`Settings`}</MenuItem>
             </MenuPopup>

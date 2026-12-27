@@ -20,7 +20,7 @@ import {
   SettingsTile,
 } from "./PhoneSettingsRows";
 import { DesktopGlyph } from "../desktop/glyphs";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
+import { usePacCompact } from "../shell/pacPhone";
 import { ThemeLogo } from "../shell/ThemeLogo";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { LabsSettingsPanel } from "~/components/settings/LabsSettingsPanel";
@@ -36,9 +36,8 @@ import { ensureLocalApi } from "~/localApi";
 
 import { PAC_WEBSITE_URL } from "../website";
 import { pacAppVersionLabel } from "../appVersion";
-import { openOnboarding } from "../onboarding/onboardingStore";
 import { pacPagePath } from "../pages.logic";
-import { usePacComputer, usePacEnteredComputer, usePacResource } from "../usePacApi";
+import { usePacComputer, usePacResource } from "../usePacApi";
 import type { PacSettingsPageProps } from "./index";
 import { MinimapMusicSetting } from "./MinimapMusicSetting";
 import { SidebarComputerCardsSetting } from "./SidebarComputerCardsSetting";
@@ -63,8 +62,6 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
     licensesState && licensesState.rest === rest ? licensesState.open : rest === "licenses";
   const setLicensesOpen = (open: boolean) => setLicensesState({ rest, open });
   const { computer } = usePacComputer();
-  const { computer: enteredComputer } = usePacEnteredComputer();
-  const touch = usePaperTouch();
   const phone = usePacCompact();
   const target = useSettingsSearchTargetId();
   const version = pacAppVersionLabel(useDesktopUpdateState());
@@ -248,21 +245,6 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
             </PillButton>
           }
         />
-        {enteredComputer && !touch ? (
-          <SettingsLine
-            title={gt`Setup guide`}
-            description={gt`Walk through setting up this cloud computer again.`}
-            control={
-              <PillButton
-                tone="ghost"
-                aria-label={gt`Setup guide`}
-                onClick={() => openOnboarding(enteredComputer.environmentId, "welcome")}
-              >
-                <T>Open</T>
-              </PillButton>
-            }
-          />
-        ) : null}
         <SettingsLine
           id="feedback"
           title={gt`Send feedback`}

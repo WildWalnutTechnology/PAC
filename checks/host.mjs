@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,6 +28,12 @@ test("hosted services stay disabled even with inherited enrollment settings", as
     PAC_SERVER_ID: "test",
     PAC_RUNTIME_TOKEN: "test",
     PAC_APPS_CATALOG_URL: "https://example.invalid/apps",
+    T3CODE_RELAY_URL: "https://example.invalid",
+    T3CODE_CLERK_PUBLISHABLE_KEY: "test",
+    T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "test",
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_URL: "https://example.invalid/traces",
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET: "test",
+    T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN: "test",
   })) {
     const previous = process.env[key];
     process.env[key] = value;
@@ -35,6 +42,9 @@ test("hosted services stay disabled even with inherited enrollment settings", as
       else process.env[key] = previous;
     });
   }
+  const cloud = await import("../aco/server/src/cloud/publicConfig.ts");
+  assert.equal(cloud.hasCloudPublicConfig, false);
+  assert.equal(cloud.resolveRelayClientTracingConfig(), null);
   assert.equal(readIngressConfig(), undefined);
   assert.equal(ingressModule.service().status().configured, false);
   assert.equal(ingressModule.service().oauthCallback(), undefined);
@@ -75,6 +85,49 @@ test("hosted services stay disabled even with inherited enrollment settings", as
     await llm.stop();
   }
   assert.equal(globalThis.fetch.mock.callCount(), 0);
+});
+
+test("managed connections stay off independently of local authentication", async () => {
+  const policy = await import("../aco/server/src/policy/managedLimits.ts");
+  const defaults = { document: undefined };
+  assert.equal(policy.allowsConnect(defaults), false);
+  assert.equal(policy.allowsConnect({ document: { limits: { connect: true } } }), false);
+  assert.equal(policy.allowsAuthPolicy(defaults, "loopback-browser"), true);
+  assert.equal(policy.allowsAuthPolicy(defaults, "desktop-managed-local"), true);
+  // T3 uses the remote-client permission when issuing a one-time pairing link on loopback.
+  assert.equal(policy.allowsRemoteClients(defaults), true);
+  assert.equal(
+    policy.allowsRemoteClients({ document: { limits: { clients: ["local-browser"] } } }),
+    false,
+  );
+  const proxy = readFileSync(
+    new URL("../aco/server/src/device/DeviceHubProxy.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(proxy, /webrtc/i);
+  assert.match(proxy, /authenticateMediaRequest\(/);
+});
+
+test("the pairing command and startup link match the desktop input format", async () => {
+  const { formatIssuedPairingCredential } = await import("../aco/server/src/cliAuthFormat.ts");
+  const { buildPairingUrl } = await import("../aco/server/src/startupAccess.ts");
+  const { parseLink } = await import("../clients/desktop/src/connection.cjs");
+  const DateTime = createRequire(new URL("../aco/server/package.json", import.meta.url))(
+    "effect/DateTime",
+  );
+  const sample = {
+    id: "fixture",
+    credential: "one_time_fixture",
+    scopes: [],
+    expiresAt: DateTime.makeUnsafe(1893456000000),
+  };
+  const baseUrl = "http://127.0.0.1:23773";
+  const output = formatIssuedPairingCredential(sample, { baseUrl });
+  const link = output.match(/^Pair URL: (\S+)$/m)?.[1];
+  assert.equal(link, buildPairingUrl(baseUrl, sample.credential));
+  assert.deepEqual(parseLink(link), { port: 23773, credential: sample.credential });
+  assert.equal(output.split(sample.credential).length, 2);
+  assert.equal(new URL(link).search, "");
 });
 
 function requestWithJson(path, data) {

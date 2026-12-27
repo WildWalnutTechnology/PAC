@@ -17,7 +17,6 @@ import {
   ImageIcon,
   InfoIcon,
   LayoutGridIcon,
-  MonitorIcon,
   MusicIcon,
   ShareIcon,
   XIcon,
@@ -92,7 +91,6 @@ export function FileViewer(props: {
   readonly onDetails?: (() => void) | undefined;
   readonly onOpenWith: (entry: FileEntry, appId: string) => void;
   /** Opens the file inside the Agent 电脑; null where there is none to open it in. */
-  readonly onOpenOnComputer: ((entry: FileEntry) => void) | null;
 }) {
   const gt = useGT();
   const phone = usePacCompact();
@@ -118,8 +116,6 @@ export function FileViewer(props: {
     ? (openWith?.apps.filter((candidate) => candidate.installed) ?? [])
     : [];
   const app = apps[0];
-  const onComputer =
-    props.hasDesktop && openWith?.computer === true ? props.onOpenOnComputer : null;
   const tryAsLabel: Record<TryAs, string> = {
     text: gt`View as text`,
     image: gt`View as an image`,
@@ -195,13 +191,6 @@ export function FileViewer(props: {
               onClick={() => props.onOpenWith(entry, candidate.appId)}
             />
           ))}
-          {onComputer ? (
-            <OpenChoice
-              icon={<MonitorIcon size={16} />}
-              label={gt`Open on the Agent computer`}
-              onClick={() => onComputer(entry)}
-            />
-          ) : null}
           {/* Only a file of a kind Pac does not know is worth trying in another viewer. */}
           {openWith.preview === null
             ? TRY_AS.filter((candidate) => !previewTooBig(entry, candidate)).map((candidate) => (
@@ -283,12 +272,6 @@ export function FileViewer(props: {
                 <LayoutGridIcon />
               </MenuItem>
             ))}
-            {onComputer && (
-              <MenuItem onClick={() => onComputer(entry)}>
-                {gt`Open on the Agent computer`}
-                <MonitorIcon />
-              </MenuItem>
-            )}
             {previous && (
               <MenuItem onClick={() => props.onNavigate(previous)}>
                 {gt`Previous file`}

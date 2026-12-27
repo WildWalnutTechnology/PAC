@@ -36,17 +36,15 @@ import { PhoneDictation } from "./PhoneDictation";
 import { appAlphabet, indexApps } from "./phoneAppIndex";
 import { useItemMenuGesture } from "./useItemMenuGesture";
 
-const tools = ["pac.system", "pac.devices", "pac.egress", "pac.trash", "catalog.freshrss"];
+const tools = ["pac.system", "pac.trash", "catalog.freshrss"];
 const factoryOrder: readonly string[] = [
   ...DEFAULT_DESKTOP_APP_IDS,
   PAC_APP_IDS.browser,
   PAC_APP_IDS.devBrowser,
-  PAC_APP_IDS.computer,
   PAC_APP_IDS.appCenter,
   PAC_APP_IDS.terminal,
   PAC_APP_IDS.memory,
   CREATE_APP_ICON_ID,
-  PAC_APP_IDS.network,
   "pac.calendar",
   "pac.board",
   "utilities",
@@ -85,8 +83,6 @@ const categories = {
   ],
   utilities: [
     ...tools,
-    PAC_APP_IDS.network,
-    PAC_APP_IDS.computer,
     PAC_APP_IDS.appCenter,
     "pac.settings",
     "pac.windows",
@@ -144,7 +140,7 @@ function folderIcon(rows: readonly PhoneApp[], size: number) {
 
 export function usePhoneApps(
   props: PhoneHomeProps,
-  openPanel: (panel: "devices" | "windows" | "control" | "agenda" | "notices") => void,
+  openPanel: (panel: "windows" | "control" | "agenda" | "notices") => void,
   openFolder: (app: PhoneApp) => void,
 ) {
   const gt = useGT();
@@ -205,18 +201,6 @@ export function usePhoneApps(
   special("pac.system", gt`Work computer`, props.onSystem, (size) => (
     <DesktopGlyph phone kind="system" appId="pac.system" size={size} />
   ));
-  special(
-    "pac.devices",
-    gt`Device control`,
-    () => openPanel("devices"),
-    (size) => <DesktopGlyph phone kind="app" appId="pac.device-control" size={size} />,
-  );
-  special(
-    "pac.egress",
-    gt`Network egress`,
-    () => void router.navigate({ to: pacPagePath("settings", "network/egress") }),
-    (size) => <DesktopGlyph phone kind="app" appId="pac.egress" size={size} />,
-  );
   special(
     "pac.trash",
     gt`Trash`,

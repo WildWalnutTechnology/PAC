@@ -8,7 +8,7 @@ import { createContext } from "react";
 
 import { useRightPanelStore } from "~/rightPanelStore";
 
-import { PAC_APP_IDS } from "../desktop/desktop.logic";
+import { isRemoteApp } from "../community";
 import { desktopCacheOf, openDesktopWindow } from "../desktop/desktopStore";
 import { isPacProduct } from "../product";
 import { pacApiFor } from "../usePacApi";
@@ -39,17 +39,13 @@ export function openPacAppFromLink(input: {
   readonly appId: string;
   readonly target?: string;
 }): void {
-  const computerLink = input.appId === PAC_APP_IDS.computer || input.appId === PAC_APP_IDS.browser;
-  if (input.openBotComputer && computerLink) {
-    input.openBotComputer();
-    return;
-  }
+  if (isRemoteApp(input.appId)) return;
   if (isPacProduct() && input.threadRef !== undefined) {
-    const appId = computerLink ? PAC_APP_IDS.computer : input.appId;
+    const { appId } = input;
     useRightPanelStore.getState().openPacApp(input.threadRef, {
       appId,
       title: appLinkTitle(input.environmentId, appId),
-      ...(computerLink || input.target === undefined ? {} : { target: input.target }),
+      ...(input.target === undefined ? {} : { target: input.target }),
     });
     return;
   }

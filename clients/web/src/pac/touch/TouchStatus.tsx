@@ -61,13 +61,13 @@ export function TouchStatusLine(props: {
           props.onBack
             ? props.name
             : props.home
-              ? gt`Computers`
+              ? gt`Settings`
               : gt({ context: "PAC phone tab: the app desktop" })`Desktop`
         }
         className="flex h-11 min-w-0 items-center gap-1 font-semibold"
         onClick={
           props.onBack ??
-          (props.home ? () => void router.navigate({ to: pacPagePath("computers") }) : nav.home)
+          (props.home ? () => void router.navigate({ to: pacPagePath("settings") }) : nav.home)
         }
       >
         {!props.home && <ChevronLeftIcon size={18} className="-ml-1.5 shrink-0" />}
@@ -78,7 +78,7 @@ export function TouchStatusLine(props: {
         <button
           type="button"
           onClick={props.onConnection}
-          aria-label={gt`Network management` + " · " + status}
+          aria-label={status}
           className="flex h-11 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap"
         >
           <span aria-hidden="true" className="size-1.5 rounded-full" data-connection={tone} />
@@ -110,7 +110,7 @@ export function TouchBackBar({
   const readout = useConnectionReadout(computer);
   return (
     <TouchStatusLine
-      name={back?.label ?? computer?.label ?? gt`Computers`}
+      name={back?.label ?? computer?.label ?? gt`Settings`}
       onBack={back?.onClick}
       readout={readout}
       onConnection={() => void router.navigate({ to: pacPagePath("settings", "network") })}

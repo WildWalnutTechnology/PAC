@@ -15,15 +15,7 @@ import {
 } from "@t3tools/pac-contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import {
-  ArrowRightLeftIcon,
-  ChevronRightIcon,
-  CloudIcon,
-  DownloadIcon,
-  PencilIcon,
-  PlusIcon,
-  PowerIcon,
-} from "lucide-react";
+import { CloudIcon, DownloadIcon, PencilIcon, PlusIcon, PowerIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -74,7 +66,6 @@ import {
   StatusText,
 } from "./ui";
 import { useBridgeComputer } from "./useBridgeComputer";
-import { ComputerPicker } from "./SettingsNav";
 import { SettingsGroup, SettingsLink, SettingsTile } from "./PhoneSettingsRows";
 import { DesktopGlyph } from "../desktop/glyphs";
 import { usePacCompact } from "../shell/pacPhone";
@@ -274,7 +265,7 @@ function PhoneCloudOverview({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { computer, computers } = usePacComputer();
+  const { computer } = usePacComputer();
   const versions = usePacResource<PacVersions>(MAINTENANCE.versions);
   const version = versions.data?.runtime ?? versions.data?.t3;
   const spec = info ? systemSpec(info) : null;
@@ -334,16 +325,6 @@ function PhoneCloudOverview({
           value={version ? "ACO " + version : null}
           onClick={() => open("updates")}
         />
-        <SettingsLink
-          label={gt`Network management`}
-          icon={<DesktopGlyph appId="pac.network" kind="network" size={30} />}
-          onClick={() => open("network")}
-        />
-        <SettingsLink
-          label={gt`Hardware`}
-          icon={<DesktopGlyph appId="pac.system" kind="system" size={30} />}
-          onClick={() => open("hardware")}
-        />
       </SettingsGroup>
       {storage && (
         <SettingsGroup>
@@ -375,17 +356,6 @@ function PhoneCloudOverview({
             onClick={() => open("my-pac/manage", "portability")}
           />
         )}
-        <ComputerPicker
-          computer={computer}
-          computers={computers}
-          phoneRow={
-            <>
-              <ArrowRightLeftIcon size={22} className="mx-1 text-pac-running-blue" />
-              <span className="min-w-0 flex-1 text-start">{gt`Switch cloud computer`}</span>
-              <ChevronRightIcon size={15} aria-hidden className="text-muted-foreground" />
-            </>
-          }
-        />
         {computer && (
           <SettingsLink
             label={gt`Power options`}

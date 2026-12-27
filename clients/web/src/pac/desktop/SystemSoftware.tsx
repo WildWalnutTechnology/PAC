@@ -66,7 +66,6 @@ type SoftwareProps = {
   readonly active: boolean;
   readonly visible: boolean;
   readonly onChanged: () => void;
-  readonly onOpenComputer: () => void;
 };
 
 function useSoftwareChange(props: SoftwareProps) {
@@ -297,13 +296,7 @@ export function SystemSoftware(props: SoftwareProps) {
           <p role={unavailable ? "status" : "alert"} className="text-pac-sm text-muted-foreground">
             {problem}
           </p>
-          {old ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={props.onOpenComputer}
-            >{gt`Open Agent computer`}</Button>
-          ) : error ? (
+          {!old && error ? (
             <Button size="sm" variant="outline" onClick={change.reload}>
               <RefreshCwIcon />
               {gt`Retry`}

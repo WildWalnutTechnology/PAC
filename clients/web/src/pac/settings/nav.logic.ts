@@ -1,8 +1,4 @@
-/**
- * The settings navigation of the PAC App. There are two sets of settings and nothing else: the
- * PAC App's (this App, this device and the account) and the cloud computer's (the one chosen in
- * the picker). A setting belongs to the cloud computer when it changes with the computer.
- */
+/** Local browser preferences and settings for the paired server. */
 import { type Msg, msg } from "gt-react";
 
 export const PAC_SETTINGS_SECTIONS = [
@@ -46,12 +42,6 @@ export interface PacSettingsSection {
 
 export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
   {
-    id: "account",
-    domain: "app",
-    scope: "account",
-    label: msg("Account"),
-  },
-  {
     id: "general",
     domain: "app",
     scope: "client",
@@ -88,14 +78,6 @@ export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
     label: msg({ context: "PAC settings section" })`Notifications`,
   },
   {
-    id: "device",
-    domain: "app",
-    scope: "client",
-    label: msg({
-      context: "PAC settings section: what this device lets cloud computers do",
-    })`This device`,
-  },
-  {
     id: "updates",
     domain: "app",
     scope: "client",
@@ -112,18 +94,6 @@ export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
     domain: "computer",
     scope: "computer",
     label: msg({ context: "PAC settings section: state and storage of a computer" })`Overview`,
-  },
-  {
-    id: "hardware",
-    domain: "computer",
-    scope: "computer",
-    label: msg("Devices and remote control"),
-  },
-  {
-    id: "network",
-    domain: "computer",
-    scope: "computer",
-    label: msg("Network management"),
   },
   {
     id: "agents",
@@ -220,8 +190,11 @@ const PAC_SETTINGS_MOVED: Readonly<Record<string, string>> = {
   onboarding: "about",
 };
 
+export const isUnavailableSection = (path: string) =>
+  /^(?:account|hardware|device|network|egress)(?:\/|$)/.test(path);
+
 const isSectionId = (value: string): value is PacSettingsSectionId =>
-  (PAC_SETTINGS_SECTIONS as readonly string[]).includes(value);
+  PAC_SETTINGS_NAV.some((section) => section.id === value);
 
 export interface PacSettingsLocation {
   readonly section: PacSettingsSectionId;
@@ -236,6 +209,7 @@ export interface PacSettingsLocation {
 export function resolvePacSettingsLocation(subpath: string): PacSettingsLocation {
   const parts = subpath.split("/").filter((part) => part.length > 0);
   const [head = "", ...rest] = parts;
+  if (isUnavailableSection(head)) return { section: "general", rest: "" };
   if (isSectionId(head)) {
     const whole = PAC_SETTINGS_MOVED[parts.join("/")];
     return whole ? resolvePacSettingsLocation(whole) : { section: head, rest: rest.join("/") };

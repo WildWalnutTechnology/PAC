@@ -214,7 +214,7 @@ export function PhoneHome(home: PhoneHomeProps) {
     app.launch();
   };
   const openWidget = (kind: PhoneWidget) => {
-    if (kind === "computer") setPanel("devices");
+    if (kind === "computer") home.onSystem();
     else if (kind === "bots") nav.section("assistants");
     else if (kind === "clock") select("today");
     else {
