@@ -13,7 +13,7 @@ npm run build
 npm start
 ```
 
-本机无需安装 ACO、模型 CLI 或 Docker。构建结果在 `dist/PAC Community-<平台>-<架构>/`。在 macOS 可以直接打开其中的 `PAC Community.app`。macOS 构建使用系统自带的 codesign 做本地临时签名，无需开发者证书，未经过商业签名和公证。此版已在 Apple 芯片的 Mac 上验证，其他平台的构建及运行尚待验证。
+本机无需安装 ACO、模型 CLI 或 Docker。构建结果在 `dist/PAC Community-<平台>-<架构>/`。在 macOS 可以直接打开其中的 `PAC Community.app`。macOS 构建使用系统自带的 codesign 做本地临时签名，无需开发者证书，未经过商业签名和公证。此版已在 Apple 芯片的 Mac 和 Debian 13 x86_64 上验证。Windows 构建与启动仍待实测。需要分步引导时，可直接复制[本地构建提示词](../../README.zh-CN.md#agent-提示词)。
 
 ## 添加与切换
 

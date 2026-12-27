@@ -1,6 +1,6 @@
-# 在 Ubuntu Server 上准备 ACO
+# 在 Debian 或 Ubuntu 上准备 ACO
 
-推荐 [Ubuntu Server 24.04 LTS](https://ubuntu.com/about/release-cycle)，以下命令按 x86_64、Bash 和可用的 SSH 连接编写。最低配置为 4 核 CPU 和 8 GB 内存。编译时请先停下自己的重负载任务，预留约 20 GB 可用磁盘，另外为项目、容器和备份留空间。
+以下命令适用于 Debian 13 和 [Ubuntu Server 24.04 LTS](https://ubuntu.com/about/release-cycle)，假设使用 x86_64、Bash 和可用的 SSH 连接。Debian 13 上已实测前两节的构建依赖和 Node.js 安装。最低配置为 4 核 CPU 和 8 GB 内存。编译时请先停下自己的重负载任务，预留约 20 GB 可用磁盘，另外为项目、容器和备份留空间。
 
 ## 1. 安装系统依赖
 
