@@ -45,7 +45,6 @@ import { usePacWarmup } from "../warmup";
 import { PacIconRail } from "./PacIconRail";
 import { PacQuotaSummary } from "./PacQuotaSummary";
 import { PacWorkspaceSidebar } from "./PacWorkspaceSidebar";
-import { usePacSystemAlerts } from "./usePacSystemAlerts";
 import { NotchSource } from "../notch/NotchSource";
 import { useNotchSetting } from "../notch/notchPreference";
 import { PacBotSidebar } from "../bots/PacBotSidebar";
@@ -208,7 +207,6 @@ function PacMainShell(
   const phoneDock = compact && !duo && window.__pacFormFactor !== "tablet";
   const devices = phoneDock && page?.id === "desktop" && page.subpath === "devices";
   const library = touch && page?.id === "desktop" && isLibrarySection(page.subpath);
-  usePacSystemAlerts();
   const [notchEnabled] = useNotchSetting();
   const warm = usePacWarmup();
   const { computer } = usePacComputer();

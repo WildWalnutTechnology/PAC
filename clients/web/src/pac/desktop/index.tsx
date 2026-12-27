@@ -4,7 +4,6 @@ import { useGT } from "gt-react";
 import { PacPageFrame, PacPageMessage } from "../PacPageFrame";
 import type { PacPageProps } from "../pages";
 import { pacPagePath } from "../pages.logic";
-import { PhoneRemoteControl } from "../touch/PhoneRemoteControl";
 import { usePaperTouch } from "../shell/pacPhone";
 import { isLibrarySection } from "../touch/navigation";
 import { DuoOverview } from "../touch/DuoWorkspace";
@@ -28,13 +27,6 @@ export function DesktopPage(props: DesktopProps) {
   const duo = useDuoLayout();
   if (!props.embedded && !props.miniature && props.subpath === "apps") {
     return <Navigate to={pacPagePath("create")} replace />;
-  }
-  if (touch && computer && !props.embedded && !props.miniature && props.subpath === "devices") {
-    return (
-      <PacPageFrame>
-        <PhoneRemoteControl key={computer.environmentId} computer={computer} />
-      </PacPageFrame>
-    );
   }
   if (touch && !props.embedded && !props.miniature && isLibrarySection(props.subpath)) {
     if (duo)
@@ -91,10 +83,7 @@ export function DesktopContents({
   if (computer === null) {
     return (
       <PacPageFrame nativeCaption="always">
-        <PacPageMessage
-          title={gt`No computer yet`}
-          detail={gt`Computers you add to your account show up here.`}
-        />
+        <PacPageMessage title={gt`No computer yet`} detail={gt`This computer is offline.`} />
       </PacPageFrame>
     );
   }

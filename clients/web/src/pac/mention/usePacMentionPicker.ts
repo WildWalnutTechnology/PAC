@@ -1,5 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { PAC_HERE_MENTION_ID, type InstalledApp } from "@t3tools/pac-contracts";
+import { type InstalledApp } from "@t3tools/pac-contracts";
 import { isPathSuggestionCurrent, type ComposerTrigger } from "~/composer-logic";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
@@ -22,7 +22,6 @@ import {
   matchesPacMentionQuery,
   outputMentionItems,
   pacAppLastUsed,
-  pacAgentComputerMentionItem,
   pacAppMentionItems,
   pacComputerMentionItems,
   pacCreateAppMentionItem,
@@ -182,15 +181,9 @@ export function usePacMentionPicker(input: {
   };
   // Most recently @-ed first.
   const appLastUsed = pacAppLastUsed(recents);
-  // A cloud session's own VNC desktop, first among the apps. A Local Agent has none.
-  const agentComputer =
-    computerMatches?.here.id === PAC_HERE_MENTION_ID
-      ? pacAgentComputerMentionItem(query, gt`Agent computer`, gt`Agent computer · VNC`)
-      : null;
   const appItems: ComposerCommandItem[] = active
     ? pacAppMentionItems(installedApps, query, describeApp, appLastUsed)
     : [];
-  if (agentComputer) appItems.unshift(agentComputer);
   const createApp = active
     ? pacCreateAppMentionItem(
         query,
@@ -281,7 +274,6 @@ export function usePacMentionPicker(input: {
     devices: computerMatches?.deviceLookup ?? new Map(),
     here: computerMatches?.here ?? null,
     createApp,
-    agentComputer,
     ...(appLookup === undefined ? {} : { apps: appLookup }),
   });
 

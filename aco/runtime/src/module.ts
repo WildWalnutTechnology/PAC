@@ -280,11 +280,6 @@ export interface PacT3Access {
     files: readonly string[],
   ): Promise<ProjectWorkSummary | { skipped: true; completedAt: number } | null>;
   createAppProject?(name: string, projectId: string): Promise<AppWorkspaceResponse>;
-  /**
-   * 网页访问地址 (web-access): a one-time T3 pairing token for a browser the PAC account vouched
-   * for. The web client exchanges it at /pair#token=… for its session cookie.
-   */
-  issueBrowserPairingCredential?(label: string): Promise<string>;
   /** T3 owns conversation cursors only. All memory content lives in EverOS. */
   memoryQueue?: {
     counts(): Promise<{ pendingDigests: number; failedDigests: number }>;

@@ -1,4 +1,6 @@
-# Community web analytics
+# Community workspace analytics
+
+The browser and the PAC Community desktop client load the same workspace from ACO. Both use `surface = web` and `distribution = community`. Each desktop server entry has its own session and reporting preference. The local server picker does not report.
 
 **Production builds enable PostHog product analytics by default for new browsers.**
 PAC receives usage events through its PostHog project in the United States.
@@ -60,7 +62,7 @@ of the reply. Multiple devices, cleared storage and opt-outs affect these counts
 
 ## 中文说明
 
-社区版网页客户端的正式构建在新浏览器中默认开启 PostHog 产品分析。首次连接工作区后，可在通知中选择「关闭产品分析」，也可以随时进入「设置 → 数据与隐私 → 使用数据」，关闭「允许在此设备上使用 PostHog 产品分析」。关闭后会删除本地随机标识并停止上报，已发送的事件会保留。选择按浏览器和站点保存，清除站点数据也会清除该选择。旧版工作区保留访问记录但没有授权标识时，继续保持关闭。
+桌面端与浏览器都加载 ACO 提供的同一个工作区，统计时均归入 web。每条本机服务器连接独立保存选择，添加服务器的本地页面不发事件。社区版工作区的正式构建在新浏览器中默认开启 PostHog 产品分析。首次连接工作区后，可在通知中选择「关闭产品分析」，也可以随时进入「设置 → 数据与隐私 → 使用数据」，关闭「允许在此设备上使用 PostHog 产品分析」。关闭后会删除本地随机标识并停止上报，已发送的事件会保留。选择按浏览器和站点保存，清除站点数据也会清除该选择。旧版工作区保留访问记录但没有授权标识时，继续保持关闭。
 
 PAC 通过美国的 PostHog 接收页面类别、操作、结果、时间、耗时、版本及随机标识。请求会暴露 IP 地址、浏览器信息和站点来源。事件不含客户账户、工作区标识、完整网址、聊天、提示词、文件名、文件内容、终端输出或密钥，不录屏。浏览器的 DNT、GPC 和工作区停用策略均优先。管理员可在构建前将 `VITE_PAC_POSTHOG_TOKEN` 显式设为空字符串，重新构建并部署网页客户端后统一停用。
 

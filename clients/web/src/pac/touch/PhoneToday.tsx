@@ -18,7 +18,6 @@ import { agendaRows } from "../desktop/widgets.logic";
 import { usePhonePageBack } from "../shell/PhoneNavigation";
 import { PhoneAccount } from "./PhoneAccount";
 import type { PhoneApps } from "./PhoneApps";
-import { CloudToolsWidget, RemoteDevicesWidget } from "./PhoneRemoteWidgets";
 import {
   useWidgetTitles,
   RecentWidget,
@@ -28,7 +27,7 @@ import {
   type PhoneWidget,
 } from "./PhoneWidgets";
 import { TodayGrid, type TodayItem } from "./PhoneTodayGrid";
-import { TodayNetwork, TodayProcesses, TodayQuota } from "./PhoneTodayMeters";
+import { TodayProcesses, TodayQuota } from "./PhoneTodayMeters";
 import { TodayTasks, TodayWeek } from "./PhoneTodayTasks";
 import {
   defaultWidgets,
@@ -167,13 +166,10 @@ export function Today({
     ...names,
     work: gt`Smart Stack`,
     files: titles.files,
-    devices: gt({ context: "PAC Today widget for controlling linked computers" })`Remote control`,
-    cloud: gt`Cloud computer`,
     activity: gt`Task overview`,
     quota: gt`AI quota`,
     processes: gt`CPU & processes`,
     week: gt({ context: "Phone task overview" })`Last 7 days`,
-    network: gt`Network management`,
   };
   const changeStack = (kind: TodayCard, add: boolean) => {
     const next = todayCards.filter((id) => (id === kind ? add : cards.includes(id)));
@@ -265,23 +261,6 @@ export function Today({
       }
       case "week":
         addItem(<TodayWeek {...work} />, true);
-        break;
-      case "network":
-        addItem(<TodayNetwork home={home} title={widgets[id]} />, true);
-        break;
-      case "devices":
-        addItem(
-          <RemoteDevicesWidget
-            key={home.environmentId}
-            home={home}
-            visible={visible}
-            title={widgets.devices}
-            openDevices={() => open("computer")}
-          />,
-        );
-        break;
-      case "cloud":
-        addItem(<CloudToolsWidget home={home} apps={apps} visible={visible} />);
         break;
       case "work":
         addItem(

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-src 'none';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PAC Community</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="launcher.js"></script>
+  </head>
+  <body>
+    <header id="bar" hidden>
+      <button type="button" id="back">
+        <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg><span data-t="back"></span>
+      </button>
+      <strong id="current"></strong>
+    </header>
+    <main id="home">
+      <div class="drag"></div>
+      <button id="language" type="button"></button>
+      <section>
+        <div class="brand">
+          <img width="48" height="48" alt="" src="../art/pac.png" />PAC Community
+        </div>
+        <h1 id="title"></h1>
+        <form id="pair" autocomplete="off" hidden>
+          <p data-t="intro"></p>
+          <label for="label" data-t="label"></label>
+          <input id="label" required maxlength="48" autocomplete="off" spellcheck="false" />
+          <label for="link" data-t="link"></label>
+          <input
+            id="link"
+            type="password"
+            required
+            maxlength="200"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="http://127.0.0.1:13773/pair#token=…"
+          />
+          <div class="actions">
+            <button type="button" id="cancel" data-t="cancel"></button>
+            <button type="submit" id="save" class="primary">
+              <span data-t="save"></span
+              ><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+            </button>
+          </div>
+        </form>
+        <div id="saved" hidden>
+          <div id="list"></div>
+          <button type="button" id="add" class="primary">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14" /></svg><span data-t="add"></span>
+          </button>
+        </div>
+        <p role="status" id="status"></p>
+        <details id="guide">
+          <summary data-t="guide"></summary>
+          <p data-t="tunnel"></p>
+          <code
+            >ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773
+            user@server</code
+          >
+          <p data-t="pair"></p>
+          <p data-t="port"></p>
+        </details>
+      </section>
+    </main>
+    <dialog id="confirm">
+      <h2 data-t="remove"></h2>
+      <p id="target"></p>
+      <p data-t="removeHint"></p>
+      <div class="actions">
+        <button type="button" id="keep" data-t="cancel" autofocus></button>
+        <button type="button" id="forget" data-t="remove"></button>
+      </div>
+    </dialog>
+  </body>
+</html>

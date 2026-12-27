@@ -1,15 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { SYSTEM, type InstalledApp, type PacSystemInfo } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
-import { useState } from "react";
 
 import { PhoneHome } from "./PhoneHome";
 import type { PacApi } from "../api";
 import type { ConnectionReadout } from "../desktop/desktop.logic";
 import { useDesktopWidget } from "../desktop/useDesktopWidget";
 import { usePacBadgeCounts } from "../shell/PacNavigationBadges";
-import { pacHaptic, usePacCompact } from "../shell/pacPhone";
-import { DeviceStatus } from "./DeviceStatus";
+import { usePacCompact } from "../shell/pacPhone";
 import { HomeBots, HomeGreeting, HomeProfile, HomeProjects, HomeChats } from "./HomeCards";
 import { TouchApps, type TouchAppsProps } from "./TouchApps";
 import { TouchDock } from "./TouchDock";
@@ -28,14 +26,11 @@ export type TouchHomeProps = TouchAppsProps & {
   readonly readout: ConnectionReadout;
   readonly active: boolean;
   readonly tone: "light" | "dark";
-  readonly onNetwork: () => void;
-  readonly onCloud: () => void;
 };
 export function TouchHome(props: TouchHomeProps) {
   const gt = useGT();
   const compact = usePacCompact();
-  const [pane, setPane] = useState<"devices" | "home">("home");
-  const names = { devices: gt`Remote control`, home: gt`Home`, apps: gt`Apps` };
+  const names = { home: gt`Home`, apps: gt`Apps` };
   // Reuse this reading when the same connection goes online. The status below
   // still hides it until then, and a new connection gets its own sample.
   const systemApi = props.api ?? (props.readout.tone === "connecting" ? props.connectingApi : null);
@@ -56,30 +51,14 @@ export function TouchHome(props: TouchHomeProps) {
   }
 
   return (
-    <div data-pac-touch-home={pane} inert={!props.active} data-wallpaper-tone={props.tone}>
+    <div data-pac-touch-home="home" inert={!props.active} data-wallpaper-tone={props.tone}>
       <TouchStatusLine
         name={props.name}
         readout={props.readout}
         home
-        onConnection={() => {
-          pacHaptic("selection");
-          setPane(pane === "devices" ? "home" : "devices");
-        }}
+        onConnection={props.onSystem}
       />
       <div data-pac-touch-panes="">
-        <section data-pac-touch-pane="" data-pane="devices" aria-label={names.devices}>
-          <DeviceStatus
-            api={props.api}
-            id={props.environmentId}
-            active={props.active}
-            label={props.name}
-            readout={props.readout}
-            info={system.value}
-            onCloud={props.onCloud}
-            onNetwork={props.onNetwork}
-            onSystem={props.onSystem}
-          />
-        </section>
         <section data-pac-touch-pane="" data-pane="home" aria-label={names.home}>
           <div data-pac-touch-overview="">
             <div className="flex items-center justify-between gap-4 px-1">

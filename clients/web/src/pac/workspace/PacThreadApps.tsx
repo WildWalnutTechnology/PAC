@@ -5,13 +5,11 @@ import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelSto
 
 import { desktopCacheOf, desktopTabsOf, useDesktopSync } from "../desktop/desktopStore";
 import { usePacApiFor } from "../usePacApi";
-import { PacRemoteControlPicker } from "./PacRemoteControlPicker";
+import { isRemoteApp } from "../community";
 import { PAC_APP_IDS } from "../desktop/desktop.logic";
 import {
   type AgentActivity,
-  type AgentScreenShow,
   agentOpenedAppForThread,
-  agentScreenShows,
   dedicatedPanelWindow,
   isPanelAppTab,
   latestAgentWindow,
@@ -21,25 +19,11 @@ import { appWindowTitle } from "../appNames";
 import { usePacWorkspaceId } from "../workspaceScope";
 import { pacThreadAppComputer } from "./computers.logic";
 import { usePacComputers } from "./useComputers";
-import { DEVICE_CONTROL_SURFACE } from "./panelSurfaces";
-import { encodeDeviceRemoteTarget, linkedDeviceByTarget } from "./remoteControlTargets.logic";
-import { readPacComputerLinkState } from "./useComputerLink";
-
-/** pac_link_screen_show: the device the Agent wants the user to see, in this thread's panel. */
-function showAgentScreen(ref: ScopedThreadRef, host: EnvironmentId, show: AgentScreenShow) {
-  const devices = readPacComputerLinkState(host)?.devices ?? [];
-  const device = linkedDeviceByTarget(devices, show.device);
-  useRightPanelStore.getState().openPacApp(ref, {
-    appId: DEVICE_CONTROL_SURFACE,
-    target: encodeDeviceRemoteTarget(host, device?.id ?? show.device, show.window),
-    title: device?.name ?? show.device,
-  });
-}
-
 function showAgentPanel(ref: ScopedThreadRef, key: EnvironmentId, window: DesktopWindow) {
   const panel = useRightPanelStore.getState();
   const current = selectThreadRightPanelState(panel.byThreadKey, ref);
-  const dedicated = window.appId === PAC_APP_IDS.browser || window.appId === PAC_APP_IDS.computer;
+  if (isRemoteApp(window.appId)) return;
+  const dedicated = window.appId === PAC_APP_IDS.browser;
   if (!dedicated) {
     if (!isPanelAppTab(window.appId)) return;
     const cache = desktopCacheOf(key);
@@ -78,7 +62,7 @@ function showAgentPanel(ref: ScopedThreadRef, key: EnvironmentId, window: Deskto
   else panel.openPacApp(ref, request);
 }
 
-/** Follow Agent operations in the visible thread and host the remote-control picker. */
+/** Follow Agent operations in the visible thread. */
 export function PacThreadApps(props: {
   readonly threadRef: ScopedThreadRef;
   readonly environmentId: EnvironmentId | null;
@@ -92,25 +76,12 @@ export function PacThreadApps(props: {
   const api = usePacApiFor(key);
   const { liveItems, threadRef } = props;
   const lastOrdinal = useRef<number | null>(null);
-  /** Screen-show calls already handled; null until the first live snapshot marks history. */
-  const shownScreens = useRef<Set<string> | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveal the external panel store once per live agent operation
   useEffect(() => {
     if (!liveItems || !syncDesktop) {
       lastOrdinal.current = null;
-      shownScreens.current = null;
       return;
-    }
-    const shows = agentScreenShows(liveItems);
-    if (shownScreens.current === null) {
-      shownScreens.current = new Set(shows.map((show) => show.id));
-    } else if (key !== null) {
-      for (const show of shows) {
-        if (shownScreens.current.has(show.id)) continue;
-        shownScreens.current.add(show.id);
-        showAgentScreen(threadRef, key, show);
-      }
     }
     const previous = lastOrdinal.current;
     const last = liveItems.at(-1);
@@ -141,5 +112,5 @@ export function PacThreadApps(props: {
     },
   });
 
-  return <PacRemoteControlPicker threadRef={props.threadRef} />;
+  return null;
 }

@@ -1,3 +1,4 @@
+import { isRemoteApp } from "../community";
 import { appName, appNameAliases, appWindowTitle } from "../appNames";
 import type { OrchestrationV2ShellThreadStatus } from "@t3tools/contracts";
 import type { DesktopAppearance, DesktopSortCriterion } from "./appearance.logic";
@@ -124,6 +125,7 @@ export function desktopApps(apps: readonly InstalledApp[]): InstalledApp[] {
   const result = new Map<string, InstalledApp>();
   for (const app of apps) {
     const id = canonicalDesktopAppId(app.id);
+    if (isRemoteApp(id)) continue;
     if (id === app.id) result.set(id, withAppDisplayTitle(app));
     else if (!result.has(id)) result.set(id, withAppDisplayTitle({ ...app, id, icon: "network" }));
   }
@@ -233,12 +235,10 @@ const LEADING_BUILTINS = [PAC_APP_IDS.files] as const;
 const TRAILING_BUILTINS = [
   PAC_APP_IDS.browser,
   PAC_APP_IDS.devBrowser,
-  PAC_APP_IDS.computer,
   PAC_APP_IDS.appCenter,
   PAC_APP_IDS.terminal,
   PAC_APP_IDS.memory,
   CREATE_APP_ICON_ID,
-  PAC_APP_IDS.network,
 ] as const;
 
 export function homeShortcuts(
@@ -274,7 +274,7 @@ export function buildDesktopIcons(input: {
   const seen = new Set<string>();
   const push = (appId: string) => {
     const id = canonicalDesktopAppId(appId);
-    if (seen.has(id) || id === PAC_APP_IDS.system) return;
+    if (isRemoteApp(id) || seen.has(id) || id === PAC_APP_IDS.system) return;
     // An older ACO would open these tabs in the Agent computer's Chrome.
     if (id === PAC_APP_IDS.devBrowser && !input.apps?.some((app) => app.id === id)) return;
     const kind = entryKindOf(id);
@@ -338,7 +338,8 @@ export function buildDesktopTabs(
   const seen = new Set<string>();
   function add(window: DesktopWindow, local: boolean) {
     const appId = canonicalDesktopAppId(window.appId);
-    if (appId === PAC_APP_IDS.appCenter || isEmbeddedCapabilityApp(appId)) return;
+    if (isRemoteApp(appId) || appId === PAC_APP_IDS.appCenter || isEmbeddedCapabilityApp(appId))
+      return;
     const key = `${window.spaceId ?? DEFAULT_DESKTOP_SPACE_ID}\u0000${appId}\u0000${window.target ?? ""}`;
     if ((local || appId === PAC_APP_IDS.network) && seen.has(key)) return;
     seen.add(key);

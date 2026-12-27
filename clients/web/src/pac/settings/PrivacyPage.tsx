@@ -15,7 +15,7 @@ import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Switch } from "~/components/ui/switch";
 import { appAnalytics, hasAppAnalytics } from "../analytics";
@@ -62,7 +62,6 @@ const NO_ENVIRONMENTS: never[] = [];
 /** 隐私与安全: how long sessions are kept, exporting or deleting them, and signed-in devices. */
 export default function PrivacyPage(_props: PacSettingsPageProps) {
   const gt = useGT();
-  const navigate = useNavigate();
   const api = usePacApi();
   const { computer } = usePacComputer();
   const { environment } = useSettingsScope();
@@ -226,20 +225,7 @@ export default function PrivacyPage(_props: PacSettingsPageProps) {
         <InlineError error={error ?? retention.error} />
       </SettingsBlock>
 
-      <SettingsBlock
-        id="authorised-devices"
-        title={gt`Devices signed in to this computer`}
-        action={
-          <PillButton
-            tone="ghost"
-            className="min-h-8 px-2.5 text-xs"
-            onClick={() => void navigate({ to: pacPagePath("settings", "hardware") })}
-          >
-            {gt`Devices and remote control`}
-            <ChevronRightIcon />
-          </PillButton>
-        }
-      >
+      <SettingsBlock id="authorised-devices" title={gt`Devices signed in to this computer`}>
         {computer ? (
           <PacAuthorizedDevices environmentId={computer.environmentId} />
         ) : (

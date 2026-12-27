@@ -11,7 +11,6 @@ import {
   type FileEntry,
   type FileOp,
   type FileOpExtra,
-  type FileOpenRequest,
   type FileOpenWith,
   type InstalledApp,
 } from "@t3tools/pac-contracts";
@@ -215,14 +214,6 @@ export async function installedAppFor(api: PacApi, path: string): Promise<string
   const { apps } = await api.get<{ apps: InstalledApp[] }>(APPS.list);
   return desktopFileHandler(path, apps);
 }
-
-export const openOnComputer = (api: PacApi, request: FileOpenRequest) =>
-  trackSubmission(
-    api,
-    "file_open_on_computer",
-    () => api.post<{ ok: true; window?: unknown; note?: string }>(FILE_ROUTES.open, request),
-    (result) => result.ok,
-  );
 
 /** 未命名文件夹, 未命名文件夹 2, ... : the first name not in `taken`. */
 export function freeName(base: string, taken: ReadonlySet<string>): string {

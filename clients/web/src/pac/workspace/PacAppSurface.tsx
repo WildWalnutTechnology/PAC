@@ -3,16 +3,10 @@ import { Maximize2Icon } from "lucide-react";
 import { pacPagePath } from "../pages.logic";
 import { lazy, Suspense, useEffect } from "react";
 import { PacLoaderBlock } from "../cache/PacLoading";
-import { DeviceControlPanel } from "./DeviceControlPanel";
-import { APP_DESKTOP_SURFACE, DEVICE_CONTROL_SURFACE } from "./panelSurfaces";
+import { APP_DESKTOP_SURFACE } from "./panelSurfaces";
 import { isPanelAppTab } from "./pacThreadApps.logic";
 import { useGT } from "gt-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import {
-  COMPUTER,
-  spaceIdFromComputerDesktopId,
-  type ComputerStatus,
-} from "@t3tools/pac-contracts";
 
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
@@ -20,11 +14,9 @@ import { useRightPanelStore, type RightPanelSurface } from "~/rightPanelStore";
 
 import { PacComputerScope, selectPacComputer, usePacApiFor } from "../usePacApi";
 import { WindowCover } from "../desktop/AppWindow";
-import { KeptComputerWindow } from "../desktop/computerKeepAlive";
 import { RemoteBrowserWindow } from "../desktop/RemoteBrowserWindow";
+import { isRemoteApp } from "../community";
 import { PAC_APP_IDS } from "../desktop/desktop.logic";
-import { usePacCachedRead } from "../cache/pacCache";
-import { computerDesktopForThread } from "./threadComputer";
 import { useDesktopCache, userActiveSpaceOf, userDesktopSpacesOf } from "../desktop/desktopStore";
 import { useDesktopLabel } from "../desktop/useDesktopOrder";
 import { openThreadWindow } from "./threadDesktop";
@@ -52,7 +44,7 @@ export function PacAppSurface(props: {
   const appComputer = pacThreadAppComputer(computers, environmentId, usePacWorkspaceId());
   const desktopSurface = surface.appId === APP_DESKTOP_SURFACE;
   // An app tab shows one window of the app computer's desktop.
-  const appTab = isPanelAppTab(surface.appId);
+  const appTab = !isRemoteApp(surface.appId) && isPanelAppTab(surface.appId);
   // A separately pinned screen keeps its explicit target across workspace switches.
   const appEnvironmentId =
     desktopSurface || appTab ? (appComputer?.environmentId ?? null) : environmentId;
@@ -100,39 +92,7 @@ export function PacAppSurface(props: {
     threadId,
     title,
   ]);
-  const computer = surface.appId === PAC_APP_IDS.computer;
-  const taskDesktop =
-    computer && spaceIdFromComputerDesktopId(surface.target) ? surface.target : undefined;
-  const status = usePacCachedRead<ComputerStatus>({
-    api,
-    path: computer && !taskDesktop ? COMPUTER.status : null,
-    scope: null,
-    query: { threadId },
-    persist: false,
-  });
   if (appEnvironmentId === null) return props.visible ? <WindowCover title={gt`Offline`} /> : null;
-  if (surface.appId === DEVICE_CONTROL_SURFACE) {
-    return (
-      <DeviceControlPanel
-        environmentId={environmentId}
-        threadRef={props.threadRef}
-        target={surface.target}
-        title={surface.title}
-        visible={props.visible}
-        previewOnly={props.previewOnly}
-        onSelectTarget={(picked) => {
-          const store = useRightPanelStore.getState();
-          store.openPacApp(props.threadRef, {
-            appId: DEVICE_CONTROL_SURFACE,
-            target: picked.key,
-            title: picked.label,
-          });
-          store.closeSurface(props.threadRef, surface.id);
-        }}
-        onClose={props.onClose}
-      />
-    );
-  }
   if (appTab) {
     if (!props.visible) return null;
     return (
@@ -195,36 +155,6 @@ export function PacAppSurface(props: {
           {...(surface.target ? { target: surface.target } : {})}
         />
       </div>
-    );
-  }
-  if (computer) {
-    const desktopId =
-      taskDesktop ?? (status.data && computerDesktopForThread(status.data, props.threadRef));
-    if (!desktopId) {
-      return (
-        <div className="relative min-h-0 flex-1" hidden={!props.visible}>
-          <WindowCover
-            title={
-              api === null
-                ? gt`Offline`
-                : (status.error?.message ?? gt`Connecting to your computer…`)
-            }
-            busy={api !== null && status.error === null}
-          />
-        </div>
-      );
-    }
-    const previewOnly = props.previewOnly === true;
-    return (
-      <KeptComputerWindow
-        keepKey={JSON.stringify([appEnvironmentId, desktopId, previewOnly])}
-        api={api}
-        environmentId={appEnvironmentId}
-        desktopId={desktopId}
-        visible={props.visible}
-        compact
-        previewOnly={previewOnly}
-      />
     );
   }
   return null;

@@ -169,7 +169,7 @@ function PacAppMentionChip(props: {
         {appId === PAC_CREATE_APP_ID
           ? gt`Describe the app you want to build in this workspace.`
           : appId === PAC_APP_IDS.computer
-            ? gt`Agent computer · VNC`
+            ? gt`Agent computer`
             : gt`The Agent uses this app on the cloud computer`}
       </TooltipPopup>
     </Tooltip>

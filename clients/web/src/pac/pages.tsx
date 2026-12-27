@@ -34,6 +34,8 @@ export interface PacPageProps {
 type PageModule = { readonly default: ComponentType<PacPageProps> };
 type PageChunk = PacPageId | "work";
 
+const loadDesktop = () => import("./desktop").then((module) => ({ default: module.DesktopPage }));
+
 const LOADERS: Record<PageChunk, () => Promise<PageModule>> = {
   work: () =>
     import("./workspace/WorkProjectLanding").then((module) => ({
@@ -44,12 +46,12 @@ const LOADERS: Record<PageChunk, () => Promise<PageModule>> = {
   create: () => import("./create").then((module) => ({ default: module.CreateAppPage })),
   space: () => import("./space").then((module) => ({ default: module.SpacePage })),
   docs: () => import("./docs").then((module) => ({ default: module.DocsPage })),
-  desktop: () => import("./desktop").then((module) => ({ default: module.DesktopPage })),
+  desktop: loadDesktop,
   memory: () => import("./memory").then((module) => ({ default: module.MemoryPage })),
-  computers: () => import("./settings/ComputersPage"),
+  computers: loadDesktop,
   settings: () => import("./settings").then((module) => ({ default: module.SettingsPage })),
-  onboarding: () => import("./onboarding").then((module) => ({ default: module.OnboardingPage })),
-  remote: () => import("./remote").then((module) => ({ default: module.RemotePage })),
+  onboarding: loadDesktop,
+  remote: loadDesktop,
   app: () =>
     import("./desktop/StandaloneAppPage").then((module) => ({ default: module.StandaloneAppPage })),
 };
@@ -61,12 +63,7 @@ const PAGES = new Map(
 /** The initial settings panel and the route code can arrive in parallel. */
 export async function preloadPacPage(id: PageChunk): Promise<void> {
   const main = PAGES.get(id)!.preload();
-  const panel =
-    id === "computers"
-      ? SETTINGS_PANELS.hardware
-      : id === "settings"
-        ? SETTINGS_PANELS.general
-        : null;
+  const panel = id === "settings" ? SETTINGS_PANELS.general : null;
   // The project column is a second lazy boundary inside Space.
   const overview = id === "space" ? import("./space/SpaceProjectOverview").catch(() => {}) : null;
   await Promise.all([main, panel?.preload(), overview]);

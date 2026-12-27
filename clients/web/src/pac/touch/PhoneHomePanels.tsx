@@ -1,7 +1,6 @@
 import { useGT } from "gt-react";
 import { useRouter } from "@tanstack/react-router";
 import {
-  ArrowLeftRightIcon,
   ArrowUpRightIcon,
   ChevronRightIcon,
   CircleMinusIcon,
@@ -9,7 +8,6 @@ import {
   LayoutGridIcon,
   PaintbrushIcon,
   PlusIcon,
-  PowerIcon,
   SearchIcon,
   SettingsIcon,
   SquarePenIcon,
@@ -22,10 +20,9 @@ import { useDesktopConversations } from "../desktop/DesktopActivityWidgets";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { navigateToThread } from "./phoneThreadVisit";
 import { pacPagePath } from "../pages.logic";
-import { DeviceStatus } from "./DeviceStatus";
 import { PhoneNotifications } from "./PhoneNotifications";
 import { PhoneAgenda } from "./PhoneAgenda";
-import { PhoneComputerSwitch, PhoneAccount } from "./PhoneAccount";
+import { PhoneAccount } from "./PhoneAccount";
 import { PhoneAppButton, type PhoneApp, type PhoneApps } from "./PhoneApps";
 import {
   PhoneRings,
@@ -42,7 +39,6 @@ export type PanelName =
   | "notices"
   | "agenda"
   | "folder"
-  | "devices"
   | "control"
   | "windows"
   | "quick"
@@ -125,7 +121,7 @@ function Windows({ home, close }: PanelProps) {
   );
 }
 
-function ControlCenter({ home, apps, setPanel, close, run }: PanelProps) {
+function ControlCenter({ home, apps, close, run }: PanelProps) {
   const gt = useGT();
   const router = useRouter();
   const { tone, latencyMs, path } = home.readout;
@@ -149,7 +145,10 @@ function ControlCenter({ home, apps, setPanel, close, run }: PanelProps) {
         <button
           type="button"
           className="flex w-full items-center gap-3 text-left"
-          onClick={() => setPanel("devices")}
+          onClick={() => {
+            close();
+            home.onSystem();
+          }}
         >
           <DesktopGlyph kind="computer" appId={PAC_APP_IDS.computer} size={62} />
           <span className="min-w-0 flex-1">
@@ -166,23 +165,9 @@ function ControlCenter({ home, apps, setPanel, close, run }: PanelProps) {
           </span>
           <ChevronRightIcon size={20} />
         </button>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <PhoneComputerSwitch>
-            <ArrowLeftRightIcon size={16} />
-            {gt`Switch cloud computer`}
-          </PhoneComputerSwitch>
-          <button
-            type="button"
-            className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-white/15 text-sm font-medium"
-            onClick={() => setPanel("devices")}
-          >
-            <PowerIcon size={17} />
-            {gt`Device control`}
-          </button>
-        </div>
       </section>
       <div data-phone-controls="">
-        {[PAC_APP_IDS.browser, PAC_APP_IDS.terminal, PAC_APP_IDS.network, PAC_APP_IDS.system].map(
+        {[PAC_APP_IDS.browser, PAC_APP_IDS.terminal, PAC_APP_IDS.files, PAC_APP_IDS.system].map(
           (id) => {
             const app = apps.byId.get(id);
             return (
@@ -458,14 +443,9 @@ function AppFolder({
 export function PhoneHomePanels(props: PanelProps) {
   const gt = useGT();
   const { panel, selected, home, run, onHold, close, edit, setPanel, save } = props;
-  const exit = (action: () => void) => () => {
-    close();
-    action();
-  };
   return (
     <>
       {panel !== "control" &&
-        panel !== "devices" &&
         panel !== "folder" &&
         panel !== "customize" &&
         panel !== "notices" &&
@@ -490,20 +470,6 @@ export function PhoneHomePanels(props: PanelProps) {
       )}
       {panel === "agenda" && <PhoneAgenda home={home} close={close} />}
       {panel === "windows" && <Windows {...props} />}
-      {panel === "devices" && (
-        <DeviceStatus
-          api={home.api}
-          id={home.environmentId}
-          active={home.active}
-          label={home.name}
-          readout={home.readout}
-          info={home.system}
-          onBack={close}
-          onCloud={exit(home.onCloud)}
-          onNetwork={exit(home.onNetwork)}
-          onSystem={exit(home.onSystem)}
-        />
-      )}
       {panel === "edit" && (
         <div data-phone-actions="">
           <button type="button" onClick={() => setPanel("widgets")}>

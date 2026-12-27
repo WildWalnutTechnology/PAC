@@ -1,50 +1,48 @@
 <p align="center">
-  <a href="https://www.pac.computer"><img src="clients/web/public/pac-icons/icon-192x192.png" alt="PAC" width="76" height="76"></a>
+  <strong>PAC · Personal Agent Computer</strong>　 · 　<a href="#开始部署">开始部署</a>　 · 　<a href="https://www.pac.computer/">官网</a>　 · 　<a href="README.en.md">English</a>　 · 　<a href="#商用授权">商用授权</a>
 </p>
 
-<h1 align="center">PAC · Personal Agent Computer</h1>
+![一台为你和 AI 共同打造的云电脑。PAC 桌面、文件、终端、应用中心与四款办公应用。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-hero-zh.jpg)
 
-<h3 align="center">一台为你和 AI 共同打造的云电脑</h3>
+**把项目留在自己的服务器上。** 在电脑上打开 PAC App，接着上次的对话改代码、看文件、跑测试。你可以合上电脑再回来，服务器上的 ACO（AgentCloudOS）和正在运行的任务仍可继续。任务等待授权、模型额度耗尽或主机停机会影响运行。
 
-<p align="center">
-  在自己的服务器上运行 Claude Code 或 Codex。关掉笔记本，任务留在服务器上。<br>
-  再次打开浏览器，接着看文件、改代码、检查运行结果。
-</p>
+**自部署版无需 PAC 账号。** 在 App 里手动添加自己的服务器，通过 SSH 隧道连接。你负责主机、存储、网络和模型费用。[查看部署步骤](#开始部署) · [本地看图](docs/showcase/README.md) · [查看版本](https://github.com/WildWalnutTechnology/PAC/releases)
 
-<p align="center">
-  <a href="#开始部署">开始部署</a> · <a href="aco/apps/README.md">安装应用</a> · <a href="https://www.pac.computer">官网</a> · <a href="README.en.md">English</a> · <a href="#商用授权">商用授权</a>
-</p>
+![PAC ADE 把 Agent 对话、项目和工作文件放在一起。可在同一个项目中切换 CLI。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-ade-zh.jpg)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-dark.png">
-  <img alt="自部署的 PAC 桌面，运行在浏览器中" src="docs/desktop.png" width="100%">
-</picture>
+在服务器上给运行 ACO 的系统用户安装并登录自己的 Claude Code、Codex 等 CLI。把一条失败的测试交给 Agent，打开终端复现，再逐行看它改了什么。你决定哪些命令可以执行、哪些修改留下。
 
-**自部署预览版**包含 ACO（AgentCloudOS）服务端和 PAC App 网页端。适合一个人在自己的电脑或 Linux 主机上使用，无需 PAC 账户、云电脑订阅或 PAC Node 安装码。PAC 原创部分[非商用免费，商用须先取得付费授权](LICENSE)。
+![从日光咖啡节的活动企划到任务分工。用 PAC Docs 写方案，用 PAC Board 画思维导图。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-plan-zh.jpg)
 
-> **产品分析默认开启。** 新浏览器首次连接后，PAC 通过美国的 PostHog 收集随机浏览器标识、功能使用事件和操作结果。首屏可直接关闭，也可在「设置 → 数据与隐私 → 使用数据」中关闭。希望首次运行就不发送数据，构建时使用 `VITE_PAC_POSTHOG_TOKEN='' pnpm build`。[查看字段和退出方式](shared/pac-analytics/README.md)
+![用 PAC Sheets 汇总收入与成本、绘制趋势图，再用日历安排活动筹备和开幕日程。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-data-zh.jpg)
 
-## 从一个项目开始
+在服务器准备好 Docker 后，从「应用中心」按需构建和安装这四款应用。每款应用的数据卷单独保存。想自己开发应用，可以从 [App SDK](aco/app-sdk/README.md) 开始。[查看应用安装与备份说明](aco/apps/README.md)
 
-**把任务留在服务器上。** 在工作区打开项目，让 Agent 检查失败的测试。你可以在终端复现问题，查看改动，决定是否接受下一步操作。任务能否持续运行取决于 ACO 服务、主机、所用 CLI 和模型账户的状态。
+![私人云盘。你上传的素材和 Agent 生成的文件都在自己的服务器上。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-drive-zh.jpg)
 
-**你和 Agent 使用同一份文件。** 先在「文件」里上传一份 CSV，再让 Agent 在项目里写个脚本，按月汇总，生成一份新表。要自己接着编辑，可以在[应用中心](aco/apps/README.md)本地构建 PAC Sheets。还可以安装 PAC Docs、PAC Board 和日历。
-
-**使用自己的模型和工具。** 给运行 ACO 的系统用户安装并登录所选 CLI，再到「设置 Agent」确认可用。可在同一个项目中使用不同的工具。先用不含敏感信息的测试文件试跑，完成授权前请看清 Agent 请求的操作。
+![本地 PAC App 的添加服务器窗口。给服务器起名，粘贴一次性配对链接即可连接。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-connect-zh.jpg)
 
 ## 开始部署
 
-### 1. 选一台主机
+**先在云服务器构建 ACO，再在自己的电脑构建 PAC App。** 准备两台机器，各自在本机终端操作。初次配对成功后，重新连接只需要恢复 SSH 隧道并点击已保存的服务器。
 
-推荐使用独立的 Linux x86_64 主机或虚拟机。也可以先在 Mac 上试用。请准备 Git、Node.js 26（26.5.0 或更高的 26.x 版本）和 pnpm 12.26.0。需要编译原生依赖时还要有 Python 3、make 和 C++ 编译器。仅使用工作区、终端和文件无需 Docker。
+| 位置 | 准备什么 | 运行什么 |
+| --- | --- | --- |
+| 云服务器 | **最低 4 核 CPU、8 GB 内存**。推荐 Ubuntu Server 24.04 LTS x86_64，建议预留 20 GB 可用空间，另留项目和备份空间 | Git、Node.js 26.5.0 或更高的 26.x、pnpm 12.26.0、SSH 服务。Docker 仅供可选应用使用 |
+| 本地电脑 | 有图形界面的 macOS、Windows 或 Linux，需能 SSH 登录服务器 | Git、Node.js 26.x、npm、SSH 客户端。桌面端会下载 Electron 并构建当前系统和架构的应用 |
 
-使用专用的普通系统用户，避免带入生产凭证。**连接的浏览器可以让 ACO 以该用户的权限执行命令。** 工作目录不能限制终端或 Agent 访问此用户可读的其他路径。不要以 root 启动，不要把服务端口暴露到公网。
+请为 ACO 使用专用的普通系统用户。**配对成功的设备可以用该用户的权限执行命令和访问文件。** 不要以 root 启动，不要向公网开放 13773 和 3774。若使用 4 核 8 GB 的主机，构建时请给编译进程留足内存，避免同时构建多个容器。
 
-### 2. 在主机上构建
+> **产品分析默认开启。** 首次连接后，PAC 通过美国的 PostHog 接收随机标识、功能事件、操作结果和版本等信息。事件不含聊天、文件内容或密钥。可在首次提示或「设置 → 数据与隐私 → 使用数据」关闭。希望首次连接就不发送数据，请在服务器把下方构建命令换成 `VITE_PAC_POSTHOG_TOKEN='' pnpm build`。[查看字段、网络信息和退出方式](shared/pac-analytics/README.md)
+
+### 在服务器构建 ACO
+
+先通过 SSH 登录。新机器按 [Ubuntu 安装指南](docs/ubuntu.md) 准备 Node.js、pnpm 和编译工具。以下命令均在服务器上执行。
 
 ```sh
+cd "$HOME"
 node --version
-npm install --global pnpm@12.26.0
+pnpm --version
 git clone https://github.com/WildWalnutTechnology/PAC.git
 cd PAC
 pnpm install --frozen-lockfile
@@ -52,45 +50,64 @@ pnpm build
 pnpm start
 ```
 
-已有对应版本的 pnpm 可跳过全局安装。初次构建会下载依赖并编译网页和服务端。保留源码目录和依赖。服务默认只监听本机，网页使用 `127.0.0.1:13773`，设备通道使用 `127.0.0.1:3774`。本机试用可以直接打开终端输出的完整配对链接。
+看到 `Pairing URL` 后保持该进程运行。连接地址只监听服务器本机。希望关闭 SSH 窗口后任务也能持续运行，请按 [配置 systemd 用户服务](docs/ubuntu.md#3-首次启动与持久运行) 操作。启动时的配对链接有时效，等本地 App 准备好再申请新链接即可。
 
-### 3. 从另一台电脑打开
+### 本地构建 PAC App
 
-在自己的电脑上另开一个终端，将 `user@server` 换成服务器的 SSH 用户和地址，保持隧道运行。
-
-```sh
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 user@server
-```
-
-在服务器的第二个终端里，用同一个系统用户进入仓库并申请一次性链接。
+在自己的电脑另开终端。[桌面端](clients/desktop/README.md)使用独立的 npm 项目，只需安装这个目录里的依赖。
 
 ```sh
-cd PAC
-pnpm pair
+git clone https://github.com/WildWalnutTechnology/PAC.git
+cd PAC/clients/desktop
+npm ci
+npm run build
+npm start
 ```
 
-在本机浏览器打开输出的 **完整链接**，5 分钟内使用。不要把链接、二维码或服务日志发到聊天、截图或工单里。看到「你的电脑已就绪」后选「进入桌面」。打开「文件」，新建一个文件夹并刷新，确认数据仍在。需要新的浏览器会话时再运行一次 `pnpm pair`。
+打开后会看到「添加服务器」。构建产物在 `clients/desktop/dist/`。下次直接打开生成的 PAC Community 应用即可。如果两端在同一台机器，复用已有仓库，跳过下一节的 SSH 隧道。
 
-### 4. 让它持续运行
+### 手动添加服务器
 
-前台进程随终端退出而停止。需要关掉笔记本后继续运行时，按[长期部署指南](docs/operations.md)配置 Linux 用户服务，再使用 SSH 隧道和 `pnpm pair` 连接。指南也介绍修改端口、更新、备份、回退和卸载。
+1. **本机开隧道。** 再开一个本机终端，将 `user@server` 换成实际的 SSH 用户名和服务器地址。保持它运行。成功后通常没有输出。
 
-## 哪些由你管理
+   ```sh
+   ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 user@server
+   ```
 
-| 能力 | 自部署版 |
-| --- | --- |
-| 计算、存储和网络 | 使用你的主机，由你负责可用性、备份、流量及相关费用 |
-| CLI 和模型 | 使用你授权的工具与账户，第三方订阅或 API 用量由你承担 |
-| 浏览器访问 | 通过 SSH 隧道和一次性配对连接，不加入 PAC App 的托管云电脑列表 |
-| 日历、文档、表格和画板 | 可选，使用自己的 Docker 环境从[本地源码](aco/apps/README.md)构建 |
-| 托管功能 | 不提供 PAC Router 额度、云电脑购买与计费、托管记忆推理、官方中继、专属域名、托管应用下载或自动更新 |
-| 独立组件 | 未打包原生客户端、OpenMausBot 服务、完整远程图形桌面或自动装机镜像，部分相关入口需额外组件 |
-| 网络与统计 | 不要求离线运行。依赖安装、工具目录、模型、外部链接和自选服务可能访问第三方。默认产品分析可关闭 |
+2. **服务器发链接。** 使用运行 ACO 的同一个系统用户，在第二个 SSH 会话中执行以下命令。
+
+   ```sh
+   cd "$HOME/PAC"
+   pnpm pair
+   ```
+
+3. **App 里连接。** 给服务器起一个名字，例如「工作室 Ubuntu」。在 5 分钟内粘贴 `Pair URL` 后以 `http://127.0.0.1:13773/pair#token=` 开头的完整链接，点击「连接并保存」。保留 `127.0.0.1`，SSH 会把它转发到服务器。链接只能使用一次，请勿转发、截图或提交到仓库。
+
+4. **验证。** 打开「文件」，新建一个文件夹。回到「服务器」，点击刚保存的名称，确认文件夹仍在。下次打开 App 不需要 PAC 账号或重复配对。会话失效时重新运行 `pnpm pair`，选择「重新配对」。
+
+<details>
+<summary><strong>添加第二台机器，或用浏览器打开</strong></summary>
+
+每台机器使用不同的本地端口。例如第二台服务器仍监听 13773，在本机用 23773 连接。
+
+```sh
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:23773:127.0.0.1:13773 user@second-server
+```
+
+在第二台服务器的 PAC 目录执行 `PAC_LOCAL_PORT=23773 pnpm pair`。回到 App 点击「添加服务器」并粘贴新链接。移除服务器只清除本机的连接信息和会话，服务器上的文件和任务保留。
+
+也可以在本机浏览器打开一个新生成的完整链接。App 和浏览器的登录状态相互独立，各需一条链接。同机操作可省略 SSH 隧道。
+
+</details>
+
+### 数据、更新和功能范围
+
+- ACO 数据默认在服务器的 `~/.pac-community/`。CLI 凭据和容器数据卷需要另外管理。[备份、换端口、更新与故障排查](docs/operations.md)
+- PAC App 通过本地 SSH 转发的 HTTP 和 WebSocket 访问工作区。无需 PAC 登录、官方中继、WebRTC、STUN 或 TURN。连接管理使用本机保存的独立会话。每个服务器应使用自己的专属系统用户。
+- 本版包含桌面客户端、浏览器工作区、ACO 服务端、App SDK 和四款可选应用。未提供远程图形控制、OpenMausBot 服务、托管记忆推理、PAC Router、自动装机、云电脑购买和自动更新。配图包含官网工作区示例和社区版实拍，应用示例数据为虚构内容。
 
 ## 商用授权
 
-你可以免费学习、修改、部署和分享 PAC 原创代码，用于个人项目、非商业研究与教学。企业内部业务使用、收费托管、付费客户项目、转售或集成进商业产品，需要事先签订商业许可并支付约定的版权许可费。请联系 [support@pac.computer](mailto:support@pac.computer?subject=PAC%20commercial%20license)，简述用途、部署规模和是否面向客户。
+PAC 原创部分允许个人项目、非商业教学和研究免费使用、修改及分享。企业内部业务、客户付费项目、商业集成、收费托管或转售，需要事先签订书面许可并支付约定的版权许可费。请联系 [support@pac.computer](mailto:support@pac.computer?subject=PAC%20commercial%20license)，说明用途和部署规模。
 
-本项目以源码公开形式发布。[许可原文](LICENSE)仅适用于 PAC 自有部分。上游代码和第三方素材保留各自授予的权利，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
-
-PAC 的工作区基于 [T3 Code](https://github.com/pingdotgg/t3code) 的 [MIT 许可源码](t3/LICENSE)独立开发，属于非官方衍生项目，与 T3 Tools, Inc. 无隶属、维护或背书关系。感谢 Drawnix 和所有参与的开源项目。
+[社区许可](LICENSE)只适用于 PAC 原创部分。[第三方组件](THIRD_PARTY_NOTICES.md)保留各自授权。PAC 工作区基于 [T3 Code](https://github.com/pingdotgg/t3code) 的 [MIT 许可源码](t3/LICENSE)独立开发，属于非官方衍生项目，与 T3 Tools, Inc. 无隶属、维护或背书关系。

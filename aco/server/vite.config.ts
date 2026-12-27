@@ -5,7 +5,6 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { defineConfig } from "vite-plus";
 
-import { loadRepoEnv } from "../../t3/scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../t3/scripts/lib/tagged-source-version.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
@@ -31,7 +30,6 @@ const serverAssets = Object.fromEntries(
     ]),
 );
 
-const repoEnv = loadRepoEnv();
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
@@ -84,130 +82,114 @@ const packExecutableTargets = packExecutableTarget
   : undefined;
 
 export default defineConfig({
-    run: {
-      tasks: {
-        // PAC: the product CI runs a separate typecheck for this package.
-        typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-        },
-        build: {
-          command: "vp pack",
-          dependsOn: ["@t3tools/web#build"],
-          cache: false,
-        },
+  run: {
+    tasks: {
+      // PAC: the product CI runs a separate typecheck for this package.
+      typecheck: {
+        command: "effect-tsgo tsrs --noEmit",
+        cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
+      },
+      build: {
+        command: "vp pack",
+        dependsOn: ["@t3tools/web#build"],
+        cache: false,
       },
     },
-    pack: {
-      plugins: [
-        {
-          // Every server module reads its version from this manifest import.
-          name: "t3code:build-version",
-          load(id) {
-            if (NodePath.resolve(id) !== serverManifestPath) return;
-            return {
-              code: JSON.stringify({ ...packageJson, version: buildVersion }),
-              moduleType: "json",
-            };
-          },
+  },
+  pack: {
+    plugins: [
+      {
+        // Every server module reads its version from this manifest import.
+        name: "t3code:build-version",
+        load(id) {
+          if (NodePath.resolve(id) !== serverManifestPath) return;
+          return {
+            code: JSON.stringify({ ...packageJson, version: buildVersion }),
+            moduleType: "json",
+          };
         },
-        {
-          // The web client beside the bundle already ships these engines.
-          name: "t3code:office-engines",
-          transform: {
-            filter: { id: /@betteroffice/, code: /_bg\.wasm/ },
-            handler: (source) => ({
-              map: null,
-              code: source.replaceAll(
-                /new URL\("\.\/generated\/(?:edit\/)?((?:docx_edit|pptx_wasm|xlsx_wasm)_bg)\.wasm",import\.meta\.url\)/g,
-                (_, engine: string) => {
-                  bundledOfficeEngines.add(engine);
-                  const assets = 'new URL("./client/assets/",import.meta.url)';
-                  return `new URL(process.getBuiltinModule("node:fs").readdirSync(${assets}).find((name)=>name.startsWith("${engine}-")),${assets})`;
-                },
-              ),
-            }),
-          },
-          buildEnd() {
-            if (!packBootstrap && bundledOfficeEngines.size !== 3)
-              this.error("BetterOffice changed how it locates its engines.");
-          },
-        },
-      ],
-      // SEA embeds one entry; expose the workers as hidden subcommands.
-      entry: packBootstrap
-        ? ["src/bin.ts"]
-        : packExecutable
-          ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
-      sourcemap: !packExecutable,
-      // V8 keeps every loaded module's source resident.
-      minify: true,
-      clean: true,
-      outputOptions: {
-        // One non-ASCII character makes V8 store a chunk's whole source as UTF-16.
-        charset: "ascii",
-        keepNames: true,
-        // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.
-        ...(packBootstrap ? { codeSplitting: false } : {}),
       },
-      ...(packBootstrap
-        ? {
-            exe: {
-              fileName: "t3",
-              outDir: "dist-exe",
-              ...(packExecutableTargets ? { targets: packExecutableTargets } : {}),
-              // Node SEA useCodeCache breaks import(), which the server needs.
-              seaConfig: {
-                useCodeCache: false,
-                // The bootstrap loads the embedded CLI with require(esm).
-                execArgv: ["--require-module"],
-                assets: cliAssets(cliAssetDir),
+      {
+        // The web client beside the bundle already ships these engines.
+        name: "t3code:office-engines",
+        transform: {
+          filter: { id: /@betteroffice/, code: /_bg\.wasm/ },
+          handler: (source) => ({
+            map: null,
+            code: source.replaceAll(
+              /new URL\("\.\/generated\/(?:edit\/)?((?:docx_edit|pptx_wasm|xlsx_wasm)_bg)\.wasm",import\.meta\.url\)/g,
+              (_, engine: string) => {
+                bundledOfficeEngines.add(engine);
+                const assets = 'new URL("./client/assets/",import.meta.url)';
+                return `new URL(process.getBuiltinModule("node:fs").readdirSync(${assets}).find((name)=>name.startsWith("${engine}-")),${assets})`;
               },
-            },
-          }
-        : {}),
-      // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
-      alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
-      deps: {
-        // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
-        alwaysBundle: (id: string, importer?: string) =>
-          shouldBundleCliDependency(id) || isPacBundledDependency(id, importer), // PAC
-        neverBundle: (id: string, importer?: string) =>
-          (packBootstrap && id === "./binMain.ts") ||
-          (isExternalCliDependency(id) && !isPacBundledDependency(id, importer)), // PAC
-        onlyBundle: false,
+            ),
+          }),
+        },
+        buildEnd() {
+          if (!packBootstrap && bundledOfficeEngines.size !== 3)
+            this.error("BetterOffice changed how it locates its engines.");
+        },
       },
-      banner: {
-        js: "#!/usr/bin/env node\n",
-      },
-      define: {
-        __T3CODE_SERVER_ASSETS__: JSON.stringify(serverAssets),
-        __T3CODE_PI_MCP_EXTENSION__: JSON.stringify(
-          NodeFS.readFileSync(
-            new URL("../../t3/packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
-            "utf8",
-          ),
-        ),
-        __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
-        __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
-        __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
-        __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(
-          repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ?? "",
-        ),
-        __T3CODE_BUILD_CLERK_CLI_OAUTH_CLIENT_ID__: JSON.stringify(
-          repoEnv.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() ?? "",
-        ),
-        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: JSON.stringify(
-          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_URL?.trim() ?? "",
-        ),
-        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_DATASET__: JSON.stringify(
-          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET?.trim() ?? "",
-        ),
-        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__: JSON.stringify(
-          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN?.trim() ?? "",
-        ),
-      },
+    ],
+    // SEA embeds one entry; expose the workers as hidden subcommands.
+    entry: packBootstrap
+      ? ["src/bin.ts"]
+      : packExecutable
+        ? ["src/binMain.ts"]
+        : ["src/bin.ts", "src/claude-history-worker.ts"],
+    outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
+    sourcemap: !packExecutable,
+    // V8 keeps every loaded module's source resident.
+    minify: true,
+    clean: true,
+    outputOptions: {
+      // One non-ASCII character makes V8 store a chunk's whole source as UTF-16.
+      charset: "ascii",
+      keepNames: true,
+      // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.
+      ...(packBootstrap ? { codeSplitting: false } : {}),
     },
+    ...(packBootstrap
+      ? {
+          exe: {
+            fileName: "t3",
+            outDir: "dist-exe",
+            ...(packExecutableTargets ? { targets: packExecutableTargets } : {}),
+            // Node SEA useCodeCache breaks import(), which the server needs.
+            seaConfig: {
+              useCodeCache: false,
+              // The bootstrap loads the embedded CLI with require(esm).
+              execArgv: ["--require-module"],
+              assets: cliAssets(cliAssetDir),
+            },
+          },
+        }
+      : {}),
+    // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
+    alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
+    deps: {
+      // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
+      alwaysBundle: (id: string, importer?: string) =>
+        shouldBundleCliDependency(id) || isPacBundledDependency(id, importer), // PAC
+      neverBundle: (id: string, importer?: string) =>
+        (packBootstrap && id === "./binMain.ts") ||
+        (isExternalCliDependency(id) && !isPacBundledDependency(id, importer)), // PAC
+      onlyBundle: false,
+    },
+    banner: {
+      js: "#!/usr/bin/env node\n",
+    },
+    define: {
+      __T3CODE_SERVER_ASSETS__: JSON.stringify(serverAssets),
+      __T3CODE_PI_MCP_EXTENSION__: JSON.stringify(
+        NodeFS.readFileSync(
+          new URL("../../t3/packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
+          "utf8",
+        ),
+      ),
+      __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
+      __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
+    },
+  },
 });

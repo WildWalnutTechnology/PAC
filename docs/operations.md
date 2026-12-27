@@ -4,7 +4,7 @@
 
 ## 先确认边界
 
-- 用单独的普通系统用户运行。配对成功的浏览器获得对这台 ACO 的操作权限，包括终端和文件。请只配对自己信任的设备。
+- 用单独的普通系统用户运行。配对成功的 App 或浏览器获得对这台 ACO 的操作权限，包括终端和文件。请只配对自己信任的设备。
 - 默认数据目录是运行账户的 `~/.pac-community/`。`workspace/` 是文件入口，`state/` 保存会话、设置和授权。CLI 还可能把凭证写到自己的配置目录或系统钥匙串。不要提交这些数据。
 - `PAC_DATA_DIR` 可以设为专用目录的绝对路径。更改后，启动和配对必须使用同一设置。不要指向现有的 PAC、T3 或其他应用数据目录。
 - 安装依赖、查询工具或模型目录、用户启用的服务与外部资源仍可能联网。桌面天气只在设置城市后向 Open-Meteo 查询。产品分析单独遵守[统计设置](../shared/pac-analytics/README.md)。
@@ -53,6 +53,10 @@ pnpm pair
 
 如果需要退出 SSH 后仍保持服务，请在允许持久用户会话的主机上使用 `loginctl enable-linger "$USER"`。该设置影响这个账户的全部用户服务，可能需要管理员权限。断开 SSH 会关闭本机到服务的隧道。下次访问请重新建立隧道。
 
+## 使用桌面客户端
+
+在本机独立构建 [PAC App](../clients/desktop/README.md)。每台主机选择不同的本地端口，连接前确认 SSH 指纹。服务器重装后环境标识会改变，App 会拒绝把旧会话交给另一台机器。核实地址后，移除旧条目，用新链接再次添加。更新客户端时，在本机仓库根目录运行 `git pull --ff-only`，进入 `clients/desktop`，关闭旧应用，依次执行 `npm ci`、`npm run build` 和 `npm start`。
+
 ## 调整端口
 
 | 现象 | 处理 |
@@ -88,4 +92,4 @@ systemctl --user start pac-community.service
 
 ## 退出和卸载
 
-在浏览器的账户菜单退出，或在设置中管理已授权会话。关闭隧道不会撤销登录。停用服务可执行 `systemctl --user disable --now pac-community.service`。删除你创建的用户单元后运行 `systemctl --user daemon-reload`。如果曾为本项目单独开启 linger，确认其他用户服务不需要后再关闭。源码、用户数据、CLI 登录和 Docker 卷分开管理，卸载服务会保留它们。
+在工作区的「设置 → 通用」退出当前会话。在桌面客户端的「我的服务器」还可以移除本机保存的连接。若要同时撤销服务器端的当前会话，请先联网退出，再移除。关闭隧道不会撤销会话。停用服务可执行 `systemctl --user disable --now pac-community.service`。删除你创建的用户单元后运行 `systemctl --user daemon-reload`。如果曾为本项目单独开启 linger，确认其他用户服务不需要后再关闭。源码、用户数据、CLI 登录和 Docker 卷分开管理，卸载服务会保留它们。

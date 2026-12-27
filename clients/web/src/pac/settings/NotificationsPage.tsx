@@ -1,6 +1,5 @@
 import {
   NOTIFICATIONS,
-  PAC_EMAIL_EVENTS,
   PAC_NOTIFICATION_EVENTS,
   inQuietHours,
   type PacNotificationEvent,
@@ -8,14 +7,7 @@ import {
   type PacNotificationPrefsInfo,
 } from "@t3tools/pac-contracts";
 import { T, useGT, useMessages } from "gt-react";
-import {
-  CheckIcon,
-  CircleAlertIcon,
-  GaugeIcon,
-  LockIcon,
-  ShieldCheckIcon,
-  WifiOffIcon,
-} from "lucide-react";
+import { CheckIcon, CircleAlertIcon, GaugeIcon, ShieldCheckIcon, WifiOffIcon } from "lucide-react";
 import { usePacCompact } from "../shell/pacPhone";
 import { SettingsTile } from "./PhoneSettingsRows";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -32,7 +24,6 @@ import {
 } from "~/threadNotifications";
 
 import { pacBridge } from "../account/pacAccountStore";
-import { useAccountDetails } from "../account/useAccountDetails";
 import { pacCache } from "../cache/pacCache";
 import type { PacComputer } from "../workspace/computers.logic";
 import { usePacApi, usePacComputer, usePacResource, type PacResource } from "../usePacApi";
@@ -62,23 +53,12 @@ export default function NotificationsPage(_props: PacSettingsPageProps) {
   const saved = usePacResource<PacNotificationPrefsInfo>(NOTIFICATIONS.preferences, {
     reportRefreshErrors: true,
   });
-  const { details } = useAccountDetails();
-  const emailBlocked =
-    pacBridge() === null
-      ? gt`Open PAC App to manage email alerts for your PAC account.`
-      : details !== null && !details.email.available
-        ? (details.email.reason ?? gt`Mail is not set up.`)
-        : saved.data && !saved.data.canSendEmail
-          ? gt`This computer cannot reach PAC to send email.`
-          : null;
   return (
     <SettingsPageBody title={gt({ context: "PAC settings section" })`Notifications`}>
       <ComputerNotifications
         key={computer?.environmentId}
         computer={computer}
         saved={saved}
-        emailBlocked={emailBlocked}
-        emailAvailable={details?.email.available === true}
         onSave={
           api && computer
             ? async (next) => {
@@ -199,7 +179,7 @@ function useDeliveryStatus(
           tone: "warn",
           label: gt`Do not disturb`,
           title: gt`Do not disturb until ${{ end: clock(prefs.quietHours.end) }} (${{ zone: prefs.timeZone }})`,
-          description: gt`System alerts, sounds and email are paused. Enabled approval and subscription alerts are exempt.`,
+          description: gt`System alerts and sounds are paused except for approval requests.`,
           action: (
             <PillButton onClick={() => document.getElementById("quiet-hours")?.focus()}>
               <T>Edit quiet hours</T>
@@ -265,7 +245,7 @@ function useDeliveryStatus(
     );
   };
   const local = deviceStatus();
-  // Quiet hours still affect email and sounds when system notifications are disabled.
+  // Quiet hours still affect sounds when system notifications are disabled.
   return { local, quietReminder: local === quiet ? null : quiet };
 }
 
@@ -284,8 +264,6 @@ function DeliveryTitle({ status }: { readonly status: DeliveryStatus }) {
 export function ComputerNotifications({
   computer,
   saved,
-  emailBlocked,
-  emailAvailable,
   onSave,
 }: {
   readonly computer: PacComputer | null;
@@ -293,8 +271,6 @@ export function ComputerNotifications({
     PacResource<PacNotificationPrefsInfo>,
     "data" | "error" | "loading" | "reload"
   >;
-  readonly emailBlocked: string | null;
-  readonly emailAvailable: boolean;
   readonly onSave: ((prefs: PacNotificationPrefs) => Promise<PacNotificationPrefsInfo>) | null;
 }) {
   const gt = useGT();
@@ -331,14 +307,6 @@ export function ComputerNotifications({
     },
   };
 
-  const emailReason = (event: PacNotificationEvent) =>
-    emailBlocked ??
-    (PAC_EMAIL_EVENTS.includes(event)
-      ? null
-      : event === "computer-offline"
-        ? gt`A computer that is offline cannot send mail.`
-        : gt`Only as a system notification.`);
-
   const save = async (next: PacNotificationPrefs) => {
     if (onSave === null || locked) return;
     setDraft(next);
@@ -358,11 +326,11 @@ export function ComputerNotifications({
       setError(cause);
     }
   };
-  const setEvent = (event: PacNotificationEvent, channel: "system" | "email", on: boolean) => {
+  const setEvent = (event: PacNotificationEvent, on: boolean) => {
     if (prefs === null) return;
     void save({
       ...prefs,
-      events: { ...prefs.events, [event]: { ...prefs.events[event], [channel]: on } },
+      events: { ...prefs.events, [event]: { ...prefs.events[event], system: on } },
     });
   };
   const setQuiet = (patch: Partial<PacNotificationPrefs["quietHours"]>) => {
@@ -376,7 +344,6 @@ export function ComputerNotifications({
   };
   const timeOptions = HALF_HOURS.map((minute) => ({ value: String(minute), label: clock(minute) }));
   const phone = usePacCompact();
-  const [channel, setChannel] = useState<"system" | "email">("system");
   const statusId = useId();
   const preferenceLabel = draft ? gt`Saving…` : gt`Saved preferences`;
   const { local, quietReminder } = useDeliveryStatus(device, prefs);
@@ -460,8 +427,8 @@ export function ComputerNotifications({
             control={quietReminder.action}
           />
         )}
-        {prefs && (!phone || channel === "system") && (
-          <SettingsNote>{gt`Sounds follow the system notification choices. Email and in-app banners are separate.`}</SettingsNote>
+        {prefs && (
+          <SettingsNote>{gt`Sounds follow the system notification choices. In-app banners are separate.`}</SettingsNote>
         )}
         {onSave === null && (
           <SettingsNote>
@@ -478,33 +445,10 @@ export function ComputerNotifications({
             <T>Loading event preferences…</T>
           </SettingsNote>
         ) : null}
-        {emailBlocked && prefs && (!phone || channel === "email") ? (
-          <SettingsNote>{emailBlocked}</SettingsNote>
-        ) : null}
         {prefs && phone && (
           <>
-            <SettingsLine
-              title={gt`Notification delivery`}
-              description={
-                <>
-                  {preferenceLabel}
-                  {channel === "system" && statusLabel}
-                </>
-              }
-              control={
-                <PacSelect
-                  label={gt`Notification delivery`}
-                  value={channel}
-                  options={[
-                    { value: "system", label: gt`System notification` },
-                    { value: "email", label: gt`Email` },
-                  ]}
-                  onChange={setChannel}
-                />
-              }
-            />
+            {statusLabel}
             {PAC_NOTIFICATION_EVENTS.map((event) => {
-              const reason = channel === "email" ? emailReason(event) : null;
               const tiles = {
                 "task-finished": <SettingsTile icon={CheckIcon} tone="green" />,
                 approval: <SettingsTile icon={ShieldCheckIcon} tone="orange" />,
@@ -517,37 +461,20 @@ export function ComputerNotifications({
                   key={event}
                   leading={tiles[event]}
                   title={rows[event].title}
-                  description={reason && !emailBlocked ? reason : undefined}
+                  description={rows[event].description}
                   control={
                     <Switch
                       size="pac"
-                      aria-describedby={channel === "system" && systemStatus ? statusId : undefined}
-                      aria-label={
-                        channel === "system"
-                          ? gt`${{ event: rows[event].title }}: system notification`
-                          : gt`${{ event: rows[event].title }}: email`
-                      }
-                      disabled={locked || reason !== null}
-                      checked={prefs.events[event][channel]}
-                      onCheckedChange={(on) => setEvent(event, channel, on)}
+                      aria-describedby={systemStatus ? statusId : undefined}
+                      aria-label={rows[event].title}
+                      disabled={locked}
+                      checked={prefs.events[event].system}
+                      onCheckedChange={(on) => setEvent(event, on)}
                     />
                   }
                 />
               );
             })}
-            <SettingsLine
-              leading={<SettingsTile icon={LockIcon} tone="gray" />}
-              title={gt`Subscription ending`}
-              description={gt`7 days and 1 day before it ends. Its data is removed then, so this cannot be turned off.`}
-              control={
-                <Switch
-                  size="pac"
-                  aria-label={gt`Subscription ending`}
-                  checked={channel === "system" || emailAvailable}
-                  disabled
-                />
-              }
-            />
           </>
         )}
         {prefs && !phone && (
@@ -561,63 +488,27 @@ export function ComputerNotifications({
                   <T>System notification</T>
                   {statusLabel}
                 </th>
-                <th scope="col" className="w-14 px-1 py-2 text-center font-medium @sm:w-20">
-                  <T>Email</T>
-                  {emailBlocked && (
-                    <span className="block wrap-anywhere text-xs leading-4.5 text-pac-warn-text">{gt`Unavailable`}</span>
-                  )}
-                </th>
               </tr>
             </thead>
             <tbody>
               {PAC_NOTIFICATION_EVENTS.map((event) => {
-                const reason = emailReason(event);
                 return (
                   <NotificationRow
                     key={event}
                     title={rows[event].title}
-                    description={
-                      reason !== null && emailBlocked === null
-                        ? `${rows[event].description} ${reason}`
-                        : rows[event].description
-                    }
+                    description={rows[event].description}
                     system={
                       <Checkbox
                         aria-label={gt`${{ event: rows[event].title }}: system notification`}
                         aria-describedby={systemStatus ? statusId : undefined}
                         disabled={locked}
                         checked={prefs.events[event].system}
-                        onCheckedChange={(on) => setEvent(event, "system", on === true)}
-                      />
-                    }
-                    email={
-                      <Checkbox
-                        aria-label={gt`${{ event: rows[event].title }}: email`}
-                        disabled={locked || reason !== null}
-                        checked={prefs.events[event].email}
-                        onCheckedChange={(on) => setEvent(event, "email", on === true)}
+                        onCheckedChange={(on) => setEvent(event, on === true)}
                       />
                     }
                   />
                 );
               })}
-              <NotificationRow
-                title={
-                  <span className="flex items-center gap-1.5">
-                    {gt`Subscription ending`}
-                    <LockIcon className="size-3 text-muted-foreground" />
-                  </span>
-                }
-                description={gt`7 days and 1 day before it ends. Its data is removed then, so this cannot be turned off.`}
-                system={<Checkbox aria-label={gt`Subscription ending`} checked disabled />}
-                email={
-                  <Checkbox
-                    aria-label={gt`Subscription ending: email`}
-                    checked={emailAvailable}
-                    disabled
-                  />
-                }
-              />
             </tbody>
           </table>
         )}
@@ -642,7 +533,7 @@ export function ComputerNotifications({
                 ? prefs.quietHours.start === prefs.quietHours.end
                   ? gt`Choose different start and end times. Equal times do not mute alerts.`
                   : gt`Times use ${{ zone: prefs.timeZone }}. Approval requests are exempt.`
-                : gt`Pause system alerts, sounds and email except approval requests. Uses this device’s time zone when enabled.`
+                : gt`Pause system alerts and sounds except approval requests. Uses this device’s time zone when enabled.`
             }
             control={
               <>
@@ -685,7 +576,6 @@ function NotificationRow(props: {
   readonly title: ReactNode;
   readonly description: string;
   readonly system: ReactNode;
-  readonly email: ReactNode;
 }) {
   const cell =
     "text-center align-middle [&_[data-slot=checkbox]]:after:absolute [&_[data-slot=checkbox]]:after:inset-1/2 [&_[data-slot=checkbox]]:after:size-8 [&_[data-slot=checkbox]]:after:-translate-1/2 pointer-coarse:[&_[data-slot=checkbox]]:after:size-11";
@@ -696,7 +586,6 @@ function NotificationRow(props: {
         <div className="text-pac-sm leading-5 text-muted-foreground">{props.description}</div>
       </th>
       <td className={cell}>{props.system}</td>
-      <td className={cell}>{props.email}</td>
     </tr>
   );
 }

@@ -1,0 +1,295 @@
+:root {
+  color-scheme: light dark;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    system-ui,
+    sans-serif;
+  --paper: #fff;
+  --glass: #fffffff0;
+  --ink: #151519;
+  --muted: #595960;
+  --line: #19192725;
+  --hover: #17181e0e;
+  --error: #b7372a;
+  --focus: #3b5bff;
+  --background: url("../art/day.webp");
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18181b;
+    --glass: #18181be8;
+    --ink: #f1f3f7;
+    --muted: #b4b4b9;
+    --line: #ffffff24;
+    --hover: #ffffff11;
+    --error: #ff867c;
+    --focus: #8498ff;
+    --background: url("../art/night.webp");
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background-color: var(--paper);
+}
+main {
+  height: 100vh;
+  overflow: auto;
+  padding: 64px 24px;
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  background: var(--background) center/cover fixed;
+}
+.drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 38px;
+  -webkit-app-region: drag;
+}
+section,
+dialog {
+  width: min(100%, 432px);
+  background: var(--glass);
+  box-shadow:
+    0 16px 64px #1624471a,
+    0 1px 3px #12183312;
+  backdrop-filter: blur(34px);
+  border: 1px solid #ffffff26;
+  padding: 36px;
+  border-radius: 28px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+img {
+  border-radius: 13px;
+}
+h1 {
+  font-size: 27px;
+  letter-spacing: -0.6px;
+  line-height: 1.2;
+  margin: 26px 0 12px;
+  font-weight: 620;
+}
+h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+label {
+  display: block;
+  margin-top: 20px;
+  margin-bottom: 7px;
+  font-weight: 550;
+  font-size: 13px;
+}
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+input {
+  width: 100%;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 13px;
+  height: 44px;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.74;
+}
+input:focus {
+  border-color: var(--focus);
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+button {
+  background: transparent;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 34px;
+  font-weight: 520;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+button:hover {
+  background: var(--hover);
+}
+button:active {
+  opacity: 0.72;
+}
+.primary,
+.primary:hover {
+  height: 44px;
+  color: var(--paper);
+  background: var(--ink);
+  width: 100%;
+  flex: 1;
+}
+.primary:hover {
+  opacity: 0.86;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#language {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  background: var(--glass);
+  font-size: 13px;
+  padding: 0 16px;
+}
+#status {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+#status:empty {
+  display: none;
+}
+.error,
+#forget {
+  color: var(--error);
+}
+details {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  text-align: center;
+  cursor: pointer;
+}
+summary:hover {
+  color: var(--ink);
+}
+details p,
+code {
+  margin-top: 12px;
+}
+code {
+  display: block;
+  background: var(--hover);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#list {
+  margin: 22px -10px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 16px;
+  padding: 6px 4px;
+}
+.row:hover {
+  background: var(--hover);
+}
+.row button {
+  color: var(--muted);
+  font-size: 13px;
+}
+.row .open {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 48px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.row .open:hover {
+  background: none;
+}
+.row .remove {
+  font-size: 21px;
+  width: 34px;
+}
+small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+dialog {
+  background: var(--paper);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0004;
+}
+dialog .actions {
+  justify-content: flex-end;
+}
+#target {
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+header {
+  height: 44px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  -webkit-app-region: drag;
+}
+.mac header {
+  padding-left: 82px;
+}
+#current {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

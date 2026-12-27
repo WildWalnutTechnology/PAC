@@ -7,18 +7,11 @@ import { ConnectionFlight } from "../onboarding/ConnectionParticles";
 import { ConnectionIntro } from "../onboarding/ConnectionIntro";
 import { PacBackdrop, PacPillButton } from "../onboarding/PacBackdrop";
 import { finishPacBoot } from "../onboarding/pacBootHandoff";
-import {
-  closeOnboarding,
-  useOnboardingEntry,
-  useOnboardingOpened,
-} from "../onboarding/onboardingStore";
 import { PacWorkspace } from "../PacWorkspace";
 import { useConnectionAnalytics } from "../WorkspaceAnalytics";
-import { pacPagePath } from "../pages.logic";
 import { isPacWeb } from "../product";
-import { usePaperTouch } from "../shell/pacPhone";
 import { PacLogoMark } from "../shell/PacStatusLogo";
-import { usePacApiFor, usePacEnteredComputer } from "../usePacApi";
+import { usePacEnteredComputer } from "../usePacApi";
 import type { PacComputer } from "../workspace/computers.logic";
 import { watchWebSignOut } from "./browserSession";
 import {
@@ -144,18 +137,6 @@ function WebWorkspace({
   const [visit] = useState(() => resumableWebPath(readVisit(environmentId), environmentId));
   const [entering, setEntering] = useState(() => requestedWebHome() && path === webDesktop);
   const restoring = entering && visit !== null && visit !== webDesktop;
-  const touch = usePaperTouch();
-  const firstVisit = !touch && !visit && entering;
-  const api = usePacApiFor(firstVisit ? environmentId : null);
-  const setup = useOnboardingEntry(api);
-  const reopened = useOnboardingOpened(touch ? null : environmentId) !== undefined;
-  const showGuide =
-    reopened ||
-    (firstVisit &&
-      setup?.status === "ready" &&
-      !setup.state.firstRunCompletedAt &&
-      !setup.state.firstRunDeferredAt);
-  const loading = restoring || (firstVisit && (!setup || setup.status === "loading"));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the saved destination only on an explicit visit to the computer root
   useEffect(() => {
@@ -165,48 +146,12 @@ function WebWorkspace({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remember only the working page and folder on this computer
   useEffect(() => {
-    if (loading || showGuide) return;
+    if (restoring) return;
     const folder =
       path.startsWith("/pac/files/") && target ? defaultStringifySearch({ target }) : "";
     saveVisit(environmentId, path + folder);
-  }, [environmentId, path, target, loading, showGuide]);
+  }, [environmentId, path, target, restoring]);
 
-  if (loading) return restoring ? <ChatLoadingLogo /> : <WebConnecting computer={computer} />;
-  if (showGuide) {
-    const proceed = (to: string) => {
-      saveVisit(environmentId, webDesktop);
-      if (reopened) closeOnboarding(environmentId);
-      setEntering(false);
-      if (to !== path) void router.navigate({ to });
-    };
-    return (
-      <PacBackdrop variant="boot" className="items-center justify-center px-6 text-center">
-        <PacLogoMark width={96} state="connected" />
-        <p className="mt-7 max-w-full truncate font-pac-mono text-sm text-pac-muted">
-          {window.location.hostname}
-        </p>
-        <h1 className="mt-3 text-2xl font-medium tracking-tight">
-          <T>Your computer is ready</T>
-        </h1>
-        <p className="mt-3 max-w-md text-balance text-sm leading-relaxed text-pac-muted">
-          <T>
-            Open files and apps on your desktop. Set up an agent to start chatting and give it
-            tasks.
-          </T>
-        </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <PacPillButton variant="primary" onClick={() => proceed(webDesktop)}>
-            <T>Open desktop</T>
-          </PacPillButton>
-          <PacPillButton
-            variant="outline"
-            onClick={() => proceed(pacPagePath("settings", "agents/tools"))}
-          >
-            <T>Set up an agent</T>
-          </PacPillButton>
-        </div>
-      </PacBackdrop>
-    );
-  }
+  if (restoring) return <ChatLoadingLogo />;
   return <PacWorkspace environmentId={environmentId}>{children}</PacWorkspace>;
 }

@@ -37,8 +37,6 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import {
-  lazy,
-  Suspense,
   useState,
   useRef,
   useImperativeHandle,
@@ -90,9 +88,7 @@ import { useThreadTodoStore } from "~/threadTodoStore";
 
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderSettledShelf";
 import { ProjectId, type EnvironmentId } from "@t3tools/contracts";
-import { useOpenWorkspaceScreen, type WorkspaceScreenTarget } from "./WorkspaceScreen";
-import { ScreenPreviewActions } from "./ScreenPreviewActions";
-import { LocalScreenPreview } from "./LocalScreenPreview";
+import type { WorkspaceScreenTarget } from "./WorkspaceScreen";
 import { LiveDesktopThumbnail } from "../desktop/LiveDesktopThumbnail";
 import { PacSidebarToolbar, ToolbarButton } from "./PacSidebarToolbar";
 import { useItemMenuGesture } from "../touch/useItemMenuGesture";
@@ -1003,57 +999,6 @@ function ProjectRow<P extends PacSidebarProject, T extends PacSidebarThread>(pro
   );
 }
 
-const DeviceScreen = lazy(() =>
-  import("../remote").then((module) => ({ default: module.DeviceScreen })),
-);
-
-function RemoteDevicePreview({
-  screen,
-  onControl,
-}: {
-  screen: Extract<WorkspaceScreenTarget, { kind: "device" }>;
-  onControl?: (() => void) | undefined;
-}) {
-  const gt = useGT();
-  const [playing, setPlaying] = useState(false);
-  return (
-    <div className="relative grid aspect-video w-full place-items-center overflow-hidden bg-sidebar-foreground/4">
-      {playing && screen.slug ? (
-        <Suspense fallback={<span>{gt`Connecting…`}</span>}>
-          <DeviceScreen
-            embedded
-            thumbnail
-            slug={screen.slug}
-            panelDeviceId={screen.deviceId}
-            environmentId={screen.environmentId}
-            onClose={() => setPlaying(false)}
-          />
-        </Suspense>
-      ) : (
-        <button
-          type="button"
-          className="pac-sidebar-row text-sm hover:bg-sidebar-row-hover"
-          onClick={() => setPlaying(true)}
-        >
-          {gt`View screen of ${{ device: screen.computer.label }}`}
-        </button>
-      )}
-      <div className="absolute right-2 bottom-2">
-        <ScreenPreviewActions
-          onControl={
-            onControl &&
-            (() => {
-              setPlaying(false);
-              onControl();
-            })
-          }
-          onStop={playing ? () => setPlaying(false) : undefined}
-        />
-      </div>
-    </div>
-  );
-}
-
 function ComputerGroup(props: {
   readonly work?: boolean;
   readonly computer: PacComputer;
@@ -1069,25 +1014,7 @@ function ComputerGroup(props: {
   const gt = useGT();
   const connectionLabel = usePacConnectionLabel();
   const { computer } = props;
-  const openScreen = useOpenWorkspaceScreen();
-  const { screen } = props;
-  const showPreview = props.showPreview ?? true;
-  const onControl = showPreview && screen && openScreen ? () => openScreen(screen) : undefined;
-  const preview = !showPreview ? undefined : computer.isLocal ? (
-    <LocalScreenPreview
-      compact
-      deviceId={screen?.kind === "device" ? screen.deviceId : undefined}
-      onControl={onControl}
-    />
-  ) : screen?.kind === "device" && screen.slug ? (
-    <RemoteDevicePreview
-      key={JSON.stringify([screen.environmentId, screen.deviceId])}
-      screen={screen}
-      onControl={onControl}
-    />
-  ) : (
-    props.preview
-  );
+  const preview = props.showPreview ? props.preview : undefined;
   const showReconnect = computer.phase === "check-failed" && props.onReconnect !== undefined;
   return (
     <li className="min-w-0 overflow-hidden rounded-pac-card border border-sidebar-border bg-sidebar-control-surface">
@@ -1129,21 +1056,9 @@ function ComputerGroup(props: {
               className="col-start-3 row-start-1 shrink-0 text-sidebar-muted-foreground"
             />
           </button>
-          {!preview && !props.collapsed && onControl && (
-            <div className="mr-2">
-              <ScreenPreviewActions onControl={onControl} />
-            </div>
-          )}
         </div>
         {!props.collapsed && preview && (
-          <div className="relative mx-2 mb-2 overflow-hidden rounded-lg">
-            {preview}
-            {!computer.isLocal && screen?.kind !== "device" && onControl && (
-              <div className="absolute right-2 bottom-2">
-                <ScreenPreviewActions onControl={onControl} />
-              </div>
-            )}
-          </div>
+          <div className="relative mx-2 mb-2 overflow-hidden rounded-lg">{preview}</div>
         )}
         {showReconnect ? (
           <div className="px-3 pb-2 ps-11">
@@ -2257,20 +2172,6 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
                         model.selectedComputerIds.includes(appHostId))
                         ? appComputerCard
                         : null}
-                      {showComputerCards &&
-                        props.localPreviewLabel &&
-                        model.selectedComputerIds === null &&
-                        !props.computers.some((c) => c.isLocal && c.id !== appHostId) && (
-                          <li className="overflow-hidden rounded-pac-card border border-sidebar-border bg-sidebar-control-surface">
-                            <div className="pac-sidebar-row flex items-center gap-2 text-sm font-medium">
-                              <ComputerIcon machine="desktop" size={16} />
-                              <span className="truncate">{props.localPreviewLabel}</span>
-                            </div>
-                            <div className="mx-2 mb-2 overflow-hidden rounded-lg">
-                              <LocalScreenPreview compact />
-                            </div>
-                          </li>
-                        )}
                       {model.computerGroups.map((group) => {
                         if (
                           group === appGroup ||

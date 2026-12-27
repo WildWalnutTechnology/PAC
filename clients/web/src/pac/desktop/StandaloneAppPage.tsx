@@ -2,7 +2,8 @@ import { appUsage } from "../analytics";
 import { desktopChatThreadId } from "@t3tools/pac-contracts";
 import { appName } from "../appNames";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useRouter, useSearch } from "@tanstack/react-router";
+import { isRemoteApp } from "../community";
+import { Navigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { BotIcon, Minimize2Icon, MinimizeIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -51,13 +52,12 @@ export function StandaloneAppPage(props: PacPageProps) {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const { computer } = usePacComputer();
   const resolved = standaloneAppRouteTarget(props.subpath, search, computer?.environmentId ?? null);
+  if (isRemoteApp(resolved.appId))
+    return <Navigate to="/pac/$" params={{ _splat: "desktop" }} replace />;
   if (resolved.environmentId === null || resolved.appId === "") {
     return (
       <PacPageFrame nativeCaption="always">
-        <PacPageMessage
-          title={gt`No computer yet`}
-          detail={gt`Computers you add to your account show up here.`}
-        />
+        <PacPageMessage title={gt`No computer yet`} detail={gt`This computer is offline.`} />
       </PacPageFrame>
     );
   }

@@ -7,6 +7,7 @@ import { MEMORY_NAV } from "../memory/memoryNav.logic";
 import {
   PAC_SETTINGS_DOMAIN_LABELS,
   PAC_SETTINGS_IN_MEMORY,
+  isUnavailableSection,
   PAC_SETTINGS_NAV,
   pacSettingsSection,
   pacSettingsSubpathForLegacyPath,
@@ -260,7 +261,7 @@ const destinations: readonly Destination[] = [
   },
   {
     title: msg("Event notifications"),
-    aliases: [msg("Email notifications"), msg("System notification")],
+    aliases: [msg("System notification")],
     subpath: "notifications",
     targetId: "notification-events",
     keywords: msg("Alerts approval task finished"),
@@ -524,6 +525,7 @@ export function searchPacSettings(
   const results: NavSearchMatch[] = [];
   const seen = new Set<string>();
   const append = (title: string, subpath: string, targetId?: string, group?: string | Msg) => {
+    if (isUnavailableSection(subpath) || targetId === "switch-computer") return;
     if (Object.hasOwn(PAC_SETTINGS_IN_MEMORY, subpath)) {
       results.push({ key: subpath, title, sectionLabel: "AIOS", subpath });
       return;

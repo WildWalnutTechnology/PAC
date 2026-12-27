@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { FolderIcon, HouseIcon, MousePointerClickIcon } from "lucide-react";
+import { FolderIcon, HouseIcon } from "lucide-react";
 import { use, useEffect, useId, useRef, useState } from "react";
 import { pacPagePath } from "../pages.logic";
 import { DesktopGlyph, useEntryTitle } from "../desktop/glyphs";
@@ -172,7 +172,6 @@ export function PhoneDock({
     ["chats", gt({ context: "PAC phone tab: conversations" })`Chats`, chats + bots, null],
     ["work", gt({ context: "PAC sidebar view: the workspace" })`Work`, work, WorkspaceIcon],
     ["files", gt({ context: "PAC phone tab: files" })`Files`, 0, FolderIcon],
-    ["devices", gt`Remote control`, 0, MousePointerClickIcon],
   ] as const;
   return (
     <nav ref={root} data-phone-navigation="" aria-label={gt`Pac sections`}>
@@ -191,9 +190,6 @@ export function PhoneDock({
                 if (section === "chats" || section === "work") {
                   pacHaptic("selection");
                   compose(section);
-                } else if (section === "devices") {
-                  pacHaptic("selection");
-                  void router.navigate({ to: pacPagePath("desktop", "devices") });
                 } else nav.section(section);
               }}
             >

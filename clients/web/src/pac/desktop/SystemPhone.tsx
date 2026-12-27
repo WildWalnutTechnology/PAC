@@ -72,7 +72,6 @@ interface PhoneSystemProps {
   readonly refreshing: boolean;
   readonly refresh: () => void;
   readonly copy: () => void;
-  readonly openNetwork: () => void;
   readonly onCleanup: (mode: CleanupMode) => void;
   readonly cleanup: ReactNode;
   readonly software: ReactNode;
@@ -356,18 +355,6 @@ function Overview(
             </span>
           }
           open={props.openHardware}
-        />
-        <SystemLink
-          label={gt`Network & connections`}
-          value={
-            props.readout.tone === "online"
-              ? gt`Connected`
-              : props.readout.tone === "connecting"
-                ? gt`Connecting`
-                : gt`Offline`
-          }
-          icon={<DesktopGlyph appId={PAC_APP_IDS.network} kind="network" size={30} />}
-          open={props.openNetwork}
         />
         <SystemLink
           label={gt`App management`}

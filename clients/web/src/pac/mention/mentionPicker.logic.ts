@@ -74,7 +74,7 @@ export function matchesPacMentionQuery(
 
 const LOCAL_DEVICE_ALIASES =
   "本机 这台电脑 此设备 本地电脑 本地设备 this device this computer local";
-const AGENT_COMPUTER_ALIASES = "VNC Agent 电脑 Agent电脑 Agent computer 云电脑";
+const AGENT_COMPUTER_ALIASES = "Agent 电脑 Agent电脑 Agent computer 云电脑";
 
 type HereMention = Extract<ComposerCommandItem, { type: "pac-here" }>;
 type DeviceMention = Extract<ComposerCommandItem, { type: "pac-device" }>;
@@ -196,45 +196,6 @@ export function pacCreateAppMentionItem(
     id: `pac-app:${PAC_CREATE_APP_ID}`,
     type: "pac-app",
     appId: PAC_CREATE_APP_ID,
-    label,
-    description,
-  };
-}
-
-const AGENT_DESKTOP_ALIASES = [
-  "Agent 电脑",
-  "Agent电脑",
-  "Agent computer",
-  "VNC",
-  "远程桌面",
-  "桌面",
-  "desktop",
-];
-
-/**
- * The VNC desktop of the cloud computer the session runs on. It is built in, without a manifest,
- * so it never comes with the installed apps; the Agent drives it with the pac_computer_* tools.
- */
-export function pacAgentComputerMentionItem(
-  query: string,
-  label: string,
-  description: string,
-): AppMention | null {
-  if (
-    !matchesPacMentionQuery(
-      query,
-      label,
-      description,
-      PAC_APP_IDS.computer,
-      ...AGENT_DESKTOP_ALIASES,
-    )
-  ) {
-    return null;
-  }
-  return {
-    id: `pac-app:${PAC_APP_IDS.computer}`,
-    type: "pac-app",
-    appId: PAC_APP_IDS.computer,
     label,
     description,
   };

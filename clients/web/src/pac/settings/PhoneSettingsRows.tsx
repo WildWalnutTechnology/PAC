@@ -154,7 +154,7 @@ export function PhoneSignOut({ row = false }: { readonly row?: boolean }) {
           showCloseButton={false}
           bottomStickOnMobile={false}
         >
-          <DialogTitle>{gt`Sign out of PAC?`}</DialogTitle>
+          <DialogTitle>{gt`Sign out of this device?`}</DialogTitle>
           <DialogDescription>
             {gt`This device will disconnect. Work on your cloud computer will keep running.`}
           </DialogDescription>
