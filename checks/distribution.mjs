@@ -8,7 +8,7 @@ const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const read = name => readFileSync(join(root, name), "utf8");
 
 test("public instructions and third-party notices link to shipped files", () => {
-  for (const file of ["README.md", "README.en.md", "docs/operations.md", "docs/ubuntu.md",
+  for (const file of ["README.md", "README.zh-CN.md", "README.en.md", "docs/operations.md", "docs/ubuntu.md",
     "docs/showcase/README.md", "clients/desktop/README.md", "aco/apps/README.md",
     "THIRD_PARTY_NOTICES.md", "shared/pac-analytics/README.md"]) {
     const refs = [...read(file).matchAll(/(?:\]\(|(?:href|src|srcset)=")([^)"\s]+)/g)];
@@ -20,8 +20,15 @@ test("public instructions and third-party notices link to shipped files", () => 
   }
 });
 
+test("the repository opens in English and links back from the Chinese guide", () => {
+  assert.ok(read("README.md").includes("## Deploy"));
+  assert.ok(read("README.md").includes('href="README.zh-CN.md">简体中文</a>'));
+  assert.ok(read("README.zh-CN.md").includes("## 开始部署"));
+  assert.ok(read("README.zh-CN.md").includes('href="README.md">English</a>'));
+});
+
 test("both README tours have full-sized JPEGs in the offline gallery", () => {
-  for (const [doc, language] of [["README.md", "zh"], ["README.en.md", "en"]]) {
+  for (const [doc, language] of [["README.md", "en"], ["README.zh-CN.md", "zh"]]) {
     const images = [...read(doc).matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map(m => m[1]);
     assert.equal(images.length, 6);
     for (const panel of ["hero", "ade", "plan", "data", "drive", "connect"]) {

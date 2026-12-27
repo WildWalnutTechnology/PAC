@@ -1,43 +1,45 @@
 <p align="center">
-  <strong>PAC · Personal Agent Computer</strong>　 · 　<a href="#开始部署">开始部署</a>　 · 　<a href="https://www.pac.computer/">官网</a>　 · 　<a href="README.en.md">English</a>　 · 　<a href="#商用授权">商用授权</a>
+  <strong>PAC · Personal Agent Computer</strong> &nbsp; · &nbsp; <a href="#deploy">Deploy</a> &nbsp; · &nbsp; <a href="https://www.pac.computer/">Website</a> &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="#commercial-use">Commercial use</a>
 </p>
 
-![一台为你和 AI 共同打造的云电脑。PAC 桌面、文件、终端、应用中心与四款办公应用。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-hero-zh.jpg)
+![A cloud computer for you and AI. The PAC desktop with Files, Terminal, App Center and four productivity apps.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-hero-en.jpg)
 
-**把项目留在自己的服务器上。** 在电脑上打开 PAC App，接着上次的对话改代码、看文件、跑测试。你可以合上电脑再回来，服务器上的 ACO（AgentCloudOS）和正在运行的任务仍可继续。任务等待授权、模型额度耗尽或主机停机会影响运行。
+**Run your coding agents on your own server.** Start a task in PAC App, close your laptop, and come back to the same conversation, files and terminal. ACO (AgentCloudOS) keeps running on the server. Tasks may pause if a tool needs approval, a provider limit is reached or your host shuts down.
 
-**自部署版无需 PAC 账号。** 在 App 里手动添加自己的服务器，通过 SSH 隧道连接。你负责主机、存储、网络和模型费用。[查看部署步骤](#开始部署) · [本地看图](docs/showcase/README.md) · [查看版本](https://github.com/WildWalnutTechnology/PAC/releases)
+**No PAC account required.** Connect the desktop app to your server over SSH. You provide the machine, storage, network and model accounts. PAC is free for noncommercial use. [Commercial use requires a paid license](#commercial-use).
 
-![PAC ADE 把 Agent 对话、项目和工作文件放在一起。可在同一个项目中切换 CLI。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-ade-zh.jpg)
+[Deploy PAC](#deploy) · [Product gallery](docs/showcase/README.md) · [Releases](https://github.com/WildWalnutTechnology/PAC/releases)
 
-在服务器上给运行 ACO 的系统用户安装并登录自己的 Claude Code、Codex 等 CLI。把一条失败的测试交给 Agent，打开终端复现，再逐行看它改了什么。你决定哪些命令可以执行、哪些修改留下。
+![Agent conversations, projects and working files in PAC ADE. Switch CLIs without changing projects.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-ade-en.jpg)
 
-![从日光咖啡节的活动企划到任务分工。用 PAC Docs 写方案，用 PAC Board 画思维导图。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-plan-zh.jpg)
+Install Claude Code, Codex or another supported CLI on the server and sign in as the OS user running ACO. Ask your agent to investigate a failing test, reproduce it in the terminal, then review the changes line by line. You decide which commands to approve and which edits to keep.
 
-![用 PAC Sheets 汇总收入与成本、绘制趋势图，再用日历安排活动筹备和开幕日程。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-data-zh.jpg)
+![Write the coffee festival brief in PAC Docs and map the work in PAC Board.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-plan-en.jpg)
 
-在服务器准备好 Docker 后，从「应用中心」按需构建和安装这四款应用。每款应用的数据卷单独保存。想自己开发应用，可以从 [App SDK](aco/app-sdk/README.md) 开始。[查看应用安装与备份说明](aco/apps/README.md)
+![Chart costs and revenue in PAC Sheets, then use Calendar to plan opening day.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-data-en.jpg)
 
-![私人云盘。你上传的素材和 Agent 生成的文件都在自己的服务器上。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-drive-zh.jpg)
+With Docker on your server, open App Center to build and install PAC Docs, PAC Board, PAC Sheets and Calendar. Back up each app’s volumes separately. [App setup](aco/apps/README.md) · [Build your own app](aco/app-sdk/README.md)
 
-![本地 PAC App 的添加服务器窗口。给服务器起名，粘贴一次性配对链接即可连接。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-connect-zh.jpg)
+![Your files and agent output share a directory on your own machine.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-drive-en.jpg)
 
-## 开始部署
+![Name the server and paste its one-time pairing link into the local PAC App.](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-connect-en.jpg)
 
-**先在云服务器构建 ACO，再在自己的电脑构建 PAC App。** 准备两台机器，各自在本机终端操作。初次配对成功后，重新连接只需要恢复 SSH 隧道并点击已保存的服务器。
+## Deploy
 
-| 位置 | 准备什么 | 运行什么 |
-| --- | --- | --- |
-| 云服务器 | **最低 4 核 CPU、8 GB 内存**。推荐 Ubuntu Server 24.04 LTS x86_64，建议预留 20 GB 可用空间，另留项目和备份空间 | Git、Node.js 26.5.0 或更高的 26.x、pnpm 12.26.0、SSH 服务。Docker 仅供可选应用使用 |
-| 本地电脑 | 有图形界面的 macOS、Windows 或 Linux，需能 SSH 登录服务器 | Git、Node.js 26.x、npm、SSH 客户端。桌面端会下载 Electron 并构建当前系统和架构的应用 |
+Build ACO on your server first, then build PAC App on your own computer. Once paired, restore your SSH tunnel and choose the saved server to reconnect.
 
-请为 ACO 使用专用的普通系统用户。**配对成功的设备可以用该用户的权限执行命令和访问文件。** 不要以 root 启动，不要向公网开放 13773 和 3774。若使用 4 核 8 GB 的主机，构建时请给编译进程留足内存，避免同时构建多个容器。
+| Machine | Requirements |
+| --- | --- |
+| Cloud server | **Minimum 4 CPU cores and 8 GB RAM.** We recommend Ubuntu Server 24.04 LTS x86_64, around 20 GB free for the build, plus space for projects and backups. Install Git, SSH, Node.js 26.5.0 or later within 26.x and pnpm 12.26.0. Docker is optional. |
+| Your computer | A macOS, Windows or Linux desktop with Git, Node.js 26.x, npm and an SSH client. The build downloads Electron for your current OS and architecture. |
 
-> **产品分析默认开启。** 首次连接后，PAC 通过美国的 PostHog 接收随机标识、功能事件、操作结果和版本等信息。事件不含聊天、文件内容或密钥。可在首次提示或「设置 → 数据与隐私 → 使用数据」关闭。希望首次连接就不发送数据，请在服务器把下方构建命令换成 `VITE_PAC_POSTHOG_TOKEN='' pnpm build`。[查看字段、网络信息和退出方式](shared/pac-analytics/README.md)
+Run ACO as a dedicated, unprivileged user on an isolated host. **Paired devices can run commands and access files with that user’s permissions.** Keep ports 13773 and 3774 on loopback. Leave memory available for compilation on an 8 GB host and build optional apps one at a time.
 
-### 在服务器构建 ACO
+> **Product analytics are on by default.** PAC receives a random ID, feature events, results and versions through PostHog in the US. Events exclude chats, file contents and secrets. Opt out in the first notice or in Settings → Data & privacy → Usage data. To disable reporting before the first connection, build the server with `VITE_PAC_POSTHOG_TOKEN='' pnpm build`. [Fields, network metadata and opt-out](shared/pac-analytics/README.md)
 
-先通过 SSH 登录。新机器按 [Ubuntu 安装指南](docs/ubuntu.md) 准备 Node.js、pnpm 和编译工具。以下命令均在服务器上执行。
+### Build ACO on your server
+
+Connect to the server over SSH. On a new Ubuntu host, install the build tools with `sudo apt update && sudo apt install -y git ca-certificates curl xz-utils python3 build-essential`. Set up [Node.js 26.x](https://nodejs.org/en/download) under your own user account, then run `npm install -g pnpm@12.26.0`. [Detailed Ubuntu setup](docs/ubuntu.md) (Chinese).
 
 ```sh
 cd "$HOME"
@@ -50,11 +52,11 @@ pnpm build
 pnpm start
 ```
 
-看到 `Pairing URL` 后保持该进程运行。连接地址只监听服务器本机。希望关闭 SSH 窗口后任务也能持续运行，请按 [配置 systemd 用户服务](docs/ubuntu.md#3-首次启动与持久运行) 操作。启动时的配对链接有时效，等本地 App 准备好再申请新链接即可。
+Keep this process running after the pairing URL appears. For jobs that should continue after you disconnect, configure the [systemd user service](docs/ubuntu.md#3-首次启动与持久运行). Generate a fresh pairing link when your local app is ready.
 
-### 本地构建 PAC App
+### Build PAC App on your computer
 
-在自己的电脑另开终端。[桌面端](clients/desktop/README.md)使用独立的 npm 项目，只需安装这个目录里的依赖。
+Open a new local terminal. The [desktop client](clients/desktop/README.md) is a standalone npm project.
 
 ```sh
 git clone https://github.com/WildWalnutTechnology/PAC.git
@@ -64,50 +66,49 @@ npm run build
 npm start
 ```
 
-打开后会看到「添加服务器」。构建产物在 `clients/desktop/dist/`。下次直接打开生成的 PAC Community 应用即可。如果两端在同一台机器，复用已有仓库，跳过下一节的 SSH 隧道。
+The app opens on **Add server**. Next time, launch PAC Community from `clients/desktop/dist/`. If both components run on the same machine, reuse the existing checkout and skip the SSH tunnel.
 
-### 手动添加服务器
+### Add a server manually
 
-1. **本机开隧道。** 再开一个本机终端，将 `user@server` 换成实际的 SSH 用户名和服务器地址。保持它运行。成功后通常没有输出。
+1. **On your computer**, open a separate terminal. Replace `user@server` with your SSH username and hostname. Leave this tunnel running. A quiet terminal is normal.
 
    ```sh
    ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 user@server
    ```
 
-2. **服务器发链接。** 使用运行 ACO 的同一个系统用户，在第二个 SSH 会话中执行以下命令。
+2. **On your server**, open a second SSH session as the same user running ACO.
 
    ```sh
    cd "$HOME/PAC"
    pnpm pair
    ```
 
-3. **App 里连接。** 给服务器起一个名字，例如「工作室 Ubuntu」。在 5 分钟内粘贴 `Pair URL` 后以 `http://127.0.0.1:13773/pair#token=` 开头的完整链接，点击「连接并保存」。保留 `127.0.0.1`，SSH 会把它转发到服务器。链接只能使用一次，请勿转发、截图或提交到仓库。
-
-4. **验证。** 打开「文件」，新建一个文件夹。回到「服务器」，点击刚保存的名称，确认文件夹仍在。下次打开 App 不需要 PAC 账号或重复配对。会话失效时重新运行 `pnpm pair`，选择「重新配对」。
+3. **In PAC App**, name the server and paste the entire URL starting with `http://127.0.0.1:13773/pair#token=` within five minutes. Leave the loopback address unchanged. Click **Connect and save**. The URL works once. Keep it out of screenshots, logs and support tickets.
+4. Create a folder in Files. Choose **Servers**, reopen your server and check that the folder is still there. When a session expires, run `pnpm pair` again and select **Pair again**.
 
 <details>
-<summary><strong>添加第二台机器，或用浏览器打开</strong></summary>
+<summary><strong>Add a second server or use a browser</strong></summary>
 
-每台机器使用不同的本地端口。例如第二台服务器仍监听 13773，在本机用 23773 连接。
+Use a separate local port for each server. For instance, forward local port 23773 to the second server’s port 13773.
 
 ```sh
 ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:23773:127.0.0.1:13773 user@second-server
 ```
 
-在第二台服务器的 PAC 目录执行 `PAC_LOCAL_PORT=23773 pnpm pair`。回到 App 点击「添加服务器」并粘贴新链接。移除服务器只清除本机的连接信息和会话，服务器上的文件和任务保留。
+Run `PAC_LOCAL_PORT=23773 pnpm pair` from the PAC directory on the second server and choose **Add server**. Removing an entry clears its local connection and session. Remote files and running jobs stay in place.
 
-也可以在本机浏览器打开一个新生成的完整链接。App 和浏览器的登录状态相互独立，各需一条链接。同机操作可省略 SSH 隧道。
+To use a browser, open a fresh full pairing URL on your computer. The app and browser each need their own link.
 
 </details>
 
-### 数据、更新和功能范围
+### Operations and scope
 
-- ACO 数据默认在服务器的 `~/.pac-community/`。CLI 凭据和容器数据卷需要另外管理。[备份、换端口、更新与故障排查](docs/operations.md)
-- PAC App 通过本地 SSH 转发的 HTTP 和 WebSocket 访问工作区。无需 PAC 登录、官方中继、WebRTC、STUN 或 TURN。连接管理使用本机保存的独立会话。每个服务器应使用自己的专属系统用户。
-- 本版包含桌面客户端、浏览器工作区、ACO 服务端、App SDK 和四款可选应用。未提供远程图形控制、OpenMausBot 服务、托管记忆推理、PAC Router、自动装机、云电脑购买和自动更新。配图包含官网工作区示例和社区版实拍，应用示例数据为虚构内容。
+- ACO stores its data in `~/.pac-community/` on the server by default. Back up app volumes and CLI settings separately. [Operations, ports, backups and recovery](docs/operations.md) (Chinese).
+- PAC App uses HTTP and WebSocket over your SSH tunnel. It requires no PAC login, managed relay, WebRTC, STUN or TURN. Each saved server has its own session.
+- This preview includes the desktop client, web workspace, ACO server, App SDK and four optional apps. It excludes graphical remote control, OpenMausBot, hosted memory inference, PAC Router, provisioning, billing and automatic updates. The tour combines official workflow illustrations with real community app screens using fictional examples.
 
-## 商用授权
+## Commercial use
 
-PAC 原创部分允许个人项目、非商业教学和研究免费使用、修改及分享。企业内部业务、客户付费项目、商业集成、收费托管或转售，需要事先签订书面许可并支付约定的版权许可费。请联系 [support@pac.computer](mailto:support@pac.computer?subject=PAC%20commercial%20license)，说明用途和部署规模。
+You may use, modify and share PAC’s original work for personal projects, noncommercial teaching and research under the [community license](LICENSE). Business use, paid client work, commercial integration, paid hosting and resale require a separate written license and payment in advance. [Contact us](mailto:support@pac.computer?subject=PAC%20commercial%20license) with your use case and deployment size.
 
-[社区许可](LICENSE)只适用于 PAC 原创部分。[第三方组件](THIRD_PARTY_NOTICES.md)保留各自授权。PAC 工作区基于 [T3 Code](https://github.com/pingdotgg/t3code) 的 [MIT 许可源码](t3/LICENSE)独立开发，属于非官方衍生项目，与 T3 Tools, Inc. 无隶属、维护或背书关系。
+PAC is an unofficial derivative of [T3 Code](https://github.com/pingdotgg/t3code), independent of and not endorsed or maintained by T3 Tools, Inc. Third-party components retain their own rights and licenses. See the [MIT license](t3/LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

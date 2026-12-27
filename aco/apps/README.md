@@ -1,6 +1,6 @@
 # 在自己的服务器上运行 PAC 应用
 
-[返回部署指南](../../README.md) · [App SDK](../app-sdk/README.md)
+[返回部署指南](../../README.zh-CN.md#开始部署) · [App SDK](../app-sdk/README.md)
 
 先启动 ACO 服务端，完成浏览器配对。用文件、会话和终端不需要 Docker。要在 PAC 桌面内使用以下应用，运行 ACO 的专用用户需要能访问自己管理的 Docker Engine，且 Docker 支持 BuildKit 和具名构建上下文。不要将 Docker 套接字暴露到网络。请在隔离的主机或虚拟机上部署，避免使用能管理生产容器的账户。
 

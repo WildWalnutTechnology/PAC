@@ -1,6 +1,6 @@
 # 自己维护 ACO
 
-[返回 README](../README.md) · [English quick start](../README.en.md) · [应用和数据卷](../aco/apps/README.md)
+[返回中文指南](../README.zh-CN.md) · [English quick start](../README.md#deploy) · [应用和数据卷](../aco/apps/README.md)
 
 ## 先确认边界
 
@@ -12,7 +12,7 @@
 
 ## 作为 Linux 用户服务运行
 
-先完成[源码构建和一次配对](../README.md#开始部署)。以下示例假设源码位于 `~/PAC`，使用默认数据目录。以下命令均由运行 PAC 的普通用户执行。请先用 Ctrl+C 停止自己的前台测试进程，避免端口冲突。
+先完成[源码构建和一次配对](../README.zh-CN.md#开始部署)。以下示例假设源码位于 `~/PAC`，使用默认数据目录。以下命令均由运行 PAC 的普通用户执行。请先用 Ctrl+C 停止自己的前台测试进程，避免端口冲突。
 
 ```sh
 cd "$HOME/PAC"

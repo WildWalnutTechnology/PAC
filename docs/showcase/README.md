@@ -1,42 +1,43 @@
-# PAC · 产品图册 / Product gallery
+# PAC · Product gallery
 
-[中文指南](../../README.md) · [English guide](../../README.en.md)
+[English guide](../../README.md) · [中文指南](../../README.zh-CN.md)
 
-仓库中的图片可以在本地离线查看。克隆后直接用浏览器打开 [index.html](index.html)。
-Open [index.html](index.html) locally after cloning to view all six panels without a network connection.
+After cloning the repository, open [index.html](index.html) locally and choose **English** to browse all six panels offline.
 
-## PAC · 个人云电脑
+克隆仓库后，在本地打开 [index.html](index.html) 即可离线查看全部六张中文配图。
 
-[English](pac-hero-en.jpg)
+## Your personal cloud computer
 
-![PAC · 个人云电脑](pac-hero-zh.jpg)
+[中文配图](pac-hero-zh.jpg)
 
-## PAC ADE · 模型与工具
+![Your personal cloud computer](pac-hero-en.jpg)
 
-[English](pac-ade-en.jpg)
+## PAC ADE · Agents and tools
 
-![PAC ADE · 模型与工具](pac-ade-zh.jpg)
+[中文配图](pac-ade-zh.jpg)
 
-## Docs & Board · 企划和画板
+![PAC ADE · Agents and tools](pac-ade-en.jpg)
 
-[English](pac-plan-en.jpg)
+## PAC Docs and PAC Board
 
-![Docs & Board · 企划和画板](pac-plan-zh.jpg)
+[中文配图](pac-plan-zh.jpg)
 
-## Sheets & Calendar · 表格和日程
+![PAC Docs and PAC Board](pac-plan-en.jpg)
 
-[English](pac-data-en.jpg)
+## PAC Sheets and Calendar
 
-![Sheets & Calendar · 表格和日程](pac-data-zh.jpg)
+[中文配图](pac-data-zh.jpg)
 
-## Files · 私人云盘
+![PAC Sheets and Calendar](pac-data-en.jpg)
 
-[English](pac-drive-en.jpg)
+## Files on your server
 
-![Files · 私人云盘](pac-drive-zh.jpg)
+[中文配图](pac-drive-zh.jpg)
 
-## PAC App · 添加服务器
+![Files on your server](pac-drive-en.jpg)
 
-[English](pac-connect-en.jpg)
+## Add a server in PAC App
 
-![PAC App · 添加服务器](pac-connect-zh.jpg)
+[中文配图](pac-connect-zh.jpg)
+
+![Add a server in PAC App](pac-connect-en.jpg)

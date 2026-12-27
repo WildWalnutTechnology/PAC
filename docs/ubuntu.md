@@ -44,7 +44,7 @@ npm install -g pnpm@12.26.0
 pnpm --version
 ```
 
-看到 Node.js 26.x 和 pnpm 12.26.0 后，按 [README 的服务器构建步骤](../README.md#开始部署) 继续。首次部署时，在同一个终端完成构建和配置。若新 SSH 会话找不到 Node，请先运行 `export PATH="$HOME/.local/pac-node26/bin:$PATH"`。
+看到 Node.js 26.x 和 pnpm 12.26.0 后，按 [README 的服务器构建步骤](../README.zh-CN.md#开始部署) 继续。首次部署时，在同一个终端完成构建和配置。若新 SSH 会话找不到 Node，请先运行 `export PATH="$HOME/.local/pac-node26/bin:$PATH"`。
 
 ## 3. 首次启动与持久运行
 
@@ -89,6 +89,6 @@ UNIT
 loginctl enable-linger "$USER"
 ```
 
-最后一条命令让该用户的服务在注销后继续运行，可能需要管理员协助。看到 `active` 后，回到[本地 App 步骤](../README.md#本地构建-pac-app)。断开 SSH 隧道后，本机暂时无法访问，服务器上的进程仍可继续。服务器重启、任务等待授权、模型额度耗尽等情形仍可能中断任务。
+最后一条命令让该用户的服务在注销后继续运行，可能需要管理员协助。看到 `active` 后，回到[本地 App 步骤](../README.zh-CN.md#本地构建-pac-app)。断开 SSH 隧道后，本机暂时无法访问，服务器上的进程仍可继续。服务器重启、任务等待授权、模型额度耗尽等情形仍可能中断任务。
 
 遇到问题请先检查 `systemctl --user status pac-community.service` 和 `journalctl --user -u pac-community.service -n 50`。不要公开完整日志。更换 Node.js 安装位置时，同步更新单元中的 ExecStart 和 PATH，然后重新加载和重启服务。
