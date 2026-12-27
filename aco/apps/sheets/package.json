@@ -1,0 +1,39 @@
+{
+  "name": "@pac-apps/sheets",
+  "version": "0.3.0",
+  "private": true,
+  "description": "PAC Sheets 支持多人协作编辑表格。网页界面 + MCP 端点，数据是数据卷里的 JSON 工作簿。",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "PAC_DATA_DIR=./.data PORT=3822 node src/server/server.js",
+    "build": "tsc --noEmit && vite build",
+    "start": "node src/server/server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:browser": "node --test test/browser-smoke.mjs"
+  },
+  "dependencies": {
+    "@t3tools/pac-app-sdk": "file:../../app-sdk",
+    "@xmldom/xmldom": "0.9.12",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.2",
+    "parse5": "8.0.1",
+    "saxes": "5.0.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "xpath": "0.0.34"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "playwright-core": "1.64.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.3.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

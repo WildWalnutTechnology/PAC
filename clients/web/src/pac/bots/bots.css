@@ -1,0 +1,140 @@
+/* BOTS uses the shared chat editor and navigation, on the quieter roster surface. */
+:root[data-pac-product] [data-pac-bot-sidebar] {
+  --color-pac-focus: var(--sidebar-foreground);
+  --pac-roster-bg: light-dark(#f5f5f5, #111113);
+  background: var(--pac-roster-bg);
+
+  [data-pac-bot-stage] {
+    overflow-anchor: none;
+  }
+  &[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+    header:has([data-pin-zone]) > :not([data-pin-zone]) {
+      visibility: hidden;
+    }
+  }
+  [data-pac-bot-row] [aria-current="page"] {
+    background: light-dark(#e5e5e5, #28282c);
+  }
+}
+
+:root[data-pac-product] [data-pac-bot-editor] {
+  container: bot-composer / inline-size;
+  &.chat-composer-lane {
+    padding-inline-start: calc(env(safe-area-inset-left) + 16px);
+    padding-inline-end: calc(env(safe-area-inset-right) + 16px);
+  }
+  [data-chat-composer-stack]
+    [data-chat-composer-footer]
+    [data-pac-composer-action="send"]:not([data-pac-primary-running]):enabled {
+    background-color: var(--pac-bot-fill, var(--color-pac-action));
+    color: var(--pac-bot-ink, var(--color-pac-ink));
+  }
+}
+
+/* A single row for the ordinary desktop message. Keep the full layout for attachments,
+   prompts, touch, narrow windows and the expanded rich text editor. */
+@media (pointer: fine) {
+  @container bot-composer (min-width: 336px) {
+    :root[data-pac-product]:not([data-pac-compact])
+      [data-pac-bot-editor]
+      form:not([data-pac-composer-expanded])
+      [data-chat-composer-main-surface]:has(
+        > [data-chat-composer-surface][data-chat-composer-mobile-collapsed="false"]
+          > [data-chat-composer-body]:first-child
+          + [data-chat-composer-footer]:last-child
+      ):has([data-pac-composer-action="attach"]):not(:has([data-chat-composer-footer] > button)) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 24px auto;
+      align-items: end;
+      column-gap: 4px;
+      box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+
+      [data-chat-composer-surface] {
+        display: grid;
+        grid-template-columns: subgrid;
+        grid-column: 1 / -1;
+        grid-row: 1;
+        align-items: end;
+        padding: 6px;
+      }
+      [data-chat-composer-body] {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        padding: 5px 4px;
+      }
+      .composer-tiptap {
+        min-height: 30px;
+        font-size: 15px;
+        line-height: 22px;
+      }
+      .text-placeholder {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 15px;
+        line-height: 22px;
+      }
+      [data-pac-composer-expand] {
+        grid-row: 1;
+        grid-column: 3;
+        position: relative;
+        inset: auto;
+        margin-bottom: 10px;
+        border-radius: 50%;
+      }
+      [data-chat-composer-footer] {
+        display: contents;
+        > :first-child {
+          grid-column: 1;
+          grid-row: 1;
+          margin: 0;
+        }
+        [data-pac-composer-action="attach"] {
+          background-color: color-mix(in srgb, currentColor 7%, transparent);
+          &:enabled:hover {
+            background-color: color-mix(in srgb, currentColor 13%, transparent);
+          }
+        }
+        [data-chat-composer-actions="right"] {
+          grid-column: 4;
+          grid-row: 1;
+          gap: 4px;
+        }
+        [data-chat-provider-model-picker] {
+          min-width: 28px;
+          max-width: min(36cqi, 224px);
+          padding-inline: 5px;
+          @container bot-composer (width < 500px) {
+            &:has([data-chat-provider-model-picker-label]) {
+              width: 32px;
+              justify-content: center;
+              border-radius: 50%;
+              > span {
+                flex: none;
+                > :not([data-chat-provider-model-picker-icon]) {
+                  display: none;
+                }
+              }
+              /* No provider matched the Bot account. Keep the model menu reachable
+                 without attributing it to a different provider. */
+              &:not(:has([data-chat-provider-model-picker-icon]))::before {
+                content: "";
+                width: 18px;
+                height: 18px;
+                background: currentColor;
+                mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 7h3m6 0h9M3 17h9m6 0h3'/%3E%3Ccircle cx='9' cy='7' r='3'/%3E%3Ccircle cx='15' cy='17' r='3'/%3E%3C/svg%3E")
+                  center / contain no-repeat;
+              }
+            }
+          }
+        }
+        [data-chat-composer-footer-controls] {
+          flex: none;
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,283 @@
+/* PAC Paper 07.4 and 24.3 · The editor grows inside its existing chat column. */
+[data-pac-composer-expand] {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  opacity: 0.55;
+  cursor: pointer;
+  transition:
+    opacity 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-chat-composer-main-surface]:hover [data-pac-composer-expand],
+[data-chat-composer-main-surface]:focus-within [data-pac-composer-expand],
+[data-pac-composer-expand]:focus-visible {
+  opacity: 1;
+}
+[data-pac-composer-expand]:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-pac-composer-expand]:focus-visible {
+  outline: 2px solid #5b7cff;
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  [data-pac-composer-expand] {
+    opacity: 1;
+  }
+}
+form[data-pac-composer-expandable]:has([data-chat-composer-mobile-collapsed="true"])
+  [data-pac-composer-expand] {
+  display: none;
+}
+
+/* Keep line breaks stable so the editor's width-change anchoring won't undo the caret scroll. */
+form[data-pac-composer-expandable] [data-chat-composer-body] {
+  padding-inline-end: 2.5rem;
+  @media (pointer: coarse) {
+    padding-inline-end: 3.75rem;
+  }
+}
+
+/* Let the chat's existing resize observer reserve space for the composer and its pickers. */
+form[data-pac-composer-expanded] {
+  [data-pac-composer-expand] {
+    width: 28px;
+    height: 28px;
+    inset-inline-end: 10px;
+    opacity: 1;
+  }
+
+  [data-chat-composer-body] {
+    padding-block-start: 12px;
+  }
+
+  /* Keep the rest of the conversation and the suggestion menu within reach. */
+  .composer-tiptap {
+    --pac-editor-height: clamp(
+      5rem,
+      min(42dvh, 100dvh - var(--pac-keyboard-height, 0px) - var(--pac-composer-reserved, 18rem)),
+      32rem
+    );
+    min-height: var(--pac-editor-height);
+    max-height: var(--pac-editor-height);
+    overscroll-behavior: contain;
+  }
+
+  [data-chat-composer-body] > .contents {
+    display: block;
+    max-height: min(16dvh, 8rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ── Formatting toolbar ─────────────────────────────────────────────────────── */
+[data-pac-composer-toolbar] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-inline: 12px 48px;
+  @media (pointer: coarse) {
+    /* Paper gives the adjacent collapse control a 44px touch target. */
+    margin-inline-end: 60px;
+  }
+  padding-inline: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+[data-pac-composer-toolbar-group] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+[data-pac-composer-toolbar-sep] {
+  width: 1px;
+  height: 16px;
+  margin-inline: 6px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+[data-pac-composer-toolbar-button] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  cursor: pointer;
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  [data-pac-composer-toolbar-button]:hover:not(:disabled, [data-active]) {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  }
+}
+[data-pac-composer-toolbar-button][data-active] {
+  color: #3f63f2;
+  background: color-mix(in srgb, #5b7cff 14%, transparent);
+}
+.dark [data-pac-composer-toolbar-button][data-active] {
+  color: #8fa5ff;
+  background: color-mix(in srgb, #5b7cff 22%, transparent);
+}
+[data-pac-composer-toolbar-button]:disabled {
+  cursor: default;
+}
+[data-pac-composer-toolbar-button]:disabled:not([data-active]) {
+  opacity: 0.35;
+}
+[data-pac-composer-toolbar-button]:focus-visible {
+  outline: 2px solid #5b7cff;
+  outline-offset: -1px;
+}
+
+/* Keep every format reachable when the chat column is narrow, including split panes. */
+@container composer-surface (width < 608px) {
+  form[data-pac-composer-expanded]:has([data-pac-composer-toolbar-sep]) {
+    --pac-composer-reserved: 20rem;
+
+    [data-pac-composer-toolbar] {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(26px, 1fr));
+      justify-items: center;
+      padding: 5px 0;
+      @media (pointer: coarse) {
+        /* Wrap before any of Paper's 44px targets can overlap the next column. */
+        grid-template-columns: repeat(auto-fit, minmax(max(44px, (100% - 14px) / 8), 1fr));
+        /* With a keyboard or a short viewport, use the toolbar's horizontal
+           scrolling so the picker, collapse button and caret all stay reachable. */
+        :root[data-pac-keyboard] & {
+          display: flex;
+        }
+        @media (max-height: 450px) {
+          display: flex;
+        }
+      }
+    }
+    [data-pac-composer-toolbar-group] {
+      display: contents;
+    }
+    [data-pac-composer-toolbar-sep] {
+      display: none;
+    }
+    [data-pac-composer-toolbar-button] {
+      width: 100%;
+      max-width: 40px;
+      height: 32px;
+      @media (pointer: coarse) {
+        flex: none;
+        max-width: 44px;
+        height: 44px;
+      }
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  @container composer-surface (width < 444px) {
+    form[data-pac-composer-expanded]:has([data-pac-composer-toolbar-sep]) {
+      --pac-composer-reserved: 24rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  form[data-pac-composer-expandable] .composer-tiptap {
+    transition:
+      min-height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      max-height 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Leave the iOS keyboard and selection in place when formatting a draft. */
+html[data-pac-compact] form[data-pac-composer-expanded] {
+  --pac-composer-reserved: calc(var(--pac-safe-top, 0px) + 21rem);
+
+  [data-pac-composer-toolbar="phone"] {
+    position: relative;
+    display: block;
+    margin: 0 6px;
+    padding: 4px 0;
+    overflow: visible;
+  }
+  [data-pac-format-primary] {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    margin-inline-end: 46px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* Changing the editor's origin leaves the WKWebView caret at its old
+     offset. Float the additional formats above the fixed primary row. */
+  [data-pac-format-options] {
+    position: absolute;
+    z-index: 35;
+    inset-inline: -6px;
+    bottom: calc(100% + 8px);
+    display: grid;
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+    justify-items: center;
+    max-height: clamp(54px, 100dvh - var(--pac-keyboard-height, 0px) - 20rem, 98px);
+    padding: 4px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--pac-composer-fill, var(--popover));
+    box-shadow: 0 6px 24px rgb(0 0 0 / 10%);
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  [data-pac-composer-toolbar-button],
+  [data-pac-composer-expand] {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-pac-composer-expand] {
+    inset-block-start: 4px;
+    inset-inline-end: 6px;
+  }
+  [data-pac-composer-toolbar-button][data-active] {
+    color: var(--color-pac-focus);
+    background: color-mix(in srgb, var(--color-pac-focus) 12%, transparent);
+  }
+  .composer-tiptap {
+    font-size: 16px;
+    line-height: 1.52;
+    overflow-wrap: anywhere;
+    & :is(pre, blockquote) {
+      white-space: pre-wrap;
+    }
+    & :is(h1, h2, h3) {
+      line-height: 1.28;
+      text-wrap: pretty;
+    }
+  }
+  @media (max-height: 520px) {
+    [data-pac-format-options] {
+      display: flex;
+      overflow-x: auto;
+    }
+  }
+}

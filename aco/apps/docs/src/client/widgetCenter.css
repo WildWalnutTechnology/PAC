@@ -1,0 +1,46 @@
+/* 文档小组件中心（飞书「更多小组件」） */
+.wc-modal .modal-body { padding: 0; max-height: min(640px, 80vh); overflow-y: auto; background: var(--bg-soft, #f5f6f7); }
+.wc { padding: 12px 20px 24px; }
+.wc-top { display: flex; justify-content: flex-end; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; }
+.wc-top .btn.text:first-child:not(.wc-manage-btn) { margin-right: auto; }
+.wc-top .btn.text { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--text-1); cursor: pointer; font-size: 14px; }
+.wc-title { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 600; margin: 4px 0 22px; color: var(--text-1); }
+.wc-title svg { color: var(--primary); }
+.wc-section { font-size: 14px; color: var(--text-2); margin-bottom: 12px; }
+.wc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.wc-card { background: var(--bg); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 0 1px var(--line-soft); }
+.wc-card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.wc-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wc-card-head .wc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 15px; }
+.wc-icon { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; color: var(--primary); flex: none; }
+.wc-icon svg { width: 18px; height: 18px; }
+.wc-added { font-size: 12px; color: var(--text-3); flex: none; }
+.wc-add { font-size: 12px; color: var(--primary); background: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; padding: 0; flex: none; }
+.wc-desc { font-size: 12px; color: var(--text-2); line-height: 1.5; flex: 1; }
+.wc-by { font-size: 12px; color: var(--text-3); }
+.wc-preview {
+  height: 96px; border: 0; cursor: pointer; padding: 18px 16px; display: flex; flex-direction: column; gap: 8px; justify-content: center;
+  background: linear-gradient(180deg, #c9cdfa 0%, #eef0ff 22%, #fff 22%);
+}
+.wc-preview span { display: block; height: 8px; border-radius: 4px; background: #e4e6f3; }
+.wc-preview span:nth-child(1) { width: 70%; background: #8b93f5; }
+.wc-preview span:nth-child(2) { width: 90%; }
+.wc-preview span:nth-child(3) { width: 55%; }
+.wc-preview.p-timeline span { height: 10px; }
+.wc-preview.p-timeline span:nth-child(2) { width: 100%; height: 2px; background: #8b93f5; }
+.wc-preview.p-diagram { flex-direction: row; align-items: center; justify-content: space-around; }
+.wc-preview.p-diagram span { width: 28px !important; height: 14px; }
+.wc-preview.p-html { background: linear-gradient(180deg, #f0f1f5 0%, #fff 100%); }
+.wc-preview:hover { filter: brightness(.98); }
+.wc-manage { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.wc-row { display: flex; align-items: center; gap: 14px; background: var(--bg); border-radius: 8px; padding: 14px 16px; box-shadow: 0 0 0 1px var(--line-soft); }
+.wc-row .wc-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--primary-soft, #e1eaff); }
+.wc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wc-row-main .wc-name { font-weight: 500; font-size: 15px; }
+.wc-empty { padding: 40px 0; text-align: center; }
+/* / 菜单里悬停时右侧的说明卡片 */
+.sg-tip {
+  position: fixed; z-index: 1001; max-width: 220px; padding: 10px 12px; border-radius: 8px; background: var(--bg);
+  border: 1px solid var(--line); box-shadow: var(--shadow-2); font-size: 13px; color: var(--text-1); line-height: 1.5; pointer-events: none;
+}
+.sg-tip-by { margin-top: 4px; font-size: 12px; color: var(--text-3); }

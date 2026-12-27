@@ -1,0 +1,18 @@
+{
+  "name": "@pac-apps/calendar",
+  "version": "0.1.2",
+  "private": true,
+  "description": "PAC 日历应用：网页界面 + MCP 端点，日程是数据卷里的 JSON 文件。",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "PAC_DATA_DIR=./.data PORT=3826 node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@t3tools/pac-app-sdk": "file:../../app-sdk"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

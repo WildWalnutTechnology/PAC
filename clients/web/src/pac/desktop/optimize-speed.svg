@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="arc" x1="0" y1=".4" x2=".92" y2=".8">
+      <stop stop-color="#6fbaff" stop-opacity=".1"/>
+      <stop offset=".32" stop-color="#37dbc8"/>
+      <stop offset=".6" stop-color="#85f4eb"/>
+      <stop offset="1" stop-color="#5897ff"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".5" y1="0" x2=".8" y2="1">
+      <stop stop-color="#5e98ff"/>
+      <stop offset=".4" stop-color="#14ccbc"/>
+      <stop offset=".45" stop-color="#eeffff"/>
+      <stop offset=".48" stop-color="#79f6ff"/>
+      <stop offset=".57" stop-color="#2097ec"/>
+      <stop offset="1" stop-color="#4053f8"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".15" y1=".1" x2=".56" y2=".95">
+      <stop stop-color="#ddffff"/>
+      <stop offset=".25" stop-color="#7bfce5"/>
+      <stop offset=".58" stop-color="#28cde5"/>
+      <stop offset=".9" stop-color="#5592ff"/>
+      <stop offset="1" stop-color="#b4e7ff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="white"/>
+      <stop offset=".32" stop-color="#bcf5ff"/>
+      <stop offset=".5" stop-color="white"/>
+      <stop offset=".78" stop-color="#9aeaff"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#2a9eff" stop-opacity=".4"/><stop offset="1" stop-color="#30d8ff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="bolt" d="M175 15Q185 6 183 19L170 76 209 78Q221 79 211 90L133 173Q124 182 126 169L139 112 101 110Q90 109 99 99Z"/>
+  </defs>
+  <ellipse cx="155" cy="176" rx="104" ry="20" fill="url(#shadow)"/>
+  <g transform="rotate(-12 160 100)" stroke-linecap="round">
+    <ellipse cx="160" cy="98" rx="110" ry="67" stroke="url(#arc)" stroke-width="2" stroke-dasharray=".1 9" opacity=".84"/>
+    <path d="M60 108C48 46 215 10 252 74" stroke="url(#arc)" stroke-width="6"/>
+    <path d="M249 77C277 132 130 184 72 128" stroke="url(#arc)" stroke-width="3" opacity=".7"/>
+    <path d="M78 101C98 41 227 40 237 85" stroke="url(#arc)" stroke-width="2" opacity=".6"/>
+  </g>
+  <use href="#bolt" x="8" y="6" fill="url(#edge)" stroke="url(#edge)" stroke-width="3"/>
+  <path d="m183 12 8 6-3 30-10 25-6 5-6-3zM214 79l8 7-7 5zM97 109l8 6 39 2 1-7zM126 175l8 5 6-5-8-7" fill="url(#edge)"/>
+  <use href="#bolt" fill="url(#face)" stroke="url(#rim)" stroke-width="2"/>
+  <path d="M178 16 170 76 102 99ZM141 111 209 81 130 169Z" fill="white" opacity=".28"/>
+  <path d="m102 104 67-26-27 30z" fill="#009acb" opacity=".28"/>
+  <path d="m171 77 40 3-71 31" stroke="white" stroke-width="1.5" opacity=".72"/>
+  <g fill="url(#face)" stroke="url(#rim)">
+    <circle cx="58" cy="70" r="6"/><circle cx="239" cy="144" r="5"/><circle cx="262" cy="27" r="3"/>
+    <path d="M225 18Q227 33 242 35Q227 37 225 52Q222 37 208 35Q222 33 225 18Z"/>
+  </g>
+</svg>

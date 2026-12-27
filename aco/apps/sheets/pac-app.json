@@ -1,0 +1,228 @@
+{
+  "id": "pac.sheets",
+  "version": "0.3.2",
+  "appApi": 1,
+  "opens": [".xls", ".xlsx", ".xlsm", ".csv", ".tsv", ".ods", ".numbers"],
+  "description": "在 PAC 中协作编辑表格，用公式、透视表和跨表图表分析数据。支持 536 个函数与动态数组、智能填充、彩色下拉列表、复选框、筛选视图、条件格式、迷你图、图片与附件、评论、保护范围和版本恢复。可预览 PAC 文件，导入 Excel、ODS、Numbers 和文本表格，导出 XLSX、ODS、CSV、TSV 与图片。Agent 可按范围读写、预览批量修改、筛选排序和生成报表。",
+  "category": "productivity",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "ui": {
+    "title": "PAC Sheets",
+    "icon": "sheets",
+    "entry": "/",
+    "singleWindow": true,
+    "guests": true,
+    "aliases": ["表格", "电子表格", "Excel", "数据表", "统计表"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/sheets:0.3.2",
+    "port": 8080,
+    "health": "/healthz",
+    "env": {
+      "PAC_DATA_DIR": "/data"
+    }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "workbook.list",
+      "workbook.create",
+      "sheet.list",
+      "sheet.add",
+      "sheet.update",
+      "sheet.delete",
+      "range.read",
+      "range.name",
+      "range.write",
+      "fill.preview",
+      "range.fill",
+      "conditional.preview",
+      "conditional.set",
+      "replace.preview",
+      "range.replace",
+      "rows.append",
+      "range.format",
+      "range.clear",
+      "range.merge",
+      "range.sort",
+      "dimension.insert",
+      "dimension.delete",
+      "range.find",
+      "filter.set",
+      "dropdown.list",
+      "validation.set",
+      "comment.add",
+      "chart.add",
+      "pivot.create",
+      "pivot.refresh",
+      "comment.list",
+      "comment.reply"
+    ]
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ],
+    "mounts": []
+  },
+  "needs": {
+    "memory_mb": 384,
+    "network": "egress",
+    "idle_stop": "30m"
+  },
+  "permissions": {
+    "workbook.list": {
+      "effect": "read",
+      "action": {"object": "workbook", "version": "none", "preview": false, "receipt": ["workbooks"], "undo": false}
+    },
+    "workbook.create": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "workbook", "version": "none", "preview": false, "receipt": ["id", "version"], "undo": false}
+    },
+    "sheet.list": {
+      "effect": "read",
+      "action": {"object": "sheet", "version": "none", "preview": false, "receipt": ["workbook", "version", "sheets"], "undo": false}
+    },
+    "sheet.add": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "sheet", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "sheet.update": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "sheet", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "sheet.delete": {
+      "effect": "write",
+      "approval": "always",
+      "action": {"object": "sheet", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "range.read": {
+      "effect": "read",
+      "action": {"object": "range", "version": "none", "preview": false, "receipt": ["workbook", "sheetId", "range", "version", "values"], "undo": false}
+    },
+    "range.name": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "required", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "name", "range", "beforeVersion", "version"], "undo": false}
+    },
+    "range.write": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "required", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "range", "beforeVersion", "version"], "undo": false}
+    },
+    "fill.preview": {
+      "effect": "read",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "range", "version", "count", "existing"], "undo": false}
+    },
+    "range.fill": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "required", "versionFields": ["expectedVersion"], "preview": "fill.preview", "receipt": ["workbook", "sheetId", "range", "beforeVersion", "version", "count"], "undo": false}
+    },
+    "conditional.preview": {
+      "effect": "read",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "range", "version", "inspected", "changed"], "undo": false}
+    },
+    "conditional.set": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "required", "versionFields": ["expectedVersion"], "preview": "conditional.preview", "receipt": ["workbook", "sheetId", "range", "beforeVersion", "version", "action"], "undo": false}
+    },
+    "replace.preview": {
+      "effect": "read",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "range", "version", "matches", "count"], "undo": false}
+    },
+    "range.replace": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "required", "versionFields": ["expectedVersion"], "preview": "replace.preview", "receipt": ["workbook", "sheetId", "range", "beforeVersion", "version", "count"], "undo": false}
+    },
+    "rows.append": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "rows", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version", "appended", "updated"], "undo": false}
+    },
+    "range.format": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "range.clear": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "range.merge": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "range.sort": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "range", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "dimension.insert": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "dimension", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "dimension.delete": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "dimension", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "range.find": {
+      "effect": "read",
+      "action": {"object": "range", "version": "none", "preview": false, "receipt": ["workbook", "hits", "version", "total"], "undo": false}
+    },
+    "filter.set": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "filter", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "dropdown.list": {
+      "effect": "read",
+      "action": {"object": "validation", "version": "none", "preview": false, "receipt": ["workbook", "version", "lists"], "undo": false}
+    },
+    "validation.set": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "validation", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "comment.add": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "cell.comments", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "chart.add": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "chart", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version", "chart"], "undo": false}
+    },
+    "pivot.create": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "pivot", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "sheetId", "range", "version"], "undo": false}
+    },
+    "pivot.refresh": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "pivot", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    },
+    "comment.list": {
+      "effect": "read",
+      "action": {"object": "cell.comments", "version": "none", "preview": false, "receipt": ["workbook", "version", "threads"], "undo": false}
+    },
+    "comment.reply": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "cell.comments", "version": "optional", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["workbook", "version"], "undo": false}
+    }
+  }
+}

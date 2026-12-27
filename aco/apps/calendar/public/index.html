@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      (function () {
+        // Keep the old window toolbar out of the first iPhone paint while modules load.
+        if (/iPhone|iPod/i.test(navigator.userAgent)) {
+          document.documentElement.setAttribute("data-phone-calendar", "loading");
+        }
+        var supported = ["en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"];
+        var chosen = new URLSearchParams(location.search).get("pac_lang") || "";
+        function match(tag) {
+          tag = String(tag || "").trim().replace(/_/g, "-");
+          if (!tag || tag === "*" || /^zh-(hant|tw|hk|mo)\b/i.test(tag)) return "";
+          var lower = tag.toLowerCase();
+          var base = lower.split(/-[0-9a-z](?=-|$)/)[0];
+          var i;
+          for (i = 0; i < supported.length; i++) {
+            var candidate = supported[i].toLowerCase();
+            if (candidate === lower || candidate === base) return supported[i];
+          }
+          var language = lower.split("-")[0];
+          if (language === "pt") return "pt-BR";
+          for (i = 0; i < supported.length; i++) if (supported[i].toLowerCase() === language) return supported[i];
+          return "";
+        }
+        var locale = match(chosen);
+        var list = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+        for (var n = 0; n < list.length && !locale; n++) locale = match(list[n]);
+        if (!locale) locale = "en";
+        document.documentElement.lang = locale === "zh" ? "zh-Hans" : locale;
+        if (locale !== "zh") document.documentElement.dataset.translating = "";
+      })();
+    </script>
+
+    <meta charset="utf-8" />
+    <style>html[data-translating] [data-pac-i18n] { visibility: hidden; }</style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-pac-i18n>日历</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="phone.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="nav">
+        <button data-pac-i18n id="prev" class="icon" aria-label="上个月">‹</button>
+        <h1 id="month" class="month"></h1>
+        <button data-pac-i18n id="next" class="icon" aria-label="下个月">›</button>
+        <button data-pac-i18n id="today" class="ghost">今天</button>
+      </div>
+      <div class="actions">
+        <span data-pac-i18n id="sync" class="sync" role="status">正在连接…</span>
+        <button data-pac-i18n id="new" class="primary" aria-label="新建日程"><span data-pac-i18n>新建日程</span></button>
+      </div>
+    </header>
+    <main class="main">
+      <section class="grid-wrap">
+        <div class="weekdays" id="weekdays"></div>
+        <div class="grid" id="grid"></div>
+      </section>
+      <aside class="side">
+        <h2 data-pac-i18n>接下来</h2>
+        <div data-pac-i18n class="agenda-tabs" role="group" aria-label="日程范围">
+          <button id="selected-day"></button>
+          <button data-pac-i18n id="show-upcoming">接下来</button>
+        </div>
+        <ol id="upcoming" class="upcoming"></ol>
+      </aside>
+    </main>
+    <dialog id="editor" class="editor" aria-labelledby="editor-title">
+      <form id="form" method="dialog">
+        <div class="editor-fields">
+          <h2 data-pac-i18n id="editor-title" tabindex="-1">新建日程</h2>
+          <label data-pac-i18n>标题<input name="title" required maxlength="200" autocomplete="off" /></label>
+          <label data-pac-i18n class="check"><input type="checkbox" name="allDay" />全天</label>
+          <div class="row">
+            <label data-pac-i18n>开始<input name="start" type="datetime-local" required /></label>
+            <label data-pac-i18n>结束<input name="end" type="datetime-local" /></label>
+          </div>
+          <label data-pac-i18n>地点<input name="location" maxlength="200" autocomplete="off" /></label>
+          <label data-pac-i18n>备注<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+          <p id="form-error" class="error" role="alert" hidden></p>
+        </div>
+        <footer>
+          <button data-pac-i18n type="button" id="delete" class="danger" hidden>删除</button>
+          <button data-pac-i18n type="button" id="ask" class="ghost" hidden>询问 Agent</button>
+          <span class="spacer"></span>
+          <button data-pac-i18n type="button" id="cancel" class="ghost">取消</button>
+          <button data-pac-i18n type="submit" id="save" class="primary">保存</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="confirm-delete" aria-labelledby="delete-title">
+      <form method="dialog">
+        <h2 data-pac-i18n id="delete-title">删除这条日程？</h2>
+        <p data-pac-i18n>删除后无法恢复。</p>
+        <button data-pac-i18n class="ghost">取消</button>
+        <button data-pac-i18n type="button" class="danger" id="remove">删除</button>
+      </form>
+    </dialog>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

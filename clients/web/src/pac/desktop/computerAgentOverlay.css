@@ -1,0 +1,71 @@
+@reference "../../index.css";
+
+/* Keep the glow inside the picture and leave the center unobstructed. */
+[data-pac-computer-aura] {
+  --color-pac-computer-violet: #7333e5;
+  --pac-computer-glow: #7333e5, #ca42ec, #843ce0ee, #6245e6c9, #398bf4, #7333e5;
+  --pac-computer-shadow: #45129b80;
+
+  @variant dark {
+    --color-pac-computer-violet: #985bff;
+    --pac-computer-glow: #985bff, #db6bff, #934bffee, #6952ffc9, #70caff, #985bff;
+    --pac-computer-shadow: #22084ab3;
+  }
+}
+
+[data-pac-computer-cursor] {
+  filter: drop-shadow(0 1px 3px var(--pac-computer-shadow));
+}
+
+[data-pac-computer-cursor="arrow"] svg {
+  translate: -2.5px -2px;
+  transform-origin: 2.5px 2px;
+}
+
+[data-pac-computer-cursor="ring"] {
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  border: 2px solid var(--color-pac-computer-violet);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--color-white),
+    inset 0 0 0 1px var(--color-white);
+}
+
+[data-pac-computer-halo] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --reach: clamp(10px, 4cqmin, 40px);
+  --fade: #000, #0007 22%, #0002 56%, transparent;
+  mask:
+    linear-gradient(to right, var(--fade)) left / var(--reach) 100% no-repeat,
+    linear-gradient(to left, var(--fade)) right / var(--reach) 100% no-repeat,
+    linear-gradient(to bottom, var(--fade)) top / 100% var(--reach) no-repeat,
+    linear-gradient(to top, var(--fade)) bottom / 100% var(--reach) no-repeat;
+}
+
+/* Rotate one texture behind the fixed edge mask without repainting a gradient every frame. */
+[data-pac-computer-halo]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: hypot(100cqw, 100cqh);
+  aspect-ratio: 1;
+  background: conic-gradient(var(--pac-computer-glow));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-computer-halo]::before {
+    animation: pac-computer-orbit 8s linear infinite;
+  }
+}
+
+@keyframes pac-computer-orbit {
+  to {
+    rotate: 360deg;
+  }
+}

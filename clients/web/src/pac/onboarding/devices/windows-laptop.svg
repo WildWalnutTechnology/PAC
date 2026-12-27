@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="195" height="165" viewBox="0 0 195 165">
+  <defs>
+    <radialGradient id="shade">
+      <stop stop-color="#162034" stop-opacity=".42" />
+      <stop offset="1" stop-color="#162034" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <ellipse cx="93" cy="152" rx="92" ry="12" opacity="0.38" fill="url(#shade)" />
+  <ellipse cx="93" cy="150.85" rx="78" ry="3.3" opacity="0.79" fill="url(#shade)" />
+  <svg width="150" height="93" viewBox="0 0 600 372" x="18" y="58">
+    <defs>
+      <linearGradient id="whead" x1="1%" y1="4%" x2="93%" y2="98%">
+        <stop offset="0%" stop-color="#878F97" />
+        <stop offset="9%" stop-color="#F1F4F8" />
+        <stop offset="31%" stop-color="#999EA9" />
+        <stop offset="57%" stop-color="#808DA2" />
+        <stop offset="100%" stop-color="#C8D0D9" />
+      </linearGradient>
+      <linearGradient id="wshell" x1="3%" y1="0%" x2="95%" y2="94%">
+        <stop offset="0%" stop-color="#3A414A" />
+        <stop offset="16%" stop-color="#0B0F13" />
+        <stop offset="55%" stop-color="#090B11" />
+        <stop offset="100%" stop-color="#1E2128" />
+      </linearGradient>
+      <linearGradient id="wlip" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#F0F5F8" />
+        <stop offset="24%" stop-color="#CCD4DE" />
+        <stop offset="47%" stop-color="#AAB5C3" />
+        <stop offset="86%" stop-color="#616D7F" />
+        <stop offset="100%" stop-color="#344052" />
+      </linearGradient>
+      <linearGradient id="wchassis" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#848FA3" />
+        <stop offset="0.9%" stop-color="#FAFCFE" />
+        <stop offset="12%" stop-color="#CAD4E0" />
+        <stop offset="55%" stop-color="#F0F1F4" />
+        <stop offset="92%" stop-color="#A3B0C4" />
+        <stop offset="98%" stop-color="#D9E0EF" />
+        <stop offset="100%" stop-color="#707C91" />
+      </linearGradient>
+    </defs>
+    <rect x="38" y="18" rx="9" width="524" height="334" fill="url(#whead)" />
+    <rect x="40.7" y="20.9" rx="7.2" width="518.6" height="329.4" fill="url(#wshell)" />
+    <rect x="48" y="32" rx="3" width="504" height="300" fill="#0044D2" />
+    <circle cx="300" cy="25.65" r="4" fill="#050609" />
+    <circle cx="300" cy="25.65" r="2.4" fill="#405577" />
+    <circle cx="299" cy="24.98" r="1.18" fill="#7DA9BD" />
+    <rect x="61" y="345" rx="1" width="478" height="5" fill="#070910" />
+    <rect x="56" y="364" rx="1.6" width="50" height="4" fill="#202636" />
+    <rect x="494" y="364" rx="1.6" width="50" height="4" fill="#202636" />
+    <path d="M41 349H559L596 355H4Z" fill="url(#wchassis)" />
+    <path d="M4 355H596Q596 358 592 360L568 366H32L8 360Q4 358 4 355Z" fill="url(#wlip)" />
+    <rect x="8" y="354" rx="1" width="584" height="2" fill="#ECF4FF" />
+    <rect x="262" y="354" rx="1.5" width="76" height="3" fill="#8995A7" />
+    <rect x="270" y="354" rx="0" width="60" height="1" fill="#CBD1DC" />
+    <rect x="532" y="358" rx="0.8" width="10" height="1.6" fill="#E1F9FF" />
+  </svg>
+  <defs>
+    <clipPath id="screenlwin">
+      <rect width="126" height="75" x="30" y="66" rx="1" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#screenlwin)">
+    <svg width="126.1" height="75.1" viewBox="0 0 1600 1000" preserveAspectRatio="none" x="29.95" y="65.95">
+      <defs>
+        <linearGradient id="lwnight" x1="3%" y1="5%" x2="98%" y2="90%">
+          <stop offset="0%" stop-color="#061944" />
+          <stop offset="22%" stop-color="#053D91" />
+          <stop offset="48%" stop-color="#036CEE" />
+          <stop offset="77%" stop-color="#002F99" />
+          <stop offset="100%" stop-color="#051646" />
+        </linearGradient>
+        <linearGradient id="lwshine" x1="99%" y1="50%" x2="0%" y2="50%">
+          <stop offset="0%" stop-color="#52EEFF" stop-opacity="0.87" />
+          <stop offset="45%" stop-color="#25C0FF" stop-opacity="0.48" />
+          <stop offset="100%" stop-color="#0C99FF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="lwray" x1="60%" y1="55%" x2="30%" y2="5%">
+          <stop offset="0%" stop-color="#06CEFF" stop-opacity="0.76" />
+          <stop offset="52%" stop-color="#0088F5" stop-opacity="0.84" />
+          <stop offset="100%" stop-color="#007BED" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="lwveil" x1="72%" y1="7%" x2="12%" y2="90%">
+          <stop offset="0%" stop-color="#39D7FF" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="#064DE1" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="lwback" x1="0%" y1="67%" x2="100%" y2="45%">
+          <stop offset="0%" stop-color="#0781FF" stop-opacity="0.9" />
+          <stop offset="100%" stop-color="#164AE5" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="lwglass" x1="10%" y1="0%" x2="79%" y2="95%">
+          <stop offset="0%" stop-color="#FCFFFF" />
+          <stop offset="51%" stop-color="#E2FFFF" />
+          <stop offset="100%" stop-color="#88DDFF" />
+        </linearGradient>
+        <linearGradient id="lwlow" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#CCF8FF" />
+          <stop offset="48%" stop-color="#84DDFF" />
+          <stop offset="100%" stop-color="#29A5FE" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" rx="0" width="1600" height="1000" fill="url(#lwnight)" />
+      <path d="M0 327L1190 200V707L0 937Z" fill="url(#lwshine)" />
+      <path d="M0 430L700 366L1082 146L1229 0H1600V765L1049 572L0 713Z" fill="url(#lwray)" />
+      <path d="M0 741L734 505L964 520L1305 973H0Z" fill="url(#lwveil)" />
+      <path d="M860 459L1600 0V1000L860 511Z" fill="url(#lwback)" />
+      <path d="M651 297L832 273V465H651Z" fill="url(#lwglass)" />
+      <path d="M850 271L1081 241V465H850Z" fill="url(#lwglass)" />
+      <path d="M651 481H832V669L651 645Z" fill="url(#lwlow)" />
+      <path d="M850 481H1081V702L850 672Z" fill="url(#lwlow)" />
+      <path d="M651 645L832 669V665L651 642Z M850 668L1081 698V702L850 672Z" fill="#BEEBFF" />
+      <rect x="0" y="933" rx="0" width="1600" height="67" fill="#081635" opacity=".8" />
+      <rect x="0" y="933" rx="0" width="1600" height="1" fill="#86B9E8" />
+      <rect x="612" y="949" rx="0" width="15" height="15" fill="#4ED0FF" />
+      <rect x="630" y="949" rx="0" width="15" height="15" fill="#4ED0FF" />
+      <rect x="612" y="967" rx="0" width="15" height="15" fill="#4ED0FF" />
+      <rect x="630" y="967" rx="0" width="15" height="15" fill="#4ED0FF" />
+      <rect x="672" y="950" rx="16" width="75" height="32" fill="#85A2D1" opacity=".34" />
+      <circle cx="689" cy="965" r="8" fill="none" stroke="#E5EFFF" stroke-width="3" />
+      <path d="M695 971L700 977" fill="none" stroke="#E5EFFF" stroke-width="4" />
+      <rect x="773" y="950" rx="5" width="32" height="32" fill="#FCD05A" />
+      <rect x="831" y="950" rx="16" width="32" height="32" fill="#33CCCE" />
+      <rect x="889" y="950" rx="5" width="32" height="32" fill="#3695FF" />
+      <rect x="947" y="950" rx="5" width="32" height="32" fill="#F3FAFF" />
+      <rect x="1470" y="957" rx="4" width="28" height="14" fill="#DFEFFF" />
+      <rect x="1514" y="954" rx="3" width="50" height="6" fill="#F2FCFF" />
+      <rect x="1523" y="968" rx="2" width="41" height="5" fill="#BCD0F4" />
+    </svg>
+  </g>
+</svg>

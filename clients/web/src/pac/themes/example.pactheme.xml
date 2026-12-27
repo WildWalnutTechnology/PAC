@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Change the id before importing a second copy. Unspecified artwork comes from the base. -->
+<theme xmlns="https://pac.computer/ns/theme/1" format="1" id="my-theme" version="1.0.0" base="pac-3d">
+  <name>Blue Tide</name>
+  <name lang="zh">蓝潮</name>
+  <description>Ocean blue folders, ceramic widgets and a tiny crowned friend.</description>
+  <description lang="zh">海蓝色文件夹、陶瓷小组件，还有一位会为你庆祝的薄荷小王子。</description>
+  <author>PAC</author>
+
+  <accent>blue</accent>
+  <widgets style="ceramic"/>
+
+  <tokens mode="light">
+    <color name="background" value="#F6FAFF"/>
+    <color name="foreground" value="#152746"/>
+    <color name="card" value="#FFFFFF"/>
+    <color name="sidebar" value="#EAF3FF"/>
+    <color name="sidebar-foreground" value="#152746"/>
+    <color name="sidebar-muted-foreground" value="#425C7E"/>
+    <color name="selection" value="#CDE4FF"/>
+    <color name="hover" value="#DAEBFF"/>
+    <color name="border" value="#3468A52B"/>
+    <color name="primary" value="#155ACE"/>
+    <color name="primary-foreground" value="#FFFFFF"/>
+    <color name="focus" value="#155ACE"/>
+    <radius name="control" value="10px"/>
+    <radius name="card" value="18px"/>
+    <radius name="popup" value="16px"/>
+    <shadow name="card" value="0 3px 12px #0A459316"/>
+    <shadow name="popup" value="0 8px 24px -4px #0B316633"/>
+  </tokens>
+  <tokens mode="dark">
+    <color name="background" value="#0C1321"/>
+    <color name="foreground" value="#EDF6FF"/>
+    <color name="card" value="#17263C"/>
+    <color name="sidebar" value="#101C30"/>
+    <color name="sidebar-foreground" value="#EDF6FF"/>
+    <color name="sidebar-muted-foreground" value="#B1C6E4"/>
+    <color name="selection" value="#254976"/>
+    <color name="hover" value="#1D3554"/>
+    <color name="border" value="#A4CCFF35"/>
+    <color name="primary" value="#91CEFF"/>
+    <color name="primary-foreground" value="#0A2644"/>
+    <color name="focus" value="#91CEFF"/>
+    <radius name="control" value="10px"/>
+    <radius name="card" value="18px"/>
+    <radius name="popup" value="16px"/>
+    <shadow name="card" value="0 3px 12px #01061444"/>
+    <shadow name="popup" value="0 8px 24px -4px #01061499"/>
+  </tokens>
+
+  <logo mode="image">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 16 1180 490" fill="none" stroke-linecap="round">
+      <defs>
+        <linearGradient id="tide" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1170" y2="280">
+          <stop stop-color="#3753EF"/>
+          <stop offset=".5" stop-color="#089FD9"/>
+          <stop offset="1" stop-color="#5464FF"/>
+        </linearGradient>
+      </defs>
+      <path stroke="url(#tide)" stroke-width="76"
+        d="M55 446V232C55 130 140 72 232 72C292 72 336 100 362 132
+           M150 315C190 345 222 357 258 357C340 357 392 300 452 228C512 158 560 96 620 96C688 96 732 160 780 215C840 282 900 371 1000 371C1060 371 1100 346 1122 315
+           M648 336C700 300 740 260 780 215C840 150 900 72 1000 72C1056 72 1100 96 1122 124"/>
+      <path stroke="#FFFFFF" stroke-opacity=".42" stroke-width="15"
+        d="M37 232C37 120 135 54 232 54M441 214C501 141 552 78 620 78M785 183C842 115 909 54 1000 54"/>
+    </svg>
+  </logo>
+
+  <icons>
+    <icon for="rail.files">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <defs>
+          <linearGradient id="water" x2=".15" y2="1">
+            <stop stop-color="#ADF7FF"/>
+            <stop offset=".35" stop-color="#51CFFF"/>
+            <stop offset="1" stop-color="#1353E5"/>
+          </linearGradient>
+        </defs>
+        <path fill="#3665DF" d="M1 6q0-3 3-3h4q1.5 0 3 2l1 1h8q3 0 3 3l-1 9q0 3-3 3H5q-3 0-3-3Z"/>
+        <rect fill="#F0FAFF" x="3" y="7.5" width="18" height="9" rx="2"/>
+        <path fill="url(#water)" d="M1 12q0-3 3-3h16q3 0 3 3l-1 6q-.3 3-3 3H5q-2.7 0-3-3Z"/>
+        <path fill="#fff" fill-opacity=".76" d="M4 16c6-7 10 3 16-3-5 8-10-2-16 3Z"/>
+      </svg>
+    </icon>
+
+    <icon for="app.pac.files">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="tile" x1=".25" x2=".7" y2="1">
+            <stop stop-color="#ACF3FF"/>
+            <stop offset=".45" stop-color="#509AFF"/>
+            <stop offset="1" stop-color="#223FC4"/>
+          </linearGradient>
+          <linearGradient id="shell" x1=".3" x2=".55" y2="1">
+            <stop stop-color="#FFFFFF"/>
+            <stop offset=".6" stop-color="#C6F4FF"/>
+            <stop offset="1" stop-color="#6FCFFF"/>
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="116" height="116" rx="36" fill="url(#tile)"/>
+        <rect x="4" y="4" width="112" height="112" rx="34" fill="none" stroke="#FFF" stroke-opacity=".34" stroke-width="2"/>
+        <path fill="#1650C6" d="M18 41q0-10 10-10h17c8 0 10 10 17 10h30q10 0 10 10l-4 33q-1 10-11 10H33q-10 0-11-10Z"/>
+        <rect x="25" y="46" width="70" height="33" rx="6" fill="#8FE8FF"/>
+        <path fill="url(#shell)" stroke="#FFFFFF" stroke-width="1.4" d="M17 62q-1-10 10-10h66q11 0 10 10l-5 22q-2 8-11 8H33q-9 0-11-8Z"/>
+        <path fill="#2387ED" d="M30 76c19-25 39 11 60-13-19 30-38-5-60 13Z"/>
+        <circle cx="77" cy="63" r="3" fill="#2EB9F1"/>
+      </svg>
+    </icon>
+
+    <icon for="dock.pac.files" mode="mask">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>
+        <path d="M6 14c4-5 8 4 12-1"/>
+      </svg>
+    </icon>
+
+    <icon for="file.pdf">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+        <defs>
+          <linearGradient id="paper" x2=".25" y2="1">
+            <stop stop-color="#FFFFFF"/>
+            <stop offset="1" stop-color="#C9E6FF"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#paper)" stroke="#80B7E1" d="M7 7q0-5 5-5h16l13 13v26q0 5-5 5H12q-5 0-5-5Z"/>
+        <path fill="#7AB6F1" d="M28 2v8q0 5 5 5h8Z"/>
+        <rect fill="#DC335B" x="2" y="20" width="40" height="19" rx="5"/>
+        <path fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"
+          d="M9 35V25h4a3 3 0 0 1 0 6H9M20 25h2a4.6 4.6 0 0 1 0 9h-2ZM31 35V25h6m-6 5h5"/>
+      </svg>
+    </icon>
+  </icons>
+
+  <agents>
+    <!-- The built-in mint character handles every other pose. -->
+    <agent bot="main-bot" name="Mint" cast="mint">
+      <state name="done">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+          <defs>
+            <radialGradient id="mint" cx=".35" cy=".28" r=".75">
+              <stop stop-color="#CDFFD6"/>
+              <stop offset=".67" stop-color="#68E0A5"/>
+              <stop offset="1" stop-color="#17A98D"/>
+            </radialGradient>
+            <linearGradient id="gold" x2=".25" y2="1">
+              <stop stop-color="#FFF27B"/>
+              <stop offset="1" stop-color="#FF9931"/>
+            </linearGradient>
+          </defs>
+          <g fill="url(#mint)">
+            <circle cx="12" cy="48" r="10"/>
+            <circle cx="80" cy="48" r="10"/>
+            <path d="M17 49C17 7 75 7 75 49c0 9 6 14 6 23 0 10-10 17-35 17S11 82 11 72c0-9 6-14 6-23Z"/>
+          </g>
+          <path fill="url(#gold)" stroke="#E2952D" stroke-width="1.5" stroke-linejoin="round" d="M35 21 31 8 40 12 46 3 52 12 61 8 57 21Q46 18 35 21Z"/>
+          <circle cx="46" cy="42" r="15" fill="white"/>
+          <path d="M38 44a8 8 0 0 1 16 0" fill="none" stroke="#4B3123" stroke-width="4" stroke-linecap="round"/>
+          <path d="M39 61q7 12 14 0Z" fill="#BD592C"/>
+          <circle cx="75" cy="74" r="17" fill="#2165E4" stroke="#FFF" stroke-width="3"/>
+          <path d="m67 74 5 5 11-12" fill="none" stroke="#FFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </state>
+    </agent>
+  </agents>
+</theme>

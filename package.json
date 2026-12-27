@@ -1,0 +1,22 @@
+{
+  "name": "pac-community",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/start.mjs",
+    "pair": "node tools/start.mjs pair",
+    "test": "node --test checks/*.mjs",
+    "check:changed": "node --test checks/*.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.5.0 <27"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE"
+}

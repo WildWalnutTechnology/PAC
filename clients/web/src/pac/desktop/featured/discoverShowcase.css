@@ -1,0 +1,320 @@
+[data-pac-shelf] {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+}
+[data-pac-track] {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-track] {
+    scroll-behavior: smooth;
+  }
+}
+[data-pac-track] > article {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow-wrap: anywhere;
+}
+[data-pac-step] {
+  position: absolute;
+  top: calc(50% - 16px);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 90%);
+  color: #161629;
+  box-shadow: 0 2px 10px #15153024;
+  cursor: pointer;
+  transition: opacity var(--dur-fast);
+}
+[data-pac-step="back"] {
+  left: 5px;
+}
+[data-pac-step="forward"] {
+  right: 5px;
+}
+[data-pac-step]:disabled {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  [data-pac-shelf]:not(:hover, :focus-within) [data-pac-step] {
+    opacity: 0;
+  }
+}
+[data-pac-welcome] {
+  container-type: inline-size;
+}
+[data-pac-story="welcome"] {
+  display: grid;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  min-height: calc(100cqi / 3);
+  background: #192d4a;
+  color: white;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+[data-pac-story="welcome"] img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+}
+[data-pac-story="welcome"] > div {
+  width: 38%;
+  padding: 22px 0 22px 4.6cqi;
+}
+[data-pac-story="welcome"] h2 {
+  display: grid;
+  gap: clamp(3px, 0.5cqi, 6px);
+  font-size: clamp(16px, 2.25cqi, 24px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+[data-pac-story="welcome"] strong {
+  font-size: clamp(34px, 5.5cqi, 56px);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+[data-pac-story="welcome"] p {
+  margin-top: clamp(10px, 1.6cqi, 16px);
+  font-size: clamp(14px, 1.65cqi, 17px);
+  line-height: 1.5;
+  color: rgb(255 255 255 / 88%);
+}
+:root:not(.dark) [data-pac-story="welcome"] {
+  background: #e7efff;
+  color: #142343;
+  img {
+    content: url("./discover-welcome.light.webp");
+  }
+  p {
+    color: #354668;
+  }
+}
+[data-pac-pick] {
+  flex: 0 0 min(calc(100% - 30px), max(295px, 50% - 22px));
+  background: linear-gradient(125deg, var(--tint), var(--tint-end));
+  color: #121720;
+  display: flex;
+  flex-direction: column;
+  --tint: #edf0ff;
+  --tint-end: #e4f5f8;
+  --pick-art: url("./discover-board.light.webp");
+}
+[data-pac-pick="pac.docs"] {
+  --tint: #eaf5ff;
+  --tint-end: #e3edff;
+  --pick-art: url("./discover-docs.light.webp");
+}
+[data-pac-pick="pac.slides"] {
+  --tint: #fff5e9;
+  --tint-end: #ffede4;
+  --pick-art: url("./discover-slides.light.webp");
+}
+.dark [data-pac-pick] {
+  --tint: #141639;
+  --tint-end: #0b2b41;
+  color: white;
+}
+.dark [data-pac-pick="pac.docs"] {
+  --tint: #122870;
+  --tint-end: #102041;
+}
+.dark [data-pac-pick="pac.slides"] {
+  --tint: #622309;
+  --tint-end: #411324;
+}
+[data-pac-pick] > img {
+  width: 100%;
+  aspect-ratio: 2/1;
+  object-fit: cover;
+  mask-image: linear-gradient(black 53%, #000c 65%, transparent 98%);
+}
+:root:not(.dark) [data-pac-pick] > img {
+  content: var(--pick-art);
+  mask-image: linear-gradient(black 77%, transparent 100%);
+}
+[data-pac-pick] > p {
+  margin: -3.5% 0 auto;
+  text-wrap: balance;
+  padding: 0 18px 14px;
+  position: relative;
+  line-height: 1.5;
+  font-size: 14px;
+}
+[data-pac-pick-row] {
+  margin: 0 18px;
+  padding: 14px 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+[data-pac-pick-row] > button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-pac-pick-row] > button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+[data-pac-pick-row] > button:is(:focus-visible, [aria-pressed="true"])::after {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+[data-pac-pick-row] > button > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-pac-pick-row] > div {
+  position: relative;
+}
+@container (max-width: 660px) {
+  [data-pac-story="welcome"] img {
+    position: static;
+    height: clamp(135px, 40cqi, 220px);
+    object-position: 91% center;
+  }
+  [data-pac-story="welcome"] > div {
+    width: 100%;
+    padding: 16px 20px 20px;
+  }
+}
+@container (max-width: 420px) {
+  [data-pac-pick] {
+    flex-basis: calc(100% - 30px);
+  }
+}
+@container (min-width: 890px) {
+  [data-pac-pick] {
+    flex-basis: calc((100% - 28px) / 3);
+  }
+}
+
+/* Keep the Paper artwork on the canvas. A swipe reveals further picks.
+ * The full catalog and the actions in each detail view stay accessible. */
+html[data-pac-compact] [data-pac-discover] {
+  padding: 8px 16px 20px;
+}
+html[data-pac-touch] [data-pac-app-center] [data-pac-catalog-entry] {
+  min-height: 68px;
+  padding-block: 10px;
+}
+html[data-pac-touch]
+  [data-pac-app-center]
+  :is([data-pac-catalog-entry], [data-pac-discover] aside)
+  button {
+  min-height: 44px;
+}
+html[data-pac-touch] [data-pac-welcome] [data-pac-story="welcome"] {
+  align-items: end;
+  min-height: clamp(154px, 45cqi, 236px);
+  text-wrap: pretty;
+  & img {
+    position: absolute;
+    height: 100%;
+    object-position: 58% center;
+  }
+  & > div {
+    width: 100%;
+    padding: 34px 16px 15px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--card) 82%, transparent));
+  }
+  & h2,
+  & strong {
+    display: inline;
+    font-size: clamp(18px, 4.8cqi, 25px);
+    font-weight: 720;
+    letter-spacing: -0.025em;
+  }
+  & p {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+}
+html[data-pac-touch] [data-pac-discover] [data-pac-track] {
+  gap: 14px;
+  border-radius: 0;
+}
+html[data-pac-touch] [data-pac-discover] [data-pac-pick] {
+  flex: 0 0 calc((100% - 14px) / 2);
+  background: transparent;
+  color: var(--foreground);
+  border-radius: 12px;
+  & > img {
+    aspect-ratio: 1.55;
+    border-radius: 14px;
+    object-fit: cover;
+    mask-image: linear-gradient(black 65%, transparent 100%);
+  }
+  & > p {
+    order: 2;
+    margin: 0;
+    padding: 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    text-wrap: pretty;
+  }
+  & [data-pac-pick-row] {
+    margin: 0;
+    padding: 3px 0 4px;
+    border: 0;
+    & > button {
+      gap: 6px;
+      min-height: 44px;
+      font-size: 14px;
+      text-align: start;
+    }
+    & > button > :first-child {
+      zoom: 0.8;
+    }
+    & > div {
+      display: none;
+    }
+  }
+}
+@container (min-width: 610px) {
+  html[data-pac-touch] [data-pac-discover] [data-pac-pick] {
+    flex-basis: calc((100% - 28px) / 3);
+  }
+}
+html[data-pac-compact] [data-pac-discover] [data-pac-catalog-details] {
+  grid-template-rows: auto;
+  align-items: center;
+  & > span:last-child {
+    display: none;
+  }
+  & > span:first-child {
+    grid-row: auto;
+  }
+}

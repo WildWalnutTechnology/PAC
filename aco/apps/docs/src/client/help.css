@@ -1,0 +1,24 @@
+/* 帮助中心与兼容性 / 扩展提示 */
+.help-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line, #dee0e3); margin-bottom: 12px; overflow-x: auto; }
+.help-tabs button { border: 0; background: none; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text-2, #646a73); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.help-tabs button.active { color: var(--primary, #3370ff); border-bottom-color: var(--primary, #3370ff); font-weight: 500; }
+.help-search { width: 100%; height: 32px; border: 1px solid var(--line, #dee0e3); border-radius: 6px; padding: 0 10px; font: inherit; margin-bottom: 8px; background: var(--bg, #fff); color: inherit; box-sizing: border-box; }
+.help-faq { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; }
+.help-q { border-bottom: 1px solid var(--line, #dee0e3); }
+.help-q-title { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; border: 0; background: none; padding: 10px 2px; font: inherit; font-weight: 500; text-align: left; cursor: pointer; color: inherit; }
+.help-q.open .help-q-title svg { transform: rotate(180deg); }
+.help-a { padding: 0 2px 12px; color: var(--text-2, #646a73); line-height: 1.7; font-size: 14px; }
+.help-empty { padding: 24px 0; text-align: center; }
+.help-compat, .help-changelog { max-height: 56vh; overflow: auto; font-size: 14px; line-height: 1.7; }
+.help-compat h4 { margin: 14px 0 4px; font-size: 14px; }
+.help-compat ul, .help-changelog ul { margin: 4px 0; padding-left: 20px; }
+.help-compat-status { padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+.help-compat-status.ok { background: #e8f8e6; color: #237a1a; }
+.help-compat-status.bad { background: #fff3eb; color: #b84b00; }
+.help-log { padding: 10px 0; border-bottom: 1px solid var(--line, #dee0e3); }
+.help-log-head { display: flex; gap: 10px; align-items: baseline; }
+.help-log-date { color: var(--text-3, #8f959e); font-size: 12px; font-variant-numeric: tabular-nums; }
+.help-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; }
+.help-banner.warn { background: #fff3eb; color: #b84b00; }
+.help-banner span { flex: 1; min-width: 0; }
+.help-banner-close { border: 0; background: none; cursor: pointer; color: inherit; opacity: .7; }

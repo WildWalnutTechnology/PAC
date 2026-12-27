@@ -1,0 +1,23 @@
+.template-formula .preview-find-trigger { flex: none; margin: 0 6px 0 0; }
+.preview-find { display: flex; align-items: center; flex: none; gap: 4px; padding: 3px 6px 3px 12px; border-top: 1px solid var(--line-2); color: var(--text-2); font-size: 13px; }
+.preview-find > svg, .preview-find > button { flex: none; }
+.preview-find input { flex: 1; border: 0; background: transparent; color: var(--text); min-width: 0; padding: 4px 6px; border-radius: 4px; }
+.preview-find input:focus { outline: 1px solid var(--primary); outline-offset: -1px; }
+.preview-find span { white-space: nowrap; line-height: 1.3; font-variant-numeric: tabular-nums; font-size: 12px; }
+.preview-find span:not(:empty) { margin-inline: 5px; }
+[data-sheets-phone] .preview-find .icon-btn { width: 36px; height: 36px; }
+[data-sheets-phone] .preview-find input { font-size: 16px; }
+@media (max-width: 400px) {
+  .preview-find { padding: 3px 4px; gap: 0; }
+  .preview-find > svg { display: none; }
+}
+
+.preview-conversion {
+  flex: none;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-2);
+  color: var(--text-2);
+  background: var(--hover);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -1,0 +1,31 @@
+[data-pac-connection-intro] {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  & h1 {
+    margin: 0 10px;
+    font-size: clamp(22px, 2.2vw, 30px);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+}
+[data-pac-particle-label] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--color-pac-muted);
+  font-size: 15px;
+  margin: 10px 8px 0;
+  text-wrap: balance;
+  &::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-pac-chart-blue);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color-pac-chart-blue) 42%, transparent);
+  }
+}

@@ -1,0 +1,65 @@
+.validation-panel .list-tools, .list-address, .list-paging {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.validation-panel .list-tools .link-btn { font-size: 12px; }
+.validation-panel .range-input input { min-width: 0; }
+.dialog:has(.list-picker, .option-source) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 20px);
+}
+.dialog:has(.list-picker, .option-source) .dialog-body { min-height: 0; overflow-y: auto; }
+.option-source .source-names, .import-source .source-names { width: 100%; margin-bottom: 10px; }
+.option-source .import-source-head strong { flex: 1; }
+.option-source .import-grid { height: clamp(142px, 43dvh, 344px); }
+.list-picker > .input { width: 100%; }
+.list-choice, .list-preview, .list-preview > span { display: flex; align-items: center; gap: 8px; }
+.list-choices { max-height: clamp(110px, 38dvh, 346px); overflow-y: auto; margin: 10px 0; }
+.list-choice { padding: 9px 8px; cursor: pointer; border-radius: var(--radius); }
+.list-choice:hover { background: var(--hover); }
+.list-choice:has(:checked) { background: var(--primary-bg); }
+.list-choice:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+.list-choice > span, .list-address b { flex: 1; min-width: 0; }
+.list-choice input { accent-color: var(--primary); margin: 0 2px; }
+.list-address b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-address small, .list-preview, .list-paging, .list-picker .muted, .option-source .muted {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.list-preview { margin-top: 5px; overflow: hidden; }
+.list-preview > span { gap: 4px; white-space: nowrap; }
+.list-preview i { height: 9px; width: 9px; border-radius: 50%; }
+.list-picker .muted, .option-source .muted { margin-top: 6px; overflow-wrap: anywhere; }
+.list-paging { margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) {
+  .validation-panel .list-tools .link-btn, .list-paging button { min-height: 32px; }
+}
+
+.list-paging .link-btn:disabled { color: var(--text-3); cursor: default; text-decoration: none; }
+.list-choice input:focus-visible { outline: none; }
+.validation-panel .range-input .link-btn { flex: none; white-space: nowrap; font-size: 12px; }
+.validation-panel .option-row .drag-dot { padding: 0; border: 0; background: transparent; }
+.validation-panel .option-row .input { min-width: 0; }
+.validation-panel .option-row.located .input { border-color: var(--primary); }
+.validation-panel .list-locate { display: flex; align-items: center; gap: 4px; margin: 6px 0; }
+.validation-panel .list-locate .input { min-width: 0; }
+.validation-panel .list-paging { margin: 4px 0; }
+.validation-panel .list-paging .link-btn { font-size: 12px; }
+@media (pointer: coarse) {
+  .validation-panel .option-row .drag-dot { min-width: 28px; min-height: 36px; justify-content: center; align-items: center; }
+}
+
+.list-picker .list-tabs { display: flex; margin-bottom: 10px; }
+.list-picker .list-tabs button { flex: 1; }
+.list-picker .list-tabs button:disabled { color: var(--text-3); }
+fieldset.list-picker { margin: 0; padding: 0; min-width: 0; border: 0; }
+.list-actions { display: flex; gap: 14px; align-items: center; }
+.list-picker .link-btn { font-size: 12px; }
+.list-picker [role="alert"] { margin-top: 10px; overflow-wrap: anywhere; font-size: 13px; }
+.list-edit strong { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .list-picker .list-actions .link-btn, .list-picker .list-tabs button { min-height: 36px; }
+}

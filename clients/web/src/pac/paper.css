@@ -1,0 +1,1115 @@
+@import "./bots/bots.css";
+@import "./chat/conversation.css";
+@import "./mention/picker.css";
+@import "./taskDialogs.css";
+
+/* The desktop widget and account ring use the same resource colors. */
+[data-pac-resource="cpu"] {
+  --meter-color: light-dark(#3b5bff, #8fa5ff);
+}
+
+[data-pac-resource="memory"] {
+  --meter-color: light-dark(#00889b, #4fd6e8);
+}
+
+[data-pac-resource="disk"] {
+  --meter-color: light-dark(#8555d5, #be9aff);
+}
+
+@font-face {
+  font-family: "Montserrat";
+  src:
+    local("Montserrat Variable"),
+    url("./fonts/Montserrat-VF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Departure Mono";
+  src:
+    local("Departure Mono"),
+    url("./fonts/DepartureMono-Regular.otf") format("opentype");
+  font-display: swap;
+}
+
+/* PAC: color roles used by sign-in, setup, and PAC-specific status marks. */
+@theme {
+  --color-pac-fg: #f1f3f7;
+  --color-pac-muted: #a3a3a3;
+  --color-pac-dim: #8f8f8f;
+  --color-pac-ink: #0b0c10;
+  --color-pac-action: #ffffff;
+  --color-pac-card: #18181b;
+  --color-pac-base: var(--app-theme-canvas, #0a0a0c);
+  --color-pac-focus: #4fd6e8;
+  --color-pac-ok: #34d399;
+  --color-pac-ok-text: var(--color-pac-ok);
+  --color-pac-warn: #ffb547;
+  --color-pac-warn-text: #ffb547;
+  --color-pac-bad: #ff6b5e;
+  --color-pac-bad-text: #ff6b5e;
+  --color-pac-done: #ffffffd9;
+  --color-pac-running-pink: #e55bd6;
+  --color-pac-running-blue: #5b7cff;
+  /* White file names need the deeper blue in both appearances. */
+  --color-pac-file-selection: #3b5bff;
+  --color-pac-chart-blue: #8fa5ff;
+  --color-pac-chart-cyan: #4fd6e8;
+  --color-pac-chart-neutral: #f1f3f7;
+  --font-pac-mono: "Departure Mono", "Fusion Pixel 12px Proportional SC", ui-monospace, monospace;
+  --text-pac-sm: 13px;
+  --text-pac-md: 15px;
+  --text-pac-mark: 19px;
+  --text-pac-mobile-heading: 28px;
+  --text-pac-display: 56px;
+  --tracking-pac-heading: -0.01em;
+  --tracking-pac-caps: 0.16em;
+  --tracking-pac-spread: 0.32em;
+  --shadow-pac-row: inset 2px 0 0 var(--color-pac-fg);
+  --shadow-pac-side-panel: -12px 0 32px rgb(0 0 0 / 12%);
+  /* The monitor drawn around an Agent computer's screen: bezel and its lift off the page. */
+  --color-pac-bezel: #2a2a2e;
+  --shadow-pac-device: inset 0 1px 0 rgb(255 255 255 / 8%), 0 14px 30px -14px rgb(0 0 0 / 60%);
+}
+
+:root:not(.dark) {
+  --color-pac-fg: #121214;
+  --color-pac-muted: #5f5f66;
+  --color-pac-dim: #6c6c73;
+  --color-pac-ink: #ffffff;
+  --color-pac-action: #242424;
+  --color-pac-card: #ffffff;
+  --color-pac-base: var(--app-theme-canvas, #ffffff);
+  --color-pac-focus: #3b5bff;
+  --color-pac-ok: #009456;
+  --color-pac-ok-text: #047857;
+  --color-pac-warn: #c77a00;
+  --color-pac-warn-text: #8f5400;
+  --color-pac-bad: #d63b30;
+  --color-pac-bad-text: #bd3128;
+  --color-pac-done: #121214d9;
+  --color-pac-running-pink: #d445e0;
+  --color-pac-running-blue: #3b5bff;
+  --color-pac-chart-blue: #3b5bff;
+  --color-pac-chart-cyan: #0a819a;
+  --color-pac-chart-neutral: #242424;
+  --color-pac-bezel: #1c1c1e;
+}
+
+@theme {
+  --radius-pac-card: 14px;
+}
+
+@theme {
+  --spacing-pac-sidebar-section: 1rem;
+  --spacing-pac-sidebar-controls: 0.75rem;
+}
+
+@utility pac-sidebar-titlebar {
+  min-height: var(--pac-sidebar-titlebar-height);
+}
+
+:root {
+  --pac-session-row-height: 36px;
+  --pac-session-group-gap: 8px;
+  --pac-safe-top: env(safe-area-inset-top, 0px);
+  --pac-sidebar-titlebar-height: max(3.75rem, env(titlebar-area-height, 0px));
+
+  @media (pointer: coarse) {
+    --pac-session-row-height: 44px;
+    --pac-sidebar-titlebar-height: max(4.25rem, env(titlebar-area-height, 0px));
+  }
+}
+
+/* A home-button iPhone can keep reporting the landscape zero inset after a turn.
+   The portrait status bar is still at least 20 points tall. */
+@media (orientation: portrait) {
+  :root[data-pac-ios="phone"] {
+    --pac-safe-top: max(20px, env(safe-area-inset-top, 0px));
+  }
+  :root[data-pac-ios="phone"] .pt-safe {
+    padding-top: var(--pac-safe-top);
+  }
+  :root[data-pac-ios="phone"] #root {
+    padding-top: var(--pac-phone-top, var(--pac-safe-top));
+  }
+}
+
+/* The native window owns top-level chrome. Embedded desktops and their app
+   windows own their own pointer gestures, including when moved between slots. */
+.pac-native-caption-space {
+  display: none;
+}
+
+@scope (:root.electron[data-pac-product]:not(:fullscreen)) to ([data-pac-window], [data-pac-desktop-embedded], [inert], :fullscreen) {
+  :is(
+    [data-pac-native-titlebar],
+    :is(header, div).pac-sidebar-titlebar,
+    [data-pac-section-header],
+    [data-app-modal] > div > header,
+    [data-app-modal] > div > div > header,
+    [data-slot="dialog-header"] > [data-slot="dialog-title"]
+  ) {
+    -webkit-app-region: drag;
+    user-select: none;
+
+    /* Leave the header's native rectangle intact without inheriting it into
+       descendants that might position themselves over another control. */
+    > * {
+      -webkit-app-region: initial;
+    }
+
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      label,
+      [role="button"],
+      [role="tab"],
+      [contenteditable],
+      [draggable="true"],
+      [data-pac-titlebar-control]
+    ) {
+      -webkit-app-region: no-drag;
+    }
+  }
+
+  :scope.wco :is([data-pac-section-header], [data-pac-desktop-tabbar]) {
+    padding-right: var(--workspace-native-controls-inset);
+  }
+
+  [data-pac-standalone-page]:not(
+      :has([data-pac-native-titlebar], [data-pac-backdrop], :fullscreen)
+    )::before {
+    content: "";
+    flex: 0 0 28px;
+    -webkit-app-region: drag;
+  }
+
+  .pac-native-caption-space {
+    display: block;
+    flex: 0 0 28px;
+    -webkit-app-region: drag;
+  }
+
+  @media (width < 48rem) {
+    .pac-native-caption-space.pac-native-caption-wide {
+      display: none;
+    }
+
+    [data-pac-page]:not(
+        :has([data-pac-section-header], .pac-native-caption-space, [data-pac-desktop-tabbar])
+      )
+      > [data-pac-page-content]::before {
+      content: "";
+      flex: 0 0 28px;
+      -webkit-app-region: drag;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    /* The icon rail clears the Mac window buttons. Keep the drag target over
+       the iframe's top padding without pushing Docs down a second row. */
+    :scope:not(.wco) .pac-docs-page > [data-pac-page-content] > .pac-native-caption-space {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 8px;
+      z-index: 1;
+    }
+
+    .pac-native-caption-space.pac-native-caption-compact {
+      display: none;
+    }
+  }
+}
+
+@utility pac-sidebar-row {
+  @apply min-h-9 gap-2 rounded-lg px-3 pointer-coarse:min-h-11;
+}
+
+@utility pac-sidebar-list-gap {
+  @apply gap-1;
+}
+
+@utility pac-sidebar-gutter {
+  @apply px-3;
+}
+
+:root[data-pac-product]:has(
+    [data-pac-sidebar-surface],
+    [data-chat-header],
+    [data-pac-section-header]
+  ) {
+  --workspace-topbar-height: var(--pac-sidebar-titlebar-height);
+}
+
+:root[data-pac-product] [data-slot="command-dialog-viewport"]:has(> [data-palette-mode="command"]) {
+  justify-content: center;
+  padding-block: max(1rem, calc(var(--command-titlebar-height) + 0.5rem));
+}
+
+:root[data-pac-product] [data-slot="sidebar-rail"][data-pac-workspace-resize] {
+  background-color: transparent;
+  backdrop-filter: none;
+}
+
+:root[data-pac-product]
+  [data-slot="dialog-backdrop"]:has(+ [data-slot="dialog-viewport"] [data-pac-dialog]) {
+  background: light-dark(rgb(18 18 20 / 36%), rgb(0 0 0 / 56%));
+  backdrop-filter: none;
+}
+
+:root[data-pac-product] [data-slot="dialog-popup"][data-pac-dialog] {
+  --pac-dialog-surface: light-dark(#fff, #202024);
+  --pac-dialog-edge: light-dark(rgb(18 18 20 / 16%), rgb(255 255 255 / 12%));
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--pac-dialog-surface), var(--pac-dialog-surface)) padding-box,
+    radial-gradient(
+        ellipse at top left,
+        light-dark(rgb(18 18 20 / 50%), rgb(255 255 255 / 50%)),
+        transparent 45%
+      )
+      border-box,
+    radial-gradient(
+        ellipse at bottom right,
+        light-dark(rgb(18 18 20 / 22%), rgb(255 255 255 / 20%)),
+        transparent 45%
+      )
+      border-box,
+    linear-gradient(var(--pac-dialog-edge), var(--pac-dialog-edge)) border-box;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 60%);
+  backdrop-filter: none;
+}
+
+:root[data-pac-product]:not(.dark) [data-slot="dialog-popup"][data-pac-dialog] {
+  box-shadow:
+    0 20px 48px -12px rgb(18 18 20 / 16%),
+    0 2px 8px rgb(18 18 20 / 6%);
+}
+
+:root [data-slot="dialog-popup"][data-pac-dialog] [data-slot="dialog-title"] {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+
+:root [data-slot="dialog-popup"][data-pac-dialog] [data-slot="dialog-description"] {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+:root[data-pac-product] [data-slot="dialog-popup"][data-pac-dialog] > button.absolute {
+  inset-inline-end: 18px;
+  top: 18px;
+  border-radius: 999px;
+}
+
+:root[data-pac-product] [data-slot="dialog-popup"][data-pac-dialog] [data-slot="dialog-footer"] {
+  padding-bottom: 24px;
+}
+
+:root[data-pac-product],
+:root[data-theme-id="pac"] {
+  --font-sans: "Montserrat", "MiSans", "PingFang SC", system-ui, sans-serif;
+  &[data-pac-ios] {
+    --font-sans:
+      "Montserrat", "MiSans", "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo",
+      "Apple Color Emoji", system-ui, sans-serif;
+  }
+  --font-mono: var(--font-pac-mono);
+  --success: var(--color-pac-ok);
+  --success-foreground: var(--color-pac-ok-text);
+  --control-radius: 999px;
+  --text-sm--line-height: 1.375rem;
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+
+  :where(button, [role="button"]):not(
+    :where(
+      /* A scroll fade creates a backdrop root. Blurring the translucent row
+         inside it paints the row tint a second time under each button. */
+      [data-pac-scroll-edges] *,
+      [data-pac-desktop-icon],
+      [data-pac-phone-home] *,
+      [data-phone-panel] *,
+      [data-pac-desktop-menubar] *,
+      [data-pac-sidebar-surface] *,
+      [data-pac-icon-rail] *,
+      [data-pac-dock] *,
+      [data-pac-desktop-overview] button[aria-pressed],
+      [data-pac-switch-desktop],
+      [data-pac-computer-take-over],
+      [data-pac-mention-picker] *,
+      [data-pac-composer-menu] *,
+      [data-slot="autocomplete-trigger"],
+      [data-slot="autocomplete-clear"]
+    )
+  ) {
+    backdrop-filter: blur(12px);
+  }
+
+  [data-slot="button"],
+  [data-slot="dialog-action"],
+  [data-slot="badge"] {
+    border-radius: 999px;
+  }
+  [data-slot="kbd"] {
+    border-radius: 6px;
+  }
+  [data-slot="input-control"],
+  [data-slot="textarea-control"],
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"] {
+    border-radius: 16px;
+  }
+  [data-slot="menu-popup"],
+  [data-slot="menu-sub-content"],
+  [data-slot="select-popup"],
+  [data-slot="popover-popup"] {
+    border-radius: var(--radius-pac-card);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--input);
+    backdrop-filter: none;
+  }
+  [data-slot="menu-popup"] > div,
+  [data-slot="select-list"] {
+    padding: 8px;
+  }
+  :is(
+    [role="menuitem"]:not(:where([data-pac-desktop-menubar] > *)),
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    [data-slot="select-item"],
+    [data-slot="autocomplete-item"]
+  ) {
+    min-height: 36px;
+    border-radius: 8px;
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  [data-slot="table-row"] {
+    height: 44px;
+  }
+  [data-slot="table-header"] tr,
+  [data-slot="table-head"] {
+    height: 36px;
+  }
+  [data-slot="table-head"] {
+    font-size: 0.75rem;
+    color: var(--color-pac-dim);
+  }
+  [data-slot="dialog-title"],
+  [data-slot="alert-dialog-title"],
+  [data-slot="sheet-title"] {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  [data-slot="button"][data-pac-cleanup-action] {
+    border: 1.5px solid var(--color-pac-bad);
+    color: var(--color-pac-bad-text);
+    background-color: transparent;
+    box-shadow: none;
+    &:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--color-pac-bad) 8%, transparent);
+    }
+  }
+  [data-slot="alert-dialog-backdrop"] {
+    background-color: rgb(0 0 0 / 66%);
+  }
+  @media (pointer: coarse) {
+    :is(
+      [role="menuitem"]:not(:where([data-pac-desktop-menubar] > *)),
+      [role="menuitemradio"],
+      [role="menuitemcheckbox"],
+      [data-slot="select-item"]
+    ) {
+      min-height: 44px;
+    }
+  }
+}
+
+/* In single-choice lists the check follows the value, the fill follows
+   pointer or keyboard navigation. Keep explicit menu indicators in place. */
+:root[data-pac-product]
+  :is(
+    [data-slot="select-item"],
+    [data-slot="menu-radio-item"],
+    [data-pac-single-choice] [data-slot="combobox-item"]
+  ) {
+  &:not([data-highlighted]) {
+    background-color: transparent;
+  }
+
+  &:not(:has([data-slot="menu-radio-item-indicator"], svg.lucide-check))::after {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 11px;
+    margin-inline: 4px;
+    transform: translateY(-1px) rotate(45deg);
+    border: solid currentColor;
+    border-width: 0 1.75px 1.75px 0;
+  }
+
+  &:not([data-selected], [data-checked])::after {
+    visibility: hidden;
+  }
+}
+
+/* Desktop sort menus put the indicator directly beside a text node. */
+:root[data-pac-product]
+  [data-slot="menu-radio-item"]
+  > span:has(> [data-slot="menu-radio-item-indicator"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > [data-slot="menu-radio-item-indicator"] {
+    order: 1;
+    margin-inline: auto 0;
+  }
+}
+
+/* Paper 05: one stroke weight for Lucide, including inherited web controls. */
+:root[data-pac-product] svg.lucide {
+  stroke-width: 1.75;
+}
+
+:root[data-pac-product]
+  svg.lucide:is(
+    .size-3,
+    [class~="size-2.5"],
+    [class~="size-3.25"],
+    [width="10"],
+    [width="11"],
+    [width="12"],
+    [width="13"]
+  ) {
+  width: 14px;
+  height: 14px;
+}
+
+@media (pointer: coarse) {
+  /* Every child must be an SVG or a hidden label. Count the first child plus
+     any exceptions: the first must itself be allowed and last in that set.
+     A negated :has with a universal child makes WebKit restyle unrelated lists. */
+  :root[data-pac-product]
+    :is(button, [role="button"]):is([aria-label], [aria-labelledby], :has(> .sr-only)):has(
+      > :is(svg.lucide, svg.pac-morph-icon)
+    ):has(
+      > :where(:first-child:is(svg, .sr-only)):nth-last-child(
+        1 of :where(:first-child, :not(svg, .sr-only))
+      )
+    ) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+
+    > :is(svg.lucide, svg.pac-morph-icon) {
+      inline-size: 22px;
+      block-size: 22px;
+    }
+  }
+}
+
+[data-pac-primary-running] {
+  background:
+    linear-gradient(var(--message-action), var(--message-action)) padding-box,
+    linear-gradient(135deg, var(--color-pac-running-pink), var(--color-pac-running-blue)) border-box;
+  border: 1px solid transparent;
+  color: var(--message-action-foreground);
+}
+
+[data-chat-composer-overlay]:has(> [data-pac-draft-welcome]) {
+  flex-direction: column;
+  justify-content: safe center;
+  align-items: stretch;
+  gap: calc(clamp(14px, 2.5vh, 24px) + 8px);
+
+  &::before {
+    content: none;
+  }
+}
+
+[data-pac-draft-welcome] {
+  flex: none;
+  text-align: center;
+}
+
+[data-pac-workspace-draft] {
+  max-width: 44rem;
+}
+
+:root[data-pac-product] .file-preview-virtualizer {
+  background-color: var(--code-background);
+}
+
+:root[data-pac-product] [data-file-browser-panel] {
+  --background: var(--app-chrome-background);
+}
+
+:root[data-pac-product] [data-chat-composer-stack] {
+  --pac-composer-focus-start: var(--color-pac-focus);
+  --pac-composer-fill: var(--app-theme-surface-raised, #202024);
+  --pac-composer-context-fill: var(--color-pac-card);
+  --pac-composer-corner: 24px;
+  --pac-composer-action-size: 32px;
+  --pac-composer-action-glyph: 16px;
+
+  @media (pointer: coarse) {
+    --pac-composer-action-size: 44px;
+    --pac-composer-action-glyph: 22px;
+  }
+}
+
+[data-pac-workspace-draft] [data-slot="composer-shell"] {
+  z-index: 1;
+}
+
+:root[data-pac-product] [data-slot="popover-popup"][data-pac-citation-comment] {
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  transition-duration: var(--dur-base, 200ms);
+
+  &[data-ending-style] {
+    transition-duration: var(--dur-fast, 150ms);
+  }
+
+  &::before {
+    display: none;
+  }
+
+  [data-citation-comment-editor] textarea {
+    min-height: 48px;
+  }
+
+  @variant dark {
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-shell"]::before,
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-host"]::before,
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-host"],
+:root[data-pac-product] [data-chat-composer-stack] [data-chat-composer-main-surface] {
+  border-radius: var(--pac-composer-corner);
+}
+
+:root[data-pac-product] [data-chat-composer-stack] [data-chat-composer-surface] {
+  border-radius: calc(var(--pac-composer-corner) - 1px);
+}
+
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-host"] {
+  background: var(--pac-composer-fill);
+  --chat-composer-outline: color-mix(in srgb, var(--color-pac-action) 48%, transparent);
+}
+
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-host"]::after {
+  z-index: 20;
+  box-shadow: none;
+}
+
+/* The context row normally paints glass over the host. The PAC card is already opaque. */
+:root[data-pac-product] [data-chat-composer-stack] [data-slot="composer-host"]::before {
+  background: none;
+  backdrop-filter: none;
+}
+
+:root[data-pac-product]:not(.dark) [data-chat-composer-stack] {
+  --pac-composer-focus-start: #0ba5c7;
+  --pac-composer-fill: var(--color-pac-card);
+}
+
+:root[data-pac-product]:not(.dark) [data-pac-workspace-chat] [data-slot="composer-context-strip"] {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+}
+
+:root[data-pac-product] [data-chat-composer-stack] [data-chat-composer-footer] {
+  [data-pac-composer-action] {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--pac-composer-action-size);
+    height: var(--pac-composer-action-size);
+    padding: 0;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: 50%;
+    box-shadow: none;
+    scale: 1;
+
+    > svg {
+      width: var(--pac-composer-action-glyph);
+      height: var(--pac-composer-action-glyph);
+      margin: 0;
+      translate: none;
+    }
+  }
+
+  [data-pac-primary-running] {
+    border-color: transparent;
+  }
+
+  [data-pac-composer-action="send"]:not([data-pac-primary-running]):enabled {
+    background-color: var(--color-pac-action);
+    color: var(--color-pac-ink);
+  }
+
+  [data-chat-composer-footer-controls] {
+    justify-content: flex-end;
+  }
+
+  /* The overflow calculation measures control margins. Give the free space its own flex item. */
+  [data-chat-composer-footer-controls]::before {
+    content: "";
+    order: -1;
+    flex: 1;
+  }
+
+  [data-resting-block="mode"] {
+    order: -2;
+  }
+
+  /* Center Chinese glyphs in their own line box; Latin cap-height trimming lifts them above the shield. */
+  [data-pac-permission]:lang(zh) [data-composer-control-label]:not(.sr-only) {
+    text-box: normal;
+    line-height: 1;
+    padding-block: 0;
+  }
+
+  [data-pac-permission="full-access"] {
+    color: var(--color-pac-warn-text);
+  }
+}
+
+/* In a conversation the context strip forms the shelf above the docked editor. */
+[data-pac-workspace-chat] [data-slot="composer-shell"][data-context-row] {
+  display: flex;
+  flex-direction: column;
+
+  > [data-slot="composer-host"] {
+    order: 1;
+  }
+
+  [data-slot="composer-context-strip"] {
+    width: auto;
+    min-height: 54px;
+    margin: 0 14px -12px;
+    padding: 6px 10px 16px;
+    border-radius: 16px 16px 0 0;
+    background: var(--pac-composer-context-fill);
+    color: var(--color-pac-fg);
+    font-size: var(--text-pac-sm);
+    backdrop-filter: none;
+  }
+}
+
+/* PAC's rim outlines the editor alone, so notices need their own space above it. */
+[data-pac-workspace-chat]
+  [data-slot="composer-shell"]:has([data-composer-banner-surface="attached"]) {
+  --chat-composer-drawer-inset: 14px;
+
+  > [data-slot="composer-host"] {
+    background: transparent;
+  }
+
+  [data-slot="composer-context-strip"] {
+    min-height: 0;
+    margin-bottom: 8px;
+    padding-block: 6px;
+    border-radius: 16px;
+  }
+
+  [data-chat-composer-form] > [data-slot="composer-banner-attachment"] {
+    margin-bottom: 8px;
+
+    [data-slot="composer-banner-attachment"] {
+      margin-bottom: 0;
+    }
+
+    [data-slot="composer-banner-attachment"] + [data-slot="composer-banner-attachment"] {
+      margin-top: 4px;
+    }
+  }
+
+  [data-composer-banner-surface="attached"] {
+    --chat-composer-attachment-overlap: 0px;
+
+    &::before {
+      border-width: 1px;
+      border-radius: 16px;
+      background:
+        linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint)),
+        var(--pac-composer-context-fill);
+      box-shadow: none;
+      backdrop-filter: none;
+      mask-image: none;
+    }
+  }
+
+  [data-chat-composer-main-surface] {
+    background: var(--pac-composer-fill);
+    backdrop-filter: none;
+  }
+}
+
+:root[data-pac-product] [data-pac-workspace-chat] [data-chat-composer-footer] {
+  [data-pac-composer-action="attach"],
+  [data-pac-composer-action="voice"] {
+    border-color: transparent;
+    color: var(--color-pac-fg);
+  }
+}
+
+[data-pac-draft-toolbar] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: calc(-1 * var(--pac-composer-corner));
+  padding: calc(var(--pac-composer-corner) + 6px) 10px 6px;
+  border-radius: 0 0 var(--pac-composer-corner) var(--pac-composer-corner);
+  background: color-mix(in srgb, var(--color-pac-fg) 4%, var(--color-pac-card));
+
+  > :first-child {
+    min-width: 0;
+    flex: 1;
+  }
+
+  > :has(> [data-slot="composer-context-strip"]) {
+    container: composer-surface / inline-size;
+  }
+
+  [data-slot="composer-context-strip"] {
+    padding: 0;
+    gap: 2px;
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  [data-pac-draft-target] {
+    max-width: 45%;
+    margin-inline-end: auto;
+    color: var(--color-pac-fg);
+  }
+
+  [data-slot="composer-context-strip"] [data-pac-draft-target] {
+    margin-inline-end: 0;
+  }
+
+  [data-pac-draft-context] {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  [data-pac-draft-target],
+  [data-pac-draft-context] > button {
+    height: 32px;
+    border-radius: 9px;
+    font-size: var(--text-pac-sm);
+    font-weight: 400;
+  }
+
+  [data-pac-draft-context] > button:not([data-pac-draft-target]) {
+    color: var(--color-pac-muted);
+
+    &:is(:hover, :focus-visible, [data-pressed]) {
+      color: var(--color-pac-fg);
+    }
+  }
+
+  @container composer-surface (width < 34rem) {
+    [data-pac-draft-context] > button:not([data-pac-draft-target]) {
+      width: 32px;
+      padding: 0;
+
+      > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+}
+
+[data-pac-workspace-draft] [data-composer-detached-banners] {
+  position: static;
+}
+
+@media (max-height: 34rem) {
+  [data-chat-composer-overlay]:has(> [data-pac-draft-welcome]) {
+    overflow-y: auto;
+    pointer-events: auto;
+    padding-top: 12px;
+  }
+}
+
+/* Paper 03.1 / 18.2: floating @ / $ # composer menus sit cleanly above the composer rim with opaque surface. */
+[data-composer-drawer-layer]
+  :is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"]) {
+  margin-bottom: 24px;
+}
+
+:is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"]) {
+  border-radius: var(--radius-pac-card);
+  background: var(--popover);
+  color: var(--color-pac-fg);
+  border: 1px solid rgb(255 255 255 / 10%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 42%);
+}
+
+:root:not(.dark) :is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"]) {
+  background: var(--color-pac-card);
+  border-color: rgb(18 18 20 / 16%);
+  box-shadow: 0 8px 24px rgb(18 18 20 / 12%);
+}
+
+:is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"]) [data-slot="command-list"] {
+  padding: 8px;
+}
+
+:is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"])
+  [data-slot="command-group"]
+  + [data-slot="command-group"] {
+  margin-top: 8px;
+}
+
+:is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"])
+  [data-slot="command-group-label"] {
+  padding: 4px 12px 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-pac-dim);
+}
+
+:is([data-pac-mention-picker="true"], [data-pac-composer-menu="true"]) [data-slot="command-item"] {
+  min-height: 36px;
+  border-radius: 8px;
+  padding-inline: 12px;
+  gap: 8px;
+}
+
+/* Paper · T3 新 07 & 09. Attach the rim to the editor so opening a drawer
+   or collapsing the mobile controls never moves the outline onto the drawer. */
+:root[data-pac-product] [data-slot="composer-host"]:has([data-pac-composer-rim])::after,
+:root[data-pac-product] [data-chat-composer-main-surface]:has(> [data-pac-composer-rim])::after {
+  display: none;
+}
+
+:root[data-pac-product]
+  [data-chat-composer-main-surface]:has(
+    > [data-pac-composer-rim]:not([data-pac-composer-rim="resting"])
+  ) {
+  background-color: var(--color-pac-card);
+}
+
+:root[data-pac-product]
+  [data-pac-workspace-chat]
+  [data-chat-composer-footer]
+  [data-pac-primary-running] {
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+}
+
+[data-chat-composer-main-surface] > [data-pac-composer-rim] {
+  position: absolute;
+}
+
+[data-pac-composer-rim] {
+  --rim-start: var(--color-pac-action);
+  --rim-end: var(--color-pac-action);
+  --rim-middle: 12%;
+  --rim-tail: 20%;
+  --rim-head: 50%;
+  --rim-width: 1.5px;
+  --rim-inset: calc(var(--rim-width) / 2);
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  border-radius: inherit;
+
+  /* SVG strokes straddle their path. Inset the centerline so its outside edge
+     meets the card's 24px silhouette at every size and device scale. */
+  > rect {
+    x: var(--rim-inset);
+    y: var(--rim-inset);
+    width: calc(100% - var(--rim-width));
+    height: calc(100% - var(--rim-width));
+    rx: calc(var(--pac-composer-corner, 24px) - var(--rim-inset));
+    stroke-width: var(--rim-width);
+  }
+}
+
+:where(:root[data-pac-product]:not(.dark)) [data-pac-composer-rim="resting"] {
+  --rim-middle: 16%;
+  --rim-tail: 22%;
+}
+
+[data-chat-composer-main-surface]:focus-within > [data-pac-composer-rim="resting"],
+[data-pac-composer-rim]:where(:not([data-pac-composer-rim="resting"])) {
+  --rim-head: 100%;
+  --rim-tail: 100%;
+}
+
+[data-chat-composer-main-surface]:focus-within > [data-pac-composer-rim="resting"],
+[data-pac-composer-rim="running"] {
+  --rim-start: var(--pac-composer-focus-start);
+  --rim-end: var(--color-pac-running-blue);
+  --rim-middle: 18%;
+  box-shadow:
+    -6px -6px 18px color-mix(in srgb, var(--rim-start) 18%, transparent),
+    6px 6px 18px color-mix(in srgb, var(--rim-end) 14%, transparent);
+}
+
+[data-pac-workspace-draft]
+  [data-chat-composer-main-surface]:focus-within
+  > [data-pac-composer-rim="resting"] {
+  --rim-center-start: var(--color-pac-action);
+  --rim-center-end: var(--color-pac-action);
+  --rim-middle: 48%;
+  box-shadow: none;
+}
+
+[data-pac-composer-rim="running"] {
+  --rim-start: var(--color-pac-running-pink);
+}
+
+[data-pac-composer-rim="attention"],
+[data-pac-composer-rim="error"] {
+  --rim-start: var(--color-pac-warn);
+  --rim-end: var(--rim-start);
+  --rim-middle: 30%;
+  --rim-tail: 75%;
+}
+
+[data-pac-composer-rim="error"] {
+  --rim-start: var(--color-pac-bad);
+}
+
+[data-pac-composer-rim="completed"] {
+  --rim-head: 95%;
+  --rim-middle: 45%;
+  --rim-tail: 80%;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--rim-start) 8%, transparent);
+}
+
+@property --pac-rim-breath-floor {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* Sample ease-in-out at 5% intervals, holding the nearest value between samples.
+   A small looping indicator otherwise asks the compositor to redraw the full
+   window at the display refresh rate. Leave interaction transitions continuous. */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root[data-pac-product] {
+    --pac-indicator-ease: linear(
+      0 0% 2.5%,
+      0.005 2.5% 7.5%,
+      0.02 7.5% 12.5%,
+      0.045 12.5% 17.5%,
+      0.082 17.5% 22.5%,
+      0.129 22.5% 27.5%,
+      0.187 27.5% 32.5%,
+      0.255 32.5% 37.5%,
+      0.332 37.5% 42.5%,
+      0.414 42.5% 47.5%,
+      0.5 47.5% 52.5%,
+      0.586 52.5% 57.5%,
+      0.668 57.5% 62.5%,
+      0.745 62.5% 67.5%,
+      0.813 67.5% 72.5%,
+      0.871 72.5% 77.5%,
+      0.918 77.5% 82.5%,
+      0.955 82.5% 87.5%,
+      0.98 87.5% 92.5%,
+      0.995 92.5% 97.5%,
+      1 97.5% 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-chat-composer-main-surface]:has(> [data-pac-composer-rim]) {
+    transition: background-color 400ms ease-out;
+  }
+
+  [data-pac-composer-rim] {
+    /* Keep the phase when a permission request interrupts a running turn. */
+    animation: pac-composer-breathe 4s var(--pac-indicator-ease, ease-in-out) infinite paused;
+    transition:
+      --pac-rim-breath-floor 400ms ease-out,
+      box-shadow 400ms ease-out;
+  }
+
+  [data-pac-composer-rim] stop {
+    transition:
+      stop-color 400ms ease-out,
+      stop-opacity 400ms ease-out;
+  }
+
+  [data-pac-composer-rim="running"] {
+    --pac-rim-breath-floor: 0.55;
+    animation-play-state: running;
+  }
+}
+
+@keyframes pac-composer-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: var(--pac-rim-breath-floor);
+  }
+}
+
+[data-pac-composer-queue] {
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-pac-action) 4%, var(--color-pac-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pac-action) 8%, transparent);
+
+  > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    padding-inline: 8px;
+    cursor: pointer;
+    color: var(--color-pac-muted);
+    font-size: var(--text-pac-sm);
+  }
+  &:not([open]) > summary svg {
+    rotate: -90deg;
+  }
+  > div {
+    max-height: min(22dvh, 12rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.pac-thread-drop-area {
+  --pac-drop-fill: rgb(0 0 0 / 7%);
+  @variant dark {
+    --pac-drop-fill: rgb(255 255 255 / 9%);
+  }
+}
+
+.pac-thread-drop-area [data-pac-drop-active]:not([data-pac-folder-card]) {
+  border-radius: 8px;
+  background-color: var(--pac-drop-fill);
+}

@@ -1,0 +1,2 @@
+export const PAC_GOAL_REVIEW_INSTRUCTIONS =
+  "During an active /goal, finish the work you can do independently. If further progress requires the user's review, decision, or input, call AskUserQuestion with the specific decision and identify the draft or result to review. The question stays open until the user answers. Continue the same goal using their answer. Never ask the user to clear the goal to wait for them.";

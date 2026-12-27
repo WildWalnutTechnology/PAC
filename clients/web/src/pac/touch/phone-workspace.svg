@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="base" x2=".6" y2="1">
+      <stop stop-color="#414147"/>
+      <stop offset="1" stop-color="#121216"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#dfdee3"/>
+    </linearGradient>
+    <linearGradient id="terminal" x2=".2" y2="1">
+      <stop stop-color="#373840"/>
+      <stop offset="1" stop-color="#18191f"/>
+    </linearGradient>
+    <filter id="lift" x="-25%" y="-30%" width="150%" height="170%">
+      <feDropShadow dy="1.4" stdDeviation="1.1" flood-opacity=".42"/>
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#base)"/>
+  <g transform="rotate(-6 32 32)">
+    <rect x="8" y="21" width="44" height="34" rx="4" fill="#97979f" transform="rotate(-5 30 38)"/>
+    <g filter="url(#lift)">
+      <rect x="9" y="17" width="46" height="34" rx="3.5" fill="#cbcad1"/>
+      <path d="M14 40h36M14 45h36M19 36v13m9-13v13m9-13v13m9-13v13" stroke="#aaaab2" stroke-width=".7"/>
+    </g>
+    <g filter="url(#lift)">
+      <path d="M16 11h35q4 0 4 4v19l-9 8H16q-4 0-4-4V15q0-4 4-4" fill="url(#paper)"/>
+      <path d="M46 42v-4q0-4 4-4h5" fill="#babac3"/>
+      <path d="M15 18h5m-5 5h5m-5 5h5m-5 5h5m-4 5h26" stroke="#c1c1c8" stroke-width=".8"/>
+    </g>
+    <g filter="url(#lift)">
+      <rect x="18" y="6" width="39" height="28" rx="3.5" fill="url(#terminal)" stroke="#60616b" stroke-width=".5"/>
+      <path d="M18 11V9.5A3.5 3.5 0 0 1 21.5 6h32A3.5 3.5 0 0 1 57 9.5V11" fill="#55565f"/>
+      <path d="M22 8.5h.01m3 0h.01m3 0h.01" stroke="#dddee3" stroke-width="1.6" stroke-linecap="round"/>
+      <g fill="none" stroke-linecap="round" stroke-width="1.65">
+        <path d="M22 15h12m-5 4h20" stroke="#e3e5ed"/>
+        <path d="M38 15h6m-22 4h3m14 4h7" stroke="#888b98"/>
+        <path d="M25 23h10" stroke="#60c4ff" stroke-width="2"/>
+        <path d="m22 27 2.5 2-2.5 2m5 0h3" stroke="#fff" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+  <path d="m43 40 11 1.6-1 7q-.4 3-4 3l-8-1.2Z" fill="#ffedbf" filter="url(#lift)"/>
+  <path d="M49 51.6q1.2-.5 1.1-3l2.9.1q-.6 2.6-4 2.9" fill="#d9be88"/>
+</svg>

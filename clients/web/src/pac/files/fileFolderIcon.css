@@ -1,0 +1,259 @@
+@reference "../../index.css";
+
+[data-pac-file-folder] {
+  --folder-open: 0;
+  display: inline-block;
+  position: relative;
+  flex: none;
+  pointer-events: none;
+}
+
+:is([aria-selected="true"], [aria-current="page"]) [data-pac-file-folder] {
+  --folder-open: 0.55;
+}
+
+@media (hover: hover) {
+  :is([data-path], .pac-sidebar-row):hover [data-pac-file-folder] {
+    --folder-open: 1;
+  }
+}
+
+[data-pac-file-folder] > svg {
+  position: absolute;
+  display: block;
+}
+
+[data-pac-file-folder] > [data-folder-part="back"] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.98;
+}
+
+[data-pac-file-folder] > [data-folder-part="front"] {
+  inset: auto 0 0;
+  width: 100%;
+  height: 52%;
+  transform-origin: bottom;
+  transform: perspective(24em) rotateX(calc(-32deg * var(--folder-open)));
+}
+
+[data-folder-preview] {
+  --folder-lip: #cce9fc;
+  --folder-nested-fill: var(--folder-card-top);
+  --folder-nested-rim: #bdbdc4;
+  --folder-top: #a0d0f5;
+  --folder-bottom: #74addb;
+  --folder-rim: #5a91bf;
+  --folder-back: color-mix(in srgb, var(--folder-bottom) 92%, var(--folder-top));
+  --folder-back-rim: color-mix(in srgb, var(--folder-back) 72%, var(--folder-rim));
+  --folder-lining-shadow: color-mix(in srgb, var(--folder-back) 92%, black);
+  --folder-bottom-shadow: color-mix(in srgb, var(--folder-bottom) 94%, black);
+  --folder-edge-shadow: color-mix(in srgb, var(--folder-bottom) 72%, black);
+  --folder-shadow: rgb(27 27 32 / 22%);
+  --folder-card-top: #fff;
+  --folder-card-edge: #c9cbd0;
+  --folder-ink: #202024;
+  --folder-format-start: #596577;
+  --folder-format-end: #4b5668;
+  --folder-format-top: color-mix(in srgb, var(--folder-format-start) 62%, white);
+  --folder-format-bottom: color-mix(in srgb, var(--folder-format-end) 62%, white);
+
+  @variant dark {
+    --folder-lip: #b4d9f6;
+    --folder-top: #7cb3e1;
+    --folder-bottom: #578dbb;
+    --folder-rim: #76a4c9;
+    --folder-shadow: rgb(0 0 0 / 36%);
+    --folder-format-top: color-mix(in srgb, var(--folder-format-start) 38%, #f3f3f6);
+    --folder-format-bottom: color-mix(in srgb, var(--folder-format-end) 38%, #f3f3f6);
+  }
+}
+
+[data-folder-preview="doc"] {
+  --folder-format-start: #2869a4;
+  --folder-format-end: #21578a;
+}
+
+[data-folder-preview="pdf"] {
+  --folder-format-start: #a43b5b;
+  --folder-format-end: #92304c;
+}
+
+[data-folder-preview="sheet"] {
+  --folder-format-start: #437d37;
+  --folder-format-end: #356d2a;
+}
+
+[data-folder-preview="slides"] {
+  --folder-format-start: #a6502e;
+  --folder-format-end: #984123;
+}
+
+[data-folder-preview="image"] {
+  --folder-format-start: #bd3537;
+  --folder-format-end: #a62333;
+}
+
+[data-folder-preview="video"] {
+  --folder-format-start: #7547a3;
+  --folder-format-end: #643a93;
+}
+
+[data-folder-preview="audio"] {
+  --folder-format-start: #4857c5;
+  --folder-format-end: #3845ad;
+}
+
+[data-folder-preview="archive"] {
+  --folder-format-start: #896218;
+  --folder-format-end: #755318;
+}
+
+[data-folder-preview="code"] {
+  --folder-format-start: #28766d;
+  --folder-format-end: #20635d;
+}
+
+[data-folder-format] {
+  font-family: "Departure Mono", monospace;
+  font-size: 11.6px;
+  font-weight: 400;
+  fill: var(--folder-ink);
+}
+
+[data-folder-preview],
+[data-folder-preview] > svg {
+  overflow: visible;
+}
+
+[data-folder-preview] > [data-folder-part="back"] {
+  opacity: 1;
+}
+
+[data-folder-preview] > [data-folder-part="front"] {
+  height: 100%;
+  transform-origin: 50% 98.53%;
+}
+
+[data-folder-preview] {
+  container-type: inline-size;
+}
+
+/* Only the free ends can fan outside the sides. The pocket stays fixed as the cards rise. */
+[data-folder-pocket] {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    -25% -30%,
+    125% -30%,
+    125% 32%,
+    98.5% 32%,
+    98.5% 90%,
+    1.5% 90%,
+    1.5% 41%,
+    -25% 41%
+  );
+}
+
+[data-pac-file-folder] > [data-folder-part="sides"] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-folder-pocket] > [data-folder-part="contents"] {
+  position: absolute;
+  inset: 0;
+  /* Lift the inserts a few pixels while their lower edges stay behind the pocket. */
+  transform: translateY(calc(-4% - 6% * var(--folder-open)));
+}
+
+:is([data-folder-content], [data-folder-backing]) {
+  position: absolute;
+  left: 31.82%;
+  top: 28.68%;
+  width: 35.714%;
+  height: 52.94%;
+  overflow: hidden;
+  border: 1.04cqw solid var(--folder-card-edge);
+  border-radius: 5.195cqw;
+  background: var(--folder-card-top);
+  box-shadow: 0 1.3cqw 2.6cqw rgb(18 18 20 / 18%);
+  transform-origin: top left;
+  transform: rotate(-2deg);
+}
+
+[data-folder-content] > svg {
+  position: absolute;
+  left: 29%;
+  top: 6%;
+  width: 42%;
+  height: auto;
+}
+
+[data-folder-content="folder"] {
+  padding-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  width: 45.455%;
+  height: auto;
+  aspect-ratio: 58 / 46;
+}
+
+[data-folder-part="contents"] > :first-child {
+  left: 12.34%;
+  top: 32.35%;
+  transform: translateX(calc(-21% * var(--folder-open)))
+    rotate(calc(-8deg - 9deg * var(--folder-open)));
+}
+
+[data-folder-part="contents"] > :nth-child(2) {
+  left: 53.25%;
+  top: 26.47%;
+  transform: translateX(calc(21% * var(--folder-open)))
+    rotate(calc(8deg + 9deg * var(--folder-open)));
+}
+
+[data-folder-part="contents"] > [data-folder-content="folder"]:first-child {
+  left: 9.091%;
+  top: 30.882%;
+}
+
+[data-folder-part="contents"] > [data-folder-content="folder"]:nth-child(2) {
+  left: 46.753%;
+  top: 27.206%;
+}
+
+[data-folder-part="contents"] > [data-folder-content="folder"]:nth-child(3) {
+  left: 27.922%;
+  top: 25.735%;
+}
+
+[data-folder-content="folder"] > svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-folder-content] > [data-video-play] {
+  left: 36%;
+  top: 2%;
+  width: 26%;
+}
+
+[data-folder-content] > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-file-folder] > [data-folder-part="front"],
+  [data-folder-pocket] > [data-folder-part="contents"],
+  [data-folder-part="contents"] > :is(:first-child, :nth-child(2)) {
+    transition: transform 160ms ease-out;
+  }
+}

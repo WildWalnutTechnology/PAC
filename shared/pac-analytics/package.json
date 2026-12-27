@@ -1,0 +1,13 @@
+{
+  "name": "@pac/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@posthog/core": "1.74.1"
+  }
+}

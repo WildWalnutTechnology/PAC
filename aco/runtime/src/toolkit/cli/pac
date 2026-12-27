@@ -1,0 +1,11 @@
+#!/bin/sh
+# `pac` command line. Keep pac.ts and remote.ts beside this launcher.
+here=$(dirname "$(readlink -f "$0" 2>/dev/null || realpath "$0")")
+if [ "${1:-}" = build ]; then
+  shift
+  exec /usr/bin/python3 -IS "$here/build.py" -- "$@"
+fi
+# The image's Node 22 (/opt/pac/node) runs the TypeScript directly; fall back to node on PATH.
+node_bin="${PAC_NODE:-/opt/pac/node/bin/node}"
+[ -x "$node_bin" ] || node_bin=node
+exec "$node_bin" "$here/pac.ts" "$@"

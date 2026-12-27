@@ -1,0 +1,221 @@
+@reference "../../index.css";
+
+[data-pac-app-icon] {
+  --pac-app-icon-base: #eeeeec;
+  --pac-app-icon-ink: #26262c;
+  --pac-app-icon-rim: 0 0 0;
+  --pac-app-icon-rim-middle: 16%;
+  --pac-app-icon-rim-tail: 22%;
+
+  position: relative;
+  display: inline-grid;
+  width: var(--pac-app-icon-size);
+  height: var(--pac-app-icon-size);
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(100% * 38 / 176);
+  background: var(--pac-app-icon-base);
+
+  @variant dark {
+    --pac-app-icon-base: #111113;
+    --pac-app-icon-ink: #fff;
+    --pac-app-icon-rim: 255 255 255;
+    --pac-app-icon-rim-middle: 12%;
+    --pac-app-icon-rim-tail: 20%;
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    padding: calc(var(--pac-app-icon-size) * 2 / 176);
+    border-radius: inherit;
+    background: linear-gradient(
+      to bottom right,
+      rgb(var(--pac-app-icon-rim) / 50%),
+      rgb(var(--pac-app-icon-rim) / var(--pac-app-icon-rim-middle)) 32%,
+      rgb(var(--pac-app-icon-rim) / var(--pac-app-icon-rim-middle)) 70%,
+      rgb(var(--pac-app-icon-rim) / var(--pac-app-icon-rim-tail))
+    );
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    content: "";
+  }
+}
+
+[data-pac-app-icon="artwork"],
+[data-pac-app-icon="brand"] {
+  border-radius: 23%;
+  background: #fff;
+
+  @supports (corner-shape: superellipse(1.5)) {
+    border-radius: 32%;
+    corner-shape: superellipse(1.5);
+  }
+
+  &::after {
+    padding: 0;
+    corner-shape: inherit;
+    background: none;
+    box-shadow: inset 0 0 0 min(1px, var(--pac-app-icon-size) * 0.012) rgb(0 0 0 / 8%);
+    mask: none;
+  }
+}
+
+[data-pac-app-icon="artwork"] {
+  background: transparent;
+
+  > img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+[data-pac-app-icon="brand"] > img {
+  width: 72%;
+  height: 72%;
+}
+
+[data-pac-app-icon-part="brand"] {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}
+
+[data-pac-app-icon-part="effect"] {
+  position: absolute;
+  inset: 0;
+  color: var(--pac-app-icon-ink);
+  background:
+    radial-gradient(
+      ellipse 63% 35% at 32% 96%,
+      hsl(var(--pac-app-icon-hue-left) 79% 65% / 54%),
+      transparent 84%
+    ),
+    radial-gradient(
+      ellipse 58% 36% at 67% 95%,
+      hsl(var(--pac-app-icon-hue-right) 76% 64% / 47%),
+      transparent 84%
+    );
+  mask-image: linear-gradient(#000 94%, rgb(0 0 0 / 78%) 100%);
+
+  @variant dark {
+    background:
+      radial-gradient(
+        ellipse 67% 43% at 30% 100%,
+        hsl(var(--pac-app-icon-hue-left) 90% 52% / 72%),
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 58% 47% at 72% 95%,
+        hsl(var(--pac-app-icon-hue-right) 84% 57% / 72%),
+        transparent 77%
+      );
+  }
+
+  > svg {
+    position: absolute;
+    inset: 22.75%;
+    width: 54.5%;
+    height: 54.5%;
+  }
+}
+
+[data-pac-app-icon-part="edge"] {
+  mask-image: linear-gradient(#000 20%, transparent 38%);
+
+  @variant light {
+    z-index: 1;
+    mask-image: linear-gradient(#000 20%, rgb(0 0 0 / 88%) 45%, transparent 87%);
+  }
+}
+
+[data-pac-app-icon-part="diffuse"] {
+  filter: blur(calc(var(--pac-app-icon-size) / 50));
+  mask-image: linear-gradient(transparent 16%, #000 38%, rgb(0 0 0 / 64%) 100%);
+
+  @variant light {
+    color: hsl(var(--pac-app-icon-hue-left) 46% 49% / 76%);
+    filter: blur(calc(var(--pac-app-icon-size) / 88));
+    mask-image: linear-gradient(transparent 20%, rgb(0 0 0 / 40%) 41%, #000 89%);
+  }
+}
+
+[data-pac-app-icon="ultraglass"],
+[data-pac-paired] {
+  border-radius: 0;
+  background: transparent;
+
+  &::after {
+    display: none;
+  }
+
+  > img {
+    width: 100%;
+    height: 100%;
+  }
+  > [data-theme-art="dark"] {
+    display: none;
+  }
+
+  @variant dark {
+    > [data-theme-art="dark"] {
+      display: block;
+    }
+    > [data-theme-art="light"] {
+      display: none;
+    }
+  }
+}
+
+[data-pac-app-icon="ultraglass"] {
+  /* The 120px source tile has a 38px corner. Exclude the baked-in exterior shadow. */
+  clip-path: inset(0 round calc(100% * 38 / 120));
+}
+
+/* The sculpted model of the 3D theme carries its own shape and shading. */
+[data-pac-app-icon="3d"] {
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+
+  &::after {
+    display: none;
+  }
+
+  > [data-pac-sculpted] {
+    width: 100%;
+    height: 100%;
+  }
+
+  > :is(svg, [data-pac-app-icon-part="brand"]) {
+    position: absolute;
+    width: 60%;
+    height: 60%;
+    object-fit: contain;
+  }
+}
+
+/* Half the icon wide, so the word still reads at Dock size. */
+[data-pac-dev-mark] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 54%;
+  fill: #111113;
+  stroke: #fff;
+  stroke-width: 1.5;
+  overflow: visible;
+  pointer-events: none;
+
+  > text {
+    fill: #fff;
+    stroke: none;
+    font: 700 10.5px var(--font-sans);
+    letter-spacing: 0.2px;
+  }
+}

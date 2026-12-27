@@ -1,0 +1,5 @@
+* text=auto
+*.patch -text -whitespace
+*.tgz binary
+aco/apps/board/vendor/** -whitespace
+aco/apps/docs/vendor/** -whitespace

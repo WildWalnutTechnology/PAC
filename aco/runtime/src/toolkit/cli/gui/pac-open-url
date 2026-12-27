@@ -1,0 +1,3 @@
+#!/bin/sh
+# $BROWSER launches go through the same task authorization as explicit Chrome launches.
+exec "${0%/*}/../pac" launch pac-open-url "$@"

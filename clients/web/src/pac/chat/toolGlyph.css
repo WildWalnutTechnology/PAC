@@ -1,0 +1,17 @@
+[data-pac-command="failed"] {
+  color: var(--destructive);
+}
+[data-pac-command="running"] {
+  color: var(--color-pac-running-blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-command="running"] [data-command-mark] {
+    animation: pac-command-cursor 1.2s ease-in-out infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+@keyframes pac-command-cursor {
+  50% {
+    opacity: 0.25;
+  }
+}

@@ -1,0 +1,115 @@
+/* PAC Paper 11: persistent warning banner. */
+[data-pac-slow-banner] {
+  position: fixed;
+  z-index: 70;
+  inset-block-start: max(
+    16px,
+    calc(var(--command-titlebar-height, 0px) + 8px),
+    var(--pac-safe-top)
+  );
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(552px, calc(100% - 32px));
+  border: 1px solid color-mix(in srgb, var(--color-pac-warn) 52%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--color-pac-card) 97%, var(--color-pac-warn));
+  color: var(--color-pac-fg);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-pac-warn) 12%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-app-region: no-drag;
+
+  [data-banner-row] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 6px 8px 6px 16px;
+  }
+  [data-banner-row] > svg {
+    flex: none;
+    color: var(--color-pac-warn-text);
+  }
+  [role="status"] {
+    flex: 1;
+    min-width: 0;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 28px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  button[aria-expanded] {
+    padding-inline: 10px;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  }
+  button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  button:last-child {
+    width: 28px;
+    flex: none;
+    color: var(--color-pac-muted);
+  }
+  button:hover {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--color-pac-focus);
+    outline-offset: 1px;
+  }
+  ul {
+    margin: 0 16px 8px;
+    padding: 0;
+    list-style: none;
+    max-height: min(40vh, 320px);
+    overflow: auto;
+  }
+  li {
+    display: grid;
+    gap: 2px;
+    padding-block: 8px;
+    border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    overflow-wrap: anywhere;
+  }
+  li span,
+  small {
+    color: var(--color-pac-muted);
+    font-size: 12px;
+  }
+}
+
+/* Reserve the alert's real height in the same inset used by full-screen phone pages. */
+html[data-pac-compact]:has([data-pac-slow-banner]) {
+  --pac-phone-top: calc(var(--pac-safe-top, 0px) + var(--pac-slow-height, 0px) + 8px);
+  --workspace-controls-top: var(--pac-phone-top);
+  & #root {
+    padding-top: var(--pac-phone-top);
+  }
+}
+html[data-pac-compact] [data-pac-slow-banner] {
+  inset-block-start: calc(var(--pac-safe-top, 0px) + 4px);
+  max-height: 42dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--pac-phone-caption, 13px);
+  & ul {
+    max-height: none;
+    overflow: visible;
+  }
+  & [data-banner-row] {
+    padding: 4px 4px 4px 14px;
+    gap: 6px;
+    & button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    & button[aria-expanded] {
+      max-width: 40%;
+    }
+  }
+}

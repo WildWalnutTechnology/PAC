@@ -1,0 +1,181 @@
+{
+  "id": "pac.docs",
+  "version": "0.4.2",
+  "appApi": 1,
+  "opens": [".doc", ".docx", ".md", ".markdown", ".txt", ".rtf", ".odt"],
+  "description": "在 PAC Docs 中共同撰写文档、讨论和跟进任务。支持块编辑、斜杠插入、表格、公式、附件、分栏、目录、查找替换、评论、修订、历史版本和 Word、Markdown 导入导出。选中文字即可询问 PAC Agent，逐条接受或拒绝修改建议。",
+  "category": "productivity",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "ui": {
+    "title": "PAC Docs",
+    "icon": "docs",
+    "entry": "/",
+    "singleWindow": true,
+    "guests": true,
+    "aliases": ["文档", "文章", "报告", "Markdown", "云文档"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/docs:0.4.2",
+    "port": 8080,
+    "health": "/healthz",
+    "env": {
+      "PAC_DATA_DIR": "/data"
+    }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "doc.list",
+      "doc.search",
+      "doc.outline",
+      "doc.read",
+      "doc.create",
+      "doc.update",
+      "doc.delete",
+      "block.insert",
+      "block.preview",
+      "block.update",
+      "block.delete",
+      "block.move",
+      "doc.replace_text",
+      "doc.suggest_text",
+      "doc.set_task",
+      "comment.list",
+      "comment.add",
+      "comment.reply",
+      "comment.resolve",
+      "history.list",
+      "history.restore",
+      "doc.import",
+      "doc.export",
+      "asset.upload"
+    ]
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ],
+    "mounts": []
+  },
+  "needs": {
+    "memory_mb": 384,
+    "network": "none",
+    "idle_stop": "12h"
+  },
+  "permissions": {
+    "doc.list": {
+      "effect": "read",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["docs"], "undo": false}
+    },
+    "doc.search": {
+      "effect": "read",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["hits"], "undo": false}
+    },
+    "doc.outline": {
+      "effect": "read",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["outline"], "undo": false}
+    },
+    "doc.read": {
+      "effect": "read",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["id", "revision", "metaRevision", "commentsRevision", "blocks"], "undo": false}
+    },
+    "doc.create": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["id", "metaRevision"], "undo": false}
+    },
+    "doc.update": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.metadata", "version": "agent-required", "versionFields": ["expectedMetaRevision"], "preview": false, "receipt": ["id", "metaRevision"], "undo": false}
+    },
+    "doc.delete": {
+      "effect": "write",
+      "approval": "always",
+      "action": {"object": "document.subtree", "version": "none", "preview": false, "receipt": ["id", "removed"], "undo": false, "userOnly": true}
+    },
+    "block.insert": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "blockIds"], "undo": false}
+    },
+    "block.preview": {
+      "effect": "read",
+      "action": {"object": "document.block", "version": "optional", "versionFields": ["expectedRevision", "expectedBlockRevision"], "preview": false, "receipt": ["docId", "revision", "status", "current", "proposed"], "undo": false}
+    },
+    "block.update": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.block", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": "block.preview", "receipt": ["docId", "revision", "blockIds"], "undo": false}
+    },
+    "block.delete": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "deleted"], "undo": false}
+    },
+    "block.move": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "moved"], "undo": false}
+    },
+    "doc.replace_text": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "count"], "undo": false}
+    },
+    "doc.suggest_text": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "blockIds", "suggestionIds"], "undo": false}
+    },
+    "doc.set_task": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.body", "version": "required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "taskId", "blockId", "done"], "undo": false}
+    },
+    "comment.list": {
+      "effect": "read",
+      "action": {"object": "document.comments", "version": "none", "preview": false, "receipt": ["revision", "commentsRevision", "threads"], "undo": false}
+    },
+    "comment.add": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.comments", "version": "agent-required", "versionFields": ["expectedRevision", "expectedCommentsRevision"], "preview": false, "receipt": ["id", "revision", "commentsRevision"], "undo": false}
+    },
+    "comment.reply": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.comments", "version": "agent-required", "versionFields": ["expectedCommentsRevision"], "preview": false, "receipt": ["threadId", "commentsRevision", "message"], "undo": false}
+    },
+    "comment.resolve": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document.comments", "version": "agent-required", "versionFields": ["expectedRevision", "expectedCommentsRevision"], "preview": false, "receipt": ["threadId", "resolved", "revision", "commentsRevision"], "undo": false}
+    },
+    "history.list": {
+      "effect": "read",
+      "action": {"object": "document.history", "version": "none", "preview": false, "receipt": ["versions"], "undo": false}
+    },
+    "history.restore": {
+      "effect": "write",
+      "approval": "always",
+      "action": {"object": "document.body", "version": "agent-required", "versionFields": ["expectedRevision"], "preview": false, "receipt": ["docId", "revision", "restoredTo"], "undo": false}
+    },
+    "doc.import": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["id"], "undo": false}
+    },
+    "doc.export": {
+      "effect": "read",
+      "action": {"object": "document", "version": "none", "preview": false, "receipt": ["format", "filename"], "undo": false}
+    },
+    "asset.upload": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "asset", "version": "none", "preview": false, "receipt": ["url", "size"], "undo": false}
+    }
+  }
+}

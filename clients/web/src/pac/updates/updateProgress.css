@@ -1,0 +1,38 @@
+@keyframes pac-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(var(--pac-progress-end, 260%));
+  }
+}
+
+[data-pac-progress-indeterminate] {
+  width: 38%;
+  animation: pac-progress-slide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[data-pac-progress-indeterminate="install"] {
+  --pac-progress-end: 500%;
+  width: 20%;
+  animation: pac-progress-slide 2s linear -0.5s infinite;
+}
+
+@media (forced-colors: none) {
+  [data-pac-progress-indeterminate="install"] {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      var(--color-pac-running-pink) 33%,
+      var(--color-pac-running-blue) 67%,
+      transparent
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-progress-indeterminate] {
+    margin-inline: auto;
+    animation: none;
+  }
+}

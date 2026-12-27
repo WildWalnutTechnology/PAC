@@ -1,0 +1,225 @@
+@property --pac-scroll-thumb-alpha {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Only the viewport paints its mask. Changing a fade during scrolling or
+   resizing must not invalidate styles for every row inside the viewport. */
+@property --pac-scroll-fade-x {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --pac-scroll-fade-y {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --pac-scroll-pinned-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pac-scroll-gutter-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pac-scroll-gutter-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pac-scroll-gutter-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root[data-pac-product] {
+  --pac-scrollbar-width: 6px;
+  --pac-scrollbar-thumb-width: 4px;
+  --pac-scrollbar-ink: 0 0 0;
+}
+
+:root[data-pac-product].dark {
+  --pac-scrollbar-ink: 255 255 255;
+}
+
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar {
+  width: var(--pac-scrollbar-width);
+  height: var(--pac-scrollbar-width);
+}
+
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-track,
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Chromium ignores the WebKit thumb styling when a non-auto standard color is set. */
+:root[data-pac-product] .chat-markdown pre {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+/* The native thumb inherits these values from its viewport. Stop the animated
+   values at each direct child, leaving nested scrollbars free to set their own. */
+:root[data-pac-product] :where([data-pac-scroll-edges] > *) {
+  --pac-scroll-thumb-alpha: initial;
+  --pac-scroll-thumb-color: initial;
+  --pac-scroll-thumb-stops: initial;
+}
+
+:root[data-pac-product],
+:root[data-pac-product]
+  :is([data-pac-scroll-edges], [data-pac-scrolling], [data-slot="scroll-area-scrollbar"]) {
+  --pac-scroll-thumb-color: rgb(
+    var(--pac-scrollbar-ink) / calc(0.22 * var(--pac-scroll-thumb-alpha))
+  );
+  --pac-scroll-thumb-stops:
+    transparent, var(--pac-scroll-thumb-color) 28%, var(--pac-scroll-thumb-color) 72%, transparent;
+}
+
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-thumb,
+:root[data-pac-product] .chat-markdown pre::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, var(--pac-scroll-thumb-stops)) padding-box;
+}
+
+:root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-thumb:horizontal,
+:root[data-pac-product] .chat-markdown pre::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(to right, var(--pac-scroll-thumb-stops)) padding-box;
+}
+
+:root[data-pac-product] [data-slot="scroll-area-thumb"] {
+  border-radius: 3px;
+  background: linear-gradient(to bottom, var(--pac-scroll-thumb-stops));
+}
+
+:root[data-pac-product] [data-orientation="horizontal"] > [data-slot="scroll-area-thumb"] {
+  background: linear-gradient(to right, var(--pac-scroll-thumb-stops));
+}
+
+:root[data-pac-product] [data-pac-scroll-edges] {
+  --pac-scroll-thumb-alpha: 0;
+
+  /* Add the opaque scrollbar lanes and sticky header after intersecting the two content fades. */
+  mask-image:
+    linear-gradient(black, black), linear-gradient(black, black), linear-gradient(black, black),
+    linear-gradient(black, black), var(--pac-scroll-fade-x), var(--pac-scroll-fade-y);
+  mask-size:
+    var(--pac-scroll-gutter-left) 100%,
+    var(--pac-scroll-gutter-right) 100%,
+    100% var(--pac-scroll-gutter-bottom),
+    100% var(--pac-scroll-pinned-top),
+    100% 100%,
+    100% 100%;
+  mask-position: left, right, bottom, top, center, center;
+  mask-repeat: no-repeat;
+  mask-origin: padding-box;
+  mask-composite: add, add, add, add, intersect, add;
+}
+
+:root[data-pac-product] [data-pac-scroll-edges]:is(:focus-visible, :has(:focus-visible)) {
+  mask-image: none;
+}
+
+:root[data-pac-product] [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"]) {
+  transition: --pac-scroll-thumb-alpha 160ms ease;
+}
+
+:root[data-pac-product] :where([data-pac-settings-list])[data-pac-scroll-edges] {
+  --pac-scroll-thumb-alpha: 0.65;
+}
+
+:root[data-pac-product] [data-pac-scrolling],
+:root[data-pac-product] [data-pac-scroll-edges]:focus-visible {
+  --pac-scroll-thumb-alpha: 1;
+}
+
+:root[data-pac-product]
+  [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"]):is(
+    [data-pac-scrolling],
+    :focus-visible
+  ) {
+  transition-duration: 0ms;
+}
+
+:root[data-pac-product] [data-slot="scroll-area-scrollbar"] {
+  --pac-scroll-thumb-alpha: 1;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+:root[data-pac-product] [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+  width: var(--pac-scrollbar-width);
+  padding-inline: calc((var(--pac-scrollbar-width) - var(--pac-scrollbar-thumb-width)) / 2);
+}
+
+:root[data-pac-product] [data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] {
+  height: var(--pac-scrollbar-width);
+  padding-block: calc((var(--pac-scrollbar-width) - var(--pac-scrollbar-thumb-width)) / 2);
+}
+
+:root[data-pac-product] [data-pac-scrolling] ~ [data-slot="scroll-area-scrollbar"],
+:root[data-pac-product]
+  [data-slot="scroll-area-viewport"]:focus-visible
+  ~ [data-slot="scroll-area-scrollbar"],
+:root[data-pac-product] [data-slot="scroll-area-scrollbar"]:is(:hover, :active) {
+  opacity: 1;
+  transition-duration: 0ms;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  :root[data-pac-product] [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"]) {
+    scrollbar-color: rgb(var(--pac-scrollbar-ink) / calc(0.22 * var(--pac-scroll-thumb-alpha)))
+      transparent;
+    scrollbar-width: thin;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-pac-product] [data-slot="scroll-area-scrollbar"],
+  :root[data-pac-product] [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"]) {
+    transition-duration: 0ms;
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-pac-product] [data-pac-scroll-edges] {
+    mask-image: none;
+    --pac-scroll-thumb-alpha: 1;
+  }
+
+  :root[data-pac-product] [data-slot="scroll-area-scrollbar"] {
+    opacity: 1;
+  }
+
+  :root[data-pac-product] :where(:not(iframe))::-webkit-scrollbar-thumb,
+  :root[data-pac-product] .chat-markdown pre::-webkit-scrollbar-thumb {
+    forced-color-adjust: none;
+    background: ButtonText padding-box;
+  }
+
+  :root[data-pac-product] [data-slot="scroll-area-thumb"] {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+
+/* Replace the older fixed-length fades even when a viewport currently fits its contents. */
+:root[data-pac-product]
+  :is(.topbar-scroll-fade, .virtualized-scroll-fade, [data-slot="scroll-area-viewport"]):not(
+    [data-pac-scroll-edges]
+  ) {
+  mask: none;
+}

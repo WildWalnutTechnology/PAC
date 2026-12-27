@@ -1,0 +1,146 @@
+// 设备通道协议（ARCHITECTURE.md 02 · 2.4–2.6）。
+// 设备（pac-node）经 SSH 本地转发连到云电脑运行时的 127.0.0.1:3774。
+// 所有流都由设备打开：云电脑要一条数据流时，在控制流上发 OpenStream，
+// 设备收到后发起一次新的 Data 调用，第一块 Chunk 带上 stream_id。
+syntax = "proto3";
+
+package pac.node.v1;
+
+option go_package = "github.com/WildWalnutTechnology/PAC/shared/pac-node/gen/pacnodev1;pacnodev1";
+
+service NodeChannel {
+  // 控制流：一条，常驻。
+  rpc Control(stream NodeMsg) returns (stream CloudMsg);
+  // 数据流：按需，多条，都由设备打开。
+  rpc Data(stream Chunk) returns (stream Chunk);
+}
+
+message NodeMsg {
+  oneof msg {
+    Hello hello = 1;
+    Proof proof = 2;
+    Grants grants = 3;
+    Heartbeat heartbeat = 4;
+    Result result = 5;
+    DeviceEvent event = 6;
+  }
+}
+
+message CloudMsg {
+  oneof msg {
+    Challenge challenge = 1;
+    Ready ready = 2;
+    Invoke invoke = 3;
+    Cancel cancel = 4;
+    OpenStream open_stream = 5;
+    Heartbeat heartbeat = 6;
+    // 协议 2 起：云电脑请求修改设备授权。收窄（取消勾选、暂停）设备立即生效；
+    // 放宽（勾上新能力、恢复借出）要在设备本机确认。设备用 DeviceEvent grants-request 回复结果。
+    GrantsRequest grants_request = 7;
+  }
+}
+
+// 设备上线后发的第一条消息。
+message Hello {
+  string device_id = 1;
+  string version = 2;          // pac-node 版本
+  uint32 protocol = 3;         // 协议版本，当前 2（运行时接受 1 和 2）
+  repeated string caps = 4;    // 本机实现并已授权的能力
+  uint64 grants_version = 5;
+  string name = 6;
+  string os = 7;               // darwin | linux | windows
+}
+
+// 云电脑给的随机数（32 字节）。
+message Challenge {
+  bytes nonce = 1;
+}
+
+// 设备签名密钥（Ed25519）对 nonce || device_id 的签名。
+message Proof {
+  bytes signature = 1;
+}
+
+// 设备本机授权的完整内容（JSON），云电脑只保存镜像，不能反向修改。
+message Grants {
+  uint64 version = 1;
+  string json = 2;
+}
+
+message Ready {
+  string session_id = 1;
+  uint32 heartbeat_sec = 2;    // 默认 15
+  uint32 protocol = 3;         // 协议 2 起：运行时说的协议版本
+}
+
+message Heartbeat {
+  uint64 seq = 1;
+  double cpu = 2;              // 0-100
+  uint64 gpu_mem_used = 3;     // 字节
+  bool user_active = 4;
+  string path = 5;             // direct | relay | gateway
+}
+
+// 调用来源：哪个线程、哪个 Bot、谁发起的。
+message Source {
+  string thread_id = 1;
+  string bot_id = 2;
+  string initiator = 3;        // user | agent | bot
+}
+
+message Invoke {
+  string call_id = 1;          // 幂等键：设备保留已完成结果 24 小时
+  string cap = 2;              // 例如 exec、file.read、camera.capture
+  string args_json = 3;
+  string lease_id = 4;
+  uint64 lease_gen = 5;
+  int64 deadline_unix_ms = 6;
+  Source source = 7;
+  // 协议 2 起：租约期限。设备和云电脑断开超过这个时间，租约失效，设备本机停止这次调用（停止采集）。0 表示不限。
+  uint32 lease_ttl_sec = 8;
+}
+
+message Result {
+  string call_id = 1;
+  string status = 2;           // ok | denied | error | cancelled
+  string result_json = 3;
+  string error_code = 4;
+  string error_message = 5;
+  repeated string stream_ids = 6;  // 这次调用产生的数据流
+}
+
+message Cancel {
+  string call_id = 1;
+  string reason = 2;
+}
+
+message OpenStream {
+  string call_id = 1;
+  string stream_id = 2;
+  string kind = 3;             // file | terminal | forward（media 未实现）
+  string params_json = 4;
+}
+
+// 云电脑请求修改授权（协议 2）。ops_json 是操作数组，例如
+// [{"op":"deny","cap":"camera"},{"op":"pause","value":true},{"op":"allow","cap":"exec"}]。
+message GrantsRequest {
+  string request_id = 1;
+  string ops_json = 2;
+  string requested_by = 3;     // 在哪台设备上、谁点的（显示给本机确认用）
+  string reason = 4;
+}
+
+message DeviceEvent {
+  string kind = 1;             // grants-changed | grants-request | user-stop | stream-error | ...
+  string json = 2;
+}
+
+message Chunk {
+  string stream_id = 1;
+  uint64 seq = 2;
+  bytes data = 3;
+  bool eof = 4;
+  string sha256 = 5;           // 只在 eof 那一块上带，整条流的哈希（hex）
+  // 协议 2 起：终端流和转发流的控制信息（JSON），例如 {"fd":2}、{"resize":[120,40]}、{"exit":0}。
+  string meta = 6;
+}

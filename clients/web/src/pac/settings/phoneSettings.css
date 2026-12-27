@@ -1,0 +1,768 @@
+html[data-pac-compact]:has([data-pac-phone-settings]) {
+  &,
+  body,
+  #root {
+    background-color: var(--pac-touch-sheet);
+  }
+  /* Settings sheets are portaled outside the page. Make the actual input
+     focusable across its full row, including inside compact desktop fields. */
+  & :is([data-slot="dialog-popup"], [data-pac-settings-body]) input[data-slot="input"] {
+    min-height: 44px;
+    font-size: var(--pac-phone-label, 17px);
+  }
+  & [data-slot="dialog-popup"] {
+    --destructive: light-dark(#bd2c24, #ff7b73);
+    & [data-slot="dialog-footer"] button,
+    & [data-slot="dialog-panel"] :is(a.inline-flex[href], button:not([role])) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}
+[data-phone-download-dim] {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #070b1852;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+[data-phone-download] {
+  position: fixed;
+  z-index: 81;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(336px, 90vw);
+  max-height: calc(
+    100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 18px
+  );
+  padding: 26px 24px 22px;
+  gap: 12px;
+  overflow-y: auto;
+  border-radius: 28px;
+  outline: none;
+  font-family: var(--pac-touch-sans);
+  background: var(--pac-touch-card);
+  color: var(--pac-touch-ink);
+  text-align: center;
+  & > * {
+    flex: none;
+  }
+  & svg {
+    width: min(216px, 46vh);
+    height: auto;
+    border-radius: 16px;
+  }
+}
+html[data-pac-compact] [data-pac-licenses] article {
+  & [data-slot="collapsible-trigger"],
+  & a[data-slot="button"] {
+    min-height: 44px;
+  }
+  & [data-slot="collapsible-trigger"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 3px;
+    padding-block: 10px;
+    font-size: var(--pac-phone-label, 17px);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+
+    & > svg {
+      grid-row: 1 / 3;
+    }
+    & > span {
+      grid-column: 2;
+      max-width: 100%;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    & .truncate {
+      white-space: normal;
+    }
+    & code,
+    & > span:last-child {
+      max-width: 100%;
+      font-size: var(--pac-phone-caption, 13px);
+      line-height: 1.35;
+    }
+  }
+  & a[data-slot="button"] {
+    min-width: 44px;
+  }
+}
+/* Pa3 18–20. The app shell already reserves the safe area and the home indicator. */
+html[data-pac-compact] [data-pac-phone-settings] {
+  --muted-foreground: var(--pac-touch-quiet);
+  --destructive: light-dark(#bd2c24, #ff7b73);
+  --warning: light-dark(#8f5200, #ffbd5b);
+  & [data-online="true"] {
+    color: light-dark(#007443, #58d795);
+  }
+  --font-mono: "SF Mono", Menlo, "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", monospace;
+  --settings-control: color-mix(in srgb, var(--pac-touch-sheet), var(--pac-touch-ink) 6%);
+  --settings-corner: 23px;
+  --settings-divider: color-mix(in srgb, var(--pac-touch-hairline) 85%, transparent);
+  font-family: var(--pac-touch-sans);
+  color: var(--pac-touch-ink);
+
+  :is([data-pac-page], [data-pac-page-content], [data-pac-settings-nav]) {
+    background: var(--pac-touch-sheet);
+    color: inherit;
+  }
+  :is([data-phone-settings-root], [data-phone-settings-more], [data-phone-settings-bar]) {
+    margin-inline: auto;
+    width: min(100%, 560px);
+  }
+  :is([data-phone-settings-root], [data-phone-settings-more]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 22px;
+    padding: 39px 20px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    > * {
+      flex: none;
+    }
+  }
+  [data-phone-settings-root] > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-inline: 3px;
+    margin-bottom: 14px;
+    h1 {
+      font-size: var(--pac-phone-title, 34px);
+      line-height: 1.32;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+    }
+  }
+  [data-phone-settings-bar] {
+    display: grid;
+    flex: none;
+    align-items: center;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    min-height: 54px;
+    padding: 5px 18px;
+    h1 {
+      font: 590 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+  }
+  [data-phone-settings-more] {
+    gap: 32px;
+    padding-top: 35px;
+    section:last-child {
+      margin-top: 14px;
+    }
+  }
+  [data-pac-settings-search] {
+    padding: 0;
+    gap: 22px;
+    [type="search"] {
+      height: 48px;
+      background: var(--settings-control);
+      border: none;
+      padding-inline: 46px;
+      font-size: 17px !important;
+      color: var(--pac-touch-ink);
+      &::placeholder {
+        color: var(--pac-touch-quiet);
+      }
+    }
+    svg:has(+ input) {
+      left: 16px;
+      width: 21px;
+      height: 21px;
+      color: var(--pac-touch-quiet);
+    }
+    :is([data-pac-phone-dictation], input + button) {
+      position: absolute;
+      right: 3px;
+      top: 2px;
+      width: 44px;
+      height: 44px;
+      color: var(--pac-touch-quiet);
+    }
+    [role="listbox"] {
+      background: var(--pac-touch-card);
+      border-radius: var(--settings-corner);
+      padding: 6px 8px;
+    }
+  }
+  [data-phone-settings-profile] {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px;
+    min-height: 93px;
+    background: var(--pac-touch-card);
+    border-radius: 24px;
+    margin-bottom: 3px;
+    font: 400 calc(var(--pac-phone-caption, 13px) + 2px) / 1.35 var(--pac-touch-sans);
+    strong {
+      font: 590 calc(var(--pac-phone-label, 17px) + 5px) / 1.32 var(--pac-touch-sans);
+    }
+    &:active {
+      opacity: 0.7;
+    }
+  }
+  :is([data-phone-settings-profile] > span:first-child, [data-phone-setting-avatar] > span) {
+    background: linear-gradient(145deg, #5875ad, #335287);
+  }
+  [data-phone-settings-profile] > span:first-child {
+    font-size: 28px;
+  }
+  [data-phone-setting-device] {
+    background: linear-gradient(#78c6ff, #296ef5);
+  }
+  [data-phone-setting-usage] {
+    background: color-mix(in srgb, var(--pac-touch-blue) 20%, transparent);
+  }
+  li:last-child > [data-phone-setting-usage] {
+    background: var(--pac-touch-blue);
+  }
+  [data-phone-setting-group] > div {
+    overflow: clip;
+    border-radius: var(--settings-corner);
+    background: var(--pac-touch-card);
+  }
+  [data-phone-setting-row] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 13px;
+    padding: 7px 15px;
+    position: relative;
+    min-height: 52px;
+    font: 400 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+    letter-spacing: -0.22px;
+    &:not(:last-child)::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      bottom: 0;
+      inset-inline: 15px 0;
+      height: 0.5px;
+      background: var(--settings-divider);
+    }
+    &[data-icon]::after {
+      inset-inline-start: 58px;
+    }
+    > svg:last-child {
+      margin-inline-start: -6px;
+    }
+  }
+  [data-phone-setting-value] {
+    max-width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--pac-touch-quiet);
+    font-size: 16px;
+    line-height: 21px;
+  }
+  [data-phone-setting-tile] {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    color: white;
+    background: #85878e;
+    &[data-phone-setting-tile="cloud"] {
+      background: linear-gradient(#60ceff, #1857f9);
+    }
+    &[data-phone-setting-tile="teal"] {
+      background: #6c7b87;
+    }
+    &[data-phone-setting-tile="blue"] {
+      background: #347aff;
+    }
+    &[data-phone-setting-tile="red"] {
+      background: #f0434d;
+    }
+    &[data-phone-setting-tile="agent"] {
+      background: linear-gradient(#141c33, #050405);
+    }
+    &[data-phone-setting-tile="orange"] {
+      background: #ff9629;
+    }
+    &[data-phone-setting-tile="green"] {
+      background: #34c759;
+    }
+    &[data-phone-setting-tile="violet"] {
+      background: #8c57e3;
+    }
+    &[data-phone-setting-tile="graphite"] {
+      background: #484852;
+    }
+    &[data-phone-setting-tile="pink"] {
+      background: #e766ad;
+    }
+  }
+  [data-phone-setting-themes] {
+    display: flex;
+    justify-content: space-around;
+    gap: 12px;
+    margin-bottom: 38px;
+    button {
+      display: flex;
+      flex-flow: column;
+      align-items: center;
+      width: min(132px, 44%);
+      gap: 10px;
+      min-width: 0;
+      font: 500 16px/22px var(--pac-touch-sans);
+      &[aria-pressed="true"] > span:last-child {
+        border-color: transparent;
+        background: var(--pac-touch-blue);
+        color: white;
+      }
+    }
+    [data-phone-setting-theme] {
+      width: min(132px, 100%);
+      aspect-ratio: 132 / 164;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 12px;
+      border-radius: 24px;
+      background: white;
+      color: #121214;
+      box-shadow: 0 2px 10px #0002;
+      text-align: start;
+      font-size: 17px;
+      &[data-phone-setting-theme="dark"] {
+        background: #141416;
+        color: white;
+      }
+      span {
+        background: currentColor;
+        border-radius: 99px;
+        opacity: 0.32;
+        height: 4px;
+      }
+      span:first-child {
+        height: 16px;
+        margin-bottom: 12px;
+        opacity: 0.09;
+      }
+      span:nth-child(3) {
+        height: 26px;
+        margin: 12px 0 16px 24px;
+        opacity: 0.14;
+      }
+      span:last-child {
+        margin: 8px 32% 0 0;
+      }
+    }
+  }
+  [data-phone-setting-signout] {
+    color: var(--destructive);
+    background: var(--pac-touch-card);
+    border-radius: 999px;
+    min-height: 54px;
+    font: 500 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+  }
+  [data-pac-profile-body] [data-pac-settings-copy] button,
+  [data-pac-profile-body] select,
+  #api-credit button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  &[data-pac-phone-settings="account/billing"] form {
+    & label {
+      flex: 1 1 125px;
+      min-width: 0;
+    }
+    & :is(input, select, [data-slot="input"]) {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      font-size: var(--pac-phone-label, 17px);
+    }
+    & select {
+      appearance: none;
+      background: var(--settings-control);
+      border-radius: 12px;
+      padding-inline: 10px 36px;
+    }
+    & label:has(select) {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        bottom: 20px;
+        inset-inline-end: 16px;
+        width: 8px;
+        height: 8px;
+        transform: rotate(45deg);
+        border: solid var(--pac-touch-quiet);
+        border-width: 0 1.5px 1.5px 0;
+        pointer-events: none;
+      }
+    }
+  }
+  [data-phone-settings-copy] button {
+    width: 100%;
+    min-height: 54px;
+    background: var(--pac-touch-card);
+    color: var(--pac-touch-blue);
+    font: 500 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+  }
+  [data-phone-update-status] {
+    flex-flow: column;
+    padding: 10px 0 16px;
+    text-align: center;
+    background: transparent;
+    border: none;
+    gap: 20px;
+    > div:first-of-type > span:first-child {
+      font: 590 24px/32px var(--pac-touch-sans);
+    }
+  }
+  [data-pac-update-group] {
+    border: none;
+    border-radius: var(--settings-corner);
+  }
+  [data-pac-update-icon] {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: none;
+  }
+  [data-pac-update-row] {
+    min-height: 52px;
+    padding: 11px 15px;
+    > div:first-child {
+      gap: 13px;
+      > div:first-of-type {
+        min-width: min(100%, 120px);
+        > div:first-child {
+          justify-content: space-between;
+          > span {
+            font: 400 calc(var(--pac-phone-label, 17px) - 1px)/1.32 var(--pac-touch-sans);
+            &:first-child {
+              font-size: 17px;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* Keep the same grouping and row metrics on panels using the common settings controls. */
+  [data-pac-settings-body] {
+    padding: 35px 20px;
+    > div {
+      max-width: 520px;
+    }
+    > div > [data-pac-settings-contents] {
+      gap: 32px;
+      margin-top: 0;
+    }
+    [data-pac-settings-header] {
+      min-height: 0;
+      &:has(p, > div:nth-child(2):not(:empty)) {
+        margin-bottom: 18px;
+      }
+      > div:first-child:only-child:not(:has(p)),
+      [data-pac-settings-heading] {
+        display: none;
+      }
+    }
+  }
+  [data-pac-settings-body] {
+    [role="radiogroup"] > button[role="radio"] {
+      min-width: 44px;
+    }
+    [data-pac-settings-copy] a[aria-label],
+    [data-pac-settings-block] > div:first-child:has(> h2) button,
+    [data-pac-settings-block] button.w-fit.underline-offset-4,
+    [data-pac-settings-contents] button.max-w-72[aria-haspopup],
+    #project-overview button[aria-label]:not([role="switch"]),
+    :is(#usage-providers, #text-generators) [data-settings-scroll-target] button,
+    #desktop-widgets > button,
+    #keybindings :is([data-slot="input-control"], input[role="searchbox"]),
+    section[id^="keybindings-"] button.h-8,
+    input.settings-slider,
+    input[aria-label][spellcheck="false"] {
+      min-height: 44px;
+    }
+    [data-pac-settings-copy] a[aria-label] {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+  /* The shared one-line dictionary field sets a desktop minimum inline. */
+  #voice-transcription [data-slot="textarea"] {
+    min-height: 44px !important;
+  }
+  &[data-pac-phone-settings^="scheduled-tasks"] [data-slot="settings-row"] a {
+    display: inline-flex;
+    min-height: 44px;
+    max-width: 100%;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  [data-pac-settings-tabs] {
+    background: var(--settings-control);
+    border: 0;
+    padding: 3px;
+    > button {
+      min-height: 44px;
+      color: var(--pac-touch-ink);
+      font: 500 calc(var(--pac-phone-caption, 13px) + 1px)/1.36 var(--pac-touch-sans);
+      padding-inline: 12px;
+      &[aria-selected="true"] {
+        background: var(--pac-touch-card);
+        box-shadow: 0 1px 4px #0002;
+        color: var(--pac-touch-ink);
+      }
+    }
+  }
+  [data-pac-settings-block] > div:first-child:has(> h2),
+  section > [data-settings-scroll-target]:has(h2) {
+    padding-bottom: 0;
+    min-height: 0;
+    border-bottom: none;
+  }
+  :is(
+    [data-phone-setting-group] > h2,
+    [data-pac-settings-block] > div > h2,
+    [data-settings-scroll-target] h2
+  ) {
+    font: 400 calc(var(--pac-phone-caption, 13px) + 1px)/1.36 var(--pac-touch-sans);
+    color: var(--pac-touch-quiet);
+    margin: 0 14px 12px;
+  }
+  :is(
+    [data-pac-settings-line],
+    [data-pac-settings-block] > [data-slot="settings-row"],
+    [data-slot="settings-group"],
+    [data-pac-settings-block] > dl,
+    [data-pac-login-list]
+  ) {
+    background: var(--pac-touch-card);
+    border-radius: var(--settings-corner);
+    border: none;
+  }
+  :is([data-pac-settings-line], [data-slot="settings-row"]) {
+    min-height: 52px;
+    padding: 10px 15px;
+  }
+  [data-slot="settings-row"] [class~="text-muted-foreground/70"],
+  [data-slot="settings-group"] thead {
+    color: var(--pac-touch-quiet);
+  }
+  /* A disabled control can be dimmed. Its explanation must remain legible. */
+  [data-slot="settings-row"] :is(h3, p),
+  [data-pac-settings-body] span.opacity-64:has(> [data-slot="badge"]) {
+    opacity: 1;
+  }
+  [data-pac-settings-line]:has(+ :is([data-pac-settings-line], [data-slot="settings-row"])) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  [data-pac-settings-line] + :is([data-pac-settings-line], [data-slot="settings-row"]) {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    border-top: 0.5px solid var(--settings-divider);
+  }
+  [data-slot="settings-group"] > :last-child {
+    border-bottom: 0;
+  }
+  [data-slot="settings-row"] > div:first-child {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 8px;
+    align-items: center;
+    > div:first-child {
+      flex: 1 1 130px;
+    }
+    > div:nth-child(2) {
+      width: auto;
+      max-width: 100%;
+    }
+  }
+  [data-pac-settings-copy] {
+    min-width: min(100%, 130px);
+  }
+  #fonts [data-pac-settings-line]:has([data-pac-font-controls]) {
+    column-gap: 8px;
+    [data-pac-settings-copy] {
+      min-width: min(100%, 5.5rem);
+    }
+    [data-pac-font-controls] {
+      width: 210px;
+      grid-template-columns: minmax(0, 1fr) 69px;
+      gap: 12px;
+    }
+  }
+  :is(#display, #sidebar, #composer, #follow-ups)
+    [data-slot="settings-row"]:not([aria-disabled="true"])
+    > div:first-child
+    > div:first-child
+    > p:not(:has(a, button)) {
+    /* Keep the keyboard and desktop explanations accessible to screen readers. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-settings-scroll-target] h2 {
+    min-height: 0;
+  }
+  [data-slot="settings-group"] > [data-slot="collapsible"] > [data-slot="collapsible-trigger"] {
+    min-height: 48px;
+    padding-inline: 15px;
+    font-weight: 400;
+    color: var(--pac-touch-blue);
+  }
+  :is([data-pac-settings-line], [data-slot="settings-row"]):has([data-pac-settings-picker]) {
+    padding-block: 4px;
+  }
+  [data-pac-settings-body] [data-pac-settings-picker] {
+    width: auto;
+    min-height: 44px;
+    padding-inline: 2px;
+    background: transparent;
+    color: var(--pac-touch-quiet);
+    border: 0;
+    box-shadow: none;
+    font: 400 calc(var(--pac-phone-label, 17px) - 1px)/1.32 var(--pac-touch-sans);
+    [data-slot="select-icon"] svg,
+    &[data-slot="combobox-trigger"] > svg.lucide-chevron-down {
+      transform: rotate(-90deg);
+    }
+  }
+  /* Keep long scope notes above the controls instead of squeezing them
+     between the title and the current model on a phone. */
+  :is(#default-model, #fallback-model, #new-threads) {
+    padding-block: 12px 5px;
+    > div:first-child {
+      row-gap: 3px;
+      > div:nth-child(2) {
+        width: 100%;
+      }
+    }
+    [data-pac-model-controls] {
+      width: 100%;
+      max-width: 100%;
+      gap: 0;
+    }
+    :is([data-pac-settings-picker], [data-slot="select-trigger"]) {
+      width: 100%;
+      max-width: 100%;
+      padding-inline: 0;
+      justify-content: space-between;
+      text-align: start;
+      color: var(--pac-touch-ink);
+      [data-composer-control-label] {
+        flex: 1;
+      }
+      [data-slot="select-icon"] {
+        color: var(--pac-touch-quiet);
+      }
+    }
+    [data-pac-settings-picker] + [data-pac-settings-picker] {
+      border-top: 0.5px solid var(--settings-divider);
+      border-radius: 0;
+    }
+  }
+  [data-pac-settings-body] :is([data-pac-settings-line], [data-slot="settings-row"])[id]:focus {
+    outline-offset: -2px;
+    border-radius: 10px;
+  }
+  [data-pac-settings-copy] > div:first-child,
+  [data-slot="settings-row"] h3 {
+    font: 400 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+    color: var(--pac-touch-ink);
+  }
+  [data-slot="switch"][data-size="pac"] {
+    width: 52px;
+    height: 32px;
+    padding: 3px;
+    background: var(--pac-touch-hairline);
+    &[data-checked] {
+      background: #34c759;
+    }
+    [data-slot="switch-thumb"] {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: white;
+      box-shadow: 0 1px 4px #0003;
+      &[data-checked] {
+        translate: 20px 0;
+      }
+    }
+  }
+}
+
+html[data-pac-compact] [data-phone-setting-confirm] {
+  width: min(362px, calc(100vw - 44px));
+  border-radius: 32px;
+  padding: 24px;
+  background: var(--pac-touch-glass);
+  backdrop-filter: blur(28px);
+  text-align: center;
+  font-family: var(--pac-touch-sans);
+  [data-slot="dialog-title"] {
+    font: 590 20px/26px var(--pac-touch-sans);
+  }
+  [data-slot="dialog-description"] {
+    font: 400 16px/25px var(--pac-touch-sans);
+  }
+  button {
+    flex: 1;
+    min-height: 52px;
+    border-radius: 999px;
+    background: var(--pac-touch-sheet);
+    font: 500 var(--pac-phone-label, 17px)/1.35 var(--pac-touch-sans);
+    &:last-child {
+      color: white;
+      background: #de382d;
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-phone-download] {
+    padding: 16px 20px 14px;
+    gap: 8px;
+  }
+  html[data-pac-compact] [data-pac-phone-settings] {
+    :is([data-phone-settings-root], [data-phone-settings-more], [data-phone-settings-bar]) {
+      width: min(100%, 640px);
+    }
+    :is([data-phone-settings-root], [data-phone-settings-more]) {
+      gap: 12px;
+      padding: 10px 20px 16px;
+    }
+    [data-phone-settings-root] > header {
+      margin-bottom: 4px;
+    }
+    [data-phone-settings-bar] {
+      min-height: 44px;
+      padding: 2px 18px;
+    }
+    [data-pac-settings-search] {
+      gap: 12px;
+      [type="search"] {
+        height: 40px;
+      }
+    }
+  }
+}

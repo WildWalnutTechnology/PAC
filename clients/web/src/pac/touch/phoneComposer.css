@@ -1,0 +1,137 @@
+/* iOS Pinyin inserts U+2006 between syllables until the candidate is committed. */
+@font-face {
+  font-family: "PAC iOS Spacing";
+  src: local("Helvetica Neue"), local("Arial");
+  unicode-range: U+2000-200A;
+}
+html[data-pac-ios] :is([data-pac-phone-conversation], [data-pac-bot-editor]) .composer-tiptap {
+  font-family: "PAC iOS Spacing", var(--pac-touch-sans);
+}
+/* The conversation and the PAC editor over the Bot frame share one touch layout. */
+html[data-pac-compact][data-pac-product] :is([data-pac-phone-conversation], [data-pac-bot-editor]) {
+  --phone-chat-line: color-mix(in srgb, var(--pac-touch-quiet) 29%, var(--pac-touch-canvas));
+  & [data-phone-attachment] {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 16px;
+    padding-inline-start: 10px;
+    background: var(--pac-composer-context-fill);
+    vertical-align: middle;
+    & button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    & > :first-child {
+      min-width: 0;
+      max-width: calc(100% - 44px);
+    }
+    & [data-phone-remove] {
+      display: grid;
+      place-items: center;
+      flex: none;
+      border-radius: 50%;
+      color: var(--pac-touch-quiet);
+    }
+  }
+  & .chat-composer-lane,
+  &.chat-composer-lane {
+    padding-inline: 14px;
+  }
+  & [data-chat-composer-stack] {
+    --pac-composer-corner: 28px;
+    --pac-composer-fill: var(--pac-touch-card);
+    --pac-composer-context-fill: color-mix(in srgb, var(--pac-touch-ink) 4%, var(--pac-touch-card));
+    --pac-composer-action-size: 44px;
+    --pac-composer-action-glyph: 21px;
+    & > div > div[aria-hidden="true"]:empty:last-child {
+      height: 4px;
+    }
+  }
+  /* Reserve the animated edge for work in progress. Keep keyboard focus visible. */
+  & [data-chat-composer-main-surface] [data-pac-composer-rim="resting"] {
+    box-shadow: none;
+    --rim-start: var(--phone-chat-line);
+    --rim-end: var(--phone-chat-line);
+    --rim-width: 1px;
+    --rim-head: 100%;
+    --rim-middle: 100%;
+    --rim-tail: 100%;
+  }
+  & [data-chat-composer-main-surface]:focus-within [data-pac-composer-rim="resting"] {
+    --rim-start: var(--pac-touch-blue);
+    --rim-end: var(--pac-touch-blue);
+    opacity: 0.6;
+  }
+  & [data-chat-composer-form]:not([data-pac-composer-expanded]) {
+    & [data-chat-composer-body] {
+      min-height: 50px;
+      padding: 12px 48px 6px 16px;
+      & .composer-tiptap {
+        font-size: var(--pac-phone-body, 17px);
+        line-height: 1.41;
+      }
+    }
+    & [data-pac-composer-expand] {
+      width: 44px;
+      height: 44px;
+      inset-block-start: 4px;
+      inset-inline-end: 6px;
+      opacity: 1;
+      & svg {
+        width: 17px;
+        height: 17px;
+      }
+    }
+  }
+  &
+    [data-pac-workspace-draft]
+    [data-chat-composer-form]:not([data-pac-composer-expanded])
+    [data-chat-composer-body] {
+    min-height: 54px;
+  }
+  & [data-chat-composer-footer] {
+    padding: 0 8px 8px;
+    & [data-pac-composer-action="attach"] {
+      border: 1px solid var(--phone-chat-line);
+      color: var(--pac-touch-ink);
+    }
+    & [data-chat-provider-unavailable] {
+      min-width: 0;
+      white-space: normal;
+      text-align: start;
+      color: var(--pac-touch-blue);
+      &:disabled {
+        color: var(--pac-touch-quiet);
+      }
+    }
+    & [data-chat-provider-unavailable],
+    & [data-pac-permission],
+    & [data-chat-provider-model-picker] {
+      min-height: 44px;
+      min-width: 44px;
+      font-size: calc(var(--pac-phone-caption, 13px) + 1px);
+      line-height: 20px;
+      font-weight: 510;
+    }
+    & [data-pac-composer-action="send"]:not([data-pac-primary-running]) {
+      border: 0;
+      background: var(--pac-touch-ink);
+      color: var(--pac-touch-canvas);
+      &:disabled {
+        background: color-mix(in srgb, var(--pac-touch-ink) 10%, var(--pac-touch-card));
+        color: var(--pac-touch-quiet);
+        opacity: 1;
+      }
+    }
+    & [data-pac-composer-action="voice"] {
+      background: transparent;
+      border-color: transparent;
+      & svg {
+        width: 19px;
+        height: 19px;
+      }
+    }
+  }
+}

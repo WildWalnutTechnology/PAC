@@ -1,0 +1,178 @@
+[data-pac-model-account] [data-slot="select-trigger"] {
+  height: auto;
+  padding-block: 6px;
+}
+
+[data-pac-agent-models] {
+  --model-action: 32px;
+
+  @media (pointer: coarse) {
+    --model-action: 44px;
+  }
+
+  [data-settings-scroll-target] h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="settings-group"] > div:has([data-pac-model-toolbar]) {
+    padding: 4px 0 0;
+  }
+
+  @media (pointer: coarse) {
+    [data-pac-model-toolbar] {
+      padding: 8px 12px 0;
+      > button,
+      > div button,
+      > [data-slot="input-control"] input {
+        min-height: 44px;
+      }
+    }
+    [data-pac-model-toolbar] + div {
+      max-height: min(56dvh, 30rem);
+      padding: 0 4px 8px;
+    }
+    /* Give the switch's 44px hit target its own space next to Move down. */
+    [data-model-slug] > span:has([data-slot="switch"]) {
+      padding-inline: 7px;
+    }
+  }
+
+  [data-pac-model-toolbar] {
+    gap: 8px 12px;
+
+    > [data-slot="input-control"] {
+      flex: 1 1 12rem;
+      max-width: min(100%, 16rem);
+
+      input {
+        height: 34px;
+      }
+    }
+
+    > div {
+      min-width: 0;
+      flex-wrap: wrap;
+      row-gap: 2px;
+      overflow-wrap: anywhere;
+
+      button {
+        height: auto;
+        min-height: 36px;
+        white-space: normal;
+      }
+    }
+
+    @container (width < 32rem) {
+      > [data-slot="input-control"] {
+        max-width: 100%;
+      }
+    }
+  }
+
+  [data-pac-model-toolbar] + div {
+    margin-inline: 0;
+  }
+
+  [data-model-slug] {
+    height: auto;
+    padding: 2px 0;
+    column-gap: 8px;
+    row-gap: 0;
+    grid-template-columns: var(--model-action) minmax(0, 1fr) auto auto auto;
+
+    [data-slot="button"] {
+      width: var(--model-action);
+      height: var(--model-action);
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    > span:first-of-type,
+    > span:first-of-type > [tabindex="0"] {
+      flex-wrap: wrap;
+      row-gap: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    > span:first-of-type > [tabindex="0"] {
+      padding: 2px;
+      border-radius: 4px;
+
+      &:focus-visible {
+        outline: 2px solid var(--color-pac-focus);
+        outline-offset: -2px;
+      }
+
+      > span {
+        font-size: var(--text-pac-sm);
+        line-height: 20px;
+        white-space: normal;
+      }
+    }
+
+    [data-pac-equivalent-id] {
+      display: none;
+    }
+
+    @media (hover: none) {
+      > span:first-of-type > [tabindex="0"]:focus [data-pac-equivalent-id] {
+        display: inline;
+        white-space: normal;
+      }
+    }
+
+    > span:first-of-type > span:not([tabindex]),
+    > span:first-of-type + span {
+      max-width: 100%;
+      color: var(--muted-foreground);
+      font-size: var(--text-xs);
+    }
+
+    [data-pac-model-actions] {
+      min-width: calc(2 * var(--model-action) + 2px);
+    }
+
+    @container (width < 32rem) {
+      grid-template-columns: var(--model-action) minmax(0, 1fr) auto auto;
+      column-gap: 4px;
+
+      > span:first-of-type + span {
+        grid-column: 2;
+        grid-row: 2;
+        overflow-wrap: anywhere;
+      }
+
+      @media (width < 40rem) {
+        /* The capability column is hidden at this size. Center the name
+           across the same two tracks as the star, switch and move buttons. */
+        > span:first-of-type {
+          grid-row: 1 / span 2;
+        }
+        > span:first-of-type + span {
+          display: none;
+        }
+      }
+
+      > button,
+      > [data-pac-model-actions],
+      > span:has([data-slot="switch"]) {
+        grid-row: 1 / span 2;
+      }
+
+      &:has([data-pac-model-actions] > button:nth-child(3)) {
+        grid-template-columns: var(--model-action) minmax(0, 1fr) auto;
+
+        > [data-pac-model-actions] {
+          grid-column: 2 / -1;
+          grid-row: 3;
+          flex-wrap: wrap;
+        }
+      }
+    }
+  }
+}

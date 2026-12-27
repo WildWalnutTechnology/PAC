@@ -1,0 +1,856 @@
+/*
+ * The phone layout (PacMobileTabBar). `#root` already starts below the status bar
+ * (safe-area-inset-top, index.css); full-height parts of the App also leave room for the tab bar
+ * and the home indicator, so nothing sits under either.
+ */
+/* The shell also mounts the tab bar in a narrow desktop window with a mouse. */
+html[data-pac-compact],
+html[data-pac-tabbar] {
+  /* iOS 26 tab bar: a floating glass capsule above the home indicator. */
+  --pac-tabbar-height: 62px;
+  --pac-tabbar-gap: max(calc(env(safe-area-inset-bottom, 0px) - 10px), 10px);
+  --pac-tabbar-space: calc(var(--pac-tabbar-height) + var(--pac-tabbar-gap) + 8px);
+}
+html[data-pac-compact] {
+  /* Keep a fixed touch grid. Reading text can double while short labels and titles
+     grow more slowly, leaving room for adjacent controls on a narrow screen. */
+  --pac-phone-body: clamp(17px, var(--pac-ios-body, 17px), 34px);
+  --pac-phone-label: clamp(17px, var(--pac-ios-body, 17px), 23px);
+  --pac-phone-caption: clamp(13px, var(--pac-ios-body, 17px) - 4px, 18px);
+  --pac-phone-title: clamp(34px, var(--pac-ios-body, 17px) + 17px, 44px);
+  --pac-phone-top: var(--pac-safe-top);
+  --pac-phone-bottom: env(safe-area-inset-bottom, 0px);
+  /* iOS navigation motion (UINavigationController's spring, as a curve). */
+  --pac-ios-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --pac-ios-push: 420ms;
+  /* Floating header controls (sidebar toggle, panel buttons) sit below the status bar. */
+  --workspace-controls-top: var(--pac-safe-top);
+  /* iOS navigation bar height. */
+  --workspace-topbar-height: 44px !important;
+}
+html[data-pac-compact][data-pac-tabbar] {
+  --pac-phone-bottom: var(--pac-tabbar-space);
+}
+html[data-pac-tabbar]:not([data-pac-compact]) [data-pac-page]:has(> [data-pac-settings-nav]) {
+  height: calc(100dvh - var(--pac-tabbar-space));
+}
+
+html[data-pac-compact] button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Let descriptions and enlarged titles wrap while dates and actions retain their space. */
+html[data-pac-compact] span.truncate[data-pac-extension-description],
+html[data-pac-compact][data-pac-large-text]
+  span.truncate:is(
+    [data-phone-chat-title],
+    [data-work-session],
+    [data-work-lead],
+    [data-work-body]
+  ) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* In the utilities layer: Tailwind's `h-dvh!` is a layered !important, which an unlayered rule cannot beat. */
+@layer utilities {
+  html[data-pac-compact] #root .h-dvh,
+  html[data-pac-compact] #root .h-dvh\!,
+  html[data-pac-compact] #root .h-svh {
+    height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom)) !important;
+  }
+  html[data-pac-compact] #root .min-h-dvh {
+    min-height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom));
+  }
+  html[data-pac-compact] #root .max-h-dvh {
+    max-height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom));
+  }
+}
+
+[data-pac-mobile-tabbar] {
+  z-index: calc(var(--z-sheet) + 1);
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: var(--pac-tabbar-gap);
+  height: var(--pac-tabbar-height);
+  padding: 4px;
+  border-radius: 999px;
+  /* Liquid glass: what is behind shows through blurred and more saturated, with a lit rim. */
+  background: color-mix(in srgb, var(--background) 58%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9);
+  backdrop-filter: blur(22px) saturate(1.9);
+  border: 0.5px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  box-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.22),
+    0 2px 6px rgb(0 0 0 / 0.06),
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -1px 0 rgb(255 255 255 / 0.18);
+}
+html.dark [data-pac-mobile-tabbar] {
+  background: color-mix(in srgb, var(--background) 48%, transparent);
+  border-color: rgb(255 255 255 / 0.12);
+  box-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05);
+}
+[data-pac-tabbar-pill] {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(4px + var(--pac-tab-index) * (100% - 8px) / var(--pac-tab-count));
+  width: calc((100% - 8px) / var(--pac-tab-count));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.5);
+  transition:
+    left 380ms var(--pac-ios-ease),
+    opacity 200ms ease;
+}
+html.dark [data-pac-tabbar-pill] {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+}
+[data-pac-tabbar-pill][data-hidden] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-tabbar-pill] {
+    transition: none;
+  }
+}
+
+/*
+ * On a phone the Chats and Work lists are their tab's screen, not a drawer: the sidebar sheet
+ * fills the space between the status bar and the tab bar, with no dimmed backdrop.
+ */
+html[data-pac-compact]
+  [data-slot="sheet-viewport"]:has(> [data-sidebar="sidebar"][data-mobile="true"]) {
+  /* The sidebar pads itself below the status bar. */
+  bottom: var(--pac-phone-bottom);
+}
+html[data-pac-compact] [data-slot="sheet-viewport"] > [data-sidebar="sidebar"][data-mobile="true"] {
+  --sidebar-width: 100vw !important;
+  width: 100vw;
+  max-width: none;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  border-inline-end: 0;
+  box-shadow: none;
+}
+html[data-pac-compact]
+  [data-slot="sheet-backdrop"]:has(
+    + [data-slot="sheet-viewport"] > [data-sidebar="sidebar"][data-mobile="true"]
+  ) {
+  display: none;
+}
+
+/* A phone has room for Back only; Forward is rarely needed there. */
+html[data-pac-compact] [data-pac-nav-buttons] > :last-child {
+  display: none;
+}
+
+/*
+ * The Desktop tab: an app opens full screen like a phone app, not as a floating window, and the
+ * tab bar takes the Dock's place. Tiling and new-tab controls have nothing to arrange there.
+ */
+html[data-pac-compact]
+  [data-pac-desktop]:not([data-pac-desktop-embedded])
+  [data-pac-dock="desktop"] {
+  display: none;
+}
+html[data-pac-compact]
+  [data-pac-desktop]:not([data-pac-desktop-embedded])
+  section[data-pac-window]:not([data-pac-window="tab"]) {
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  translate: none !important;
+  transform: none !important;
+}
+html[data-pac-compact]
+  [data-pac-desktop]:not([data-pac-desktop-embedded])
+  [data-pac-window-titlebar] {
+  cursor: default;
+  touch-action: auto;
+}
+html[data-pac-compact] [data-pac-window-layout-actions] > :last-child,
+html[data-pac-compact] [data-pac-window-traffic] > :nth-child(2) {
+  display: none;
+}
+
+/* No hover on a phone: a tooltip would only pop up on focus and stay. */
+html[data-pac-compact] [data-slot="tooltip-positioner"] {
+  display: none;
+}
+
+/*
+ * The native shell exposes the desktop bridge, so the page also gets the Mac App's `electron`
+ * class and its 28px title-bar strips (paper.css). A phone has no title bar.
+ */
+html[data-pac-compact] .pac-native-caption-space {
+  display: none !important;
+}
+html[data-pac-compact] [data-pac-page-content]::before,
+html[data-pac-compact] [data-pac-standalone-page]::before {
+  content: none !important;
+}
+
+/* The page itself never scrolls on a phone (index.css makes it a status bar taller for Safari). */
+html[data-pac-compact],
+html[data-pac-compact] body {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  /* Around the floating tab bar the page continues, not a strip of another colour. */
+  background: var(--background);
+}
+
+/* The keyboard is up (PacMobileTabBar): the App ends where the keyboard starts. */
+html[data-pac-compact][data-pac-keyboard] {
+  --pac-phone-bottom: var(--pac-keyboard-height, 0px);
+}
+
+/*
+ * Hover-only row actions (pacWorkspaceFolder.css) would make iOS spend a tap on showing them.
+ * On a phone the row opens on the first tap; the same actions are in its long-press menu.
+ */
+html[data-pac-compact] [data-pac-row-hover-fade] {
+  display: none;
+}
+
+/*
+ * Touch feedback: on iOS a control dims while the finger is on it (there is no hover).
+ */
+html[data-pac-compact] :is(button, [role="button"], a[href]):not(:disabled):active {
+  opacity: 0.55;
+  transition: opacity 0s;
+}
+html[data-pac-compact] :is(button, [role="button"], a[href]) {
+  transition-property: opacity, color, background-color, transform;
+  transition-duration: 180ms;
+}
+html[data-pac-compact] {
+  -webkit-touch-callout: none;
+}
+
+/*
+ * Navigation motion. The Chats / Work list is the screen under a session: opening a session
+ * slides the list away to the left (iOS push), going back slides it in again (iOS pop).
+ */
+html[data-pac-compact] [data-slot="sheet-viewport"] > [data-sidebar="sidebar"][data-mobile="true"] {
+  transition-property: translate, opacity !important;
+  transition-duration: var(--pac-ios-push) !important;
+  transition-timing-function: var(--pac-ios-ease) !important;
+}
+html[data-pac-compact]
+  [data-slot="sheet-viewport"]
+  > [data-sidebar="sidebar"][data-mobile="true"]:is([data-starting-style], [data-ending-style]) {
+  translate: -30% 0 !important;
+  opacity: 0 !important;
+}
+/* The session that was pushed slides in from the right edge. */
+@keyframes pac-ios-push-in {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+html[data-pac-compact][data-pac-push] main[data-slot="sidebar-inset"] {
+  animation: pac-ios-push-in var(--pac-ios-push) var(--pac-ios-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-pac-compact][data-pac-push] main[data-slot="sidebar-inset"] {
+    animation: none;
+  }
+}
+
+/*
+ * A session on a phone: an iOS back button ("‹ 对话") replaces the sidebar toggle and the
+ * desktop history arrows, and the title moves over to make room for it.
+ */
+html[data-pac-phone-detail] [data-sidebar-control],
+html[data-pac-phone-detail] [data-pac-nav-buttons] {
+  display: none !important;
+}
+html[data-pac-phone-detail] [data-slot="sidebar-wrapper"] {
+  --workspace-titlebar-content-left: 104px !important;
+}
+[data-pac-phone-back=""] {
+  position: fixed;
+  z-index: 50;
+  top: var(--pac-phone-top);
+  left: max(4px, env(safe-area-inset-left, 0px));
+  height: 44px;
+}
+
+/* The phone Files header has its own Locations button; the floating sidebar toggle stays out. */
+html[data-pac-compact]:has([data-pac-phone-files-header], [data-phone-space])
+  [data-sidebar-control] {
+  display: none !important;
+}
+/* Files' toolbar padding for the floating toggle is not needed under the phone header. */
+html[data-pac-compact] [data-pac-phone-files-header] ~ header {
+  display: none !important;
+}
+
+html[data-pac-compact]
+  [data-pac-desktop]:not([data-pac-desktop-embedded])
+  [data-pac-layout-board]
+  [data-pac-desktop-name] {
+  font-size: 12px;
+  line-height: 15px;
+  max-width: 76px;
+}
+
+/* The home screen runs under the glass tab bar (DesktopView); its last row clears the bar. */
+html[data-pac-compact][data-pac-tabbar][data-pac-under-bar] {
+  --pac-phone-bottom: 0px;
+}
+html[data-pac-compact][data-pac-under-bar]
+  [data-pac-desktop]:not([data-pac-desktop-embedded])
+  [data-pac-desktop-home] {
+  margin-bottom: calc(var(--pac-tabbar-height) + var(--pac-tabbar-gap) + 8px);
+}
+
+/* iOS swipe actions on list rows (PhoneSwipeActions): the row slides, its actions grow in. */
+[data-pac-swipe] {
+  position: relative;
+  touch-action: pan-y;
+}
+[data-pac-swipe] > :not([data-pac-swipe-actions]) {
+  translate: var(--pac-swipe, 0) 0;
+  transition: var(--pac-swipe-transition);
+}
+
+/*
+ * Sheets and menus, the iOS way: a dialog rises from the bottom with rounded top corners and a
+ * grabber; menus have 44-point rows on frosted glass.
+ */
+html[data-pac-compact] [data-slot="dialog-popup"] {
+  border-top-left-radius: 22px !important;
+  border-top-right-radius: 22px !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html[data-pac-compact] [data-slot="dialog-popup"]::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+  pointer-events: none;
+}
+html[data-pac-compact] [role="menu"] [role="menuitem"],
+html[data-pac-compact] [role="menu"] [role="menuitemradio"],
+html[data-pac-compact] [role="menu"] [role="menuitemcheckbox"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+html[data-pac-compact] [data-slot="menu-popup"] {
+  border-radius: 14px;
+  min-width: 220px;
+  background: color-mix(in srgb, var(--popover) 82%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+html[data-pac-compact] [data-slot="combobox-popup"] > label [data-slot="combobox-input"] {
+  min-height: 32px;
+  font-size: var(--pac-phone-label, 17px);
+}
+
+/* Thread and project actions use an imperative context menu with inline desktop sizes.
+ * Let its own scroll container scroll, with room to dismiss it outside the sheet. */
+html[data-pac-compact] [data-context-menu="true"] {
+  --glass-opacity: 98%;
+  --menu-edge: max(8px, (100vw - 420px) / 2);
+  inset: auto max(var(--menu-edge), env(safe-area-inset-right, 0px))
+    calc(var(--pac-phone-bottom) + 8px) max(var(--menu-edge), env(safe-area-inset-left, 0px)) !important;
+  width: auto !important;
+  max-width: none !important;
+  border-radius: 16px !important;
+}
+html[data-pac-compact] [data-context-menu="true"]:not([data-level="0"]) {
+  margin-inline-start: 32px;
+}
+html[data-pac-compact] [data-context-menu="true"] > div {
+  max-height: calc(100dvh - var(--pac-phone-top, 0px) - var(--pac-phone-bottom) - 32px) !important;
+  max-width: none !important;
+  overscroll-behavior: contain;
+}
+html[data-pac-compact] [data-context-menu="true"] button {
+  min-height: 44px !important;
+  padding-inline: 12px !important;
+  font-size: var(--pac-phone-label, 17px) !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Pages that stack their column above the content on a phone keep the content scrollable. */
+html[data-pac-compact] [data-pac-page] > [data-pac-page-content] {
+  min-height: 0;
+}
+
+/* A page with the iOS back bar has its list button there, not floating over the bar. */
+html[data-pac-compact]:has([data-pac-phone-page-back]) [data-sidebar-control] {
+  display: none !important;
+}
+
+/* The row's hover "⋯" is the swipe's More on a phone. */
+html[data-pac-compact] [data-pac-thread-actions] {
+  display: none !important;
+}
+
+/* The list screen focuses its first button when it opens; on a touch screen that is no cue. */
+html[data-pac-compact] [data-pac-phone-titlebar] button:focus-visible {
+  --tw-ring-shadow: 0 0 #0000 !important;
+  box-shadow: none !important;
+}
+
+/*
+ * Long-press menus of files and folders: an iOS action sheet at the bottom, inside the safe
+ * area and above the tab bar, scrolling when long, instead of a menu pinned to the finger.
+ */
+html[data-pac-compact] [data-slot="menu-positioner"]:has(> [data-pac-phone-sheet]) {
+  --sheet-edge: max(8px, (100vw - 480px) / 2);
+  position: fixed !important;
+  top: auto !important;
+  left: max(var(--sheet-edge), env(safe-area-inset-left, 0px)) !important;
+  right: max(var(--sheet-edge), env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(var(--pac-phone-bottom) + 8px) !important;
+  width: auto !important;
+  transform: none !important;
+  translate: none !important;
+}
+html[data-pac-compact] [data-pac-phone-sheet] {
+  width: 100% !important;
+  max-width: none !important;
+  border-radius: 16px;
+}
+html[data-pac-compact] [data-pac-phone-sheet] > div {
+  max-height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom) - 32px) !important;
+}
+
+/* Keyboard shortcuts in menus are for a Mac; a phone has no keyboard for them. */
+html[data-pac-compact] [role="menu"] :is([data-slot="menu-shortcut"], kbd) {
+  display: none !important;
+}
+
+/*
+ * The command palette and search dialogs on a phone: no keyboard legend or shortcut keys
+ * (there is no hardware keyboard), and they sit below the status bar.
+ */
+html[data-pac-compact] [data-slot="command-footer"],
+html[data-pac-compact] [data-slot="command-shortcut"],
+html[data-pac-compact] [data-slot="dialog-popup"] kbd {
+  display: none !important;
+}
+html[data-pac-compact] [data-slot="dialog-viewport"] {
+  padding-top: calc(var(--pac-phone-top) + 8px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+/* Landscape phones have short viewports (375–430pt tall) and wide horizontal safe areas. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-pac-compact] {
+    --pac-phone-title: clamp(24px, var(--pac-ios-body, 17px) + 7px, 32px);
+    --pac-tabbar-height: 52px;
+    --pac-tabbar-gap: max(calc(env(safe-area-inset-bottom, 0px) - 10px), 6px);
+  }
+  html[data-pac-compact] [data-pac-mobile-tabbar] {
+    margin-inline: auto;
+    max-width: 460px;
+  }
+  html[data-pac-compact] [data-slot="dialog-viewport"] {
+    padding-top: max(4px, var(--pac-phone-top));
+  }
+  html[data-pac-compact] [data-slot="dialog-popup"] {
+    max-height: calc(100dvh - var(--pac-phone-top, 0px) - 8px);
+  }
+}
+
+/*
+ * One surface on a phone (iOS): lists, headers, columns and the page share the system
+ * background; only hairlines and the glass tab bar set layers apart. The sidebar colour that
+ * the Mac App uses for its column becomes the page background here.
+ */
+html[data-pac-compact] {
+  /* Theme tokens arrive as inline styles on <html>, so only !important wins. */
+  --app-theme-chrome: var(--app-theme-canvas) !important;
+  --app-theme-sidebar: var(--app-theme-canvas) !important;
+  --app-theme-toolbar: var(--app-theme-canvas) !important;
+  --app-chrome-background: var(--background) !important;
+  --toolbar-background: var(--background) !important;
+  --sidebar: var(--background) !important;
+  --sidebar-stage-fade: var(--background) !important;
+}
+html[data-pac-compact],
+html[data-pac-compact] body,
+html[data-pac-compact] [data-pac-sidebar-surface],
+html[data-pac-compact] main[data-slot="sidebar-inset"] {
+  background-color: var(--background) !important;
+}
+
+/*
+ * Settings on a phone (iOS Settings): the list fills the screen, its sections sit in one inset
+ * group of 44pt rows with a chevron; picking one pushes the section, whose bar goes back to the list.
+ */
+@media (width < 48rem) {
+  /* A long section scrolls inside the space between the menu and the bottom bar. Keep
+   * provider badges with their section, below the opened menu. */
+  [data-pac-page]:has(> [data-pac-settings-nav]) > [data-pac-page-content] {
+    min-height: 0;
+    isolation: isolate;
+  }
+}
+/* Landscape phones can be wider than the desktop sidebar breakpoint. Keep the back
+ * bar above the section and give both the list and its detail the full width. */
+html[data-pac-compact] [data-pac-page]:has(> [data-pac-settings-nav]) {
+  flex-direction: column;
+  & > [data-pac-settings-nav] {
+    width: 100%;
+    height: auto;
+    border: 0;
+  }
+  & > [data-pac-page-content] {
+    min-height: 0;
+    isolation: isolate;
+  }
+}
+html[data-pac-compact] [data-pac-page]:has(> [data-pac-settings-nav][data-pac-phone-list]) {
+  & > [data-pac-settings-nav] {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  & > [data-pac-page-content] {
+    display: none;
+  }
+}
+/* Pages the Mac App insets as a card fill the phone screen edge to edge. */
+html[data-pac-compact] [data-pac-inset-page] {
+  padding: 0 !important;
+  & > [data-pac-page] {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--background) !important;
+  }
+}
+
+/* In the phone shell, keep AIOS navigation above the page and the global PAC tabs below it. */
+@container aios (width < 680px) {
+  html:is([data-pac-tabbar], [data-pac-compact]) [data-aios-workspace] {
+    flex-direction: column;
+  }
+  html:is([data-pac-tabbar], [data-pac-compact]) [data-pac-memory-nav] {
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+html[data-pac-tabbar]:not([data-pac-compact]) [data-pac-page]:has([data-aios-workspace]) {
+  height: calc(100dvh - var(--pac-tabbar-space));
+}
+
+/* WebKit zooms focused fields under 16px, including the chat's rich text editor. */
+html:is([data-pac-touch], [data-pac-compact])
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
+  font-size: 16px !important;
+}
+html[data-pac-touch] [data-chat-composer-form] {
+  --font-size-prompt: var(--font-size-prompt-touch, 16px);
+}
+
+/*
+ * A session's header on a phone is an iOS navigation bar: 44pt tall, the back button on the left,
+ * the title centred between it and the panel buttons.
+ */
+html[data-pac-compact] header[data-chat-header] {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 !important;
+  & > div:not([data-workspace-titlebar-controls]) {
+    height: 44px;
+    justify-content: center;
+    margin-left: 0 !important;
+    padding-inline: var(--pac-thread-gutter, 100px) !important;
+  }
+  & > div:not([data-workspace-titlebar-controls]) nav > ol {
+    justify-content: center;
+  }
+  /* The terminal opens from the Desktop tab on a phone; the bar keeps two buttons, like iOS. */
+  & [data-panel-layout-controls] > span:has(> [data-slot="toggle"]:not([data-right-panel-toggle])) {
+    display: none;
+  }
+  & > div:not([data-workspace-titlebar-controls]) button[aria-haspopup] {
+    min-height: 44px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+}
+
+/* Project controls keep a 30pt disc inside a 44pt hit area. The two-line Work card
+ * header gets a taller tab in touchPages.css. */
+html[data-pac-compact] [data-pac-folder-top] {
+  height: 44px;
+}
+html[data-pac-compact] [data-pac-folder-curve] {
+  height: 44px;
+}
+html[data-pac-compact] [data-pac-folder-tab] {
+  padding-left: 16px;
+  & > span:first-of-type {
+    font-size: 16px;
+    line-height: 22px;
+  }
+}
+html[data-pac-compact] [data-pac-folder-pocket] {
+  gap: 8px;
+  padding-right: 10px;
+}
+html[data-pac-compact] [data-pac-plus-btn] {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  min-inline-size: 30px !important;
+  min-block-size: 30px !important;
+  & > svg {
+    inline-size: 16px !important;
+    block-size: 16px !important;
+  }
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+}
+
+/*
+ * App Center on a phone keeps the selected computer in the back bar above the section title
+ * and full-width search field.
+ */
+html[data-pac-compact] [data-pac-app-center] > header[data-pac-section-header] {
+  flex-wrap: wrap;
+  height: auto;
+  gap: 8px 12px;
+  padding: 4px 16px 8px;
+  border: 0;
+  & > h2 {
+    font-size: 22px;
+    line-height: 36px;
+    font-weight: 700;
+  }
+  & > span {
+    max-width: min(52vw, 240px);
+  }
+  & > div:last-child {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+  & > div:last-child > label {
+    flex: 1 1 auto;
+    width: auto;
+    height: 40px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--secondary);
+  }
+}
+
+/* An app window on a phone is a full screen on the page surface: no card, edge or shadow. */
+html[data-pac-compact] [data-pac-desktop] section[data-pac-window]:not([data-pac-window="tab"]) {
+  background: var(--background) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+/* Files rows on a phone are two lines tall; their icons grow to match, as in iOS Files. */
+html[data-pac-compact] [role="gridcell"] > span[aria-hidden]:first-child {
+  width: 30px !important;
+  height: 27px !important;
+  flex-shrink: 0;
+  & > svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+html[data-pac-compact] [role="gridcell"] > svg:first-child {
+  width: 30px !important;
+  height: 26px !important;
+  flex-shrink: 0;
+  stroke-width: 1.5;
+}
+
+/* The workspace's first project card clears the computer filter chips. */
+html[data-pac-compact] ul:has(> [data-pac-folder-card]) {
+  margin-top: 14px;
+}
+
+/* Keep Forward available after going back, and give the address field the unused space. */
+html[data-pac-compact] [data-pac-remote-browser] form[data-surface-subheader] {
+  gap: 4px;
+  padding-inline: 4px;
+  & > [role="group"]:first-child > button:nth-child(2):disabled {
+    display: none;
+  }
+  & > [data-slot="input-group"] {
+    flex: 1 1 auto;
+    width: auto;
+    height: 36px;
+    border-radius: 10px;
+    border-color: transparent;
+    background: var(--secondary);
+  }
+  & > [data-slot="input-group"] + button {
+    display: none;
+  }
+}
+
+/* The viewport renderer reserves a fixed 38px toolbar. Shrink the preset first.
+ * A sticky close button would otherwise intercept taps on Rotate at 320px. */
+html[data-pac-compact] [data-browser-device-toolbar] {
+  padding-inline: 4px;
+  gap: 2px;
+  & button[role="combobox"] {
+    flex-shrink: 1;
+    min-width: 68px;
+    min-height: 36px;
+    padding-inline: 5px;
+  }
+  & button:not([role="combobox"]) {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  & > span:last-child {
+    position: static;
+  }
+  & input[type="number"] {
+    height: 34px;
+    padding-inline: 3px;
+  }
+}
+
+/*
+ * Home screen widgets line up with the icon grid's outer edges (iOS), and the small ones sit two
+ * to a row like iOS small widgets instead of one per row.
+ */
+html[data-pac-compact] [data-pac-desktop]:not([data-pac-desktop-embedded]) [data-pac-widgets-zone] {
+  padding-inline: max(calc((100cqw - 44px) / 8 - 28px), 8px);
+  gap: 14px;
+  & > .flex-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  & > .flex-wrap > [data-desktop-widget-id] {
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* The panel launcher's letter shortcuts need a keyboard; a phone shows the actions only. */
+html[data-pac-compact] [data-surface-launcher-keys] :is(kbd, [data-slot="kbd"]) {
+  display: none;
+}
+
+/* The collapsed composer's prompt row is the field a finger aims for: give it the full row. */
+html[data-pac-compact] [data-chat-composer-transition-prompt] {
+  min-height: 44px;
+  margin-block: -8px;
+}
+
+/* Checkboxes and switches are drawn small; on a phone their tap area reaches 44pt. */
+html[data-pac-compact] :is([data-slot="checkbox"], [data-slot="switch"])::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
+}
+html[data-pac-compact] [data-slot="switch"] {
+  position: relative;
+}
+
+/* A settings row's source marker for a default value waits for hover, which a phone never has: an
+   invisible marker would still catch taps next to the title. */
+html[data-pac-compact] [class*="group-hover/settings-row:opacity-100"].opacity-0 {
+  visibility: hidden;
+}
+
+/*
+ * The workspace panel (files, side chat, browser, terminal…) on a phone is a full-screen page over
+ * the session, below the status bar: not an 88%-wide drawer that leaves a strip of chat beside it
+ * and slides under the session's Back button. Back (or the panel toggle) closes it.
+ */
+html[data-pac-compact] [data-slot="sheet-popup"]:has(> [data-workspace-area="panel"]) {
+  width: 100vw;
+  min-width: 0;
+  max-width: none;
+  padding-top: var(--pac-phone-top);
+  border-inline-start: 0;
+  box-shadow: none;
+}
+/* Over the panel, Back is a bare chevron: it closes the panel, back to the session. */
+html[data-pac-compact]:has([data-slot="sheet-popup"][data-open] > [data-workspace-area="panel"])
+  [data-pac-phone-back]
+  > span {
+  display: none;
+}
+/* One screen has nothing to maximize into, and the terminal opens from the Desktop tab. */
+html[data-pac-compact]
+  [data-right-panel-tabbar]
+  [data-slot="toggle"]:not([data-right-panel-toggle]) {
+  display: none;
+}
+html[data-pac-compact] [data-right-panel-tabbar] {
+  padding-left: 44px;
+}
+
+/* Chinese text has no word breaks, so a phone-width table squeezes its columns to one character
+   each; on a phone a cell keeps a readable width and the table scrolls sideways instead. */
+html[data-pac-compact] .chat-markdown :is(th, td) {
+  min-width: 10rem;
+}
+html[data-pac-compact] .chat-markdown :is(th, td):first-child {
+  min-width: 6.5rem;
+}
+
+/*
+ * paper.css frosts every button with a backdrop blur. A phone page holds dozens of buttons, and
+ * one live blur each is more than WebKit keeps up with: on AIOS’s library it stopped
+ * painting frames, so fades and section highlights froze. Buttons on a phone sit on solid
+ * surfaces; only those that ask for a blur themselves keep one.
+ */
+:root[data-pac-compact]:is([data-pac-product], [data-theme-id="pac"])
+  :where(button, [role="button"]):not([class*="backdrop-blur"]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Text-only links ("Edit", "See all") keep their size but get a finger-sized
+   hit area on a phone. */
+html[data-pac-compact] [data-pac-text-action] {
+  position: relative;
+}
+html[data-pac-compact] [data-pac-text-action]::after {
+  content: "";
+  position: absolute;
+  inset: -14px -12px;
+}
+
+/* The Bots strip starts after the floating sidebar toggle while that toggle shows. */
+[data-slot="sidebar-wrapper"]:has(> [data-sidebar-control]:not(.hidden)) [data-pac-bot-strip] {
+  padding-inline-start: var(--workspace-titlebar-content-left);
+}

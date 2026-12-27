@@ -1,0 +1,193 @@
+[data-pac-backdrop="sign-in"] {
+  --pac-mark-top: clamp(56px, 16vh, 150px);
+  --pac-mark-width: max(133px, min(37.8vw, 351px, 57.6vh));
+  min-height: 0;
+  background: var(--color-pac-base);
+}
+
+[data-pac-sign-in-mark] {
+  position: absolute;
+  top: var(--pac-mark-top);
+  left: 50%;
+  width: var(--pac-mark-width);
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+}
+
+[data-pac-sign-in-fall] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-pac-sign-in-fall] .ea-wash::before {
+  position: absolute;
+  inset: 0;
+  background: var(--pac-sign-in-reflection, none) center / 100% 100% no-repeat;
+  opacity: 0.43;
+  content: "";
+}
+
+#root[inert]:not([data-pac-sign-in-reveal]) [data-pac-sign-in-fall] {
+  visibility: hidden;
+}
+
+[data-pac-sign-in-ambient] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: var(--pac-sign-in-reflection, none), linear-gradient(transparent 53%, #000 70%, #000);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+
+/* The reflection mask is transparent above 53%; omit that part of the grid. */
+[data-pac-sign-in-ambient] > .pac-grid-field {
+  position: absolute;
+  inset: 53% 0 0;
+  height: auto;
+}
+
+[data-pac-sign-in-code] {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-pac-sign-in-code="field"] {
+  inset: 52% 0 0;
+  color: #b7c6f5;
+  opacity: 0.28;
+}
+
+[data-pac-sign-in-code="button"] {
+  z-index: -2;
+  inset: -48px -110px;
+  mask-image: radial-gradient(ellipse 42% 42% at 50% 53%, #000 25%, transparent);
+  color: transparent;
+  opacity: 0.42;
+}
+
+[data-pac-sign-in-code="button"] pre {
+  background-image: linear-gradient(
+    105deg,
+    #65edaf calc(50% - 145px),
+    #7ae4e9 50%,
+    #839bff calc(50% + 145px)
+  );
+  background-clip: text;
+}
+
+[data-pac-sign-in-code] > div {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: pac-sign-in-code-flow 14s linear infinite;
+}
+
+[data-pac-sign-in-resting] [data-pac-sign-in-code] > div {
+  animation-play-state: paused;
+}
+
+[data-pac-sign-in-code="field"] > div {
+  animation-duration: 56s;
+}
+
+[data-pac-sign-in-code] pre {
+  margin: 0;
+  font: 500 11px/16px var(--font-pac-mono);
+  letter-spacing: 0.14em;
+}
+
+@keyframes pac-sign-in-code-flow {
+  to {
+    transform: translate(-50%, -50%);
+  }
+}
+
+[data-pac-sign-in-content] {
+  min-height: max(100dvh, 440px);
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+[data-pac-sign-in-content] > h1 {
+  grid-row: 2;
+}
+
+[data-pac-sign-in-action] {
+  grid-row: 3;
+  align-self: start;
+  margin-top: clamp(30px, calc(22dvh - 70px), 102px);
+  padding-bottom: 24px;
+}
+
+[data-pac-sign-in-button-light] {
+  position: relative;
+  display: flex;
+  isolation: isolate;
+  padding: 3px;
+  border-radius: 999px;
+  background: #0e1117;
+}
+
+[data-pac-sign-in-button-light]::after {
+  position: absolute;
+  inset: -3px -9px -8px;
+  z-index: -3;
+  border-radius: 999px;
+  background: linear-gradient(105deg, #5cf0a9, #64d8e9 48%, #647dff);
+  filter: blur(14px);
+  opacity: 0.33;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+  content: "";
+}
+
+[data-pac-sign-in-button-light]:is(:hover, :focus-within)::after {
+  opacity: 0.51;
+}
+
+:root:not(.dark) [data-pac-sign-in-fall] .ea-wash::before {
+  filter: saturate(0.55);
+  opacity: 0.2;
+}
+
+:root:not(.dark) [data-pac-sign-in-code="field"] {
+  color: var(--color-pac-muted);
+  opacity: 0.24;
+}
+
+:root:not(.dark) [data-pac-sign-in-button-light] {
+  background: var(--color-pac-card);
+  box-shadow:
+    0 0 0 1px #00000029,
+    0 1px 3px #00000014;
+}
+
+:root:not(.dark) [data-pac-sign-in-button-light]::after {
+  content: none;
+}
+
+:root:not(.dark) [data-pac-sign-in-button-light]:is(:hover, :focus-within) {
+  background: linear-gradient(125deg, #0ba5c7, #3b5bff);
+  box-shadow: 0 4px 14px #3b5bff1e;
+}
+
+:root:not(.dark) [data-pac-sign-in-code="button"] {
+  opacity: 0.22;
+}
+
+:root:not(.dark) [data-pac-sign-in-code="button"] pre {
+  background-image: linear-gradient(105deg, #0b7790 calc(50% - 145px), #3b5bff calc(50% + 145px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-sign-in-code] > div {
+    animation: none;
+  }
+
+  [data-pac-sign-in-button-light]::after {
+    transition: none;
+  }
+}

@@ -1,0 +1,281 @@
+@keyframes pac-wallpaper-out {
+  to {
+    opacity: 0;
+  }
+}
+
+[data-pac-wallpaper-exit] {
+  animation: pac-wallpaper-out var(--dur-base, 200ms) ease-in-out forwards;
+}
+
+/* Highlights move under the captions. Keep a tight shadow at the glyph edges. */
+[data-pac-live-desktop] [data-pac-label-tone="dark"] {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 90%),
+    0 0 5px rgb(0 0 0 / 70%);
+}
+
+[data-pac-live-desktop] [data-pac-label-tone="light"] {
+  text-shadow:
+    0 1px 2px rgb(255 255 255 / 80%),
+    0 0 5px rgb(255 255 255 / 40%);
+}
+
+/* The desktop, the monitor thumbnail and the appearance preview share one palette.
+   Use the actual wallpaper contrast so a dimmed sky also gets a light mark. */
+[data-pac-search-theme="tide"] {
+  --pac-search-mark: linear-gradient(115deg, #103657, #215981 55%, #143858);
+  --pac-search-ink: #102f4c;
+  --pac-search-light: #ffffff;
+  --pac-search-pane: #ecf8ff;
+  --pac-search-opacity: 55%;
+  --pac-search-rim: #ffffffa6;
+  --pac-search-focus: #165782;
+  --pac-search-radius: 999px;
+}
+
+[data-pac-search-theme="tide"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(120deg, #cfe4ff, #ffffff 54%, #d6eaff);
+  --pac-search-ink: #f2f7ff;
+  --pac-search-light: #cadfff;
+  --pac-search-pane: #101d41;
+  --pac-search-opacity: 62%;
+  --pac-search-rim: #d4e4ff50;
+  --pac-search-focus: #c0deff;
+}
+
+[data-pac-search-theme="embers"] {
+  --pac-search-mark: linear-gradient(135deg, #11374e, #275976 52%, #18465c);
+  --pac-search-ink: #113449;
+  --pac-search-light: #e3fbff;
+  --pac-search-pane: #edf8fd;
+  --pac-search-opacity: 51%;
+  --pac-search-rim: #ffffff9c;
+  --pac-search-focus: #295a77;
+  --pac-search-radius: 20px;
+}
+
+[data-pac-search-theme="embers"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(145deg, #b6d9eb, #f2fbff 51%, #afd1e5);
+  --pac-search-ink: #eaf7ff;
+  --pac-search-light: #b3dbf1;
+  --pac-search-pane: #0b2137;
+  --pac-search-opacity: 59%;
+  --pac-search-rim: #abdbf34d;
+  --pac-search-focus: #abd9f3;
+}
+
+[data-pac-search-theme="cosmos"] {
+  --pac-search-mark: linear-gradient(115deg, #304473, #466398 54%, #28385e);
+  --pac-search-ink: #202c4a;
+  --pac-search-light: #ffffff;
+  --pac-search-pane: #ffffff;
+  --pac-search-opacity: 62%;
+  --pac-search-rim: #ffffffcc;
+  --pac-search-focus: #496596;
+  --pac-search-radius: 16px;
+}
+
+[data-pac-search-theme="cosmos"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(115deg, #a8c8ff, #f9fbff 52%, #c4d7fc);
+  --pac-search-ink: #e4edff;
+  --pac-search-light: #aacbff;
+  --pac-search-pane: #141829;
+  --pac-search-opacity: 68%;
+  --pac-search-rim: #b5cbff45;
+  --pac-search-focus: #a8c8ff;
+}
+
+[data-pac-search-theme="rings"] {
+  --pac-search-mark: linear-gradient(112deg, #1b334e 73%, #a1313c);
+  --pac-search-ink: #172940;
+  --pac-search-light: #ffffff;
+  --pac-search-pane: #f1f7ff;
+  --pac-search-opacity: 62%;
+  --pac-search-rim: #ffffffbf;
+  --pac-search-focus: #31537c;
+  --pac-search-radius: 15px;
+}
+
+[data-pac-search-theme="rings"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(112deg, #b4d7ff, #ffffff 74%, #ffa496);
+  --pac-search-ink: #f1f6ff;
+  --pac-search-light: #b4d7ff;
+  --pac-search-pane: #0b1628;
+  --pac-search-opacity: 69%;
+  --pac-search-rim: #b4d7ff4d;
+  --pac-search-focus: #c6e2ff;
+}
+
+[data-pac-search-theme="ferro"] {
+  --pac-search-mark: linear-gradient(115deg, #18202b, #48505b 78%);
+  --pac-search-ink: #20242b;
+  --pac-search-light: #ffffff;
+  --pac-search-pane: #ffffff;
+  --pac-search-opacity: 65%;
+  --pac-search-rim: #ffffffbb;
+  --pac-search-focus: #475361;
+  --pac-search-radius: 18px;
+}
+
+[data-pac-search-theme="ferro"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(116deg, #b3bcc9, #ffffff 50%, #c3c9d0);
+  --pac-search-ink: #f4f5f7;
+  --pac-search-light: #dce1e8;
+  --pac-search-pane: #131416;
+  --pac-search-opacity: 69%;
+  --pac-search-rim: #e4e9f044;
+  --pac-search-focus: #e2e7ee;
+}
+
+[data-pac-search-theme="fluid"] {
+  --pac-search-mark: linear-gradient(125deg, #093655, #075469 65%, #104664);
+  --pac-search-ink: #103249;
+  --pac-search-light: #ffffff;
+  --pac-search-pane: #eefcff;
+  --pac-search-opacity: 63%;
+  --pac-search-rim: #ffffffab;
+  --pac-search-focus: #08657c;
+  --pac-search-radius: 999px;
+}
+
+[data-pac-search-theme="fluid"][data-pac-search-tone="dark"] {
+  --pac-search-mark: linear-gradient(120deg, #adfff5, #ffffff 50%, #9edfff);
+  --pac-search-ink: #e8fcff;
+  --pac-search-light: #bbfaff;
+  --pac-search-pane: #062031;
+  --pac-search-opacity: 70%;
+  --pac-search-rim: #bdfeff61;
+  --pac-search-focus: #9befef;
+}
+
+/* Leave the first row below the sun and moon when the desktop has room. */
+@container pac-home (min-width: 720px) {
+  [data-pac-desktop-home-header][data-pac-search-theme] {
+    padding-bottom: clamp(4px, calc(20cqh - 112px), 40px);
+  }
+}
+
+[data-pac-desktop-home-header][data-pac-search-theme] [data-pac-home-control="search"] {
+  height: clamp(44px, calc(6cqh + 18px), 56px);
+  padding-inline: 20px;
+  gap: 12px;
+}
+
+[data-pac-desktop-home-header][data-pac-search-theme] svg {
+  width: 20px;
+  height: 20px;
+}
+
+[data-pac-desktop-home-header][data-pac-search-theme] input {
+  font-size: 1rem;
+}
+
+@container pac-home (max-width: 480px) {
+  [data-pac-desktop-home-header][data-pac-search-theme] [data-pac-home-control="search"] {
+    height: 44px;
+    padding-inline: 16px;
+    gap: 10px;
+  }
+}
+
+@media (forced-colors: none) {
+  [data-pac-search-theme] > [role="img"] {
+    background: var(--pac-search-mark);
+  }
+
+  [data-pac-search-theme] [data-pac-home-control="search"],
+  [data-pac-search-theme] [role="listbox"] {
+    color: var(--pac-search-ink);
+    background-color: color-mix(
+      in srgb,
+      var(--pac-search-pane) calc(var(--pac-search-opacity) + var(--pac-search-boost, 0%)),
+      transparent
+    );
+    border-color: var(--pac-search-rim);
+    backdrop-filter: blur(22px) saturate(125%);
+    box-shadow:
+      inset 0 1px 0 #ffffff1c,
+      0 6px 24px #0710231f;
+  }
+
+  [data-pac-search-theme] [data-pac-home-control="search"] {
+    border-radius: var(--pac-search-radius);
+    background-image: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--pac-search-light) 14%, transparent),
+      transparent 55%
+    );
+  }
+
+  [data-pac-search-theme="cosmos"] [data-pac-home-control="search"] {
+    background-image: linear-gradient(108deg, #91b9ff1c, transparent 46%, #ffd9a310);
+  }
+
+  [data-pac-search-theme] [data-pac-home-control="search"]:focus-within {
+    --pac-search-boost: 7%;
+    border-color: var(--pac-search-focus);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-pac-search-theme] [data-pac-home-control="search"] {
+      transition:
+        background-color var(--dur-fast, 120ms) ease-out,
+        border-color var(--dur-fast, 120ms) ease-out;
+    }
+  }
+
+  [data-pac-search-theme] input {
+    caret-color: var(--pac-search-focus);
+  }
+
+  [data-pac-search-theme] input::placeholder,
+  [data-pac-search-theme] [role="listbox"] > p {
+    color: color-mix(in srgb, var(--pac-search-ink) 82%, transparent);
+  }
+
+  [data-pac-search-theme] [role="listbox"] {
+    --pac-search-opacity: 93%;
+    margin-top: 8px;
+    border-radius: min(20px, var(--pac-search-radius));
+  }
+
+  [data-pac-search-theme] [role="option"]:is(:hover, [aria-selected="true"]) {
+    background: color-mix(in srgb, var(--pac-search-focus) 17%, transparent);
+  }
+}
+
+[data-pac-search-preview] {
+  display: grid;
+  justify-items: center;
+  gap: 2cqh;
+  padding-top: 8cqh;
+}
+
+[data-pac-search-preview] > [role="img"] {
+  width: auto;
+  height: 5cqh;
+  aspect-ratio: 85 / 32;
+}
+
+[data-pac-search-preview] [data-pac-home-control="search"] {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqh;
+  width: min(50cqw, 75cqh);
+  height: 7cqh;
+  padding-inline: 2.5cqh;
+  border: 1px solid var(--pac-search-rim);
+  border-radius: min(3cqh, var(--pac-search-radius));
+  font-size: 2cqh;
+  backdrop-filter: blur(5px);
+}
+
+[data-pac-search-preview][data-pac-search-theme="tide"] [data-pac-home-control="search"] {
+  border-radius: var(--pac-search-radius);
+}
+
+[data-pac-search-preview] svg {
+  width: 2.5cqh;
+  height: 2.5cqh;
+}

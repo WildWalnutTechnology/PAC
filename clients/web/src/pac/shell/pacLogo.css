@@ -1,0 +1,133 @@
+/* Keep the reflection local to the titlebar, beneath the logo and controls. */
+[data-pac-rail-panel][data-window-controls] {
+  position: relative;
+  isolation: isolate;
+  background-image: linear-gradient(
+    to bottom,
+    light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 20%)),
+    transparent 84px
+  );
+}
+
+[data-pac-rail-panel][data-window-controls]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 84px;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 34px 66px at 20% 12px, rgb(255 95 87 / 20%), transparent),
+    radial-gradient(ellipse 26px 62px at 50% 12px, rgb(254 188 46 / 15%), transparent),
+    radial-gradient(ellipse 34px 66px at 80% 12px, rgb(40 200 64 / 18%), transparent);
+  opacity: 0;
+}
+
+[data-pac-rail-panel][data-window-controls="active"]::before {
+  opacity: 0.24;
+}
+
+:root.dark [data-pac-rail-panel][data-window-controls="active"]::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-rail-panel][data-window-controls]::before {
+    transition: opacity 180ms ease-out;
+  }
+}
+
+[data-pac-logo-glow] {
+  color: light-dark(black, white);
+}
+
+[data-pac-logo] {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: currentColor;
+}
+
+[data-pac-logo="connecting"],
+[data-pac-logo="working"] {
+  background: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+[data-pac-logo="offline"] {
+  opacity: 0.6;
+}
+
+[data-pac-logo-light] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  will-change: transform;
+}
+
+[data-pac-logo="working"] [data-pac-logo-light] {
+  width: 200%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    currentColor 33.33%,
+    transparent 50%,
+    currentColor 83.33%,
+    transparent 100%
+  );
+  /* The reflection travels just 38px across the rail logo in six seconds. */
+  animation: pac-logo-flow 6s steps(72) infinite;
+}
+
+[data-pac-logo="connecting"] [data-pac-logo-light] {
+  width: 100%;
+  background: linear-gradient(90deg, transparent 30%, currentColor 50%, transparent 70%);
+  animation: pac-logo-scan 1.6s ease-in-out infinite alternate;
+}
+
+[data-pac-logo-glow="working"] {
+  filter: drop-shadow(0 0 2.5px color-mix(in srgb, currentColor 12%, transparent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-logo="connected"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      light-dark(rgb(255 255 255 / 28%), rgb(0 0 0 / 18%)),
+      transparent 70%
+    );
+    transform: translateX(-110%);
+  }
+
+  [role="img"]:hover [data-pac-logo="connected"]::after {
+    transform: translateX(110%);
+    transition: transform 850ms ease-in-out;
+  }
+}
+
+@keyframes pac-logo-flow {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes pac-logo-scan {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-logo-light] {
+    animation: none !important;
+  }
+}

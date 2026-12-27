@@ -1,0 +1,395 @@
+/* Shared grouped surfaces from the Network, System, Space and App Center boards. */
+html[data-pac-touch]
+  :is(
+    [data-pac-settings-body],
+    [data-pac-native-window="system"],
+    [data-pac-create-app-window],
+    [data-pac-app-center],
+    [data-pac-touch-space]
+  ) {
+  --background: var(--pac-touch-sheet);
+  --foreground: var(--pac-touch-ink);
+  --card: var(--pac-touch-card);
+  --border: var(--pac-touch-hairline);
+  --muted-foreground: var(--pac-touch-quiet);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.45;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+
+html[data-pac-touch] [data-pac-settings-body] {
+  padding: 14px clamp(16px, 3vw, 36px) 40px;
+}
+html[data-pac-touch] [data-pac-settings-body] h1 {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+html[data-pac-touch] [data-pac-settings-body] > div > div:last-child {
+  gap: 18px;
+}
+html[data-pac-touch] :is([data-pac-settings-tabs], [data-pac-touch-segments]) {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 3px;
+  min-width: 0;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  border: 1px solid var(--pac-touch-hairline);
+  border-radius: 999px;
+  background: var(--pac-touch-card);
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 8px;
+}
+html[data-pac-touch] :is([data-pac-settings-tabs], [data-pac-touch-segments]) > button {
+  min-height: 44px;
+  flex: 1 0 auto;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  color: var(--pac-touch-ink);
+  background: transparent;
+  font-weight: 500;
+  font-size: 14px;
+  outline-offset: -2px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+html[data-pac-touch]
+  :is([data-pac-settings-tabs], [data-pac-touch-segments])
+  > button:is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+  background: var(--pac-touch-ink);
+  color: var(--pac-touch-card);
+  font-weight: 600;
+}
+html[data-pac-touch] [data-pac-settings-block] > div:first-child:has(> h2) {
+  border-bottom: none;
+  padding-bottom: 6px;
+  gap: 6px;
+}
+html[data-pac-touch] [data-pac-settings-block] h2 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 640;
+}
+html[data-pac-touch] [data-pac-settings-block] h2 > svg:first-child {
+  display: none;
+}
+html[data-pac-touch]
+  :is(
+    [data-pac-settings-block] > dl,
+    [data-pac-login-list],
+    [data-pac-resource-controls] > section,
+    [data-pac-system-section],
+    [data-pac-touch-surface-card]
+  ) {
+  background: var(--pac-touch-card);
+  border: 1px solid var(--pac-touch-hairline);
+  border-radius: 15px;
+  padding-inline: 14px;
+  box-shadow: 0 1px 2px #13253b03;
+}
+html[data-pac-touch] [data-pac-settings-line] {
+  margin: 0;
+  min-height: 53px;
+  padding: 10px 14px;
+  background-color: var(--pac-touch-card);
+  border: 1px solid var(--pac-touch-hairline);
+  border-radius: 14px;
+  gap: 8px;
+}
+html[data-pac-touch] [data-pac-settings-line]:has(+ [data-pac-settings-line]) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+html[data-pac-touch] [data-pac-settings-line] + [data-pac-settings-line] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-top: 0;
+}
+html[data-pac-touch] [data-pac-network-value] {
+  display: flex;
+  min-height: 48px;
+  column-gap: 8px;
+  border-color: var(--pac-touch-hairline);
+}
+html[data-pac-touch] [data-pac-network-value] dd {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+html[data-pac-touch] [data-pac-network-value] :is(.font-mono, code) {
+  font: inherit;
+}
+html[data-pac-touch] [data-pac-network-value]:last-child {
+  border-bottom: 0;
+}
+html[data-pac-touch] [data-pac-login-list] > div {
+  min-height: 67px;
+}
+html[data-pac-touch] [data-pac-settings-body] :is(input, textarea, select) {
+  font-size: 16px;
+}
+html[data-pac-touch] [data-pac-settings-body] input[type="search"] {
+  border-radius: 999px;
+}
+html[data-pac-touch] [data-pac-settings-body] button {
+  touch-action: manipulation;
+}
+html[data-pac-touch] [data-pac-native-window="system"] > div:first-child {
+  padding-top: 14px;
+}
+html[data-pac-touch] [data-pac-native-window="system"] header h2 {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 710;
+}
+html[data-pac-touch] [data-pac-native-window="system"] header button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 50px;
+}
+html[data-pac-touch] :is([data-pac-system-section], [data-pac-resource-controls] > section) button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+html[data-pac-touch] [data-pac-system-section] [data-slot="toggle-group"] {
+  border-radius: 14px;
+}
+html[data-pac-compact] [data-pac-native-window="system"] header > div:first-child > :first-child,
+html[data-pac-compact] [data-pac-native-window="system"] header h2 + span,
+html[data-pac-compact] [data-pac-native-window="system"] header h2:only-child + span {
+  display: none;
+}
+html[data-pac-compact] [data-pac-native-window="system"] header h2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-pac-touch] [data-pac-system-section] dl > div {
+  display: flex;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 20px;
+  gap: 10px;
+  align-items: center;
+  padding-block: 6px;
+}
+html[data-pac-touch] [data-pac-system-section] dl dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+html[data-pac-touch] [data-pac-system-section] h3 {
+  font-size: 16px;
+}
+html[data-pac-touch] [data-pac-resource-controls] > section {
+  padding: 12px 14px;
+}
+html[data-pac-touch] [data-pac-app-center] [data-pac-section-header] {
+  min-height: 58px;
+  border: 0;
+  gap: 6px;
+}
+html[data-pac-touch] [data-pac-app-center] [data-pac-section-header] h2 {
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 670;
+}
+html[data-pac-touch] [data-pac-app-center] input {
+  font-size: 16px;
+}
+html[data-pac-compact] [data-pac-app-center] [data-pac-section-header] {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: 8px;
+}
+html[data-pac-compact] [data-pac-app-center] [data-pac-section-header] > :last-child:has(input) {
+  flex-basis: 100%;
+  padding-inline: 0;
+}
+@media (max-height: 500px) {
+  @container apps (width >= 520px) {
+    html[data-pac-compact] [data-pac-app-center] [data-pac-section-header] {
+      flex-wrap: nowrap;
+      padding-block: 4px;
+    }
+    html[data-pac-compact]
+      [data-pac-app-center]
+      [data-pac-section-header]
+      > :last-child:has(input) {
+      flex: 0 0 36%;
+    }
+  }
+}
+html[data-pac-compact] [data-pac-app-center] [data-pac-section-header] > :last-child :has(> input),
+html[data-pac-compact] [data-pac-app-center] [data-pac-section-header] > :last-child > :has(input) {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 999px;
+  background-color: var(--pac-touch-card);
+}
+html[data-pac-touch] [data-pac-app-center] h2[tabindex="-1"] {
+  outline: none;
+}
+html[data-pac-touch] [data-pac-app-management] :is(button:not([role="switch"]), label) {
+  min-height: 44px;
+}
+html[data-pac-touch] [data-pac-app-management] button:not([role="switch"]) {
+  border-radius: 999px;
+  white-space: normal;
+  height: auto;
+}
+html[data-pac-compact] [data-pac-app-management] {
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+}
+html[data-pac-touch] [data-pac-app-center] [data-pac-app-row] button {
+  min-height: 44px;
+}
+html[data-pac-touch] [data-pac-app-center] [data-pac-app-row] button[aria-label] {
+  min-width: 44px;
+}
+@container (width < 392px) {
+  html[data-pac-compact] [data-pac-app-row] {
+    gap: 10px;
+  }
+  html[data-pac-compact] [data-pac-app-row] p:first-child {
+    flex-wrap: wrap;
+    gap: 3px 6px;
+  }
+  html[data-pac-compact] [data-pac-app-row] > div:last-child {
+    gap: 2px;
+  }
+  /* Keep both the app name and transfer details readable during an install. */
+  html[data-pac-compact]
+    :is([data-pac-app-row], [data-pac-catalog-entry]):has([role="progressbar"]) {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+  html[data-pac-compact] [data-pac-catalog-entry]:has([role="progressbar"]) > button {
+    grid-column: 1 / -1;
+  }
+  html[data-pac-compact]
+    :is([data-pac-app-row], [data-pac-catalog-entry])
+    > div:has([role="progressbar"]) {
+    grid-column: 2;
+    min-width: 0;
+    & > div {
+      width: 100%;
+    }
+  }
+}
+html[data-pac-touch] [data-pac-app-center] a,
+html[data-pac-touch] [data-pac-app-center] button {
+  touch-action: manipulation;
+}
+html[data-pac-compact] [data-pac-create-app] {
+  & :is(button:not([role="switch"]), input:not([type="checkbox"], [type="file"], [type="hidden"])) {
+    min-height: 44px;
+  }
+  & :is(input, textarea) {
+    font-size: 16px;
+  }
+  & > section {
+    padding: 16px;
+  }
+  & > section p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  & > section > .flex-wrap {
+    gap: 8px;
+    & button {
+      font-size: 14px;
+    }
+  }
+}
+
+/* Phone windows already show the app title. Leave a full row for long tab labels. */
+html[data-pac-compact] [data-pac-create-app-window] > header {
+  padding: 8px 12px;
+  background: var(--pac-touch-card);
+}
+html[data-pac-compact] [data-pac-create-app-window] > header > div:first-child {
+  display: none;
+}
+html[data-pac-compact] [data-pac-create-app-window] [role="tablist"],
+html[data-pac-compact] [data-pac-remote-browser] > :first-child > [role="group"] {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+html[data-pac-compact] [data-pac-create-app-window] button[role="tab"],
+html[data-pac-compact] [data-pac-remote-browser] > :first-child > [role="group"] button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  font-size: 14px;
+  min-height: 44px;
+}
+html[data-pac-compact]
+  [data-pac-create-app-window]
+  :is(button, input:not([type="checkbox"], [type="radio"], [type="file"])) {
+  min-height: 44px;
+}
+html[data-pac-compact][data-pac-keyboard] [data-pac-create-app-window] > header {
+  display: none;
+}
+
+/* A touch launcher keeps the same available panels and their disabled reasons. */
+html[data-pac-compact] [data-surface-launcher-keys] {
+  align-items: flex-start;
+  padding: 0 16px var(--pac-phone-bottom);
+  scrollbar-gutter: auto;
+  background: var(--pac-touch-sheet);
+}
+html[data-pac-compact] [data-surface-launcher-keys] > div {
+  max-width: 520px;
+  padding-block: 20px;
+}
+html[data-pac-compact] [data-surface-launcher-keys] h3 {
+  text-align: start;
+  font-size: 24px;
+  font-weight: 660;
+  line-height: 32px;
+  color: var(--pac-touch-ink);
+  margin: 0 4px 16px;
+}
+html[data-pac-compact] [data-surface-launcher-keys] > div > div {
+  gap: 0;
+  background: var(--pac-touch-card);
+  border-radius: 20px;
+  overflow: hidden;
+}
+html[data-pac-compact] [data-surface-launcher-keys] > div > div > * + * {
+  border-top: 1px solid var(--pac-touch-hairline);
+}
+html[data-pac-compact]
+  [data-surface-launcher-keys]
+  :is(.group > button:first-child, [role="button"][aria-disabled]) {
+  height: 50px;
+  padding-inline: 16px;
+  gap: 13px;
+  font-size: 16px;
+  border-radius: 0;
+}
+html[data-pac-compact] [data-surface-launcher-keys] :is(button, [role="button"]) > svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-pac-compact] [data-surface-launcher-keys] .group > button[aria-haspopup] {
+  right: 4px;
+  width: 44px;
+  height: 44px;
+}

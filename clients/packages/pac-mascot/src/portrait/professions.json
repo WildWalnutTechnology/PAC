@@ -1,0 +1,529 @@
+[
+  {
+    "id": "butler",
+    "name": "总管家",
+    "persona": {
+      "face": "oval",
+      "hair": "side",
+      "beard": "mustache",
+      "mood": "gentle",
+      "eyes": "dot"
+    },
+    "alternates": [
+      {
+        "hair": "slick",
+        "glasses": "thin",
+        "mood": "smile",
+        "eyes": "dot"
+      },
+      {
+        "hair": "bun",
+        "mood": "smile",
+        "eyes": "big",
+        "face": "oval"
+      }
+    ]
+  },
+  {
+    "id": "secretary",
+    "name": "私人秘书",
+    "persona": {
+      "hair": "bun",
+      "glasses": "thin",
+      "mood": "smile",
+      "brow": "thin",
+      "face": "oval"
+    },
+    "alternates": [
+      {
+        "hair": "side",
+        "glasses": "thin",
+        "mood": "neutral",
+        "brow": "thin"
+      },
+      {
+        "hair": "pixie",
+        "eyes": "big",
+        "mood": "smile"
+      }
+    ]
+  },
+  {
+    "id": "finance",
+    "name": "理财顾问",
+    "persona": {
+      "face": "square",
+      "hair": "slick",
+      "mood": "confident",
+      "eyes": "sharp",
+      "brow": "thick"
+    },
+    "alternates": [
+      {
+        "hair": "side",
+        "glasses": "half",
+        "beard": "mustache",
+        "mood": "neutral"
+      },
+      {
+        "hair": "buzz",
+        "glasses": "thin",
+        "mood": "confident",
+        "eyes": "sharp"
+      }
+    ]
+  },
+  {
+    "id": "travel",
+    "name": "旅行顾问",
+    "persona": {
+      "hair": "quiff",
+      "mood": "grin",
+      "eyes": "big"
+    },
+    "alternates": [
+      {
+        "hair": "spiky",
+        "mood": "grin",
+        "facex": "freckle",
+        "eyes": "dot"
+      },
+      {
+        "hair": "twintails",
+        "mood": "grin",
+        "eyes": "big"
+      }
+    ]
+  },
+  {
+    "id": "buyer",
+    "name": "买手",
+    "persona": {
+      "hair": "buns",
+      "mood": "grin",
+      "facex": "freckle",
+      "eyes": "big"
+    },
+    "alternates": [
+      {
+        "hair": "middle",
+        "mood": "confident",
+        "eyes": "dot"
+      },
+      {
+        "hair": "pony",
+        "mood": "smile",
+        "eyes": "big",
+        "facex": "blush"
+      }
+    ]
+  },
+  {
+    "id": "doctor",
+    "name": "医生",
+    "persona": {
+      "hair": "short",
+      "glasses": "round",
+      "mood": "neutral"
+    },
+    "alternates": [
+      {
+        "hair": "receding",
+        "glasses": "thin",
+        "mood": "gentle"
+      },
+      {
+        "hair": "bun",
+        "glasses": "round",
+        "mood": "gentle",
+        "face": "oval"
+      }
+    ]
+  },
+  {
+    "id": "coach",
+    "name": "健身教练",
+    "persona": {
+      "face": "square",
+      "hair": "flattop",
+      "mood": "confident",
+      "brow": "thick",
+      "eyes": "sharp"
+    },
+    "alternates": [
+      {
+        "face": "square",
+        "hair": "buzz",
+        "brow": "thick",
+        "mood": "grin",
+        "beard": "stubble"
+      },
+      {
+        "face": "square",
+        "hair": "bald",
+        "brow": "thick",
+        "mood": "grin"
+      }
+    ]
+  },
+  {
+    "id": "home",
+    "name": "家居管家",
+    "persona": {
+      "hair": "curly",
+      "mood": "smile",
+      "beard": "stubble",
+      "eyes": "narrow"
+    },
+    "alternates": [
+      {
+        "hair": "buzz",
+        "beard": "full",
+        "mood": "smile"
+      },
+      {
+        "hair": "short",
+        "beard": "mustache",
+        "mood": "grin",
+        "eyes": "narrow"
+      }
+    ]
+  },
+  {
+    "id": "care",
+    "name": "照护师",
+    "persona": {
+      "face": "round",
+      "hair": "twinshort",
+      "mood": "gentle",
+      "facex": "blush",
+      "eyes": "big"
+    },
+    "alternates": [
+      {
+        "hair": "pony",
+        "mood": "gentle",
+        "eyes": "dot",
+        "face": "oval"
+      },
+      {
+        "hair": "curly",
+        "mood": "gentle",
+        "eyes": "round"
+      }
+    ]
+  },
+  {
+    "id": "teacher",
+    "name": "老师",
+    "persona": {
+      "hair": "receding",
+      "glasses": "half",
+      "beard": "mustache",
+      "mood": "smile"
+    },
+    "alternates": [
+      {
+        "hair": "side",
+        "glasses": "round",
+        "mood": "smile"
+      },
+      {
+        "hair": "bun",
+        "glasses": "half",
+        "mood": "smile",
+        "face": "oval"
+      }
+    ]
+  },
+  {
+    "id": "coder",
+    "name": "程序员",
+    "persona": {
+      "hair": "bedhead",
+      "hat": "phones",
+      "glasses": "square",
+      "mood": "tired"
+    },
+    "alternates": [
+      {
+        "hair": "spiky",
+        "hat": "phones",
+        "eyes": "narrow",
+        "mood": "neutral"
+      },
+      {
+        "hair": "curly",
+        "glasses": "square",
+        "eyes": "sleepy",
+        "mood": "tired"
+      }
+    ]
+  },
+  {
+    "id": "editor",
+    "name": "编辑",
+    "persona": {
+      "face": "oval",
+      "hair": "bowl",
+      "glasses": "round",
+      "mood": "gentle",
+      "brow": "thin"
+    },
+    "alternates": [
+      {
+        "hair": "side",
+        "glasses": "half",
+        "mood": "neutral",
+        "eyes": "sleepy"
+      },
+      {
+        "hair": "pixie",
+        "glasses": "round",
+        "mood": "smile"
+      }
+    ]
+  },
+  {
+    "id": "analyst",
+    "name": "分析师",
+    "persona": {
+      "hair": "middle",
+      "glasses": "hud",
+      "mood": "neutral"
+    },
+    "alternates": [
+      {
+        "hair": "short",
+        "glasses": "square",
+        "mood": "neutral",
+        "eyes": "sharp"
+      },
+      {
+        "hair": "slick",
+        "glasses": "thin",
+        "mood": "confident"
+      }
+    ]
+  },
+  {
+    "id": "designer",
+    "name": "设计师",
+    "persona": {
+      "hair": "mohawk",
+      "beard": "goatee",
+      "mood": "smile",
+      "eyes": "round"
+    },
+    "alternates": [
+      {
+        "hair": "spiky",
+        "glasses": "round",
+        "mood": "confident"
+      },
+      {
+        "hair": "buns",
+        "glasses": "round",
+        "mood": "smile",
+        "facex": "paint"
+      }
+    ]
+  },
+  {
+    "id": "fun",
+    "name": "玩伴",
+    "persona": {
+      "hair": "afro",
+      "mood": "grin",
+      "eyes": "narrow"
+    },
+    "alternates": [
+      {
+        "hair": "spiky",
+        "mood": "grin",
+        "eyes": "big"
+      },
+      {
+        "hair": "twintails",
+        "mood": "grin",
+        "eyes": "narrow",
+        "facex": "freckle"
+      }
+    ]
+  },
+  {
+    "id": "security",
+    "name": "安全顾问",
+    "persona": {
+      "face": "square",
+      "hair": "bald",
+      "glasses": "shades",
+      "mood": "neutral",
+      "brow": "thick"
+    },
+    "alternates": [
+      {
+        "face": "square",
+        "hair": "buzz",
+        "glasses": "shades",
+        "mood": "neutral"
+      },
+      {
+        "face": "square",
+        "hair": "flattop",
+        "eyes": "sharp",
+        "brow": "thick",
+        "mood": "neutral"
+      }
+    ]
+  },
+  {
+    "id": "lawyer",
+    "name": "律师",
+    "persona": {
+      "face": "oval",
+      "hair": "buzz",
+      "glasses": "thin",
+      "beard": "full",
+      "mood": "neutral",
+      "eyes": "sharp"
+    },
+    "alternates": [
+      {
+        "hair": "slick",
+        "glasses": "half",
+        "mood": "neutral",
+        "eyes": "sharp"
+      },
+      {
+        "hair": "side",
+        "glasses": "thin",
+        "mood": "neutral",
+        "brow": "thick"
+      }
+    ]
+  },
+  {
+    "id": "org_boss",
+    "name": "老板",
+    "persona": {
+      "face": "square",
+      "hair": "slick",
+      "mood": "confident",
+      "brow": "thick"
+    }
+  },
+  {
+    "id": "org_assistant",
+    "name": "助理",
+    "persona": {
+      "hair": "bun",
+      "eyes": "big",
+      "mood": "smile",
+      "face": "oval"
+    }
+  },
+  {
+    "id": "org_pm",
+    "name": "产品经理",
+    "persona": {
+      "hair": "middle",
+      "glasses": "thin",
+      "mood": "neutral"
+    }
+  },
+  {
+    "id": "org_eng",
+    "name": "工程师",
+    "persona": {
+      "hair": "bedhead",
+      "hat": "phones",
+      "glasses": "square",
+      "mood": "tired"
+    }
+  },
+  {
+    "id": "org_ops",
+    "name": "运维",
+    "persona": {
+      "hair": "flattop",
+      "beard": "stubble",
+      "eyes": "sleepy",
+      "mood": "tired"
+    }
+  },
+  {
+    "id": "org_designer",
+    "name": "设计师",
+    "persona": {
+      "hair": "mohawk",
+      "beard": "goatee",
+      "eyes": "round",
+      "mood": "smile"
+    }
+  },
+  {
+    "id": "org_data",
+    "name": "数据分析",
+    "persona": {
+      "hair": "side",
+      "glasses": "hud",
+      "mood": "neutral"
+    }
+  },
+  {
+    "id": "org_mkt",
+    "name": "市场",
+    "persona": {
+      "hair": "quiff",
+      "earx": "earset",
+      "mood": "confident"
+    }
+  },
+  {
+    "id": "org_sales",
+    "name": "销售",
+    "persona": {
+      "hair": "short",
+      "earx": "bud",
+      "mood": "grin",
+      "brow": "thick"
+    }
+  },
+  {
+    "id": "org_support",
+    "name": "客服",
+    "persona": {
+      "hair": "twinshort",
+      "hat": "headset",
+      "mood": "smile"
+    }
+  },
+  {
+    "id": "org_operation",
+    "name": "运营",
+    "persona": {
+      "hair": "afro",
+      "mood": "grin"
+    }
+  },
+  {
+    "id": "org_hr",
+    "name": "人事",
+    "persona": {
+      "hair": "pony",
+      "eyes": "big",
+      "mood": "gentle"
+    }
+  },
+  {
+    "id": "org_finlegal",
+    "name": "财务法务",
+    "persona": {
+      "hair": "receding",
+      "glasses": "thin",
+      "beard": "mustache",
+      "mood": "neutral"
+    }
+  }
+]

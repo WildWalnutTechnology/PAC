@@ -1,0 +1,30 @@
+{
+  "name": "@t3tools/pac-app-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PAC 应用开发库：访问者信息、MCP 端点、带版本号的写入。零运行时依赖。",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./locale": {
+      "types": "./src/locale.d.ts",
+      "import": "./src/locale.js"
+    },
+    "./browser": {
+      "types": "./src/browser.d.ts",
+      "import": "./src/browser.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

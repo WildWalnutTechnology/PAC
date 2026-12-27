@@ -1,0 +1,292 @@
+/* How PAC pages arrive and outline what is coming: a short settle of opacity and the skeleton
+   sweep. Only `opacity` and `transform` animate, and nothing runs once content is on screen. */
+
+/* Keep the first frame readable. Only the outer content pane settles, so nested main elements,
+   fixed panels and embedded desktops keep their coordinates and never fade in twice. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-page-content] > main,
+  [data-pac-page-column],
+  [data-pac-workspace-sidebar],
+  [data-pac-reveal] {
+    animation: pac-page-settle 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes pac-page-settle {
+  from {
+    opacity: 0.76;
+  }
+}
+
+[data-pac-enter] {
+  animation: pac-enter 140ms ease-out backwards;
+}
+
+@keyframes pac-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A skeleton bar: a quiet block with a band of light crossing it. `--pac-skeleton-i` staggers
+   the bars of one group so the band reads as one sweep down the page. */
+[data-pac-skeleton] {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+[data-pac-skeleton]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, currentColor 9%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: pac-skeleton-sweep 1.5s ease-in-out infinite;
+  animation-delay: calc(var(--pac-skeleton-i, 0) * 70ms);
+}
+
+@keyframes pac-skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pac-skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-enter],
+  [data-pac-skeleton]::after {
+    animation: none;
+  }
+}
+
+/* Text of something that is going (a bot thinking): a band of light runs across the letters. */
+[data-pac-shimmer] {
+  background: linear-gradient(
+      90deg,
+      currentColor 0%,
+      currentColor 35%,
+      color-mix(in srgb, currentColor 35%, transparent) 50%,
+      currentColor 65%,
+      currentColor 100%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* `color` stays, so currentColor above is the text's own colour. */
+  -webkit-text-fill-color: transparent;
+  animation: pac-shimmer 1.8s linear infinite;
+}
+
+@keyframes pac-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-shimmer] {
+    animation: none;
+  }
+}
+
+/* A message just sent drops in from the composer like a bead of water: it grows out of a round
+   drop below, squashes as it lands, overshoots a little and settles. Transform, opacity and a
+   short blur only. */
+[data-pac-drop] {
+  transform-origin: 100% 100%;
+  animation: pac-drop 520ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+[data-pac-drop] > p {
+  animation: pac-drop-shape 520ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+@keyframes pac-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.35);
+    filter: blur(3px);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.04, 0.95);
+    filter: blur(0);
+  }
+  70% {
+    transform: translateY(1px) scale(0.985, 1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* The bubble starts as a round drop and opens out to its pill. */
+@keyframes pac-drop-shape {
+  0% {
+    border-radius: 999px;
+  }
+  60% {
+    border-radius: 1.5rem;
+  }
+}
+
+/* The bot's reply and its thinking line rise in softly. */
+[data-pac-reply-in] {
+  transform-origin: 0% 100%;
+  animation: pac-reply-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+[data-pac-think-in] {
+  animation: pac-reply-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+}
+
+@keyframes pac-reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-drop],
+  [data-pac-drop] > p,
+  [data-pac-reply-in],
+  [data-pac-think-in] {
+    animation: none;
+  }
+}
+
+/* One highlight follows the last click. A second click retargets the same running transition. */
+[data-pac-rail-highlight] {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-primary-rail] > button,
+[data-pac-computers-button] {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+[data-pac-primary-rail] > button:active,
+[data-pac-computers-button]:active {
+  color: var(--contrast-sidebar-foreground);
+  transform: scale(0.98);
+  transition-duration: 80ms;
+}
+
+[data-pac-primary-rail] .pac-morph-icon path {
+  fill: currentColor;
+  fill-opacity: 0;
+  transition: fill-opacity 150ms ease-out;
+}
+
+[data-pac-primary-rail] > button[data-pac-highlighted] .pac-morph-icon path {
+  fill-opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-rail-highlight],
+  [data-pac-computers-button],
+  [data-pac-primary-rail] > button,
+  [data-pac-primary-rail] .pac-morph-icon path {
+    transition: none;
+  }
+
+  [data-pac-primary-rail] > button:active,
+  [data-pac-computers-button]:active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-pac-rail-highlight] {
+    border: 2px solid Highlight;
+  }
+}
+
+/* Paper 20 and 21: reserve the layout immediately and reveal only the outer placeholder on slow reads. */
+[data-pac-page] [data-pac-skeleton-group]:not([data-pac-skeleton-group] *),
+[data-pac-preload-motion]:not([data-pac-chat-preload], [data-pac-image-preload]) {
+  animation: pac-skeleton-in 200ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+[data-pac-preload-motion] [data-pac-skeleton] {
+  background-color: color-mix(in srgb, var(--color-pac-fg) 6%, transparent);
+}
+[data-pac-preload-motion] [data-pac-skeleton]::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    color-mix(in srgb, var(--color-pac-running-blue) 5%, transparent) 43%,
+    color-mix(in srgb, var(--color-pac-fg) 9%, transparent) 52%,
+    color-mix(in srgb, var(--color-pac-running-pink) 4%, transparent) 61%,
+    transparent 80%
+  );
+  animation: pac-skeleton-sweep 2s linear calc(300ms + var(--pac-skeleton-i, 0) * 45ms) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-page] [data-pac-skeleton-group]:not([data-pac-skeleton-group] *),
+  [data-pac-preload-motion]:not([data-pac-chat-preload], [data-pac-image-preload]) {
+    animation: pac-skeleton-in 1ms step-end 300ms both;
+  }
+  [data-pac-preload-motion] [data-pac-skeleton]::after {
+    animation: none;
+    transform: none;
+  }
+}
+[data-pac-layout-shape="bubble"],
+[data-pac-layout-shape="panel"] {
+  border-radius: 14px;
+}
+[data-pac-layout-shape="panel"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent);
+}
+[data-pac-layout-shape="control"],
+[data-pac-layout-shape="line"] {
+  border-radius: 999px;
+}
+
+/* Keep the moving highlight smaller than a screenshot, especially in multi-image rows. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-image-preload] [data-pac-skeleton]::after {
+    inset-inline-end: auto;
+    width: 40%;
+    animation-name: pac-image-sweep;
+  }
+  @keyframes pac-image-sweep {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+    to {
+      transform: translate3d(250%, 0, 0);
+    }
+  }
+}

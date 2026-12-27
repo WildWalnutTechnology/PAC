@@ -1,0 +1,52 @@
+[data-pac-recovery] {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-pac-recovery-artwork] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-pac-recovery-viewport] {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: auto;
+  padding: 1.25rem;
+  scrollbar-gutter: stable both-edges;
+
+  @container canvas (width < 30rem) {
+    padding-inline: 0.75rem;
+  }
+}
+
+[data-pac-recovery-frame] {
+  display: grid;
+  width: 100%;
+  max-width: 42rem;
+  gap: 1rem;
+  margin: auto;
+  text-align: center;
+}
+
+[data-pac-recovery-anchor] {
+  height: clamp(7rem, 33dvh, 22rem);
+  transform: translateY(-1.5rem);
+}
+
+[data-pac-recovery-content] {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+}

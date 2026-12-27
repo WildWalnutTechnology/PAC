@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="195" height="165" viewBox="0 0 195 165">
+  <defs>
+    <radialGradient id="shade">
+      <stop stop-color="#162034" stop-opacity=".42" />
+      <stop offset="1" stop-color="#162034" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <ellipse cx="108" cy="152" rx="65" ry="10" fill="url(#shade)" opacity=".4" />
+  <ellipse cx="108" cy="151" rx="50" ry="3" fill="url(#shade)" />
+  <defs>
+    <linearGradient id="bevel">
+      <stop stop-color="#505765" />
+      <stop offset=".15" stop-color="#EFF5F9" />
+      <stop offset=".5" stop-color="#9FAAB9" />
+      <stop offset=".8" stop-color="#D8E1EB" />
+      <stop offset="1" stop-color="#353847" />
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#7B9BFF" />
+      <stop offset=".6" stop-color="#4645BF" />
+      <stop offset="1" stop-color="#141245" />
+    </linearGradient>
+    <linearGradient id="arc" x1=".3" y1="0" x2=".85" y2="1">
+      <stop stop-color="#87CAFF" />
+      <stop offset=".33" stop-color="#E4DDFF" />
+      <stop offset=".64" stop-color="#A181FF" />
+      <stop offset="1" stop-color="#4447E5" />
+    </linearGradient>
+    <clipPath id="screen">
+      <rect width="84" height="115" rx="5" x="66" y="31" />
+    </clipPath>
+  </defs>
+  <rect x="61.5" y="26.5" width="93" height="124" rx="9" fill="#0D0E15" stroke="url(#bevel)" stroke-width="1.5" />
+  <circle cx="108" cy="29" r=".75" fill="#353B52" />
+  <g clip-path="url(#screen)">
+    <rect width="84" height="115" x="66" y="31" fill="url(#sky)" />
+    <path d="M60 35Q140 99 158 10L162 100Q135 46 54 86Z" fill="url(#arc)" />
+    <path d="M58 141C74 63 147 113 154 53L158 74C124 139 77 98 72 156Z" fill="url(#arc)" />
+    <path d="M159 96Q105 165 52 131L86 165L143 155Z" fill="url(#arc)" />
+    <rect x="94" y="143" width="28" height="1.2" rx=".6" fill="#FFFFFF" />
+  </g>
+</svg>

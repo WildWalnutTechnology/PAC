@@ -1,0 +1,165 @@
+/* Upstream panels embedded in PAC retain their controls, search anchors and policy states. */
+[data-pac-settings-body] {
+  --pac-settings-divider: color-mix(in srgb, var(--foreground) 8%, transparent);
+
+  /* Search focuses the destination itself. Keep the outline clear of text and actions. */
+  :is(section, div)[tabindex="-1"][id]:focus {
+    border-radius: 8px;
+    outline: 2px solid var(--color-pac-focus);
+    outline-offset: 4px;
+  }
+
+  [data-slot="settings-group"] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  section > [data-settings-scroll-target]:has(h2) {
+    padding: 0 0 8px;
+    margin-bottom: 0;
+  }
+
+  [data-settings-scroll-target] h2 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+  }
+
+  [data-slot="settings-row"] {
+    min-width: 0;
+    min-height: 52px;
+    padding-block: 8px;
+    padding-inline: 0;
+    border-radius: 0;
+  }
+
+  [data-slot="settings-row"] > div:first-child {
+    min-height: 36px;
+    column-gap: 16px;
+    row-gap: 8px;
+  }
+
+  [data-slot="settings-row"] > div:first-child > div:first-child > :not(:last-child) {
+    margin-bottom: 2px;
+  }
+
+  @media (pointer: fine) {
+    [data-slot="settings-row"] > div:first-child:has(> div:last-child [role="switch"]) {
+      flex-direction: row;
+      align-items: center;
+      > div:nth-child(2) {
+        width: auto;
+      }
+    }
+  }
+
+  [data-slot="settings-group"] > * + * {
+    border-top-color: var(--pac-settings-divider);
+  }
+
+  [data-slot="settings-row"] h3 {
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 500;
+  }
+
+  [data-slot="settings-row"] p {
+    font-size: var(--text-pac-sm);
+    line-height: 22px;
+  }
+
+  [data-slot="settings-row"] > div:first-child > div:nth-child(2) [data-slot="button"] {
+    min-height: 36px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  [data-slot="settings-row"] button[aria-label]:has(> svg:only-child) {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  [data-slot="settings-group"] > [data-slot="collapsible"] > [data-slot="collapsible-trigger"] {
+    min-height: 36px;
+    padding-inline: 0;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+}
+
+[data-pac-settings-picker] {
+  min-height: 36px;
+  max-width: 100%;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-pac-settings-picker]::before {
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+[data-pac-settings-picker]:focus-visible {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: 2px;
+}
+
+/* Align model, reasoning and workspace controls. Long labels can still
+   shrink, and compact settings keep their native touch layout. */
+html:not([data-pac-compact]) [data-pac-settings-body] {
+  :is(#default-model, #fallback-model, #new-threads) {
+    padding-block: 12px;
+    :is([data-pac-settings-picker], [data-slot="select-trigger"]) {
+      width: 184px;
+      text-align: start;
+    }
+    [data-pac-settings-picker][aria-expanded="true"] {
+      border-color: var(--foreground);
+    }
+    @container settings-row (width < 38rem) {
+      > div:first-child {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        > div:nth-child(2) {
+          width: 100%;
+          justify-content: flex-start;
+          > div:has([data-pac-settings-picker]) {
+            max-width: 100%;
+            justify-content: flex-start;
+          }
+        }
+      }
+    }
+  }
+}
+
+[data-pac-settings-traits] {
+  min-width: min(232px, var(--available-width));
+  [data-slot="badge"] {
+    border: 0;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+}
+
+@media (pointer: coarse) {
+  [data-pac-settings-body] [data-slot="settings-row"] button[aria-label]:has(> svg:only-child) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-pac-settings-picker] {
+    min-height: 44px;
+  }
+}

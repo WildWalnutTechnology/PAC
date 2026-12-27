@@ -1,0 +1,48 @@
+{
+  "id": "pac.calendar",
+  "version": "0.1.10",
+  "appApi": 1,
+  "provides": ["agenda.v1"],
+  "description": "日历：你和 Agent 共用的日程。Agent 可以按时间段读、建、改、删日程，接下来的安排显示在桌面上。",
+  "category": "productivity",
+  "tags": ["agent-toolbox"],
+  "ui": {
+    "title": "日历",
+    "icon": "calendar",
+    "entry": "/",
+    "aliases": ["PAC Calendar", "日程", "会议"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/calendar:0.1.10",
+    "port": 8080,
+    "health": "/healthz",
+    "env": { "PAC_DATA_DIR": "/data" }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": ["events.list", "events.create", "events.update", "events.delete"]
+  },
+  "data": { "volumes": ["/data"], "mounts": [] },
+  "needs": { "memory_mb": 128, "network": "none", "idle_stop": "12h" },
+  "permissions": {
+    "events.list": {
+      "effect": "read",
+      "action": {"object": "event", "version": "none", "preview": false, "receipt": ["events"], "undo": false}
+    },
+    "events.create": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "event", "version": "none", "preview": false, "receipt": ["id", "version"], "undo": false}
+    },
+    "events.update": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "event", "version": "required", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["id", "version"], "undo": false}
+    },
+    "events.delete": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {"object": "event", "version": "required", "versionFields": ["expectedVersion"], "preview": false, "receipt": ["deleted"], "undo": false}
+    }
+  }
+}

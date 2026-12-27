@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "preserveSymlinks": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@drawnix/drawnix": ["./vendor/drawnix/src/index.ts"],
+      "@plait-board/react-board": ["./vendor/react-board/src/index.ts"],
+      "@plait-board/react-text": ["./vendor/react-text/src/index.ts"]
+    },
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowJs": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "types": ["vite/client"]
+  },
+  "include": ["node_modules/@t3tools/pac-mindmap/*.js", "src", "vendor", "vite.config.ts"]
+}

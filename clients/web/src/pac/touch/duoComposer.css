@@ -1,0 +1,116 @@
+/* Keep the same editor through open, close, focus and keyboard changes.
+ * Use the available chat column, including in focus mode and book pose. */
+@media (orientation: landscape) {
+  html[data-pac-product][data-pac-compact][data-pac-duo] {
+    & [data-pac-phone-conversation] {
+      container: duo-chat / inline-size;
+    }
+    & [data-pac-bot-editor] {
+      container-name: bot-composer duo-chat;
+    }
+    @container duo-chat (width >= 490px) {
+      &
+        :is([data-pac-phone-conversation], [data-pac-bot-editor])
+        [data-chat-composer-form]:not([data-pac-composer-expanded]) {
+        & [data-chat-composer-surface] {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) fit-content(52%);
+          align-items: center;
+        }
+        &
+          [data-chat-composer-surface]
+          > :not([data-chat-composer-body], [data-chat-composer-footer]) {
+          grid-column: 1 / -1;
+        }
+        & [data-chat-composer-body] {
+          min-width: 0;
+          min-height: 48px;
+          align-content: center;
+          padding: 8px 6px 8px 52px;
+          & .composer-tiptap {
+            min-height: calc(1lh + 8px);
+            max-height: 4lh;
+            overflow-y: auto;
+          }
+        }
+        & [data-pac-composer-expand] {
+          inset-inline: 5px auto;
+          inset-block-start: 50%;
+          transform: translateY(-50%);
+        }
+        & [data-chat-composer-footer] {
+          min-width: 0;
+          padding: 4px;
+          & [data-chat-provider-model-picker-label] {
+            max-width: 8em;
+          }
+          gap: 4px;
+        }
+      }
+    }
+    &[data-pac-keyboard] [data-pac-phone-conversation] {
+      --workspace-titlebar-scroll-fade-height: 6px;
+      & [data-chat-composer-overlay] {
+        padding-top: 0;
+      }
+    }
+    &[data-pac-keyboard][data-duo-split="single"]
+      :is([data-pac-phone-conversation], [data-pac-bot-editor]) {
+      & [data-slot="composer-context-strip"] {
+        display: none;
+      }
+      & [data-chat-composer-form]:not([data-pac-composer-expanded]) [data-chat-composer-body] {
+        max-height: none;
+        padding-block: 4px;
+        & .composer-tiptap {
+          max-height: min(58px, 2lh + 8px);
+        }
+      }
+      /* Keep the last answer above the keyboard, with its actions beside it. */
+      & [data-message-role="assistant"] {
+        padding-bottom: 2px;
+        & > :has(> [data-thread-find-text] + [data-pac-receipt]) {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 4px;
+          align-items: end;
+          & [data-thread-find-text] {
+            min-width: 0;
+          }
+          & [data-pac-receipt] {
+            margin: 0;
+          }
+        }
+      }
+    }
+
+    & [data-pac-phone-conversation]:has([data-pac-phone-edit-title]) {
+      & [data-chat-header] {
+        display: none;
+      }
+      & [data-chat-composer-body] {
+        max-height: none;
+      }
+    }
+    @container duo-chat (width >= 490px) {
+      & [data-pac-phone-conversation]:has([data-pac-phone-edit-title]) {
+        & [data-chat-composer-overlay] > .chat-composer-lane {
+          padding-bottom: 4px;
+        }
+        & [data-pac-phone-edit-title] {
+          height: 44px;
+          border: 0;
+          & h2 {
+            clip-path: inset(50%);
+          }
+        }
+        & [data-pac-composer-toolbar="phone"] {
+          position: absolute;
+          inset: 0 54px auto;
+          height: 44px;
+          padding-block: 0;
+        }
+      }
+    }
+  }
+}

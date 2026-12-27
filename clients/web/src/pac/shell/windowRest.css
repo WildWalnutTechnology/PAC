@@ -1,0 +1,18 @@
+/* Ambient loops rest while nobody is looking at the window (windowRest.ts sets the attribute).
+   While any of them runs, the whole window is redrawn every display frame. Measured in the
+   desktop app on a 100 Hz display, unfocused, with thirteen running threads and a streaming
+   reply: about one GPU-process core, 0.8 of a renderer core and 28 MB of style garbage a second;
+   with these held, 3% of a GPU core.
+
+   Only loops are listed. An animation that ends marks an arrival or a change of state, and
+   holding it could leave content on its first, invisible frame. Loaders are left running too:
+   a frozen loader reads as a hang. */
+:root[data-pac-window-resting] [data-pac-status="running"] > span,
+:root[data-pac-window-resting] .pac-thread-background::after,
+:root[data-pac-window-resting] [data-pac-logo-light],
+:root[data-pac-window-resting] [data-pac-composer-rim],
+:root[data-pac-window-resting] [data-pac-reply-tail] .chat-markdown::after,
+:root[data-pac-window-resting] [data-pac-reply-tail] .chat-markdown *::after {
+  /* Beats the `animation` shorthands that set these loops, whatever their specificity. */
+  animation-play-state: paused !important;
+}

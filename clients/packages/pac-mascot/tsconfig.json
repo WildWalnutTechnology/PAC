@@ -1,0 +1,16 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // 这是 React 画图组件，不走 Effect：动画要用 Math.random 和定时器。
+        "diagnosticSeverity": { "globalRandom": "off", "globalTimers": "off", "globalDate": "off" }
+      }
+    ]
+  },
+  "include": ["src"]
+}

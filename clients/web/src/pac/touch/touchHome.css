@@ -1,0 +1,562 @@
+/* Paper / Pa3. The pager owns horizontal motion. Each sheet has its own vertical scroll,
+   so a short window, larger type or an unusually long device list never displaces the Dock. */
+html[data-pac-compact]:has([data-pac-touch-surface]) {
+  --pac-phone-top: 0px;
+}
+html[data-pac-compact]:not([data-pac-keyboard]):has([data-pac-touch-surface]) {
+  --pac-phone-bottom: 0px;
+}
+html[data-pac-keyboard] [data-pac-touch-home] {
+  padding-bottom: 2px;
+}
+html[data-pac-keyboard] [data-pac-touch-home] :is([data-pac-touch-pager], [data-pac-touch-dock]) {
+  display: none;
+}
+html[data-pac-compact]:has([data-pac-touch-surface]) #root {
+  padding-top: 0;
+  /* Home draws the wallpaper edge to edge. The pager insets its own controls. */
+  padding-inline: 0;
+}
+html[data-pac-compact] [data-pac-touch-surface] [data-pac-page-wallpaper] {
+  inset: 0;
+}
+:root[data-pac-product] [data-pac-touch-home] [data-pac-touch-panes] {
+  mask: none !important;
+}
+/* Keep the centered artwork and its own light source in the phone crop. */
+html[data-pac-compact] [data-pac-touch-surface][data-pac-live-desktop="tide"] [data-pac-wallpaper] {
+  background-position: center !important;
+}
+[data-pac-touch-profile] [data-pac-account-menu] > span > :nth-child(2):not(:has(img)) {
+  color: transparent;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 37%, var(--profile-ink) 0 8px, transparent 8.5px),
+    radial-gradient(circle at 50% 104%, var(--profile-ink) 0 18px, transparent 18.5px);
+}
+[data-pac-touch-home] {
+  --ink: #0a1020;
+  --profile-ink: #435e93;
+  --glass: rgb(255 255 255 / 0.63);
+  --rim: rgb(255 255 255 / 0.75);
+  --glass-strong: rgb(255 255 255 / 0.83);
+  --touch-blue: #1860dc;
+  --touch-amber: #b85a07;
+  --touch-radius: 21px;
+  --touch-pad: clamp(14px, 4.1vw, 24px);
+  --touch-column: 448px;
+  position: relative;
+  container: pac-home / size;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  color: var(--ink);
+  padding-block: 1px 0;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-pac-touch-home][data-wallpaper-tone="dark"] {
+  --ink: #f8faff;
+  --profile-ink: #bdd5ff;
+  --glass: rgb(22 28 46 / 0.67);
+  --glass-strong: rgb(17 24 45 / 0.85);
+  --rim: rgb(255 255 255 / 0.21);
+  --touch-blue: #80bcff;
+  --touch-amber: #ffc36c;
+}
+[data-pac-touch-home] button:focus-visible {
+  outline: 2px solid var(--touch-blue);
+  outline-offset: 2px;
+}
+:is([data-pac-touch-home], [data-pac-touch-status], [data-pac-phone-window-bar]) [data-connection] {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #828c98;
+  &[data-connection="online"] {
+    background: #1cb95b;
+  }
+  &[data-connection="connecting"] {
+    background: #ea9e29;
+  }
+}
+[data-pac-touch-home] [data-pac-touch-status] {
+  width: 100%;
+  max-width: 1432px;
+  margin-inline: auto;
+  padding-inline: calc(var(--touch-pad) + 4px);
+}
+[data-pac-touch-panes] {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+[data-pac-touch-pane] {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 0 var(--touch-pad);
+  scrollbar-width: none;
+}
+[data-pac-touch-pane]::-webkit-scrollbar,
+[data-pac-touch-panes]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-pac-touch-overview],
+[data-pac-touch-devices],
+[data-pac-touch-apps] {
+  max-width: var(--touch-column);
+  margin-inline: auto;
+  width: 100%;
+  padding-block: clamp(6px, 1.6cqh, 18px) 12px;
+}
+[data-pac-touch-glass],
+[data-pac-touch-folder],
+[data-pac-touch-profile] [data-pac-account-menu],
+[data-pac-touch-dock] {
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: var(--touch-radius);
+  box-shadow:
+    0 3px 14px rgb(31 62 122 / 0.042),
+    inset 0 1px 1px rgb(255 255 255 / 0.22);
+  -webkit-backdrop-filter: blur(24px) saturate(148%);
+  backdrop-filter: blur(24px) saturate(148%);
+}
+[data-pac-touch-overview] {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+[data-pac-touch-meters] {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-block: 6px 1px;
+}
+[data-pac-touch-home] [data-meter="cpu"] {
+  --meter-ink: #5181f6;
+}
+[data-pac-touch-home] [data-meter="memory"] {
+  --meter-ink: #9367f6;
+}
+[data-pac-touch-home] [data-meter="disk"] {
+  --meter-ink: #16b6a5;
+}
+[data-pac-touch-profile] [data-pac-account-menu] {
+  width: clamp(48px, 13.85cqw, 56px);
+  height: auto;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--glass) 68%, transparent);
+  border-radius: 50%;
+  color: var(--ink);
+}
+[data-pac-touch-profile] [data-pac-account-menu] > span > svg,
+[data-pac-touch-profile] [data-pac-account-menu] > span > span[aria-hidden] {
+  display: none;
+}
+[data-pac-touch-profile] [data-pac-account-menu] > span > :nth-child(2) {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+[data-pac-touch-greeting] {
+  flex: 1;
+  min-height: min-content;
+  padding: clamp(6px, 1.5cqh, 18px) 0 clamp(16px, 3cqh, 34px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+[data-pac-touch-projects] {
+  flex-shrink: 0;
+  padding: 5px 16px 6px;
+}
+[data-pac-touch-project] + [data-pac-touch-project] {
+  border-top: 0.5px solid color-mix(in srgb, currentColor 11%, transparent);
+}
+[data-pac-touch-home] [data-priority="1"] {
+  color: var(--touch-blue);
+}
+[data-pac-touch-home] [data-priority="2"] {
+  color: var(--touch-amber);
+}
+[data-pac-touch-tiles] {
+  --gap: clamp(10px, 3.58cqw, 16px);
+  margin-top: var(--gap);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+[data-pac-touch-tile] {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(150px, 22cqh, 185px);
+  gap: 12px;
+  padding: clamp(12px, 4cqw, 17px);
+  text-align: start;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  min-width: 0;
+}
+[data-pac-touch-devices] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-pac-touch-devices] > * {
+  flex-shrink: 0;
+}
+[data-pac-touch-devices] > div:first-child,
+[data-pac-touch-apps] > :is(div:first-child, p) {
+  padding-inline: 4px;
+}
+[data-pac-remote-card] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(16px, 5cqw, 22px);
+  background: var(--glass-strong);
+}
+[data-pac-remote-art] {
+  position: relative;
+  width: 40%;
+  max-width: 171px;
+  padding-bottom: 16px;
+  filter: drop-shadow(0 7px 7px rgb(18 42 82 / 15%));
+}
+[data-pac-remote-art] > span {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1.48;
+  color: white;
+  border: 4px solid #13192a;
+  box-shadow: 0 0 0 1px #b7bfc9;
+  border-radius: 9px;
+  background:
+    linear-gradient(160deg, #305caa1a, #0a244a7a),
+    url("../desktop/cloudscape-day.webp") center / cover;
+}
+[data-wallpaper-tone="dark"] [data-pac-remote-art] > span {
+  background: url("../desktop/cloudscape-night.webp") center / cover;
+}
+[data-pac-remote-art]::before,
+[data-pac-remote-art]::after {
+  position: absolute;
+  content: "";
+  bottom: 0;
+  inset-inline: 39%;
+  height: 17px;
+  background: linear-gradient(#79889b, #dde2eb);
+}
+[data-pac-remote-art]::after {
+  height: 3px;
+  border-radius: 3px;
+  inset-inline: 30%;
+  background: linear-gradient(#f5f7fa, #95a2b3);
+}
+[data-pac-device-widgets] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+[data-pac-device-widgets] > * {
+  min-width: 0;
+  padding: 3px clamp(11px, 3.4cqw, 16px) 16px;
+}
+[data-pac-touch-device] {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 70px;
+  padding-block: 6px;
+}
+[data-pac-touch-device] > button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+[data-pac-touch-device] + [data-pac-touch-device] {
+  border-top: 0.5px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+[data-pac-touch-connect] {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  max-width: 43%;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  background: #10172d;
+  border-radius: 25px;
+}
+[data-pac-remote-card] [data-pac-touch-connect] {
+  display: flex;
+  gap: 7px;
+  max-width: 100%;
+  justify-content: center;
+  font-size: 14px;
+}
+[data-pac-touch-connect]:disabled {
+  opacity: 0.5;
+}
+[data-pac-touch-home][data-wallpaper-tone="dark"] [data-pac-touch-connect] {
+  background: #ecf1ff;
+  color: #10172d;
+}
+[data-pac-touch-grid] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: clamp(16px, 2.8cqh, 27px);
+  margin-inline: -6px;
+  padding-block: 28px 8px;
+}
+[data-pac-touch-shortcuts] {
+  padding-block: clamp(18px, 3.6cqh, 34px) 4px;
+}
+[data-pac-touch-grid] > button {
+  min-height: 88px;
+}
+[data-pac-touch-grid] > button > span:last-child {
+  padding-inline: clamp(3px, 1.2cqw, 6px);
+  text-wrap: balance;
+}
+[data-pac-touch-home][data-wallpaper-tone="dark"] [data-pac-touch-grid] > button > span:last-child {
+  text-shadow:
+    0 1px 3px rgb(0 0 15 / 85%),
+    0 0 8px rgb(0 0 15 / 52%);
+}
+[data-pac-touch-folder] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  place-items: center;
+  padding: 5px;
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
+}
+[data-pac-touch-folder] > span,
+[data-pac-touch-folder] > span > :first-child {
+  width: 90%;
+  height: auto;
+  aspect-ratio: 1;
+}
+html[data-pac-compact] [data-slot="dialog-popup"][data-pac-utility-folder]::after {
+  display: none;
+}
+html[data-pac-compact] [data-slot="dialog-popup"][data-pac-utility-folder] {
+  width: min(88vw, 362px);
+  max-height: 88dvh;
+  overflow: auto;
+  border-radius: 32px !important;
+  padding: 22px 20px;
+  background: color-mix(in srgb, var(--background) 66%, transparent) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(145%);
+  backdrop-filter: blur(32px) saturate(145%);
+}
+[data-pac-utility-folder] [data-pac-touch-grid] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-pac-touch-pager] {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+[data-pac-touch-pager] button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 100%;
+}
+[data-pac-touch-pager] button span {
+  width: 7px;
+  height: 7px;
+  border-radius: 20px;
+  background: currentColor;
+  opacity: 0.24;
+}
+[data-pac-touch-pager] button[aria-pressed="true"] span {
+  width: 18px;
+  opacity: 0.9;
+}
+[data-pac-touch-dock] {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: min(93.3%, 402px);
+  height: clamp(78px, 22.56cqw, 92px);
+  padding: 0 10px;
+  margin-bottom: max(0px, calc(13px - env(safe-area-inset-bottom, 0px)));
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--glass) 77%, transparent);
+  box-shadow:
+    0 4px 22px rgb(31 62 122 / 0.09),
+    inset 0 1px 2px rgb(255 255 255 / 0.36);
+}
+[data-pac-touch-dock] button > :first-child {
+  max-width: 90%;
+  filter: drop-shadow(0 2px 4px rgb(0 20 50 / 0.12));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-touch-pager] button span {
+    transition:
+      opacity 0.18s,
+      width 0.18s;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-pac-touch-home] {
+    --glass: #f4f8fd;
+    --glass-strong: white;
+  }
+  [data-pac-touch-home][data-wallpaper-tone="dark"] {
+    --glass: #19253a;
+    --glass-strong: #0a1323;
+  }
+  [data-pac-touch-home]
+    :is([data-pac-touch-dock], [data-pac-touch-folder], [data-pac-account-menu]) {
+    background: var(--glass);
+  }
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  [data-pac-touch-home]:not([data-pac-phone-home]) {
+    padding-block: max(8px, var(--pac-safe-top)) max(12px, env(safe-area-inset-bottom, 0px));
+    padding-inline: max(0px, env(safe-area-inset-left, 0px))
+      max(0px, env(safe-area-inset-right, 0px));
+    & [data-pac-touch-panes] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+      max-width: 1080px;
+      align-self: center;
+      overflow: hidden;
+      padding-block: clamp(4px, calc(14cqh - 100px), 96px) 4px;
+      padding-inline: clamp(12px, 3cqw, 34px);
+      column-gap: clamp(21px, 4cqw, 50px);
+    }
+    & [data-pac-touch-pane] {
+      padding: 0 2px;
+    }
+    & [data-pac-touch-overview] {
+      min-height: auto;
+    }
+    & [data-pac-touch-greeting] {
+      flex: none;
+      padding-block: 25px 36px;
+    }
+    & [data-pac-touch-pane][data-pane="devices"] {
+      display: none;
+    }
+    &[data-pac-touch-home="devices"] {
+      & [data-pac-touch-pane][data-pane="devices"] {
+        display: block;
+      }
+      & [data-pac-touch-pane][data-pane="home"] {
+        display: none;
+      }
+    }
+    & [data-pac-touch-pager] {
+      display: none;
+    }
+    & [data-pac-touch-dock] {
+      width: min(47vw, 430px);
+      margin-top: 14px;
+    }
+    & [data-pac-touch-grid] {
+      grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+    }
+  }
+}
+@container pac-home (width >= 1150px) {
+  [data-pac-touch-home]:not([data-pac-phone-home]) [data-pac-touch-panes] {
+    max-width: 1450px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: clamp(18px, 2.6cqw, 44px);
+  }
+  [data-pac-touch-home]:not([data-pac-phone-home]) [data-pac-touch-panes] [data-pac-touch-pane] {
+    display: block;
+  }
+}
+
+html[data-pac-compact] [data-pac-icon-rail] {
+  display: none;
+}
+/* Keep the last page mounted while a window is open. The iPad window layer has
+ * its own menu and rail, so only the wallpaper stays visible below it. */
+[data-pac-touch-home][inert] {
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-pac-touch]:not([data-pac-compact])
+  [data-pac-window-titlebar]
+  [data-window-controls]
+  button {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-pac-touch-divider] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 84px;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+[data-pac-touch-divider]::after {
+  content: "";
+  height: 48px;
+  width: 5px;
+  border-radius: 99px;
+  background: var(--pac-touch-quiet);
+  box-shadow:
+    0 0 0 3px var(--pac-touch-sheet),
+    0 1px 5px #0003;
+}
+[role="separator"]:is(:active, :focus-visible) > [data-pac-touch-divider]::after {
+  background: var(--pac-touch-ink);
+}
+html[data-pac-compact] [data-pac-touch-layout],
+[data-pac-window]:fullscreen [data-pac-touch-layout] {
+  display: none;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-desktop-menubar] {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+html[data-pac-touch]:not([data-pac-compact])
+  [data-pac-desktop-menubar]
+  :is(button, [role="menuitem"]) {
+  min-height: 44px;
+}

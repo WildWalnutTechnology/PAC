@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { changedStyles, revisionDiff, MAX_CHANGE_LINKS } from "../src/shared/revisionDiff.js";
+import { newSheet } from "../src/shared/model.js";
+
+test("稀疏工作表、版本间增删工作表以及超过定位上限的差异都能精确计数", () => {
+  const a = newSheet("历史表", "old"), b = newSheet("当前表", "current");
+  a.rows = 100000;
+  a.cols = 1000;
+  a.cells.ALL100000 = 42;
+  for (let i = 1; i < MAX_CHANGE_LINKS + 512; i++) b.cells["A" + i] = i;
+  b.rows = MAX_CHANGE_LINKS + 512;
+  const { areas, count, cells } = revisionDiff({ title: "现在", sheets: [b] }, { title: "过去", sheets: [a] });
+  assert.deepEqual(areas, ["表格标题", "恢复工作表「历史表」", "移除工作表「当前表」"]);
+  assert.equal(count, MAX_CHANGE_LINKS + 512);
+  assert.equal(cells.length, MAX_CHANGE_LINKS);
+  assert.equal(cells[0].r, 99999);
+  assert.equal(cells[0].c, 999);
+  assert.ok(cells[0].historical && !cells[0].live);
+  assert.ok(cells[1].live && !cells[1].historical);
+});
+
+test("历史版本按原始内容、样式和评论比较，一个地址只计一次并按工作表行列定位", () => {
+  const a = newSheet("数据", "s1"), b = newSheet("备注", "s2");
+  a.cells = { E2: "原有", H1: 0, C4: "=NOW()", A1: 1 };
+  a.styles = { E2: { fc: "blue", b: true }, B2: { i: true, b: true } };
+  const historical = { title: "表格", sheets: [a, b] };
+  const current = structuredClone(historical);
+  current.sheets.reverse();
+  current.sheets[0].hidden = true;
+  const edited = current.sheets[1];
+  edited.merges = ["A3:B3"];
+  edited.cells.E2 = "修改值";
+  edited.cells.H1 = false;
+  edited.styles.E2.b = false;
+  edited.styles.B2 = { b: true, i: true };
+  edited.comments.E2 = { id: "abc", items: [] };
+  edited.comments.C2 = { id: "def", items: [] };
+  const { cells, areas, count, matches, positions } = revisionDiff(current, historical);
+  assert.equal(positions.get("s1!E2"), 2);
+  assert.equal(positions.has("s1!B2"), false);
+  assert.deepEqual(changedStyles(a.styles.E2, edited.styles.E2), ["b"]);
+  assert.deepEqual(changedStyles(a.styles.B2, edited.styles.B2), []);
+  assert.deepEqual(areas, ["工作表顺序", "数据 · 行列布局", "备注 · 工作表属性"]);
+  assert.equal(count, 3);
+  assert.deepEqual(cells.map((v) => v.ref), ["H1", "C2", "E2"]);
+  assert.equal(cells[2].kind, "内容、格式或附件、评论");
+  assert.equal(cells[0].before, false);
+  assert.equal(cells[0].after, 0);
+  assert.deepEqual(matches.get("s1"), cells);
+});

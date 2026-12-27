@@ -1,0 +1,129 @@
+[data-pac-thread-key] [data-pac-status="done"] > span,
+[data-pac-attention] [data-pac-status="done"] > span {
+  background-color: var(--color-pac-ok);
+}
+
+/* Background work: a blue dot sending out a ring, so a thread whose turn ended but still runs
+   something reads apart from both the orbiting running mark and an idle row. */
+.pac-thread-background {
+  position: relative;
+}
+
+.pac-thread-background::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 1px solid var(--color-pac-running-blue);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-status="running"] > span {
+    /* Each dot travels less than half a CSS pixel per sample. */
+    animation: pac-thread-orbit 1.6s steps(32) infinite;
+  }
+
+  .pac-thread-background::after {
+    inset: 0;
+    border-color: var(--color-pac-running-pink);
+    animation: pac-thread-ripple 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .pac-thread-attention,
+  [data-pac-status="done"] > span,
+  [data-pac-status="failed"] > span {
+    position: relative;
+  }
+
+  .pac-thread-attention {
+    background: transparent;
+  }
+
+  .pac-thread-attention::before,
+  .pac-thread-attention::after,
+  [data-pac-status="done"] > span::before,
+  [data-pac-status="done"] > span::after,
+  [data-pac-status="failed"] > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .pac-thread-attention::before,
+  .pac-thread-attention::after {
+    background: var(--color-pac-warn);
+    animation: pac-thread-exclamation 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .pac-thread-attention::before {
+    --mark-end: translateY(-2px) scale(0.32, 0.72);
+  }
+
+  .pac-thread-attention::after {
+    --mark-end: translateY(3.5px) scale(0.3);
+  }
+
+  [data-pac-status="done"] > span::before,
+  [data-pac-status="done"] > span::after {
+    background: var(--color-pac-focus);
+    --from-x: -3px;
+    animation: pac-thread-merge 500ms cubic-bezier(0.34, 1.35, 0.5, 1) both;
+  }
+
+  [data-pac-status="done"] > span::after {
+    background: var(--color-pac-running-blue);
+    --from-x: 3px;
+  }
+
+  [data-pac-status="failed"] > span::after {
+    background: var(--color-pac-bad);
+    animation: pac-thread-open-ring 400ms ease-out both;
+  }
+}
+
+@keyframes pac-thread-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes pac-thread-orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes pac-thread-exclamation {
+  from {
+    transform: none;
+  }
+  to {
+    transform: var(--mark-end);
+  }
+}
+
+@keyframes pac-thread-merge {
+  from {
+    transform: translateX(var(--from-x)) scale(0.75);
+  }
+  to {
+    transform: none;
+    opacity: 0;
+  }
+}
+
+@keyframes pac-thread-open-ring {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(0);
+  }
+}

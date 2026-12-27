@@ -1,0 +1,33 @@
+[data-memory-graph] {
+  --memory-thread: #64748b;
+}
+[data-memory-core] {
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 3px color-mix(in srgb, currentColor 30%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-memory-core] {
+    transition: transform 180ms ease;
+  }
+  button:is(:hover, :focus-visible) [data-memory-core] {
+    transform: scale(1.35);
+  }
+  [data-memory-link="active"] {
+    animation: memory-link-focus 420ms ease-out;
+  }
+}
+@keyframes memory-link-focus {
+  from {
+    stroke-dasharray: 0 700;
+  }
+  to {
+    stroke-dasharray: 700 700;
+  }
+}
+[data-memory-label] {
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  box-shadow: 0 0 6px 3px var(--background);
+}

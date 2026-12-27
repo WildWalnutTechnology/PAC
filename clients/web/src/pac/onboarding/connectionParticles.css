@@ -1,0 +1,58 @@
+[data-pac-particles] {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(172px, 100dvh - 338px, min(52dvh, 565px));
+  mask-image: linear-gradient(transparent, #000 12% 85%, transparent);
+  pointer-events: none;
+  container-type: size;
+  & [data-pac-signal] {
+    max-width: min(100%, 155cqh);
+  }
+}
+[data-pac-phone-entry] [data-pac-particles] {
+  height: clamp(106px, 100dvh - 454px, min(34dvh, 300px));
+  margin: 0 auto 8px;
+}
+[data-pac-flight] {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-pac-base);
+  animation: pac-enter-device 620ms both;
+  & > div {
+    width: var(--flight-width);
+    height: var(--flight-height);
+    mask-image: linear-gradient(transparent, #000 12% 85%, transparent);
+    animation: pac-enter-screen 620ms both;
+  }
+}
+@keyframes pac-enter-device {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pac-enter-screen {
+  from {
+    transform: translate(calc(var(--flight-x) - 50vw), calc(var(--flight-y) - 50dvh));
+  }
+  53% {
+    transform: translateY(calc((var(--flight-y) - 50dvh) * 0.4));
+  }
+  to {
+    transform: scale(4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-flight] {
+    display: none;
+  }
+}

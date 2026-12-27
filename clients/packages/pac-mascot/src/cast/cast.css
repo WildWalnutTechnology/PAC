@@ -1,0 +1,326 @@
+/* The requested size is a default: a host's utility classes may stretch the avatar instead. */
+@layer base {
+  .pac-cast {
+    width: var(--cast-size, 80px);
+    height: var(--cast-size, 80px);
+  }
+}
+
+.pac-cast {
+  display: inline-block;
+  position: relative;
+  flex-shrink: 0;
+  overflow: clip;
+  vertical-align: middle;
+  /* Its own stacking context keeps hover effects around it from re-rasterizing the sprite layers. */
+  isolation: isolate;
+}
+
+/* Every layer fills the avatar box, so the cast scales with whatever size the host gives it. */
+.pac-cast span {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pac-cast-window {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.pac-cast img {
+  display: block;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pac-cast-frame {
+  width: 100%;
+  height: 100%;
+}
+
+/* The sheet holds 6 × 4 samples, so it is six boxes wide and four tall. */
+.pac-cast-sheet {
+  width: 600%;
+  height: 400%;
+}
+
+.pac-cast-window > .pac-cast-rows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 400%;
+}
+.pac-cast-columns {
+  width: 600%;
+  height: 100%;
+}
+
+/*
+ * One column per sample and one row after every six samples. Both run as transforms,
+ * so the compositor advances the sheet without repainting the page.
+ */
+.pac-cast-rows {
+  --cast-delay: calc(var(--cast-duration) * var(--cast-phase, 0) * -1);
+  animation: pac-cast-rows var(--cast-duration) steps(4, end) var(--cast-delay) infinite;
+}
+.pac-cast-columns {
+  animation: pac-cast-columns calc(var(--cast-duration) / 4) steps(6, end) var(--cast-delay)
+    infinite;
+}
+
+/*
+ * Slow clips cross-fade every sample into the next one. The second layer runs one sample
+ * ahead and both fades restart at each sample boundary, where the layers trade places.
+ */
+.pac-cast-now,
+.pac-cast-next {
+  mix-blend-mode: plus-lighter;
+}
+.pac-cast-now {
+  animation:
+    pac-cast-rows var(--cast-duration) steps(4, end) var(--cast-delay) infinite,
+    pac-cast-fade-out calc(var(--cast-duration) / 24) linear var(--cast-delay) infinite;
+}
+.pac-cast-next {
+  --cast-delay: calc(var(--cast-duration) * (var(--cast-phase, 0) + 1 / 24) * -1);
+  animation:
+    pac-cast-rows var(--cast-duration) steps(4, end) var(--cast-delay) infinite,
+    pac-cast-fade-in calc(var(--cast-duration) / 24) linear var(--cast-delay) infinite;
+}
+
+@keyframes pac-cast-columns {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pac-cast-rows {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes pac-cast-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pac-cast-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.pac-cast-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Offsets are percentages of the avatar: 2.5% is 4 px of the 160 px sprite. */
+@media (prefers-reduced-motion: no-preference) {
+  .pac-cast-gaze {
+    transform: translate(var(--cast-x, 0px), var(--cast-y, 0px));
+  }
+
+  .pac-cast[data-interactive] > span {
+    transition:
+      scale 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 150ms ease-out;
+  }
+  .pac-cast[data-interactive]:active > span {
+    scale: 0.98 0.94;
+    transition-duration: 80ms;
+  }
+
+  .pac-cast [data-idle-action],
+  .pac-cast-poke {
+    transform-origin: 50% 81.25%;
+  }
+
+  .pac-cast [data-idle-action="sway"] {
+    animation: pac-cast-sway 1.2s ease-in-out;
+  }
+  .pac-cast [data-idle-action="nod"] {
+    animation: pac-cast-nod 0.9s ease-in-out;
+  }
+  .pac-cast [data-idle-action="spin"] {
+    animation: pac-cast-spin 1.15s ease-in-out;
+  }
+  .pac-cast-poke {
+    animation: pac-cast-poke 0.5s ease-out;
+  }
+}
+
+@keyframes pac-cast-sway {
+  25% {
+    transform: rotate(-5deg);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes pac-cast-nod {
+  40% {
+    transform: translateY(2.5%) scale(1.02, 0.95);
+  }
+}
+
+@keyframes pac-cast-spin {
+  50% {
+    transform: scaleX(-1) translateY(-2.5%);
+  }
+}
+
+@keyframes pac-cast-poke {
+  25% {
+    transform: scale(1.07, 0.91);
+  }
+  55% {
+    transform: scale(0.96, 1.04);
+  }
+}
+
+.pac-cast-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pac-cast-spark 0.9s ease-out forwards;
+}
+
+@keyframes pac-cast-spark {
+  0% {
+    transform: translateY(0) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    transform: translateY(-2px) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-11px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.pac-cast-props > g {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pac-cast[data-playing="true"][data-pose="idle"] .pac-cast-window {
+    transform-origin: 50% 90%;
+    animation: pac-cast-breathe var(--cast-duration) cubic-bezier(0.65, 0, 0.35, 1)
+      calc(-1 * var(--cast-duration) * var(--cast-phase)) infinite;
+  }
+
+  .pac-cast-actor {
+    transform-origin: 50% 55%;
+  }
+
+  .pac-cast-actor[data-action="music"] .pac-cast-notes,
+  .pac-cast-actor[data-action="coffee"] .pac-cast-mug {
+    display: block;
+    animation: pac-cast-lift var(--gesture-duration) ease-in-out both;
+  }
+
+  .pac-cast[data-playing="true"] .pac-cast-lens {
+    transform-origin: 80px 114px;
+    animation: pac-cast-search var(--cast-duration) ease-in-out infinite;
+  }
+
+  .pac-cast[data-playing="true"] .pac-cast-pointer {
+    animation: pac-cast-click var(--cast-duration) ease-in-out infinite;
+    transform-origin: 72px 110px;
+  }
+
+  .pac-cast[data-playing="true"] .pac-cast-progress {
+    animation: pac-cast-progress var(--cast-duration) ease-in-out infinite;
+    transform-origin: 54px 123px;
+  }
+}
+
+@keyframes pac-cast-breathe {
+  0%,
+  100% {
+    transform: translateY(1.1%) scale(1, 0.995);
+  }
+  50% {
+    transform: translateY(-0.7%) scale(0.994, 1.005);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pac-cast * {
+    transition: none;
+  }
+}
+
+@keyframes pac-cast-lift {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(10%);
+  }
+  20%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pac-cast-search {
+  0%,
+  100% {
+    transform: translate(-18%, 2%) rotate(-18deg);
+  }
+  50% {
+    transform: translate(18%, -4%) rotate(12deg);
+  }
+}
+
+@keyframes pac-cast-click {
+  0%,
+  100% {
+    transform: translate(-10%, 2%);
+  }
+  42%,
+  65% {
+    transform: translate(12%, -2%);
+  }
+  54% {
+    transform: translate(12%, -2%) scale(0.76);
+  }
+}
+
+@keyframes pac-cast-progress {
+  0% {
+    transform: scaleX(0.1);
+  }
+  75% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}

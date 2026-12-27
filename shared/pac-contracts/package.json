@@ -1,0 +1,19 @@
+{
+  "name": "@t3tools/pac-contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./botAppearance": "./src/botAppearance.ts",
+    "./marketSnapshot.json": "./src/marketSnapshot.json",
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

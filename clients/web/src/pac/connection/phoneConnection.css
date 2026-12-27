@@ -1,0 +1,894 @@
+[data-pac-phone-entry="connecting"] {
+  & [data-pac-entry-content] {
+    justify-content: space-between;
+    gap: 19px;
+    padding-bottom: calc(var(--entry-inset-bottom) + 21px);
+  }
+  & [data-phone-connection-title] > [data-pac-signal] {
+    margin: 0 auto clamp(12px, 3dvh, 28px);
+  }
+  & [data-phone-connection-title] {
+    margin-top: clamp(0px, 3dvh, 28px);
+    text-align: center;
+    & h1 {
+      font-size: clamp(26px, 7.7vw, 33px);
+      font-weight: 590;
+      line-height: 1.33;
+      letter-spacing: -0.5px;
+    }
+    & p {
+      margin-top: clamp(9px, 2.6dvh, 24px);
+      color: var(--entry-muted);
+      text-wrap: balance;
+    }
+  }
+  & [data-phone-progress] {
+    margin-inline: 8px;
+    font-size: max(14px, var(--entry-caption));
+    color: var(--entry-muted);
+    & progress {
+      display: block;
+      width: 100%;
+      height: 6px;
+      margin-bottom: 14px;
+      border: 0;
+      appearance: none;
+      overflow: hidden;
+      border-radius: 10px;
+      background: var(--entry-line);
+    }
+    & progress::-webkit-progress-bar {
+      background: transparent;
+    }
+    & progress::-webkit-progress-value {
+      background: #007aff;
+      border-radius: 10px;
+    }
+    & progress::-moz-progress-bar {
+      background: #007aff;
+      border-radius: 10px;
+    }
+  }
+}
+[data-phone-readings] {
+  display: grid;
+  text-align: start;
+  min-height: 230px;
+  padding: 16px 18px 6px;
+  border-radius: 28px;
+  background: var(--entry-canvas);
+  box-shadow: 0 3px 14px #12233a08;
+  font-variant-numeric: tabular-nums;
+  & [data-phone-power] {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 18px;
+    padding: 4px 9px;
+    font-size: max(13px, var(--entry-caption));
+    font-weight: 510;
+    color: var(--entry-muted);
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    &:is([data-phone-power="running"], [data-phone-power="online"]) {
+      color: var(--entry-good);
+    }
+  }
+  & [data-phone-meters] {
+    display: grid;
+    margin-block: 22px 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    text-align: center;
+    font-size: max(14px, var(--entry-caption));
+    color: var(--entry-muted);
+    & [data-phone-meter] {
+      display: grid;
+      width: min(84px, 89%);
+      margin: 0 auto 10px;
+      aspect-ratio: 1;
+      place-items: center;
+      color: var(--entry-ink);
+      & strong,
+      & svg {
+        grid-area: 1/1;
+      }
+      & strong {
+        font-size: clamp(15px, 4.4vw, 19px);
+        font-weight: 590;
+      }
+      & svg {
+        stroke-width: 5;
+      }
+      & [data-meter="cpu"] {
+        --meter-ink: #306affa;
+      }
+      & [data-meter="memory"] {
+        --meter-ink: #8056d6;
+      }
+      & [data-meter="disk"] {
+        --meter-ink: #22957a;
+      }
+    }
+  }
+  & [data-phone-heartbeat] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 9px;
+    border-top: 0.5px solid var(--entry-line);
+    padding-top: 11px;
+    font-size: max(13px, var(--entry-caption));
+    color: var(--entry-muted);
+    letter-spacing: -0.1px;
+  }
+}
+
+[data-phone-log-slot]:not([hidden]) {
+  display: grid;
+  justify-items: center;
+}
+[data-phone-log-trigger] {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: min(218px, 100%);
+  min-height: 49px;
+  border-radius: 26px;
+  font-weight: 590;
+  font-size: calc(var(--entry-label) - 1px);
+  color: var(--entry-blue);
+  background: var(--entry-canvas);
+}
+
+[data-pac-phone-entry="interrupted"] {
+  & [data-pac-entry-card="computer"] {
+    margin: clamp(16px, 7dvh, 65px) 0 20px;
+  }
+  & [data-pac-entry-card="interrupted"] {
+    margin-block: auto clamp(5px, 5dvh, 45px);
+    display: flex;
+    flex-direction: column;
+    min-height: min(50dvh, 466px);
+    align-items: center;
+    padding: clamp(18px, 4.1dvh, 38px) 24px 27px;
+    border-radius: 34px;
+    text-align: center;
+    & h1 {
+      margin-top: clamp(16px, 4dvh, 36px);
+      font-size: 24px;
+      font-weight: 590;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+    & p {
+      color: var(--entry-muted);
+      line-height: 1.5;
+      font-size: var(--entry-body);
+      max-width: 32ch;
+      text-wrap: balance;
+      margin: clamp(14px, 3.6dvh, 34px) auto 20px;
+    }
+    & [role="alert"] {
+      color: var(--entry-danger);
+    }
+    & [data-phone-recover] {
+      margin-top: auto;
+      margin-bottom: 17px;
+      width: 100%;
+      & button {
+        display: inline-flex;
+        width: 100%;
+        min-height: 56px;
+        font-size: var(--entry-label);
+        line-height: 1.4;
+        border-radius: 28px;
+        font-weight: 590;
+        background: var(--entry-ink);
+        color: var(--entry-canvas);
+        border: none;
+        box-shadow: none;
+      }
+      & svg {
+        width: 20px;
+        height: 20px;
+      }
+    }
+  }
+}
+
+[data-pac-phone-entry]:is([data-pac-phone-entry="details"], [data-pac-phone-entry="log"]) {
+  & [data-pac-entry-header] {
+    & [data-slot="dialog-title"] {
+      font-size: var(--entry-label);
+      line-height: 1.4;
+      font-weight: 590;
+    }
+    & p {
+      font-size: max(12px, var(--entry-caption));
+      color: var(--entry-muted);
+    }
+  }
+}
+
+[data-phone-status-tabs] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 40px;
+  margin: 37px 1px 36px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--entry-ink) 7%, transparent);
+  border-radius: 22px;
+  & button {
+    font-size: max(15px, var(--entry-caption));
+    border-radius: 20px;
+    padding-block: 6px;
+    &[aria-pressed="true"] {
+      background: var(--entry-canvas);
+      box-shadow: 0 1px 4px #0002;
+      font-weight: 590;
+    }
+  }
+}
+
+[data-phone-rows] {
+  padding-inline: 17px;
+  border-radius: 23px;
+  background: var(--entry-canvas);
+  & > :is(button, div) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: start;
+    width: 100%;
+    min-height: 52px;
+    font-size: var(--entry-label);
+    line-height: 1.4;
+    font-weight: 400;
+    background: none;
+    gap: 17px;
+    padding-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+    & svg {
+      width: 21px;
+      height: 21px;
+      flex: none;
+      stroke-width: 1.7;
+    }
+    & svg:last-child:not(:first-child),
+    & dd {
+      margin-left: auto;
+      text-align: end;
+      color: var(--entry-muted);
+    }
+    &:not(:first-child)::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 38px;
+      border-top: 0.5px solid var(--entry-line);
+    }
+  }
+}
+[data-phone-hardware] {
+  margin-top: 20px;
+  border-radius: 23px;
+  background: var(--entry-canvas);
+  & summary {
+    cursor: pointer;
+    padding: 14px 17px;
+  }
+  &[open] {
+    padding: 0 10px 10px;
+  }
+}
+
+@media (max-height: 770px) {
+  [data-pac-phone-entry="connecting"] {
+    & [data-phone-connection-title] {
+      margin-top: 0;
+    }
+    & [data-pac-signal] {
+      max-width: min(100%, 276px);
+    }
+    & [data-pac-entry-content] {
+      gap: 16px;
+    }
+    & [data-phone-readings] {
+      min-height: 190px;
+    }
+    & [data-phone-meters] {
+      margin-block: 12px 8px;
+    }
+    & [data-phone-meter] {
+      width: min(64px, 89%);
+    }
+  }
+}
+
+[data-pac-phone-entry="log"] {
+  background: var(--entry-canvas);
+  & [data-pac-entry-content] {
+    height: 100%;
+    position: relative;
+  }
+  & [data-slot="dialog-description"] {
+    margin: 38px 4px 14px;
+    color: var(--entry-muted);
+    font-size: max(14px, var(--entry-caption));
+    line-height: 1.4;
+  }
+  & [data-phone-log-content] {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-gutter: auto;
+    padding: 16px 4px;
+    & ol:has([data-step]) {
+      display: grid;
+      gap: 0;
+      border-radius: 0;
+      padding: 0;
+      background: transparent;
+    }
+    & [data-step] {
+      position: relative;
+      gap: 17px;
+      min-height: 79px;
+      font-size: var(--entry-label);
+      font-weight: 590;
+      line-height: 24px;
+      padding-bottom: 24px;
+      & [role="img"] {
+        margin-top: 0;
+        & svg {
+          width: 24px;
+          height: 24px;
+        }
+      }
+      &:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        left: 11px;
+        inset-block: 28px 5px;
+        width: 2px;
+        background: var(--entry-line);
+      }
+      &[data-state="done"] svg {
+        color: #26b47e;
+      }
+      &[data-state="active"] svg {
+        color: #007aff;
+      }
+      &[data-state="waiting"] {
+        color: var(--entry-muted);
+      }
+      & span > span {
+        margin-top: 10px;
+        font-size: max(14px, var(--entry-caption));
+        font-weight: 400;
+      }
+    }
+    & ol[role="log"] {
+      padding: 9px 14px;
+      background: var(--entry-page);
+      border-radius: 17px;
+    }
+  }
+  & [data-phone-log-tools] {
+    padding: 18px 6px 0;
+    & button {
+      background: var(--entry-page);
+      color: var(--entry-ink);
+      box-shadow: none;
+      border-radius: 30px;
+      min-height: 46px;
+      font-size: calc(var(--entry-label) - 1px);
+      border: 0;
+      & svg {
+        width: 19px;
+        height: 19px;
+      }
+      &:first-child {
+        min-height: 54px;
+        width: 100%;
+        background: var(--entry-ink);
+        color: var(--entry-canvas);
+        border: none;
+        box-shadow: none;
+      }
+      &:nth-child(2) {
+        position: absolute;
+        top: calc(var(--pac-safe-top, 0px) + 4px);
+        right: max(18px, env(safe-area-inset-right, 0px));
+        background: var(--entry-canvas);
+        box-shadow: var(--entry-shadow);
+        min-height: 44px;
+        width: 44px;
+        padding: 0;
+        font-size: 0;
+        gap: 0;
+      }
+    }
+  }
+}
+
+[data-pac-phone-entry="details"] {
+  & [data-pac-entry-content]:has([data-phone-report]) > div:has(> [data-phone-report]),
+  & [data-phone-report] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1;
+  }
+  & [data-phone-summary] {
+    padding: 21px;
+    background: var(--entry-canvas);
+    border-radius: 24px;
+    & [data-pac-phone-mark] {
+      width: 74px;
+      margin: 0;
+    }
+    & h3 {
+      margin: 24px 0 10px;
+      font-size: calc(var(--entry-label) + 3px);
+      font-weight: 590;
+    }
+    & p {
+      font-size: max(15px, var(--entry-caption));
+      color: var(--entry-muted);
+    }
+  }
+  & [data-phone-check="ok"] svg {
+    color: var(--entry-good);
+  }
+  & [data-phone-check="failed"] :is(dd, svg) {
+    color: var(--entry-danger);
+  }
+  & [data-phone-check="unknown"] svg {
+    color: var(--entry-muted);
+  }
+  & [data-phone-report] button {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: calc(var(--entry-label) - 1px);
+    box-shadow: none;
+  }
+}
+
+[data-pac-phone-entry="snapshots"][data-slot="alert-dialog-popup"] {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 35px;
+  padding: calc(var(--pac-safe-top, 0px) + 3px) max(20px, env(safe-area-inset-right, 0px))
+    calc(var(--entry-inset-bottom) + 21px) max(20px, env(safe-area-inset-left, 0px));
+  border-radius: 0;
+  overflow: auto;
+  box-shadow: none;
+  background: var(--entry-page);
+  & [data-pac-entry-header] {
+    & [data-slot="alert-dialog-title"] {
+      font-size: var(--entry-label);
+      line-height: 1.4;
+    }
+    & p {
+      font-size: max(12px, var(--entry-caption));
+      color: var(--entry-muted);
+    }
+  }
+  & [data-slot="alert-dialog-header"] {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    gap: 10px 17px;
+    padding: 22px 17px;
+    border-radius: 25px;
+    background: var(--entry-canvas);
+    & h3 {
+      font-weight: 590;
+      font-size: calc(var(--entry-label) + 1px);
+    }
+    & svg {
+      grid-row: span 2;
+      width: 64px;
+      height: 64px;
+      padding: 16px;
+      border-radius: 50%;
+      background: var(--entry-page);
+    }
+    & [data-slot="alert-dialog-description"] {
+      color: var(--entry-muted);
+      font-size: max(15px, var(--entry-caption));
+    }
+  }
+  & [data-slot="alert-dialog-header"] + div {
+    padding: 0;
+    overflow: visible;
+    flex: none;
+    font-size: max(15px, var(--entry-caption));
+    line-height: 1.4;
+    & fieldset {
+      gap: 0;
+      background: var(--entry-canvas);
+      border-radius: 24px;
+      padding-inline: 17px;
+      & legend {
+        transform: translateY(-19px);
+        font-size: max(14px, var(--entry-caption));
+        color: var(--entry-muted);
+      }
+      & label {
+        padding: 16px 0;
+        border-radius: 0;
+        background: none;
+        font-weight: 510;
+        font-size: var(--entry-label);
+        & span > span + span {
+          font-size: max(14px, var(--entry-caption));
+          color: var(--entry-muted);
+          font-weight: 400;
+        }
+        & + label {
+          border-top: 0.5px solid var(--entry-line);
+        }
+      }
+      & input {
+        width: 21px;
+        height: 21px;
+        accent-color: var(--entry-blue);
+      }
+    }
+    & label > [data-slot="input"] {
+      padding: 11px 14px;
+      font-size: var(--entry-label);
+      line-height: 1.4;
+      border-radius: 15px;
+      background: var(--entry-canvas);
+    }
+  }
+  & [data-slot="alert-dialog-footer"] {
+    margin-top: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    padding: 0;
+    & button {
+      min-height: 55px;
+      font-size: var(--entry-label);
+      text-wrap: balance;
+      border: 0;
+      border-radius: 28px;
+      box-shadow: none;
+      background: var(--entry-canvas);
+      color: var(--entry-ink);
+      flex: 1;
+      &:nth-child(2) {
+        flex: 1.6;
+        background: var(--entry-danger);
+        color: #fff;
+        &:disabled {
+          color: var(--entry-muted);
+          background: var(--entry-line);
+        }
+      }
+    }
+  }
+}
+
+/* A later disconnect leaves the workspace and its navigation mounted. */
+[data-phone-recoveries] {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  & [data-pac-phone-entry][data-phone-embedded] {
+    position: relative;
+    min-height: 100%;
+    overflow: visible;
+    & [data-pac-entry-content] {
+      min-height: min(800px, 100dvh - var(--pac-safe-top, 0px) - 80px);
+      padding-block: 12px 32px;
+    }
+  }
+}
+
+/* Unfolded landscape Duo behaves like a tablet: place the connection
+   signal beside the status card and progress controls so nothing clips. */
+html[data-pac-duo][data-duo-split="columns"]:not([data-duo-folded]) {
+  & [data-pac-phone-entry="connecting"]:not([data-phone-embedded]) {
+    & [data-pac-entry-content] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+      grid-template-rows: auto 1fr auto auto auto auto 1fr;
+      column-gap: clamp(24px, 4vw, 48px);
+      row-gap: 16px;
+      align-items: center;
+      width: min(100%, 880px);
+      padding: 6px clamp(20px, 3vw, 32px) 18px;
+      & > [data-pac-entry-header] {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        align-self: start;
+      }
+      & > [data-phone-connection-title] {
+        grid-column: 1;
+        grid-row: 2 / -1;
+        margin: 0;
+        padding-inline: 8px;
+        & > [data-pac-signal] {
+          max-width: min(100%, 340px);
+          margin-bottom: clamp(14px, 3dvh, 24px);
+        }
+        & h1 {
+          font-size: clamp(26px, 3.2vw, 32px);
+        }
+        & p {
+          margin-top: 12px;
+        }
+      }
+      & > button:has(> [data-phone-readings]) {
+        grid-column: 2;
+        grid-row: 3;
+        width: 100%;
+      }
+      & > [data-phone-progress] {
+        grid-column: 2;
+        grid-row: 4;
+        margin-inline: 4px;
+      }
+      & > [data-pac-entry-primary] {
+        grid-column: 2;
+        grid-row: 5;
+      }
+      & > [data-phone-log-slot] {
+        grid-column: 2;
+        grid-row: 6;
+      }
+    }
+    & [data-phone-readings] {
+      min-height: 204px;
+    }
+    & [data-phone-meters] {
+      margin-block: 16px 8px;
+    }
+    & [data-phone-meter] {
+      width: min(72px, 88%);
+    }
+  }
+
+  & [data-pac-phone-entry="interrupted"]:not([data-phone-embedded]) {
+    & [data-pac-entry-content] {
+      display: grid;
+      grid-template-columns: minmax(260px, 360px) minmax(320px, 440px);
+      grid-template-rows: auto 1fr;
+      column-gap: clamp(24px, 4vw, 44px);
+      row-gap: 18px;
+      align-items: center;
+      justify-content: center;
+      width: min(100%, 880px);
+      padding: 6px clamp(20px, 3vw, 32px) 18px;
+      & > [data-pac-entry-header] {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        align-self: start;
+      }
+      & > [data-pac-entry-card="computer"] {
+        grid-column: 1;
+        grid-row: 2;
+        margin: 0;
+        width: 100%;
+      }
+      & > [data-pac-entry-card="interrupted"] {
+        grid-column: 2;
+        grid-row: 2;
+        margin: 0;
+        min-height: 0;
+        width: 100%;
+      }
+    }
+  }
+}
+
+/* The outer screen has room beside the signal, but not below it. Leave
+   the entry scroller available for longer errors and larger text. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-pac-duo][data-duo-split="single"] {
+    &
+      :is([data-pac-phone-entry="connecting"], [data-pac-phone-entry="interrupted"]):not(
+        [data-phone-embedded]
+      )
+      [data-pac-entry-content] {
+      display: grid;
+      width: min(100%, 760px);
+      grid-template-columns: minmax(0, 0.9fr) minmax(252px, 1.1fr);
+      grid-template-rows: auto 1fr auto auto auto 1fr;
+      gap: 8px 18px;
+      padding: 4px 16px 10px;
+      align-items: center;
+      & > [data-pac-entry-header] {
+        grid-column: 1 / -1;
+      }
+      & > :is([data-phone-connection-title], [data-pac-entry-card="computer"]) {
+        grid-area: 2 / 1 / -1 / 2;
+        min-width: 0;
+        margin: 0;
+        & h1 {
+          font-size: 25px;
+        }
+      }
+      & > button:has(> [data-phone-readings]) {
+        min-width: 0;
+        align-self: end;
+      }
+      & [data-phone-readings] {
+        min-height: 154px;
+        padding: 10px 14px;
+        & [data-phone-meters] {
+          margin-block: 6px;
+        }
+        & [data-phone-meter] {
+          width: min(52px, 90%);
+        }
+        & [data-phone-heartbeat] {
+          padding-top: 5px;
+        }
+      }
+      & [data-phone-progress] progress {
+        margin-bottom: 6px;
+      }
+      & > [data-pac-entry-primary],
+      & [data-phone-log-trigger] {
+        min-height: 44px;
+      }
+      & > [data-pac-entry-card="interrupted"] {
+        grid-area: 2 / 2 / -1 / 3;
+        min-height: 0;
+        margin: 0;
+        padding: 16px;
+        & h1 {
+          margin-top: 8px;
+          font-size: 21px;
+        }
+        & p,
+        & [data-phone-recover] {
+          margin-block: 6px;
+        }
+      }
+    }
+  }
+}
+
+/* Connection status uses the display half. Controls and the progress
+   indicator stay together in the other half, including while a log is open. */
+html[data-pac-duo][data-duo-folded]:not([data-duo-split="single"]) {
+  & [data-pac-phone-entry="connecting"]:not([data-phone-embedded]) {
+    & [data-pac-entry-content] {
+      gap: 12px;
+      padding-block: 4px 10px;
+      & > * {
+        flex-shrink: 0;
+      }
+    }
+    & [data-phone-connection-title] {
+      position: fixed;
+      left: var(--duo-left);
+      top: var(--duo-top);
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 16px;
+      overflow: auto;
+      scrollbar-gutter: auto;
+      & > * {
+        flex-shrink: 0;
+      }
+      &::before,
+      &::after {
+        content: "";
+        margin: auto;
+      }
+    }
+  }
+
+  &[data-duo-split="columns"] [data-pac-phone-entry="connecting"]:not([data-phone-embedded]) {
+    & [data-phone-connection-title] {
+      width: var(--duo-first);
+      bottom: var(--duo-safe-bottom);
+    }
+  }
+  &[data-duo-split="rows"] [data-pac-phone-entry="connecting"]:not([data-phone-embedded]) {
+    & [data-phone-connection-title] {
+      right: var(--duo-right);
+      height: var(--duo-first);
+    }
+    & [data-phone-readings] {
+      min-height: 165px;
+      padding-block: 10px 7px;
+    }
+    & [data-phone-meters] {
+      margin-block: 6px;
+    }
+    & [data-phone-meter] {
+      width: min(55px, 85%);
+      margin-bottom: 2px;
+    }
+  }
+}
+
+[data-pac-phone-entry="connecting"] [data-phone-readings][data-phone-summary] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 44px;
+  padding: 6px 0;
+  box-shadow: none;
+  background: none;
+  color: var(--entry-muted);
+  font-size: max(13px, var(--entry-caption));
+  & strong {
+    color: var(--entry-ink);
+    font-weight: 500;
+  }
+  & [data-phone-power] {
+    background: transparent;
+    padding: 0;
+    gap: 6px;
+  }
+  & [data-phone-power]::before {
+    content: "";
+    background: currentColor;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+}
+html:not([data-pac-duo]) [data-pac-phone-entry="connecting"] {
+  & [data-pac-entry-content] > button:has([data-phone-summary]) {
+    order: 1;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 580px) {
+  html:not([data-pac-duo])
+    [data-pac-phone-entry="connecting"]:not([data-phone-embedded])
+    [data-pac-entry-content] {
+    display: grid;
+    width: min(100%, 900px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto auto 1fr;
+    align-items: center;
+    gap: 10px 20px;
+    padding-bottom: var(--entry-inset-bottom);
+    & [data-pac-entry-header] {
+      grid-column: 1/-1;
+    }
+    & [data-phone-connection-title] {
+      grid-row: 2/-1;
+      grid-column: 1;
+    }
+    & [data-pac-particles] {
+      height: clamp(104px, 100dvh - 238px, 220px);
+    }
+    & [data-phone-progress] {
+      grid-row: 3;
+      grid-column: 2;
+    }
+    & [data-pac-entry-primary] {
+      grid-row: 4;
+      grid-column: 2;
+    }
+    & [data-phone-log-slot] {
+      grid-row: 5;
+      grid-column: 2;
+    }
+    & > button:has([data-phone-summary]) {
+      grid-row: 6;
+      grid-column: 2;
+    }
+  }
+}

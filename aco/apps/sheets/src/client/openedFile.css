@@ -1,0 +1,22 @@
+.opened-file {
+  height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column;
+  color: var(--text); background: var(--surface);
+}
+.opened-file > header {
+  display: flex; align-items: center; flex: none; gap: 10px;
+  padding: 10px 16px 10px 10px; border-bottom: 1px solid var(--line);
+}
+.opened-file > header > :not(.opened-file-info) { flex: none; }
+.opened-file-info { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.opened-file-info :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opened-file-info strong { font-size: 14px; font-weight: 500; }
+.opened-file-info span { font-size: 12px; color: var(--text-2); }
+.opened-file .template-workbook { border: 0; border-radius: 0; }
+.opened-file :is(.template-foot, .template-formula) { flex: none; }
+.opened-file-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (max-width: 590px) {
+  .opened-file > header { gap: 6px; padding: 8px; }
+  .opened-file-info span span { display: none; }
+  .opened-file .template-foot { height: 44px; }
+  .opened-file > header .btn { min-height: 36px; }
+}

@@ -1,0 +1,150 @@
+:root {
+  --pac-desktop-press: 80ms;
+  --pac-desktop-hover: 120ms;
+  --pac-desktop-exit: 150ms;
+  --pac-desktop-settle: 200ms;
+  --pac-desktop-dock: 620ms;
+  --pac-desktop-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-window]:not([hidden]),
+[data-pac-appearance-panel],
+[data-pac-desktop-menu],
+[data-pac-window-snap-preview],
+[data-pac-icon-snap-preview] {
+  animation: pac-desktop-arrive var(--pac-desktop-settle) var(--pac-desktop-ease) backwards;
+}
+
+[data-pac-window-snap-preview] {
+  transition-property: left, top, width, height;
+  transition-duration: var(--pac-desktop-settle);
+  transition-timing-function: var(--pac-desktop-ease);
+}
+
+@keyframes pac-desktop-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-desktop-menu] {
+    --pac-arrival-scale: 0.96;
+    transform-origin: top left;
+  }
+  [data-pac-appearance-panel] {
+    --pac-arrival-x: 12px;
+  }
+  [data-pac-desktop-menu],
+  [data-pac-appearance-panel] {
+    animation-name: pac-desktop-open;
+  }
+  [data-pac-window-control] {
+    transition:
+      scale var(--pac-desktop-press),
+      background-color var(--pac-desktop-hover);
+  }
+  [data-pac-window-control]:active {
+    scale: 0.98;
+  }
+}
+
+@keyframes pac-desktop-open {
+  from {
+    opacity: 0;
+    transform: translateX(var(--pac-arrival-x, 0px)) scale(var(--pac-arrival-scale, 1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-window-snap-preview] {
+    transition: none;
+  }
+}
+
+/* Base UI retains portal surfaces through their ending transition. */
+:root[data-pac-product]
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="dialog-backdrop"],
+    [data-slot="alert-dialog-backdrop"],
+    [data-pac-window-layout]
+  ) {
+  transition-duration: var(--pac-desktop-settle);
+  transition-timing-function: var(--pac-desktop-ease);
+}
+:root[data-pac-product]
+  :is(
+    [data-slot="dialog-popup"],
+    [data-slot="alert-dialog-popup"],
+    [data-slot="dialog-backdrop"],
+    [data-slot="alert-dialog-backdrop"],
+    [data-pac-window-layout]
+  )[data-ending-style] {
+  transition-duration: var(--pac-desktop-exit);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-pac-product]
+    :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-pac-window-layout]):is(
+      [data-starting-style],
+      [data-ending-style]
+    ) {
+    transition-property: opacity;
+    scale: 1;
+    translate: none;
+  }
+}
+
+[data-pac-dock-outline] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+
+[data-pac-dock-outline] svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Match the continuous 28px icon corner with a circular SVG arc. Shift the extra stroke outwards. */
+[data-pac-dock-tile] {
+  --dock-corner: 6.75px;
+  padding: 0.25px;
+  border-radius: var(--dock-corner);
+}
+
+[data-pac-dock-stroke] rect {
+  rx: var(--dock-corner);
+}
+
+[data-pac-dock-outline] rect,
+[data-pac-dock-stroke] rect {
+  fill: none;
+  stroke: var(--color-pac-fg, currentColor);
+  stroke-width: 2;
+  stroke-opacity: 0.6;
+}
+
+[data-pac-window]:popover-open {
+  position: fixed;
+  inset: var(--flight-top) auto auto var(--flight-left) !important;
+  width: var(--flight-width) !important;
+  height: var(--flight-height) !important;
+  margin: 0;
+  pointer-events: none;
+}
+[data-pac-dock-outline]:popover-open {
+  inset: 0 auto auto 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+}

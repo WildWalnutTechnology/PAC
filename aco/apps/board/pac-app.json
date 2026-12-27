@@ -1,0 +1,94 @@
+{
+  "id": "pac.board",
+  "version": "0.2.2",
+  "description": "画板、流程图和思维笔记。Agent 可按大纲生成导图、修改主题和导出图片、XMind、FreeMind、OPML 或 Markdown。",
+  "category": "productivity",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "ui": {
+    "title": "PAC Board",
+    "icon": "board",
+    "entry": "/",
+    "singleWindow": true,
+    "aliases": ["画板", "白板", "流程图", "思维导图", "思维笔记", "大纲笔记", "架构图", "草图", "Excalidraw"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/board:0.2.2",
+    "port": 8080,
+    "health": "/healthz",
+    "env": {
+      "PAC_DATA_DIR": "/data"
+    }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "board.list",
+      "board.create",
+      "board.read",
+      "board.rename",
+      "board.delete",
+      "board.apply",
+      "shape.add",
+      "arrow.add",
+      "flow.add",
+      "mindmap.add",
+      "board.export"
+    ]
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ],
+    "mounts": []
+  },
+  "needs": {
+    "memory_mb": 512,
+    "network": "none",
+    "idle_stop": "30m"
+  },
+  "permissions": {
+    "board.list": {
+      "effect": "read"
+    },
+    "board.read": {
+      "effect": "read"
+    },
+    "board.export": {
+      "effect": "read"
+    },
+    "board.create": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "board.rename": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "board.delete": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "board.apply": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "shape.add": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "arrow.add": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "flow.add": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "mindmap.add": {
+      "effect": "write",
+      "approval": "by-policy"
+    }
+  }
+}

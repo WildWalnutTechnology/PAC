@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-pac-touch-layout="1">
+  <head>
+    <script>
+      (function () {
+        var supported = ["en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"];
+        var chosen = new URLSearchParams(location.search).get("pac_lang") || "";
+        function match(tag) {
+          tag = String(tag || "").trim().replace(/_/g, "-");
+          if (!tag || tag === "*" || /^zh-(hant|tw|hk|mo)\b/i.test(tag)) return "";
+          var lower = tag.toLowerCase();
+          var base = lower.split(/-[0-9a-z](?=-|$)/)[0];
+          var i;
+          for (i = 0; i < supported.length; i++) {
+            var candidate = supported[i].toLowerCase();
+            if (candidate === lower || candidate === base) return supported[i];
+          }
+          var language = lower.split("-")[0];
+          if (language === "pt") return "pt-BR";
+          for (i = 0; i < supported.length; i++) if (supported[i].toLowerCase() === language) return supported[i];
+          return "";
+        }
+        var locale = match(chosen);
+        var list = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+        for (var n = 0; n < list.length && !locale; n++) locale = match(list[n]);
+        if (!locale) locale = "en";
+        document.documentElement.lang = locale === "zh" ? "zh-Hans" : locale;
+      })();
+    </script>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <title>PAC Sheets</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/client/main.tsx"></script>
+  </body>
+</html>

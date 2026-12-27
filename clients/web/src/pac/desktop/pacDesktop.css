@@ -1,0 +1,943 @@
+/* Icon names over a wallpaper that is clearly dark or light, whatever the colour mode. */
+[data-pac-label-tone="dark"] {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+[data-pac-label-tone="light"] {
+  color: #000;
+  text-shadow: 0 1px 2px rgb(255 255 255 / 0.5);
+}
+
+[data-pac-image-labels] [data-pac-label-tone="auto"] {
+  text-shadow:
+    0 0 2px var(--color-pac-ink),
+    0 1px 3px var(--color-pac-ink);
+}
+
+/* Standalone and narrow desktops retain window switching when the shell rail is unavailable. */
+@media (min-width: 48rem) {
+  body:has([data-pac-icon-rail] [data-pac-dock]) [data-pac-dock="desktop"] {
+    display: none;
+  }
+}
+
+/* Both crops share the window-sized wallpaper canvas on the full desktop. */
+@media (min-width: 48rem) {
+  body:has([data-pac-desktop-rail]) [data-pac-page-wallpaper] > span {
+    inset-inline-start: calc(-1 * var(--pac-icon-rail-width));
+  }
+}
+
+/* The compositor carries the desktop surface between its live bounds and the chosen card. */
+[data-fullscreen-backdrop] {
+  background: transparent;
+  backdrop-filter: none;
+  transition: none;
+}
+
+[data-pac-virtual-desktops][data-closed] {
+  visibility: hidden;
+}
+
+:root:active-view-transition-type(pac-desktop-overview)::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+
+/* Capture the rail only in the destination, so it can settle after the expanding card. */
+:root:active-view-transition-type(pac-desktop-return):not(
+    :has([data-pac-virtual-desktops][data-open])
+  )
+  [data-pac-rail-panel] {
+  view-transition-name: pac-return-rail;
+}
+
+::view-transition-group(pac-return-rail) {
+  z-index: 2;
+}
+
+::view-transition-new(pac-return-rail):only-child {
+  animation: pac-return-rail-reveal 180ms ease-out 240ms both;
+}
+
+@keyframes pac-return-rail-reveal {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+::view-transition-group(pac-virtual-desktop) {
+  z-index: 1;
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+::view-transition-image-pair(pac-virtual-desktop) {
+  overflow: clip;
+  isolation: isolate;
+  animation: pac-desktop-motion-focus 320ms ease-out;
+}
+
+@keyframes pac-desktop-motion-focus {
+  0%,
+  100% {
+    filter: none;
+  }
+  35% {
+    filter: blur(0.75px);
+  }
+}
+
+::view-transition-old(pac-virtual-desktop),
+::view-transition-new(pac-virtual-desktop) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Desktop layers sit over user-selected wallpapers, including in monitor previews. */
+:is([data-pac-desktop], [data-pac-monitor-desktop]) {
+  --pac-desktop-edge: color-mix(in srgb, var(--color-pac-fg) 16%, transparent);
+  --pac-desktop-divider: color-mix(in srgb, var(--color-pac-fg) 8%, transparent);
+  --pac-desktop-hover: color-mix(in srgb, var(--color-pac-fg) 8%, transparent);
+  --pac-desktop-toolbar: var(--color-pac-base);
+  --pac-desktop-raised: var(--color-pac-card);
+  --pac-desktop-shadow: 0 6px 20px rgb(18 18 20 / 0.08);
+  --pac-desktop-window-shadow: 0 16px 48px rgb(18 18 20 / 0.15), 0 3px 8px rgb(18 18 20 / 0.06);
+
+  @variant dark {
+    --pac-desktop-edge: color-mix(in srgb, var(--color-pac-fg) 12%, transparent);
+    --pac-desktop-toolbar: var(--color-pac-card);
+    --pac-desktop-raised: #202024;
+    --pac-desktop-shadow: none;
+    --pac-desktop-window-shadow: none;
+  }
+}
+
+.pac-desktop-widget,
+[data-pac-home-control],
+[data-pac-desktop-launcher] {
+  background: var(--pac-desktop-raised);
+  border-color: var(--pac-desktop-edge);
+  box-shadow: var(--pac-desktop-shadow);
+}
+
+[data-pac-widget].pac-desktop-widget {
+  border-radius: var(--radius-pac-card);
+}
+
+.pac-desktop-widget-glass,
+[data-pac-home-control="search"],
+[data-pac-web-start] [data-pac-home-control] {
+  background: color-mix(in srgb, var(--pac-desktop-raised) 91%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+/* A solid ceramic face, including the small sample in the theme store. */
+[data-pac-ceramic] :is(.pac-desktop-widget, [data-pac-widget-sample]) {
+  --ceramic-top: light-dark(#fffefa, #37363d);
+  --ceramic-base: light-dark(#e9e7e4, #1e1d23);
+  --ceramic-rim: light-dark(#bcb9b8, #121116);
+  --ceramic-light: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.26));
+  --ceramic-shade: light-dark(rgb(45 36 52 / 0.18), rgb(0 0 0 / 0.5));
+  --ceramic-glint: light-dark(rgb(255 255 255 / 0.84), rgb(255 255 255 / 0.08));
+  --contrast-muted-foreground: color-mix(
+    in srgb,
+    var(--color-pac-muted) 70%,
+    var(--contrast-foreground)
+  );
+
+  backdrop-filter: none;
+  border-color: var(--ceramic-rim);
+  background:
+    radial-gradient(ellipse at 15% 0%, var(--ceramic-glint), transparent 65%),
+    linear-gradient(155deg, var(--ceramic-top), var(--ceramic-base));
+  box-shadow:
+    inset 1px 2px 2px var(--ceramic-light),
+    inset -1px -2px 4px var(--ceramic-shade),
+    0 2px 0 var(--ceramic-rim),
+    0 3px 3px var(--ceramic-shade),
+    0 7px 12px var(--ceramic-shade);
+}
+
+[data-pac-ceramic] [data-pac-clock-time] {
+  text-shadow:
+    0 1px 0 var(--ceramic-light),
+    0 -1px 1px var(--ceramic-shade);
+}
+
+[data-pac-ceramic] [data-pac-meter-track] {
+  background: var(--ceramic-base);
+  box-shadow:
+    inset 0 1px 2px var(--ceramic-shade),
+    0 1px 0 var(--ceramic-light);
+}
+
+[data-pac-ceramic] [data-pac-meter-track] > div {
+  background-image: linear-gradient(rgb(255 255 255 / 0.35), transparent 55%, var(--ceramic-shade));
+}
+
+/* The transparent gutter around a shortcut belongs to the desktop on mouse input. */
+@media (pointer: fine) {
+  [data-layout-item^="icon:"] {
+    pointer-events: none;
+  }
+
+  [data-pac-desktop-icon] {
+    pointer-events: auto;
+  }
+}
+
+[data-pac-desktop-icon]:hover [data-pac-desktop-launcher] {
+  background: color-mix(in srgb, var(--pac-desktop-raised), var(--color-pac-fg) 5%);
+}
+
+[data-pac-desktop-icon]
+  [data-pac-desktop-launcher]:is(:has([data-pac-app-icon]), [data-pac-desktop-file]) {
+  border: 0;
+  border-radius: 22%;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-pac-desktop-icon]:hover
+  [data-pac-desktop-launcher]
+  > :is([data-pac-app-icon], [data-pac-dev-icon]) {
+  filter: brightness(1.12);
+}
+
+[data-pac-desktop-icon] [data-pac-label-tone] {
+  padding: 1px 5px;
+  border-radius: 5px;
+  line-height: 1rem;
+}
+
+[data-pac-desktop-name] {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-pac-desktop-icon][aria-pressed="true"] [data-pac-desktop-launcher] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-pac-desktop-icon][aria-pressed="true"] [data-pac-desktop-launcher]::before {
+  content: "";
+  position: absolute;
+  inset: -7px -7px -3px;
+  z-index: -1;
+  border-radius: 9px;
+  background: rgb(128 128 128 / 32%);
+}
+
+[data-pac-desktop-icon][aria-pressed="true"] [data-pac-label-tone] {
+  background: #075ccf;
+  color: white;
+  text-shadow: none;
+}
+
+[data-pac-desktop-icon]:focus-visible:not([data-pointer-focus]) [data-pac-desktop-name] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* With labels hidden, keep keyboard focus visible below the artwork. */
+[data-pac-desktop-icon]:focus-visible:not(:has([data-pac-label-tone]), [data-pointer-focus])
+  [data-pac-desktop-launcher] {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-pac-fg);
+    box-shadow: 0 0 0 1px var(--color-pac-card);
+  }
+}
+
+[data-pac-folder-drop-target] {
+  z-index: 11;
+}
+
+[data-layout-item][data-pac-folder-drop-target]:not([data-pac-folder-drop-target="1"])::after {
+  content: attr(data-pac-folder-drop-target);
+  position: absolute;
+  top: 4px;
+  left: 65%;
+  min-width: 17px;
+  padding: 0 4px;
+  line-height: 17px;
+  text-align: center;
+  border-radius: 9px;
+  color: var(--color-pac-ink);
+  background: var(--color-pac-action);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+[data-pac-folder-drop-target] [data-pac-file-folder] {
+  --folder-rim: var(--color-pac-focus);
+  --folder-back: color-mix(in srgb, var(--color-pac-focus) 62%, var(--color-pac-card));
+  --folder-top: color-mix(in srgb, var(--color-pac-focus) 38%, var(--color-pac-card));
+  --folder-bottom: color-mix(in srgb, var(--color-pac-focus) 52%, var(--color-pac-card));
+}
+
+[data-pac-folder-drop-target] [data-folder-part="front"] {
+  transform-origin: bottom;
+  transform: scaleY(0.85);
+}
+
+[data-pac-file-drop-directory][data-pac-desktop-drop] {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--color-pac-focus) 8%, transparent);
+}
+
+[data-pac-folder-drop-target] [data-pac-label-tone] {
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+  text-shadow: none;
+}
+
+[data-pac-dragging] [data-pac-desktop-icon] {
+  opacity: 0.72;
+}
+
+[data-pac-layout-board]:has([data-pac-dragging]) {
+  overflow: clip;
+}
+
+[data-pac-layout-board]:has([data-pac-folder-drop-target])
+  [data-pac-dragging]
+  [data-pac-label-tone] {
+  visibility: hidden;
+}
+
+/* The cross-grid cell the dragged icon will land in. */
+[data-pac-placement-guide="icon"] {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-pac-fg) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pac-fg) 14%, transparent);
+}
+
+/* macOS key-window rule: while a window has focus, the desktop's selection turns neutral. */
+div:not([data-pac-desktop-focused])
+  > [data-pac-layout-board]
+  [data-pac-desktop-icon][aria-pressed="true"]
+  [data-pac-label-tone] {
+  background: color-mix(in srgb, var(--color-pac-fg) 14%, var(--color-pac-card));
+  color: var(--color-pac-fg);
+  box-shadow: none;
+}
+
+[data-pac-desktop-menubar][data-pac-label-tone="dark"] {
+  background: linear-gradient(rgb(0 0 0 / 0.18), transparent);
+}
+
+[data-pac-desktop-menubar][data-pac-label-tone="light"] {
+  background: linear-gradient(rgb(255 255 255 / 0.2), transparent);
+}
+
+[data-pac-dock-trash][data-pac-trash-drop-target] {
+  background: color-mix(in srgb, var(--color-pac-focus) 18%, transparent);
+}
+
+[data-pac-placement-guide="widget"] {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-pac-focus);
+  border-radius: var(--radius-pac-card);
+}
+
+[data-pac-desktop-tabbar] {
+  background: var(--background);
+}
+
+[data-pac-window-titlebar] {
+  background: var(--pac-desktop-toolbar);
+  border-bottom: 1px solid var(--pac-desktop-divider);
+}
+
+[data-pac-desktop-tab] {
+  color: var(--color-pac-muted);
+}
+
+[data-pac-desktop-tab]:hover {
+  background: var(--pac-desktop-hover);
+  color: var(--color-pac-fg);
+}
+
+[data-pac-desktop-tab]:is([aria-pressed="true"], :has([aria-pressed="true"])) {
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+}
+
+[data-pac-window] {
+  container-type: inline-size;
+  background: var(--color-pac-card);
+  color: var(--color-pac-fg);
+}
+
+[data-pac-window="floating"] {
+  border: 1px solid var(--pac-desktop-edge);
+  border-radius: 16px;
+  box-shadow: var(--pac-desktop-shadow);
+}
+
+[data-pac-window="floating"][data-focused] {
+  box-shadow: var(--pac-desktop-window-shadow);
+}
+
+[data-pac-window="floating"] [data-pac-live-view] {
+  margin: 0 4px 4px;
+}
+
+[data-pac-window][data-tearing-off] {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: -1px;
+  opacity: 0.9;
+}
+
+[data-pac-window="attached"][data-tile="left"] {
+  border-right: 1px solid var(--pac-desktop-edge);
+}
+
+[data-pac-window][data-focused] [data-pac-window-titlebar] {
+  background: var(--pac-desktop-raised);
+}
+
+[data-pac-window-titlebar] {
+  padding-inline: 6px;
+  gap: 4px;
+}
+
+[data-window-controls] {
+  cursor: default;
+  overscroll-behavior-inline: contain;
+}
+
+[data-pac-window-control]:hover {
+  background: var(--pac-desktop-hover);
+}
+
+/* Wide windows show the Paper traffic lights. In a tight split, keep every action scrollable. */
+@media (pointer: fine) {
+  @container (min-width: 24rem) {
+    [data-pac-window-titlebar] {
+      padding-inline: 12px;
+      gap: 12px;
+    }
+
+    [data-window-controls] {
+      display: contents;
+    }
+
+    [data-pac-window-traffic] {
+      order: -1;
+    }
+
+    [data-pac-window-traffic] [data-pac-window-control] {
+      position: relative;
+      width: 20px;
+      height: 28px;
+      color: #17171a;
+      background: transparent;
+    }
+
+    [data-pac-window-traffic] [data-pac-window-control]::before {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgb(0 0 0 / 0.16);
+      background: var(--pac-window-inactive-light, var(--pac-window-light));
+    }
+
+    [data-pac-window-action="close"] {
+      order: -1;
+      --pac-window-light: #ff5f57;
+    }
+
+    [data-pac-window-action="minimize"] {
+      --pac-window-light: #febc2e;
+    }
+
+    [data-pac-window-action="zoom"] {
+      --pac-window-light: #28c840;
+    }
+
+    [data-pac-window]:not([data-focused]) [data-pac-window-traffic]:not(:hover, :focus-within) {
+      --pac-window-inactive-light: color-mix(in srgb, var(--color-pac-fg) 22%, transparent);
+    }
+
+    [data-pac-window-traffic] svg {
+      position: relative;
+      width: 8px;
+      height: 8px;
+      stroke-width: 2.5;
+      opacity: 0;
+    }
+
+    [data-pac-window-traffic]:is(:hover, :focus-within) svg {
+      opacity: 1;
+    }
+  }
+}
+
+/* Preview chrome is shared with chat. Apply the desktop treatment at its host. */
+[data-pac-remote-browser] [data-surface-subheader] {
+  min-height: 44px;
+  padding-inline: 12px;
+  gap: 8px;
+  background: var(--pac-desktop-toolbar);
+  border-color: var(--pac-desktop-divider);
+}
+
+[data-pac-remote-browser] [data-surface-subheader] [data-slot="input-group"] {
+  min-height: 32px;
+  border: 1px solid var(--pac-desktop-edge);
+  border-radius: 16px;
+  background: var(--color-pac-card);
+}
+
+[data-pac-remote-browser] [data-surface-subheader] [data-slot="input-group"]:focus-within {
+  border-color: var(--color-pac-focus);
+}
+
+[data-pac-remote-browser] [data-server-browser-surface] > :first-child:has(> [role="status"]) {
+  order: 1;
+  min-height: 36px;
+  padding-inline: 16px;
+  background: var(--pac-desktop-toolbar);
+  border: 0;
+  border-top: 1px solid var(--pac-desktop-divider);
+}
+
+[data-pac-window-fullscreen-exit] {
+  display: none;
+}
+
+[data-pac-window]:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+[data-pac-window]:fullscreen [data-window-resize] {
+  display: none;
+}
+
+[data-pac-window]:fullscreen [data-pac-window-titlebar] {
+  cursor: default;
+  position: absolute;
+  z-index: 50;
+  inset: 0 0 auto;
+  opacity: 0;
+}
+
+[data-pac-window]:fullscreen [data-pac-window-titlebar]:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+[data-pac-window]:fullscreen
+  :is([data-pac-window-layout-actions], [data-pac-window-action="zoom"]) {
+  display: none;
+}
+
+[data-pac-window]:fullscreen [data-pac-window-fullscreen-exit] {
+  display: contents;
+}
+
+:root [data-slot="popover-popup"][data-pac-window-layout] {
+  border-radius: var(--radius-pac-card);
+  background: var(--color-pac-card);
+
+  @variant dark {
+    background: #202024;
+  }
+}
+
+[data-pac-layout-board] {
+  isolation: isolate;
+}
+[data-pac-desktop-marquee] {
+  position: absolute;
+  z-index: 11;
+  pointer-events: none;
+  border: 1px solid rgb(255 255 255 / 75%);
+  background: rgb(145 150 158 / 20%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 16%);
+}
+
+/* An auto-height panel needs an intrinsic size before the desktop can measure its rows. */
+[data-pac-desktop-home] {
+  container-name: pac-home;
+  contain-intrinsic-block-size: min(60dvh, 520px);
+  isolation: isolate;
+}
+
+[data-pac-desktop-home-header] {
+  padding-block: clamp(3px, 1cqh, 8px);
+  row-gap: clamp(4px, calc(4cqh - 8px), 20px);
+}
+
+[data-pac-desktop-home-header] > [role="img"] {
+  height: clamp(20px, 4.8cqh, 32px);
+  width: auto;
+  aspect-ratio: 85 / 32;
+}
+
+[data-pac-desktop-home] [data-pac-home-control="search"] {
+  height: clamp(44px, calc(6cqh + 18px), 56px);
+}
+
+@container pac-home (max-width: 480px) {
+  [data-pac-desktop-home] [data-pac-home-control="search"] {
+    height: 44px;
+  }
+}
+
+[data-pac-home-controls] {
+  margin-block-start: min(clamp(0px, calc(12cqh - 52px), 60px), calc(var(--pac-home-slack) * 0.4));
+  margin-block-end: min(clamp(0px, calc(15cqh - 60px), 80px), calc(var(--pac-home-slack) * 0.6));
+}
+
+/* Keep the Agent field and the icon grid reachable above a phone keyboard. */
+@container pac-home (max-height: 330px) {
+  [data-pac-desktop-home-header]:has([data-pac-web-start]) > [role="img"],
+  [data-pac-web-start]
+    :is([data-pac-home-control="activity"], [data-pac-home-control="shortcuts"]) {
+    display: none;
+  }
+}
+
+[data-pac-widget-face] {
+  container: desktop-widget / size;
+}
+
+[data-pac-widget-face][data-highlighted] > [data-pac-widget] {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: -2px;
+}
+
+[data-pac-widget-face] > [data-pac-widget] {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: clamp(9px, 8cqw, 18px);
+  border-radius: clamp(14px, 11cqw, 24px);
+  color: var(--color-pac-fg);
+}
+
+[data-pac-widget-face] > .pac-desktop-widget-glass {
+  background-color: color-mix(in srgb, var(--pac-desktop-raised) 80%, transparent);
+  border-color: light-dark(#ffffffba, #ffffff26);
+  box-shadow:
+    inset 0 1px 0 #ffffff20,
+    0 5px 18px rgb(15 23 48 / 0.12);
+}
+
+[data-pac-widget="clock"] {
+  background-image:
+    radial-gradient(circle at 100% 0%, #4fd6e85c, transparent 52%),
+    linear-gradient(205deg, #5b7cff4a, transparent 72%);
+}
+
+[data-pac-widget="clock"] [data-pac-clock-time] {
+  font-size: clamp(28px, min(26cqw, 28cqh), 60px);
+}
+
+[data-pac-widget="agenda"] {
+  scrollbar-width: none;
+  scroll-snap-type: y proximity;
+}
+
+[data-pac-widget="agenda"] > div {
+  scroll-snap-align: start;
+}
+
+[data-pac-care-drive] {
+  width: 48px;
+  aspect-ratio: 8 / 5;
+  flex-shrink: 0;
+  background: url("./cleanup-drive.svg") center / contain no-repeat;
+}
+
+[data-pac-widget-face] > [data-pac-widget="usage"] {
+  gap: 8px;
+  padding-block: 2px;
+}
+
+@container desktop-widget (max-height: 155px) {
+  [data-pac-widget-face]
+    > :is([data-pac-widget="clock"], [data-pac-widget="care"], [data-pac-widget="system"]) {
+    padding: 8px 10px;
+    gap: 2px;
+  }
+
+  [data-pac-resource] {
+    gap: 2px;
+  }
+
+  [data-pac-meter-track] {
+    height: 4px;
+  }
+
+  [data-pac-care-drive] {
+    width: 32px;
+  }
+
+  [data-pac-widget="care"] > div:last-child {
+    padding-top: 2px;
+  }
+
+  [data-pac-cleanable] {
+    font-size: 18px;
+  }
+}
+
+@container desktop-widget (max-height: 120px) {
+  [data-pac-widget="clock"] > div:first-child {
+    gap: 0;
+  }
+
+  [data-pac-widget="agenda"] > div {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+
+  [data-pac-widget="agenda"] span:first-child {
+    flex-shrink: 0;
+  }
+}
+
+[data-pac-widget-caption] {
+  line-height: 1rem;
+  padding-block: 1px;
+}
+
+[data-pac-widget-face]:has(+ [data-pac-widget-caption]) [data-pac-widget-inline-title] {
+  @apply sr-only;
+}
+
+[data-pac-widget-face] > [data-pac-widget="work"] {
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 12px;
+}
+
+[data-pac-widget-face] [data-pac-widget="work"] [data-pac-widget-scroll] {
+  min-width: 0;
+  max-height: 100%;
+  margin-top: 0;
+}
+
+/* Paper 06.1 / 06.9 / 07.8: floating Control Capsule with 1.5px diagonal status rim. */
+[data-pac-agent-capsule] {
+  --cap-fill: color-mix(in srgb, #202024 94%, transparent);
+  --cap-head: var(--color-pac-running-pink);
+  --cap-tail: var(--color-pac-running-blue);
+  --cap-edge: color-mix(in srgb, var(--color-pac-action) 14%, var(--cap-fill));
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--cap-fill), var(--cap-fill)) padding-box,
+    linear-gradient(135deg, var(--cap-head), var(--cap-edge) 28% 72%, var(--cap-tail)) border-box;
+  box-shadow:
+    -6px -6px 20px color-mix(in srgb, var(--cap-head) 16%, transparent),
+    6px 6px 20px color-mix(in srgb, var(--cap-tail) 14%, transparent),
+    0 12px 32px rgb(0 0 0 / 0.34);
+}
+
+[data-pac-agent-capsule="waiting-input"],
+[data-pac-agent-capsule="takeover"] {
+  --cap-head: var(--color-pac-warn);
+  --cap-tail: var(--color-pac-warn);
+  --cap-edge: color-mix(in srgb, var(--color-pac-warn) 35%, var(--cap-fill));
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--color-pac-warn) 14%, transparent),
+    0 12px 32px rgb(0 0 0 / 0.34);
+}
+
+:root:not(.dark) [data-pac-agent-capsule] {
+  --cap-fill: color-mix(in srgb, #ffffff 96%, transparent);
+  --cap-edge: rgb(18 18 20 / 0.16);
+  box-shadow:
+    -4px -4px 14px color-mix(in srgb, var(--cap-head) 10%, transparent),
+    4px 4px 14px color-mix(in srgb, var(--cap-tail) 10%, transparent),
+    0 8px 24px rgb(18 18 20 / 0.1);
+}
+
+@keyframes pac-agent-orbit {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* The switcher is above dialogs. Hide its entire hit area while a modal owns focus. */
+[data-slot="popover-positioner"][aria-hidden="true"]:has(> [data-pac-desktop-switcher]) {
+  visibility: hidden;
+}
+
+[data-pac-space-count] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-pac-card);
+  color: var(--color-pac-fg);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
+    0 2px 8px rgb(0 0 0 / 7%);
+}
+
+[data-pac-space-count="running"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.5px;
+  background: conic-gradient(from 35deg, transparent, currentColor 82%, transparent 83%);
+  opacity: 0.28;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-space-count="running"]::before {
+    animation: pac-agent-orbit 1.45s linear infinite;
+  }
+}
+
+[data-pac-space-waiting] {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  height: 16px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-pac-card);
+  background: #f5c000;
+  color: #362600;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+[data-pac-space-task] {
+  flex: none;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-pac-muted);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+[data-pac-space-task="running"] {
+  color: var(--color-pac-fg);
+  background: color-mix(in srgb, var(--color-pac-running-blue) 18%, transparent);
+}
+
+[data-pac-space-task="waiting-input"] {
+  color: #362600;
+  background: #ffdf38;
+}
+
+[data-pac-space-task="takeover"] {
+  color: var(--color-pac-warn-text);
+}
+[data-pac-space-task="completed"] {
+  color: var(--color-pac-done);
+}
+[data-pac-space-task="failed"] {
+  color: var(--color-pac-bad-text);
+}
+
+/* Paper 06.1 / 06.5 / 06.7 / 06.9 / 26.1: Spaces Overview cards with 1.5px diagonal rim. */
+[data-pac-space-frame] {
+  --space-fill: var(--color-pac-card);
+  --space-ink: var(--color-pac-action);
+  --space-edge: color-mix(in srgb, var(--space-ink) 12%, var(--space-fill));
+  --space-head: color-mix(in srgb, var(--space-ink) 50%, var(--space-fill));
+  --space-tail: color-mix(in srgb, var(--space-ink) 20%, var(--space-fill));
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pac-card);
+  background:
+    linear-gradient(var(--space-fill), var(--space-fill)) padding-box,
+    linear-gradient(135deg, var(--space-head), var(--space-edge) 26% 74%, var(--space-tail))
+      border-box;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root:not(.dark) [data-pac-space-frame] {
+  --space-edge: color-mix(in srgb, var(--space-ink) 16%, var(--space-fill));
+  --space-tail: color-mix(in srgb, var(--space-ink) 22%, var(--space-fill));
+  box-shadow: 0 2px 8px rgb(18 18 20 / 0.06);
+}
+
+[data-pac-space-frame="active"] {
+  --space-head: color-mix(in srgb, var(--space-ink) 85%, var(--space-fill));
+  --space-edge: color-mix(in srgb, var(--space-ink) 28%, var(--space-fill));
+  --space-tail: color-mix(in srgb, var(--space-ink) 48%, var(--space-fill));
+}
+
+/* Paper 17.6: keyboard focus uses diagonal cyan -> blue stroke, never default browser ring. */
+[data-pac-space-card]:has([data-pac-space-hit]:focus-visible) [data-pac-space-frame] {
+  --space-head: var(--color-pac-focus);
+  --space-tail: var(--color-pac-running-blue);
+  --space-edge: color-mix(in srgb, var(--color-pac-focus) 30%, var(--space-fill));
+}
+
+:root:not(.dark)
+  [data-pac-space-card]:has([data-pac-space-hit]:focus-visible)
+  [data-pac-space-frame] {
+  --space-head: #0ba5c7;
+  --space-tail: var(--color-pac-running-blue);
+}
+
+/* Paper 06.5: press 80ms scale(0.98). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-space-card]:has([data-pac-space-hit]:active) [data-pac-space-frame] {
+    transform: scale(0.98);
+    transition-duration: 80ms;
+  }
+}
+
+/* Paper 06.11: light-mode media/screenshots get an 8% black hairline so they never merge into white. */
+:root:not(.dark) [data-pac-space-media] {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-space-frame] {
+    transition: none;
+  }
+}

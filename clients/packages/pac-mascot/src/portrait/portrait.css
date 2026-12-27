@@ -1,0 +1,177 @@
+.pac-portrait {
+  --portrait-ink: #141414;
+  --portrait-hair: #a67b60;
+  --portrait-hair-ink: color-mix(in srgb, var(--portrait-hair) 82%, black);
+  --portrait-paper: #fff;
+  --portrait-solid: var(--portrait-ink);
+  --portrait-prop-ink: var(--portrait-ink);
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.pac-portrait .ln {
+  fill: none;
+  stroke: var(--portrait-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pac-portrait .face > .fi {
+  fill: var(--portrait-solid);
+}
+.pac-portrait .fi,
+.pac-portrait [fill="#141414"] {
+  fill: var(--portrait-ink);
+}
+.pac-portrait .pp {
+  fill: var(--portrait-paper);
+  stroke: var(--portrait-ink);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.pac-portrait [stroke="#141414"] {
+  stroke: var(--portrait-ink);
+}
+.pac-portrait [stroke="#fff"] {
+  stroke: var(--portrait-paper);
+}
+.pac-portrait [fill="#fff"] {
+  fill: var(--portrait-paper);
+}
+.dark .pac-portrait:not([data-theme="light"]),
+.pac-portrait[data-theme="dark"] {
+  --portrait-ink: #38383e;
+  --portrait-solid: #66666e;
+  --portrait-paper: #fafafa;
+  --portrait-hair-ink: var(--portrait-hair);
+  --portrait-prop-ink: #96969e;
+
+  :is(.pFront, .pBack) [fill="#fff"] {
+    fill: #fff;
+  }
+  .portrait-effect {
+    --portrait-ink: #fff;
+  }
+}
+.pac-portrait .portrait-hair {
+  --portrait-ink: var(--portrait-hair-ink);
+}
+.pac-portrait :is(.pFront, .pBack) {
+  --portrait-ink: var(--portrait-prop-ink);
+}
+
+/* Deliberate, staged layer-by-layer reveal when creating or switching a bot's appearance */
+@keyframes pac-layer-head {
+  from {
+    opacity: 0;
+    transform: scale(0.84) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes pac-layer-features {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes pac-layer-hair {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes pac-layer-outfit {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes pac-cast-emerge {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.86) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pac-portrait-reveal .portrait-layer-head,
+.pac-portrait-reveal .portrait-layer-features,
+.pac-portrait-reveal .portrait-layer-hair,
+.pac-portrait-reveal .portrait-layer-outfit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pac-portrait-reveal .portrait-layer-head {
+  animation-name: pac-layer-head;
+  animation-duration: 620ms;
+  animation-delay: 0ms;
+}
+.pac-portrait-reveal .portrait-layer-features {
+  animation-name: pac-layer-features;
+  animation-duration: 580ms;
+  animation-delay: 360ms;
+}
+.pac-portrait-reveal .portrait-layer-hair {
+  animation-name: pac-layer-hair;
+  animation-duration: 660ms;
+  animation-delay: 740ms;
+}
+.pac-portrait-reveal .portrait-layer-outfit {
+  animation-name: pac-layer-outfit;
+  animation-duration: 620ms;
+  animation-delay: 1120ms;
+}
+.pac-cast-reveal {
+  display: inline-flex;
+  animation: pac-cast-emerge 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pac-portrait-reveal .portrait-layer-head,
+  .pac-portrait-reveal .portrait-layer-features,
+  .pac-portrait-reveal .portrait-layer-hair,
+  .pac-portrait-reveal .portrait-layer-outfit,
+  .pac-cast-reveal {
+    animation: none;
+  }
+}
+
+.pac-portrait[data-spirit][data-pose="offline"] .eyesG {
+  scale: 1 0.17;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Bloub's six outlines all have the same ordered cubic segments. */
+  .pac-portrait[data-motion="live"] .spirit-body {
+    transition:
+      d 450ms cubic-bezier(0.22, 1, 0.36, 1),
+      fill 350ms ease-out;
+  }
+  .pac-portrait[data-spirit][data-motion="live"] .eyesG {
+    transition: scale 200ms ease-out;
+  }
+  .pac-portrait[data-spirit][data-motion="live"] .eyesG rect {
+    transition: x 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="475" viewBox="0 0 760 475">
+  <!-- Follow the shared ridge of the day and night wallpapers. -->
+  <filter id="mist" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feGaussianBlur stdDeviation="3.5" result="haze"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".065" numOctaves="4" seed="17"/>
+    <feDisplacementMap in="haze" scale="20" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <path fill="white" filter="url(#mist)" d="M0 224 Q51 245 65 205 T137 228
+    Q148 224 156 206 T181 195 Q194 196 200 204 T213 211
+    Q224 236 245 231 T273 216 Q292 214 300 227 L314 224
+    Q319 195 336 199 T356 220 Q364 214 370 218
+    Q382 197 391 212 T408 214 Q421 197 433 213 T454 225
+    Q464 209 482 227 Q501 215 518 219 T561 211 L760 185 V475 H0Z"/>
+</svg>

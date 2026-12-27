@@ -1,0 +1,141 @@
+/* Paper 07.5 / 07.8. Each surface and its diagonal rim share one rounded border box. */
+:where([data-pac-catalog-card], [data-pac-feature="banner"], [data-cb-rim]) {
+  --card-fill: var(--color-pac-card);
+  --card-ink: var(--color-pac-action);
+  --card-edge: color-mix(in srgb, var(--card-ink) 12%, var(--card-fill));
+  --card-head: color-mix(in srgb, var(--card-ink) 50%, var(--card-fill));
+  --card-tail: color-mix(in srgb, var(--card-ink) 20%, var(--card-fill));
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pac-card);
+  background:
+    linear-gradient(var(--card-fill), var(--card-fill)) padding-box,
+    linear-gradient(135deg, var(--card-head), var(--card-edge) 26% 74%, var(--card-tail)) border-box;
+}
+
+[data-pac-catalog-card] {
+  padding: 20px;
+}
+
+:root:not(.dark) :where([data-pac-catalog-card], [data-pac-feature="banner"], [data-cb-rim]) {
+  --card-edge: color-mix(in srgb, var(--card-ink) 16%, var(--card-fill));
+}
+
+:root:not(.dark) :where([data-pac-catalog-card], [data-pac-feature="banner"]) {
+  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+}
+
+[data-pac-catalog-icon] {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-pac-action) 32%, transparent);
+  color: var(--color-pac-fg);
+}
+
+[data-pac-catalog-details]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pac-card);
+}
+
+@media (hover: hover) {
+  [data-pac-catalog-card]:is(button:hover, :has([data-pac-catalog-details]:hover)) {
+    --card-fill: color-mix(in srgb, var(--color-pac-action) 5%, var(--color-pac-card));
+  }
+}
+
+[data-pac-catalog-card]:has([data-pac-catalog-details][aria-pressed="true"]) {
+  --card-fill: color-mix(in srgb, var(--card-ink) 12%, var(--color-pac-card));
+  [data-pac-catalog-icon]:not(:has([data-pac-app-icon])) {
+    background-color: var(--card-ink);
+    color: var(--color-pac-ink);
+  }
+}
+
+[data-pac-catalog-card]:is(:focus-visible, :has([data-pac-catalog-details]:focus-visible)) {
+  --card-head: var(--color-pac-focus);
+  --card-tail: var(--color-pac-running-blue);
+  outline: none;
+}
+
+[data-pac-catalog-details]:focus-visible {
+  outline: none;
+}
+
+[data-pac-catalog-card] button:not([data-pac-catalog-details]) {
+  min-height: 36px;
+  padding-inline: 16px;
+  border: 1px solid color-mix(in srgb, var(--card-ink) 32%, transparent);
+  background: transparent;
+  color: var(--color-pac-fg);
+}
+
+[data-pac-catalog-card] button:not([data-pac-catalog-details]):enabled:hover {
+  background: var(--card-ink);
+  color: var(--color-pac-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-catalog-card] {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-pac-catalog-card]:is(button:active, :has([data-pac-catalog-details]:active)) {
+    --card-head: color-mix(in srgb, var(--card-ink) 60%, var(--card-fill));
+    transform: scale(0.98);
+    transition-duration: 80ms;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-pac-catalog-card] button:not([data-pac-catalog-details]) {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :where([data-pac-catalog-card], [data-pac-feature="banner"], [data-cb-rim]) {
+    border-color: CanvasText;
+  }
+  [data-pac-catalog-card]:is(:focus-visible, :has([data-pac-catalog-details]:focus-visible)) {
+    outline: 2px solid Highlight;
+  }
+}
+
+[data-pac-catalog-entry] [data-pac-catalog-details]::after {
+  border-radius: 8px;
+}
+[data-pac-catalog-entry]:has([data-pac-catalog-details][aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--color-pac-action) 7%, transparent);
+}
+[data-pac-catalog-entry]:has([data-pac-catalog-details]:focus-visible) {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: -2px;
+}
+
+[data-pac-collection="agent-toolbox"] {
+  --collection-tint: #dba66d;
+}
+[data-pac-collection="local-llm"] {
+  --collection-tint: #aa99dd;
+}
+[data-pac-collection="self-hosted"] {
+  --collection-tint: #72b8ac;
+}
+[data-pac-collection="linux-desktop"] {
+  --collection-tint: #86aadb;
+}
+
+[data-pac-collection] [data-pac-catalog-icon] {
+  --tint: var(--collection-tint, var(--color-pac-fg));
+  color: color-mix(in srgb, var(--tint) 70%, var(--color-pac-fg));
+  background-color: color-mix(in srgb, var(--tint) 9%, transparent);
+}
+
+[data-pac-catalog-icon]:has([data-pac-app-icon]) {
+  border: 0;
+  background: transparent;
+}

@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="195" height="165" viewBox="0 0 195 165">
+  <defs>
+    <radialGradient id="shade">
+      <stop stop-color="#162034" stop-opacity=".42" />
+      <stop offset="1" stop-color="#162034" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <ellipse cx="108" cy="152" rx="60" ry="12" opacity="0.38" fill="url(#shade)" />
+  <ellipse cx="108" cy="150.85" rx="39" ry="3.3" opacity="0.79" fill="url(#shade)" />
+  <svg width="63" height="125" viewBox="0 0 252 500" x="76.5" y="26">
+    <defs>
+      <linearGradient id="ipedge" x1="3%" y1="0%" x2="91%" y2="100%">
+        <stop offset="0%" stop-color="#5A5856" />
+        <stop offset="6%" stop-color="#FCFBF6" />
+        <stop offset="13%" stop-color="#ADA79C" />
+        <stop offset="29%" stop-color="#827F7B" />
+        <stop offset="43%" stop-color="#E9E7DA" />
+        <stop offset="70%" stop-color="#B1ADA8" />
+        <stop offset="83%" stop-color="#7C746B" />
+        <stop offset="94%" stop-color="#E2DCD5" />
+        <stop offset="100%" stop-color="#514F4E" />
+      </linearGradient>
+      <linearGradient id="ipglint" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#6E695F" />
+        <stop offset="1.8%" stop-color="#FCF9F4" />
+        <stop offset="6%" stop-color="#7A756D" />
+        <stop offset="59%" stop-color="#797A75" />
+        <stop offset="95%" stop-color="#A29991" />
+        <stop offset="98%" stop-color="#EBE3DB" />
+        <stop offset="100%" stop-color="#565348" />
+      </linearGradient>
+      <linearGradient id="ipglass" x1="35%" y1="0%" x2="78%" y2="93%">
+        <stop offset="0%" stop-color="#212129" />
+        <stop offset="12%" stop-color="#08090B" />
+        <stop offset="68%" stop-color="#050506" />
+        <stop offset="100%" stop-color="#121215" />
+      </linearGradient>
+    </defs>
+    <rect x="0.3" y="85" rx="2.8" width="7" height="23" fill="url(#ipglint)" />
+    <rect x="0.3" y="128" rx="2.6" width="7.5" height="38" fill="url(#ipglint)" />
+    <rect x="0.3" y="180" rx="2.6" width="7.5" height="38" fill="url(#ipglint)" />
+    <rect x="244" y="138" rx="2.4" width="7.5" height="62" fill="url(#ipglint)" />
+    <rect x="4" y="0.5" rx="47" width="244" height="497" fill="#686765" />
+    <rect x="5" y="1.5" rx="46" width="242" height="495" fill="url(#ipedge)" />
+    <rect x="6.6" y="3" rx="44.5" width="238.8" height="492" fill="url(#ipglint)" />
+    <rect x="8.5" y="5.2" rx="43" width="235" height="487.5" fill="#050506" />
+    <rect x="10" y="6.8" rx="41.5" width="232" height="484.3" fill="url(#ipglass)" />
+    <rect x="14" y="11" rx="38" width="224" height="476" fill="#534964" />
+    <rect x="106" y="5.5" rx="1.2" width="40" height="2.4" fill="#383A40" />
+    <rect x="4" y="65" rx="0" width="4.5" height="4" fill="#6C675D" />
+    <rect x="243" y="65" rx="0" width="4.5" height="4" fill="#6C675D" />
+    <rect x="4" y="431" rx="0" width="4.5" height="4" fill="#6C675D" />
+    <rect x="243" y="431" rx="0" width="4.5" height="4" fill="#6C675D" />
+  </svg>
+  <defs>
+    <clipPath id="screenlios">
+      <rect width="56" height="119" x="80" y="28.75" rx="9.55" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#screenlios)">
+    <svg width="56" height="119" viewBox="0 0 224 476" x="80" y="28.75">
+      <defs>
+        <linearGradient id="iosback" x1="83%" y1="1%" x2="20%" y2="100%">
+          <stop offset="0%" stop-color="#2D215A" />
+          <stop offset="24%" stop-color="#7156E6" />
+          <stop offset="46%" stop-color="#F7CCF9" />
+          <stop offset="69%" stop-color="#AE8DFD" />
+          <stop offset="100%" stop-color="#091650" />
+        </linearGradient>
+        <linearGradient id="ioslav" x1="1%" y1="7%" x2="88%" y2="87%">
+          <stop offset="0%" stop-color="#23164C" />
+          <stop offset="29%" stop-color="#412BA5" />
+          <stop offset="54%" stop-color="#7961FB" />
+          <stop offset="81%" stop-color="#CEE1FF" />
+          <stop offset="97%" stop-color="#FFE1F4" />
+          <stop offset="100%" stop-color="#F498E7" />
+        </linearGradient>
+        <linearGradient id="iosplum" x1="66%" y1="7%" x2="44%" y2="99%">
+          <stop offset="0%" stop-color="#060D2A" />
+          <stop offset="43%" stop-color="#372C9E" />
+          <stop offset="82%" stop-color="#9962FB" />
+          <stop offset="100%" stop-color="#DBADFF" />
+        </linearGradient>
+        <linearGradient id="iosribbon" x1="15%" y1="81%" x2="91%" y2="21%">
+          <stop offset="0%" stop-color="#0C1237" />
+          <stop offset="44%" stop-color="#130D38" />
+          <stop offset="82%" stop-color="#251372" />
+          <stop offset="100%" stop-color="#5D3CF0" />
+        </linearGradient>
+        <linearGradient id="iosblue" x1="29%" y1="0%" x2="73%" y2="84%">
+          <stop offset="0%" stop-color="#FAE6F8" />
+          <stop offset="8%" stop-color="#BFB9FF" />
+          <stop offset="28%" stop-color="#6C7DFF" />
+          <stop offset="53%" stop-color="#2E3FBC" />
+          <stop offset="100%" stop-color="#0D1049" />
+        </linearGradient>
+        <linearGradient id="iosblue2" x1="34%" y1="0%" x2="69%" y2="85%">
+          <stop offset="0%" stop-color="#343293" />
+          <stop offset="21%" stop-color="#050837" />
+          <stop offset="45%" stop-color="#151770" />
+          <stop offset="75%" stop-color="#536AFF" />
+          <stop offset="97%" stop-color="#8CD8FF" />
+        </linearGradient>
+        <linearGradient id="iossurf" x1="35%" y1="82%" x2="56%" y2="19%">
+          <stop offset="0%" stop-color="#091559" />
+          <stop offset="39%" stop-color="#1824BD" />
+          <stop offset="70%" stop-color="#3D55EA" />
+          <stop offset="91%" stop-color="#938DFF" />
+          <stop offset="100%" stop-color="#A7ACFF" />
+        </linearGradient>
+        <linearGradient id="iosdeep" x1="70%" y1="6%" x2="55%" y2="88%">
+          <stop offset="0%" stop-color="#5565FF" />
+          <stop offset="49%" stop-color="#2525C1" />
+          <stop offset="100%" stop-color="#090D49" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" rx="0" width="224" height="476" fill="url(#iosback)" />
+      <path d="M0 0H224V108C224 178 167 238 91 236C48 236 12 214 0 191Z" fill="url(#ioslav)" />
+      <path d="M0 0H224V28C204 115 134 153 70 148C41 145 17 139 0 129Z" fill="url(#iosplum)" />
+      <path d="M0 0H187C183 63 93 104 0 70Z" fill="url(#iosribbon)" />
+      <path d="M0 273C52 204 136 182 224 261V476H0Z" fill="url(#iosblue)" />
+      <path d="M0 298C16 225 139 193 224 269V476H0Z" fill="url(#iosblue2)" />
+      <path d="M0 332C86 405 183 357 224 286V476H0Z" fill="url(#iossurf)" />
+      <path d="M0 423C82 355 148 463 224 334V476H0Z" fill="url(#iosdeep)" />
+    </svg>
+    <svg width="56" height="26.25" viewBox="0 0 224 105" x="80" y="28.75">
+      <defs>
+        <linearGradient id="flare" x1="48%" y1="4%" x2="45%" y2="98%">
+          <stop offset="0%" stop-color="#B6C3FF" stop-opacity="0.79" />
+          <stop offset="37%" stop-color="#A3AFFD" stop-opacity="0.49" />
+          <stop offset="100%" stop-color="#6D80FE" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" rx="0" width="224" height="105" fill="url(#flare)" />
+    </svg>
+    <svg width="20" height="5.6" viewBox="0 0 80 22.4" x="98" y="30.6">
+      <rect x="0" y="0" rx="11.2" width="80" height="22.4" fill="#050508" />
+      <circle cx="67" cy="11.2" r="5.8" fill="#0E0E15" />
+      <circle cx="67" cy="11.2" r="3.4" fill="#1D2040" />
+      <circle cx="66" cy="10.6" r="1.3" fill="#2B3770" />
+    </svg>
+    <svg width="19.6" height="0.92" viewBox="0 0 80 4" preserveAspectRatio="none" x="98.2" y="144.75">
+      <rect x="0" y="0" rx="2" width="80" height="4" fill="#FFFFFF" />
+    </svg>
+  </g>
+</svg>

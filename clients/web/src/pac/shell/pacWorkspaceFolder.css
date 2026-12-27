@@ -1,0 +1,964 @@
+/* PAC Plan 1 Work Sidebar — Folder-Tab Container, Circular Computers, Unified +, Curved Branches */
+
+:root {
+  --pac-folder-body: var(--color-pac-card);
+  --pac-folder-body-hover: #1e1e22;
+  --pac-folder-body-selected: #242429;
+  --pac-folder-blue: #365b97;
+  --pac-folder-violet: #704783;
+  --pac-folder-green: #297161;
+  --pac-folder-border: rgb(255 255 255 / 10%);
+  --pac-folder-border-hover: rgb(255 255 255 / 16%);
+  --pac-folder-border-active: rgb(255 255 255 / 32%);
+  --pac-folder-divider: rgb(255 255 255 / 7%);
+  --pac-folder-pocket-surface: rgb(26 26 26 / 80%);
+  --pac-folder-pocket-border: rgb(255 255 255 / 14%);
+  --pac-folder-shadow: 0 2px 6px rgb(0 0 0 / 26%);
+  --pac-plus-bg: rgb(255 255 255 / 5%);
+  --pac-plus-border: rgb(255 255 255 / 14%);
+  --pac-bot-pill-bg: rgb(255 255 255 / 4%);
+  --pac-bot-pill-hover: rgb(255 255 255 / 9%);
+  --pac-bot-pill-active: rgb(255 255 255 / 12%);
+  --pac-rail-line: rgb(255 255 255 / 10%);
+  --pac-branch-line: rgb(255 255 255 / 15%);
+  --pac-row-hover-solid: var(--sidebar-row-hover);
+  --pac-row-active-solid: var(--sidebar-row-active);
+  --pac-dock-bg: rgb(255 255 255 / 4%);
+  --pac-dock-border: rgb(255 255 255 / 11%);
+  --pac-dock-active-bg: #333333;
+  --pac-dock-active-border: rgb(255 255 255 / 22%);
+}
+
+:root:not(.dark) {
+  --pac-folder-body-hover: #fafafa;
+  --pac-folder-body-selected: #ffffff;
+  --pac-folder-blue: #89b7f6;
+  --pac-folder-violet: #c699ed;
+  --pac-folder-green: #6dcdaa;
+  --pac-folder-border: rgb(18 18 20 / 10%);
+  --pac-folder-border-hover: rgb(18 18 20 / 16%);
+  --pac-folder-border-active: rgb(0 0 0 / 28%);
+  --pac-folder-divider: rgb(18 18 20 / 7%);
+  --pac-folder-pocket-surface: rgb(255 255 255 / 86%);
+  --pac-folder-pocket-border: rgb(18 18 20 / 12%);
+  --pac-folder-shadow: 0 0 0 transparent;
+  --pac-plus-bg: rgb(18 18 20 / 3%);
+  --pac-plus-border: rgb(18 18 20 / 14%);
+  --pac-bot-pill-bg: rgb(18 18 20 / 3%);
+  --pac-bot-pill-hover: rgb(18 18 20 / 7%);
+  --pac-bot-pill-active: rgb(18 18 20 / 10%);
+  --pac-rail-line: rgb(18 18 20 / 10%);
+  --pac-branch-line: rgb(18 18 20 / 15%);
+  --pac-dock-bg: #ffffff;
+  --pac-dock-border: rgb(18 18 20 / 11%);
+  --pac-dock-active-bg: #262626;
+  --pac-dock-active-border: transparent;
+}
+
+/* Plan 1: Folder-Tab Container — borderless surface silhouette */
+[data-pac-folder-card] {
+  --pac-folder-shade: var(--pac-folder-blue);
+  position: relative;
+  border-radius: var(--radius-pac-card);
+  border: none;
+  background: var(--pac-folder-body);
+  box-shadow: var(--pac-folder-shadow);
+  overflow: hidden;
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-folder-card][data-pac-space-card="true"] {
+  cursor: pointer;
+}
+
+[data-pac-folder-card][data-pac-space-card="true"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 4;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+  transition: box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root:not(.dark) [data-pac-folder-card][data-pac-space-card="true"]::after {
+  box-shadow: inset 0 0 0 1px rgb(18 18 20 / 10%);
+}
+
+[data-pac-folder-card][data-pac-space-card="true"]:hover:not([data-pac-space-selected="true"]) {
+  --pac-folder-body: var(--pac-folder-body-hover);
+}
+
+[data-pac-folder-card][data-pac-space-card="true"]:hover:not(
+    [data-pac-space-selected="true"]
+  )::after {
+  box-shadow: inset 0 0 0 1px var(--pac-folder-border-hover);
+}
+
+[data-pac-folder-card]:nth-child(3n + 2 of [data-pac-folder-card], [data-pac-pending-row]) {
+  --pac-folder-shade: var(--pac-folder-violet);
+}
+
+[data-pac-folder-card]:nth-child(3n of [data-pac-folder-card], [data-pac-pending-row]) {
+  --pac-folder-shade: var(--pac-folder-green);
+}
+
+[data-pac-folder-card][data-pac-drop-active="true"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 4;
+  box-shadow: inset 0 0 0 1.5px var(--color-pac-focus);
+}
+
+/* Selected Space card: elevate the entire folder surface + crisp tinted 1px perimeter ring (no curved left bar) */
+[data-pac-folder-card][data-pac-space-selected="true"] {
+  --pac-folder-body: var(--pac-folder-body-selected);
+  box-shadow:
+    0 4px 14px rgb(0 0 0 / 34%),
+    0 0 0 1px color-mix(in srgb, var(--pac-folder-shade) 35%, transparent);
+}
+
+:root:not(.dark) [data-pac-folder-card][data-pac-space-selected="true"] {
+  box-shadow:
+    0 4px 12px rgb(18 18 20 / 8%),
+    0 1px 2px rgb(18 18 20 / 6%);
+}
+
+[data-pac-folder-card][data-pac-space-selected="true"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 4;
+  box-shadow: inset 0 0 0 1.5px
+    color-mix(in srgb, var(--pac-folder-shade) 58%, rgb(255 255 255 / 45%));
+}
+
+:root:not(.dark) [data-pac-folder-card][data-pac-space-selected="true"]::after {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pac-folder-shade) 62%, rgb(18 18 20 / 35%));
+}
+
+[data-pac-project-order-item] {
+  position: relative;
+}
+
+[data-pac-project-order-item][data-project-drop-edge]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 6px;
+  height: 2px;
+  border-radius: 1px;
+  z-index: 6;
+  background-color: var(--color-pac-focus);
+}
+
+[data-pac-project-order-item][data-project-drop-edge="before"]::before {
+  top: 0;
+}
+
+[data-pac-project-order-item][data-project-drop-edge="after"]::before {
+  bottom: 0;
+}
+
+[data-pac-project-order-item][data-pac-project-dragging="true"] {
+  opacity: 0.55;
+}
+
+/* Move two highlights along the actual perimeter, independent of card height. */
+[data-pac-space-running] {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  mask-composite: exclude;
+  background: color-mix(in srgb, var(--color-pac-running-blue) 16%, transparent);
+}
+
+[data-pac-space-running]::before,
+[data-pac-space-running]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 170px;
+  aspect-ratio: 1;
+  offset-path: inset(1px round var(--radius-pac-card));
+  offset-rotate: 0deg;
+  offset-distance: 14%;
+  background: radial-gradient(circle, var(--color-pac-running-blue) 10%, transparent 70%);
+}
+
+[data-pac-space-running]::after {
+  offset-distance: 64%;
+  background: radial-gradient(circle, var(--color-pac-running-pink) 10%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-space-running]::before,
+  [data-pac-space-running]::after {
+    animation: pac-space-orbit 4.8s linear infinite;
+  }
+
+  [data-pac-space-running]::after {
+    animation-delay: -2.4s;
+  }
+}
+
+@keyframes pac-space-orbit {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+[data-pac-space-card]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-pac-folder-top] {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: stretch;
+  background: var(--pac-folder-body);
+}
+
+[data-pac-folder-tab] {
+  background: var(--pac-folder-body);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  min-width: 0;
+  flex: 1;
+  position: relative;
+  z-index: 1;
+}
+
+[data-pac-folder-curve] {
+  width: 24px;
+  height: 36px;
+  flex-shrink: 0;
+  display: block;
+  margin-left: -1px;
+  position: relative;
+  z-index: 2;
+  color: var(--pac-folder-body);
+}
+
+[data-pac-folder-pocket] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 4px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* Span the controls and the curved tab edge as one diagonal surface. */
+[data-pac-folder-pocket]::before,
+[data-pac-folder-pocket]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -24px;
+  z-index: -1;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(to left, black 40%, transparent 100%),
+    linear-gradient(to bottom, black 12%, transparent 100%);
+  mask-composite: intersect;
+}
+
+[data-pac-folder-pocket]::before {
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--pac-folder-body) 12%, transparent),
+      color-mix(in srgb, var(--pac-folder-body) 84%, transparent)
+    ),
+    linear-gradient(to bottom left, var(--pac-folder-shade), var(--pac-folder-body) 95%);
+}
+
+[data-pac-folder-pocket]::after {
+  --grid-line: rgb(255 255 255 / 14%);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 8px 8px;
+  background-position: right 4px top 4px;
+}
+
+[data-pac-folder-card][data-pac-space-selected="true"] [data-pac-folder-pocket]::after {
+  --grid-line: rgb(255 255 255 / 22%);
+}
+
+[data-pac-folder-body] {
+  background: var(--pac-folder-body);
+  padding: 8px;
+}
+
+/* All workspace members share the same borderless strip. */
+[data-pac-work-members] [data-pac-bot-pill] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  max-width: 100%;
+  padding: 2px 10px 2px 4px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--pac-bot-pill-bg);
+  color: var(--sidebar-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-work-members] [data-pac-bot-pill]:hover {
+  background: var(--pac-bot-pill-hover);
+}
+
+[data-pac-work-members] [data-pac-bot-pill][aria-current="true"] {
+  background: var(--pac-bot-pill-active);
+}
+
+[data-pac-avatar-ring] {
+  box-shadow: 0 0 0 2px var(--pac-folder-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-work-members] [data-pac-bot-pill] {
+    transition: none;
+  }
+}
+
+/* Collapsed folder footer */
+[data-pac-folder-collapsed-foot] {
+  background: var(--pac-folder-body);
+  padding: 5px 10px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--pac-folder-divider);
+}
+
+/* Unified PAC Paper circular + button (Project pocket / Bot dock) */
+[data-pac-plus-btn] {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--pac-plus-border);
+  background: var(--pac-plus-bg);
+  color: var(--sidebar-muted-foreground);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-plus-btn]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+
+[data-pac-plus-btn]:active {
+  transform: scale(0.93);
+}
+
+[data-pac-plus-btn][data-pac-plus-surface="pocket"] {
+  background: var(--pac-folder-pocket-surface);
+  border-color: var(--pac-folder-pocket-border);
+}
+
+[data-pac-plus-btn][data-pac-plus-surface="pocket"]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+
+/* Circular Computer Badges & Hover Fan-out Stack */
+[data-pac-computer-stack] {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+[data-pac-computer-circle] {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--pac-folder-pocket-border);
+  background: var(--pac-folder-pocket-surface);
+  color: var(--sidebar-foreground);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition:
+    margin-left 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-computer-stack] [data-pac-computer-circle] + [data-pac-computer-circle] {
+  margin-left: -6px;
+}
+
+[data-pac-computer-stack]:hover [data-pac-computer-circle] + [data-pac-computer-circle] {
+  margin-left: 3px;
+}
+
+[data-pac-computer-circle]:hover {
+  border-color: var(--pac-folder-border-hover);
+  transform: translateY(-0.5px);
+}
+
+[data-pac-computer-circle][data-pac-offline="true"] {
+  color: var(--sidebar-muted-foreground);
+}
+
+[data-pac-computer-pip] {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--pac-folder-body);
+}
+
+/* Top Circular Computer Filter Dock */
+[data-pac-computer-dock] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-pac-computer-dock]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-pac-dock-pill] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 32px;
+  min-width: 32px;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--pac-dock-border);
+  background: var(--pac-dock-bg);
+  color: var(--sidebar-muted-foreground);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    gap 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-dock-pill]:hover {
+  color: var(--sidebar-foreground);
+  border-color: var(--pac-folder-border-hover);
+  gap: 4px;
+  padding: 0 12px;
+}
+
+[data-pac-dock-pill][aria-pressed="true"] {
+  background: var(--pac-dock-active-bg);
+  border-color: var(--pac-dock-active-border);
+  color: var(--sidebar-foreground);
+  gap: 4px;
+  padding: 0 12px;
+}
+
+:root:not(.dark) [data-pac-dock-pill][aria-pressed="true"] {
+  color: #ffffff;
+}
+
+[data-pac-dock-pill-label] {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  transition:
+    max-width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-dock-pill]:hover [data-pac-dock-pill-label],
+[data-pac-dock-pill][aria-pressed="true"] [data-pac-dock-pill-label] {
+  max-width: 96px;
+  opacity: 1;
+}
+
+/* Outer Vertical Session Rail + Sliding Active Accent Bar */
+[data-pac-session-rail] {
+  position: relative;
+  padding-left: 11px;
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+}
+
+/* A root starts a new group. Its branch container follows without an extra gap. */
+[data-pac-session-rail] > li + [data-pac-folder-row] {
+  margin-top: var(--pac-session-group-gap);
+}
+
+[data-pac-session-rail] > li + li:not([data-pac-folder-row], [data-pac-branch-container]) {
+  margin-top: 4px;
+}
+
+[data-pac-session-rail]::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--pac-rail-line);
+  border-radius: 999px;
+}
+
+[data-pac-rail-indicator] {
+  position: absolute;
+  left: 4px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--sidebar-muted-foreground);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    top 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Session Row in Folder Card + Hover Right-to-Left Fade Action Overlay */
+[data-pac-folder-row] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+[data-pac-folder-row-btn] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  min-height: var(--pac-session-row-height);
+  padding: 0 12px;
+  border-radius: 8px;
+  text-align: left;
+  outline: none;
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (pointer: coarse) {
+  [data-pac-dock-pill] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-pac-row-hover-fade] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+[data-pac-folder-row-btn][data-pac-active="true"] {
+  background: var(--pac-row-active-solid);
+}
+
+[data-pac-folder-row][data-pac-row-selected="true"] {
+  --pac-row-selection: color-mix(in srgb, var(--color-pac-focus) 14%, var(--pac-folder-body));
+}
+
+[data-pac-folder-row][data-pac-row-selected="true"][data-pac-row-active="true"] {
+  --pac-row-selection: color-mix(in srgb, var(--color-pac-focus) 18%, var(--pac-row-active-solid));
+}
+
+[data-pac-folder-row-btn][data-pac-selected="true"] {
+  background: var(--pac-row-selection);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pac-focus) 45%, transparent);
+}
+
+[data-pac-folder-row-btn][data-pac-active="true"][data-pac-selected="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pac-focus) 60%, transparent);
+}
+
+[data-pac-folder-row]:hover
+  [data-pac-folder-row-btn]:not([data-pac-active="true"]):not([data-pac-selected="true"]),
+[data-pac-folder-row]:has(:focus-visible)
+  [data-pac-folder-row-btn]:not([data-pac-active="true"]):not([data-pac-selected="true"]) {
+  background: var(--pac-row-hover-solid);
+}
+
+/* Sweep only the title, even after the pointer leaves the action strip. */
+[data-pac-folder-row-btn] > [data-pac-shimmer] {
+  flex: 0 1 auto;
+  margin-inline-end: auto;
+  background-image: linear-gradient(
+    105deg,
+    var(--sidebar-muted-foreground) 32%,
+    var(--sidebar-foreground) 50%,
+    var(--sidebar-muted-foreground) 68%
+  );
+  animation-duration: 1.4s;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [data-pac-folder-row-btn] > [data-pac-shimmer] {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+}
+
+[data-pac-row-hover-fade] {
+  --pac-row-fade: var(--pac-row-hover-solid);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px 0 26px;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(90deg, transparent, var(--pac-row-fade) 26px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-folder-row][data-pac-row-active="true"] [data-pac-row-hover-fade] {
+  --pac-row-fade: var(--pac-row-active-solid);
+}
+
+[data-pac-folder-row][data-pac-row-selected="true"] [data-pac-row-hover-fade] {
+  --pac-row-fade: var(--pac-row-selection);
+  /* Keep the row's inset selection stroke visible without moving its actions. */
+  background-clip: padding-box;
+  border: 1px solid transparent;
+  border-left: 0;
+  padding-right: 3px;
+}
+
+[data-pac-folder-row]:hover [data-pac-row-hover-fade],
+[data-pac-folder-row]:has(:focus-visible) [data-pac-row-hover-fade] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Curved SVG Branch Container under a Parent Session */
+[data-pac-branch-list] {
+  position: relative;
+  padding-left: 22px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+:is([data-pac-subagents], [data-space-sessions]) {
+  --work-tag: #f5f5f7;
+  --work-hover: var(--sidebar-row-hover);
+  --work-muted: var(--sidebar-muted-foreground);
+  min-width: 0;
+  color: var(--sidebar-foreground);
+}
+
+[data-pac-subagents] [data-work-rail] {
+  padding-left: 2px;
+}
+
+.dark :is([data-pac-subagents], [data-space-sessions]) {
+  --work-tag: #232327;
+}
+
+[data-pac-subagents] button:focus-visible {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+[data-pac-subagents] button:is([aria-current="page"], [data-pac-row-selected]) {
+  background: var(--sidebar-row-active);
+}
+
+[data-pac-branch-svg] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+[data-pac-branch-path] {
+  fill: none;
+  stroke: var(--pac-branch-line);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-width 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-pac-branch-path][data-pac-highlight="active"],
+[data-pac-branch-path][data-pac-highlight="hover"] {
+  stroke: var(--sidebar-muted-foreground);
+  stroke-width: 1.75;
+}
+
+[data-pac-branch-path][data-pac-highlight="running"] {
+  stroke-width: 1.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-folder-card],
+  [data-pac-plus-btn],
+  [data-pac-computer-circle],
+  [data-pac-dock-pill],
+  [data-pac-dock-pill-label],
+  [data-pac-rail-indicator],
+  [data-pac-row-hover-fade],
+  [data-pac-branch-path] {
+    transition: none;
+  }
+}
+
+/* Work and Space share folder dimensions and hover feedback. */
+:is([data-pac-work-card], [data-pac-space-card]) {
+  container-type: inline-size;
+}
+
+[data-pac-work-card] [data-pac-folder-top] {
+  height: 56px;
+  padding-left: 6px;
+}
+
+/* Compensate for transparent headroom without moving the portrait's hit area. */
+:root:not([data-pac-compact]) [data-pac-work-card] [data-pac-work-lead] > .pac-portrait {
+  translate: 0 -4px;
+}
+
+:root:not([data-pac-compact])
+  [data-pac-work-card]
+  [data-pac-folder-top]
+  + [data-pac-folder-body]:empty {
+  display: none;
+}
+
+[data-pac-work-card] [data-pac-folder-tab] {
+  gap: 5px;
+  padding: 0 4px 0 2px;
+}
+
+[data-pac-work-card] [data-pac-folder-tab] > svg:first-child {
+  order: 1;
+}
+
+[data-pac-work-card] [data-pac-folder-tab] > span.truncate {
+  flex: 0 1 auto;
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+[data-pac-work-card] [data-pac-folder-curve] {
+  display: none;
+}
+
+[data-pac-work-card] [data-pac-folder-pocket] {
+  gap: 4px;
+  padding-right: 10px;
+  z-index: 3;
+}
+
+/* Keep the surface neutral until the pointer enters the card. */
+[data-pac-work-card] [data-pac-folder-pocket]::after {
+  content: none;
+}
+
+:is([data-pac-work-card] [data-pac-folder-pocket], [data-pac-space-card])::before {
+  inset: 0 0 auto auto;
+  width: min(180px, 80cqi);
+  height: 88px;
+  mask-image: radial-gradient(ellipse at right top, black, transparent 73%);
+  background: linear-gradient(
+    115deg,
+    #93b9ff 20%,
+    #9ce7e1 39%,
+    #929fff 53%,
+    #dda6fa 65%,
+    #88baff 80%
+  );
+  background-size: 155% 100%;
+  background-position: 100% 0;
+  opacity: 0;
+}
+
+:root:not(.dark) :is([data-pac-work-card] [data-pac-folder-pocket], [data-pac-space-card])::before {
+  --pac-work-sheen-opacity: 0.36;
+  background-image: linear-gradient(
+    115deg,
+    #4285ff 20%,
+    #29cddb 39%,
+    #526aff 53%,
+    #b054f5 65%,
+    #388cff 80%
+  );
+  mask-image: radial-gradient(ellipse at right top, black 7%, transparent 77%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-pac-space-card]:not(:hover, :has(:focus-visible, [data-popup-open])) [data-pac-space-menu],
+  [data-pac-work-section-header]:not(
+      :hover,
+      :has(:focus-visible, [data-slot="popover-trigger"][aria-expanded="true"])
+    )
+    [data-pac-work-section-action] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :is([data-pac-work-card]:hover [data-pac-folder-pocket], [data-pac-space-card]:hover)::before {
+    opacity: var(--pac-work-sheen-opacity, 0.24);
+    background-position: 25% 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-pac-space-menu],
+    [data-pac-work-section-action] {
+      transition:
+        opacity 120ms ease-out,
+        background-color 120ms ease-out,
+        color 120ms ease-out;
+    }
+
+    :is([data-pac-work-card] [data-pac-folder-pocket], [data-pac-space-card])::before {
+      transition:
+        opacity 180ms ease-out,
+        background-position 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+}
+
+[data-pac-work-card] [data-pac-folder-pocket] [data-pac-plus-btn] {
+  width: 26px;
+  height: 26px;
+}
+
+[data-pac-work-card] [data-pac-folder-pocket] svg {
+  width: 15px;
+  height: 15px;
+}
+
+:root:not(.dark) [data-pac-work-members] {
+  --pac-bot-pill-bg: rgb(18 18 20 / 8%);
+  --pac-bot-pill-hover: rgb(18 18 20 / 13%);
+  --pac-bot-pill-active: rgb(18 18 20 / 18%);
+}
+
+[data-pac-work-card] > :has(> [data-pac-work-members]) + [data-pac-folder-body] {
+  padding-top: 0;
+}
+
+[data-pac-work-members] > li {
+  flex-shrink: 0;
+}
+
+/* Keep the same title column as a staffed project, with less vertical space. */
+:root:not([data-pac-compact]) [data-pac-work-card]:has([data-pac-work-lead="empty"]) {
+  & [data-pac-folder-top] {
+    height: auto;
+    min-height: 40px;
+  }
+  & [data-pac-work-lead] {
+    align-self: center;
+    height: 36px;
+    & > svg {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  & [data-pac-folder-tab] {
+    padding-block: 2px;
+  }
+  & [data-pac-folder-top] + [data-pac-folder-body] {
+    padding-top: 2px;
+  }
+  & [data-pac-folder-body]:empty {
+    display: none;
+  }
+}
+
+@container (width < 280px) {
+  [data-pac-work-card] [data-pac-folder-tab] > span.truncate {
+    line-height: 18px;
+    letter-spacing: -0.02em;
+  }
+  [data-pac-work-card] [data-pac-folder-top] {
+    padding-left: 0;
+  }
+  [data-pac-work-card] [data-pac-folder-tab] {
+    padding-inline: 0 2px;
+    gap: 2px;
+  }
+  [data-pac-work-card] [data-pac-folder-pocket] {
+    padding-inline: 0 5px;
+  }
+}

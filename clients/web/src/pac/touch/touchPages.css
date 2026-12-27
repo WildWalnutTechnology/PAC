@@ -1,0 +1,1188 @@
+@import "./phoneComposer.css";
+
+/* Shared touch surfaces, including popovers portalled to body. */
+html[data-pac-touch] {
+  --text-pac-mobile-heading: 28px;
+  --text-pac-mobile-heading--line-height: 36px;
+  --radius-pac-card: 14px;
+  --pac-touch-sheet: #f6f6f7;
+  --pac-touch-card: #fff;
+  --pac-touch-ink: #0a0a0c;
+  --pac-touch-quiet: #666a73;
+  --pac-touch-hairline: rgb(23 30 53 / 0.09);
+}
+html.dark[data-pac-touch] {
+  --pac-touch-sheet: #101115;
+  --pac-touch-card: #1c1e24;
+  --pac-touch-ink: #f8f8fa;
+  --pac-touch-quiet: #adb0ba;
+  --pac-touch-hairline: rgb(255 255 255 / 0.12);
+}
+/* Paper iPhone. Plain lists, grouped canvases and elevated cards have separate fills. */
+html[data-pac-compact] {
+  --pac-touch-sheet: #f2f2f7;
+  --pac-touch-card: #fff;
+  --pac-touch-canvas: #fff;
+  --pac-touch-ink: #121214;
+  --pac-touch-quiet: #65656d;
+  --pac-touch-hairline: #d9d9de;
+  --pac-touch-blue: #0066d5;
+  --pac-touch-glass: #ffffffe8;
+  --pac-touch-shadow: inset 0 1px 2px #ffffffc4, inset 0 -1px 2px #ffffff70, 0 4px 18px #0e192e21;
+  /* WKWebView needs an explicit CJK face before the system family on iOS. */
+  --pac-touch-sans:
+    "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "Apple Color Emoji", system-ui,
+    sans-serif;
+  --text-pac-mobile-heading: var(--pac-phone-title, 34px);
+  --text-pac-mobile-heading--line-height: 1.21;
+}
+html.dark[data-pac-compact] {
+  --pac-touch-sheet: #000;
+  --pac-touch-card: #1c1c1e;
+  --pac-touch-canvas: #000;
+  --pac-touch-ink: #fff;
+  --pac-touch-quiet: #aeaeb2;
+  --pac-touch-hairline: #38383a;
+  --pac-touch-blue: #449fff;
+  --pac-touch-glass: #252529ea;
+  --pac-touch-shadow: inset 0 1px 2px #fff2, inset 0 -1px 2px #ffffff0d, 0 4px 18px #0003;
+}
+html[data-pac-compact] :is([data-pac-phone-circle], [data-pac-phone-capsule]) {
+  border-radius: 999px;
+  background: var(--pac-touch-glass);
+  box-shadow: var(--pac-touch-shadow);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--pac-touch-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+/* The setup wizard opens above the composer when a computer has no provider. */
+html[data-pac-compact] [data-slot="dialog-popup"]:has([aria-current="step"]) {
+  & button,
+  & input:not([type="checkbox"], [type="radio"]) {
+    min-height: 44px;
+  }
+  & button[aria-label] {
+    min-width: 44px;
+  }
+}
+html[data-pac-compact] [data-pac-phone-circle] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--pac-touch-ink);
+  &:active {
+    opacity: 0.72;
+  }
+  &[data-pac-phone-circle="solid"] {
+    background: var(--pac-touch-ink);
+    color: var(--pac-touch-canvas);
+    box-shadow: none;
+  }
+}
+html[data-pac-compact]
+  :is([data-pac-touch-library], [data-pac-phone-home], [data-pac-phone-page-back]) {
+  font-family: var(--pac-touch-sans);
+}
+html[data-pac-touch] [data-pac-touch-library],
+html[data-pac-touch] [data-pac-page]:not(:has([data-pac-desktop])) {
+  --background: var(--pac-touch-sheet);
+  --foreground: var(--pac-touch-ink);
+  --card: var(--pac-touch-card);
+  --border: var(--pac-touch-hairline);
+  --muted-foreground: var(--pac-touch-quiet);
+  --sidebar: var(--pac-touch-sheet);
+  --sidebar-foreground: var(--pac-touch-ink);
+  --sidebar-muted-foreground: var(--pac-touch-quiet);
+  color: var(--pac-touch-ink);
+  background-color: var(--pac-touch-sheet);
+}
+[data-pac-touch-library] [data-pac-sidebar-surface] {
+  background: var(--pac-touch-sheet);
+  color: var(--pac-touch-ink);
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-phone-titlebar] {
+  padding-inline: 0 2px;
+  gap: 0;
+}
+html[data-pac-compact]
+  :is([data-pac-phone-titlebar], [data-pac-phone-files-header], [data-pac-touch-bots])
+  h1 {
+  letter-spacing: -0.025em;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+[data-pac-touch-library] [data-pac-phone-titlebar] button {
+  width: 44px;
+  height: 44px;
+  color: var(--pac-touch-ink);
+}
+[data-pac-phone-files-header] {
+  padding-inline: 16px;
+}
+html[data-pac-compact] [data-pac-phone-files-header] [role="radio"] {
+  font-size: 13px;
+}
+html[data-pac-compact] [data-pac-phone-files-header] form input {
+  font-size: 16px;
+}
+html[data-pac-compact] [data-pac-phone-files-header] [aria-checked="true"] {
+  color: var(--pac-touch-card);
+  background: var(--pac-touch-ink);
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-thread-id] {
+  font-size: 15px;
+}
+html[data-pac-touch] :where(button, input, textarea, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-pac-touch] [data-pac-touch-library] button {
+  touch-action: manipulation;
+}
+html[data-pac-touch] [data-pac-touch-library] [data-pac-folder-card] {
+  border-radius: 15px;
+}
+
+/* Reserve the same ink behind the status bar, safe-area insets and over-scroll rubber band. */
+html[data-pac-compact]:has(
+    :is([data-pac-touch-library], [data-pac-phone-files-header], [data-pac-phone-detail])
+  ),
+html[data-pac-compact]:has(:is([data-pac-touch-library], [data-pac-phone-files-header])) body,
+html[data-pac-compact][data-pac-phone-detail],
+html[data-pac-compact][data-pac-phone-detail] body {
+  background: var(--pac-touch-sheet);
+}
+html[data-pac-compact] [data-pac-touch-library] {
+  --pac-folder-body: var(--pac-touch-card);
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-work-card] {
+  box-shadow: inset 0 0 0 0.6px var(--pac-touch-hairline);
+}
+/* Keep the computer or SSH target below the project, even beside a pin and warning. */
+html[data-pac-compact] [data-pac-work-card] [data-pac-folder-top] {
+  height: 60px;
+}
+html[data-pac-compact] [data-pac-work-card] [data-pac-folder-curve] {
+  height: 100%;
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-work-card] [data-pac-folder-tab] {
+  gap: 6px;
+  justify-content: flex-start;
+  &:has(> :is([data-pac-project-device], [data-pac-project-computer])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    grid-template-rows: 22px 18px;
+    align-content: center;
+    gap: 2px 4px;
+    & > .truncate {
+      grid-area: 1 / 1;
+    }
+    & > :is([data-pac-project-device], [data-pac-project-computer]) {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      width: fit-content;
+      min-width: 0;
+      max-width: 100%;
+      height: 18px;
+      padding-inline: 0;
+      border: none;
+      color: var(--color-sidebar-muted-foreground);
+    }
+  }
+}
+html[data-pac-compact]
+  [data-pac-touch-library]
+  [data-pac-work-card]
+  [data-pac-folder-tab]
+  > svg:first-child {
+  order: 1;
+}
+html[data-pac-compact]
+  [data-pac-touch-library]
+  [data-pac-work-card]
+  [data-pac-folder-tab]
+  > svg:nth-child(2) {
+  display: none;
+}
+html[data-pac-compact]
+  [data-pac-touch-library]
+  [data-pac-work-card]
+  [data-pac-folder-tab]
+  > .truncate {
+  flex: 0 1 auto;
+  font-size: 16px;
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-work-card] [data-pac-folder-pocket] {
+  gap: 14px;
+  padding-right: 10px;
+}
+html[data-pac-compact]
+  [data-pac-touch-library]
+  [data-pac-work-card]
+  [data-pac-folder-pocket]::before {
+  inset: 0 0 0 -16px;
+  width: auto;
+  height: auto;
+  background: linear-gradient(222deg, var(--pac-folder-shade), var(--pac-folder-body) 83%);
+  opacity: 0.9;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 18% 100%);
+}
+html[data-pac-compact] [data-pac-touch-library] [data-pac-work-card] [data-pac-plus-btn] {
+  width: 30px;
+  height: 30px;
+  color: var(--pac-touch-ink);
+  border: 0.5px solid var(--pac-touch-hairline);
+  background: color-mix(in srgb, var(--pac-touch-card) 75%, transparent);
+}
+html[data-pac-compact] [data-pac-phone-files-header] [role="radiogroup"] {
+  mask-image: none;
+  padding-block: 5px;
+}
+html[data-pac-compact] [data-pac-phone-files-header] [role="radio"] {
+  position: relative;
+}
+html[data-pac-compact] [data-pac-phone-files-header] [role="radio"]::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+html[data-pac-compact] [data-pac-phone-files-header] + * [data-path] [data-pac-touch-format] {
+  align-self: center;
+}
+html[data-pac-compact] [role="row"][data-path] [role="gridcell"] {
+  font-size: 15px;
+}
+html[data-pac-compact] [data-pac-phone-files-header] [role="radio"]:not([aria-checked="true"]) {
+  background-color: var(--pac-touch-card);
+}
+@media (max-height: 650px) {
+  html[data-pac-compact] [data-pac-phone-files-header] > .grid,
+  html[data-pac-compact] [data-pac-phone-files-header] > p {
+    display: none;
+  }
+}
+html[data-pac-keyboard] [data-pac-phone-files-header] > :is(.grid, h1, p),
+html[data-pac-keyboard] [data-pac-phone-files-header] > [role="radiogroup"] {
+  display: none;
+}
+
+/* The iPad shell hides its OS status bar and keeps pointer/keyboard affordances.
+   Remove the desktop window-caption spacer and move controls above the home indicator. */
+html[data-pac-touch]:not([data-pac-compact])
+  :is([data-pac-page-content], [data-pac-standalone-page])::before {
+  content: none !important;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-touch-library] .pac-sidebar-titlebar {
+  height: 54px;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-touch-library] .pac-sidebar-titlebar h1 {
+  font-size: 24px;
+  line-height: 30px;
+}
+html[data-pac-touch]:not([data-pac-compact])
+  [data-pac-touch-library]
+  .pac-sidebar-titlebar
+  > div
+  > button:last-child {
+  display: none;
+}
+
+/* The host is already inset. Keep the sidebar toggle out of full-screen Bot navigation. */
+html[data-pac-compact]:has([data-pac-openmaus-home], [data-pac-phone-bot-opening])
+  [data-sidebar-control] {
+  display: none;
+}
+html[data-pac-compact] [data-pac-library-columns] > :first-child {
+  max-width: none;
+  border-inline-end: none;
+}
+html[data-pac-compact] #root {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+/* A WebView is edge-to-edge. Apply each physical or keyboard inset only once. */
+html[data-pac-touch]:not([data-pac-compact]) {
+  --pac-pad-top: var(--pac-safe-top);
+  --pac-pad-bottom: env(safe-area-inset-bottom, 0px);
+  --pac-pad-height: calc(100dvh - var(--pac-pad-top) - var(--pac-pad-bottom));
+}
+html[data-pac-touch]:not([data-pac-compact]):has([data-pac-touch-surface]) {
+  --pac-pad-top: 0px;
+  --pac-pad-bottom: 0px;
+}
+html[data-pac-touch]:not([data-pac-compact])[data-pac-keyboard] {
+  --pac-pad-bottom: var(--pac-keyboard-height, 0px);
+}
+html[data-pac-touch]:not([data-pac-compact]) #root {
+  padding-top: var(--pac-pad-top);
+  height: calc(var(--pac-pad-height) + var(--pac-pad-top));
+}
+@layer utilities {
+  html[data-pac-touch]:not([data-pac-compact]) #root :is(.h-dvh, .h-dvh\!, .h-svh) {
+    height: var(--pac-pad-height) !important;
+  }
+  html[data-pac-touch]:not([data-pac-compact]) #root .min-h-dvh {
+    min-height: var(--pac-pad-height);
+  }
+  html[data-pac-touch]:not([data-pac-compact]) #root .max-h-dvh {
+    max-height: var(--pac-pad-height);
+  }
+}
+html[data-pac-compact] [data-pac-phone-window-bar] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
+  background: var(--pac-touch-canvas);
+  color: var(--pac-touch-ink);
+  font-family: var(--pac-touch-sans);
+  &:has([data-pac-view-capture]) > div:first-of-type {
+    padding-inline-start: 56px;
+  }
+}
+html[data-pac-compact]
+  [data-pac-window]:has([data-phone-own-navigation])
+  > [data-pac-phone-window-bar] {
+  display: none;
+}
+
+/* Keep the light controls separate from the terminal palette. Ghostty reads these
+   custom properties from the mount as well as the drawer's computed color scheme. */
+html[data-pac-touch]
+  :is(
+    [data-pac-native-window="terminal"]:not([data-pac-phone-terminal]),
+    [data-pac-remote-terminal]:not([data-pac-phone-terminal])
+  ) {
+  --terminal-background: #111214;
+  --terminal-foreground: #edf1f5;
+  --terminal-cursor: #f5f7fa;
+  --terminal-selection-background: rgb(109 165 239 / 0.4);
+  background: var(--pac-touch-sheet);
+}
+html[data-pac-touch]
+  [data-pac-native-window="terminal"]:not([data-pac-phone-terminal])
+  > :first-child {
+  height: 44px;
+  gap: 0;
+  padding-inline: 8px 0;
+  background: var(--pac-touch-card);
+}
+html[data-pac-touch]
+  [data-pac-native-window="terminal"]:not([data-pac-phone-terminal])
+  > div:nth-child(2) {
+  color-scheme: dark;
+  background: var(--terminal-background);
+  color: var(--terminal-foreground);
+  padding: 12px 10px 4px;
+}
+html[data-pac-touch]
+  [data-pac-native-window="terminal"]:not([data-pac-phone-terminal])
+  [role="tablist"] {
+  scrollbar-width: none;
+  overflow-y: hidden;
+  height: 100%;
+}
+html[data-pac-touch]
+  [data-pac-native-window="terminal"]:not([data-pac-phone-terminal])
+  [role="tablist"]
+  > div {
+  height: 44px;
+  max-width: min(180px, 100%);
+  gap: 1px;
+  padding-right: 0;
+  font-size: 13px;
+}
+html[data-pac-touch]
+  :is(
+    [data-pac-terminal-new],
+    [data-pac-native-window="terminal"]:not([data-pac-phone-terminal]) [role="tab"] + button
+  ) {
+  width: 44px;
+  height: 44px;
+}
+html[data-pac-touch] [data-pac-remote-terminal]:not([data-pac-phone-terminal]) > header {
+  padding: 0 4px;
+  background: var(--pac-touch-card);
+}
+html[data-pac-touch] [data-pac-remote-terminal]:not([data-pac-phone-terminal]) > header button {
+  min-width: 44px;
+  min-height: 44px;
+}
+html[data-pac-touch] [data-pac-remote-terminal]:not([data-pac-phone-terminal]) > header > div {
+  flex: 1;
+}
+html[data-pac-compact]
+  [data-pac-remote-terminal]:not([data-pac-phone-terminal])
+  > header
+  > :is(svg, span) {
+  display: none;
+}
+html[data-pac-touch]
+  [data-pac-remote-terminal]:not([data-pac-phone-terminal]):not(:has([data-pac-active-terminal]))
+  :is([data-pac-touch-keyboard], [data-pac-touch-terminal-keys]) {
+  display: none;
+}
+[data-pac-touch-terminal-keys] {
+  display: none;
+  color: #edf1f5;
+  background: #202125;
+  font-family: var(--pac-touch-mono);
+}
+[data-pac-touch-terminal-keys] button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-pac-touch-terminal-keys] button[aria-label^="Arrow"] {
+  font-size: 18px;
+}
+[data-pac-touch-terminal-keys]:has([aria-pressed="true"]) > div > button {
+  min-width: 48px;
+}
+html[data-pac-keyboard] [data-pac-touch-terminal-keys] {
+  display: flex;
+}
+html[data-pac-keyboard] [data-pac-touch-keyboard] > svg:first-child,
+html:not([data-pac-keyboard]) [data-pac-touch-keyboard] > svg:last-child {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-pac-compact] [data-pac-phone-library-bar] {
+    height: 44px;
+  }
+  html[data-pac-compact] [data-pac-phone-window-bar] {
+    height: 44px;
+  }
+  html[data-pac-compact][data-pac-keyboard] [data-pac-phone-window-bar] {
+    display: none;
+  }
+  html[data-pac-compact][data-pac-keyboard]
+    [data-pac-native-window="terminal"]:not([data-pac-phone-terminal])
+    > div:nth-child(2) {
+    padding-top: 0;
+  }
+  html[data-pac-compact] [data-pac-project-folder] [data-slot="dialog-header"] {
+    padding-block: 6px 4px;
+    min-height: 44px;
+  }
+  html[data-pac-compact] [data-pac-project-file-split] {
+    height: calc(100dvh - var(--pac-safe-top) - env(safe-area-inset-bottom, 0px) - 72px);
+  }
+}
+/* A landscape phone can have just 118px left above the keyboard. Share one
+   controls row, leaving the full width and all remaining height for the PTY. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 550px) {
+  html[data-pac-compact][data-pac-keyboard]
+    :is(
+      [data-pac-native-window="terminal"]:not([data-pac-phone-terminal]):has(
+          > [data-pac-touch-terminal-keys]
+        ),
+      [data-pac-remote-terminal]:not([data-pac-phone-terminal]):has(> [data-pac-active-terminal])
+    ) {
+    display: grid;
+    grid-template: minmax(0, 1fr) 44px / max(240px, 40%) minmax(0, 1fr);
+
+    & > :first-child {
+      grid-area: 2 / 1;
+      min-width: 0;
+      border: 0;
+    }
+    & > :is(:nth-child(2), [data-pac-active-terminal]) {
+      grid-area: 1 / 1 / 2 / -1;
+      min-width: 0;
+    }
+    & > [data-pac-touch-terminal-keys] {
+      grid-area: 2 / 2;
+    }
+  }
+}
+
+/* The shared horizontal scroll mask fades to the white page underneath the black terminal. */
+:root[data-pac-product][data-pac-touch] [data-pac-touch-terminal-keys] > div,
+:root[data-pac-product][data-pac-touch] [data-pac-native-window="terminal"] [role="tablist"] {
+  mask: none !important;
+}
+html[data-pac-compact]
+  [data-pac-phone-files-header]
+  ~ *
+  [role="row"][data-path][aria-selected="true"] {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pac-touch-ink) 6%, transparent);
+}
+
+/* A regular-width iPad keeps the shortcut stack available beneath the same four Dock buttons. */
+[data-pac-side-dock] {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-block: 0 6px;
+}
+[data-pac-side-dock] > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 50px;
+  width: 50px;
+  border-radius: 16px;
+  color: var(--pac-touch-ink);
+  touch-action: manipulation;
+}
+[data-pac-side-dock] > button[aria-current],
+[data-pac-side-dock] > button:active {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+[data-pac-side-dock] > button[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -3px;
+  width: 3px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--pac-touch-ink);
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-icon-rail] {
+  background: var(--pac-touch-sheet);
+  padding: 5px 7px;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-rail-panel] {
+  background: color-mix(in srgb, var(--pac-touch-card) 82%, transparent);
+  border-color: var(--pac-touch-hairline);
+  border-radius: 28px;
+  box-shadow:
+    inset 0 1px 0 #ffffff1f,
+    0 3px 14px #19224608;
+  padding-inline: 9px;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-touch-library] {
+  --sidebar-row-active: color-mix(in srgb, var(--pac-touch-ink) 6%, transparent);
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-touch-library] > [data-pac-touch-status] {
+  margin-inline: 6px 10px;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-library-columns] {
+  width: 100%;
+  max-width: 760px;
+  margin: 10px auto 6px;
+}
+html[data-pac-touch]:not([data-pac-compact]) .pac-sidebar-titlebar :is(button, [role="button"]) {
+  min-width: 44px;
+  min-height: 44px;
+}
+html[data-pac-touch]:not([data-pac-compact]) [data-pac-library-columns] [data-pac-thread-id] {
+  min-height: 54px;
+}
+
+/* Preview controls never squeeze the title or the close button out of a narrow viewer. */
+html[data-pac-touch] [data-pac-preview-heading] {
+  height: auto;
+  min-height: 56px;
+  background: var(--pac-touch-card);
+  color: var(--pac-touch-ink);
+  gap: 4px;
+  padding: 6px 10px 6px 16px;
+  flex-wrap: wrap;
+}
+html[data-pac-touch] [data-pac-preview-heading] button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 14px;
+  touch-action: manipulation;
+}
+html[data-pac-touch] [data-pac-preview-heading] > div:first-of-type {
+  min-width: min(130px, 42%);
+  padding-inline-start: 6px;
+}
+html[data-pac-touch] [data-pac-preview-tools] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+html[data-pac-touch] [data-pac-preview-tools] [role="group"] {
+  flex: none;
+  height: auto;
+  border-radius: 16px;
+}
+html[data-pac-compact] [data-pac-preview-tools],
+html[data-pac-touch] [data-pac-preview-tools]:has([role="group"]) {
+  order: 2;
+  flex-basis: 100%;
+  border-top: 1px solid var(--pac-touch-hairline);
+  padding-top: 3px;
+  justify-content: safe center;
+}
+html[data-pac-touch] [data-pac-preview-heading] button > svg {
+  width: 19px;
+  height: 19px;
+}
+html[data-pac-compact] [data-pac-preview-sheet] {
+  height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom) - 12px);
+  max-height: calc(100dvh - var(--pac-phone-top) - var(--pac-phone-bottom) - 12px) !important;
+  width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 12px);
+  max-width: none;
+  border-radius: 22px;
+}
+
+/* WKWebView can pick a missing-glyph font for CJK after a generic monospace face.
+ * Restrict the local fixed-width face to the scripts it actually contains. */
+@font-face {
+  font-family: "PAC iOS Mono";
+  src: local("Menlo-Regular"), local("Menlo"), local("Courier New");
+  unicode-range: U+0000-024F, U+0370-052F, U+1E00-1EFF, U+2000-206F, U+2190-25FF;
+}
+html[data-pac-ios] {
+  --pac-touch-mono:
+    "PAC iOS Mono", "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+html[data-pac-ios] :is(code, pre, kbd, .font-mono, [data-pac-touch-patch], [data-patch]) {
+  font-family: var(--pac-touch-mono);
+}
+
+/* The editor and diff use --font-mono inside their shadow roots. */
+html[data-pac-ios] diffs-container {
+  --font-mono: var(--pac-touch-mono);
+  --diffs-font-family: var(--font-mono);
+}
+html[data-pac-ios] .file-preview-virtualizer diffs-container {
+  --diffs-font-size: 16px;
+  --diffs-line-height: 24px;
+}
+
+[data-pac-phone-file] {
+  outline: none;
+}
+[data-pac-phone-file] [data-surface-subheader] {
+  min-height: 49px;
+  margin-bottom: 0;
+  gap: 2px;
+  padding-inline: 8px;
+  border-color: var(--pac-touch-hairline);
+}
+[data-pac-phone-file] > [data-surface-subheader] {
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+[data-pac-phone-file] [data-file-breadcrumbs] {
+  min-width: 54px;
+  font-size: 14px;
+}
+[data-pac-phone-file] [data-surface-subheader] > button {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+[data-pac-phone-file] [data-surface-subheader] > button svg {
+  width: 19px;
+  height: 19px;
+}
+/* The editor menu is still available without an inert primary button. */
+[data-pac-phone-file]
+  [data-slot="group"]:has(> [data-toolbar-control]:first-child:disabled)
+  > :is([data-toolbar-control]:disabled, [data-slot="separator"]) {
+  display: none;
+}
+[data-pac-phone-file]
+  [data-slot="group"]:has(> [data-toolbar-control]:first-child:disabled)
+  > [data-toolbar-control]:last-child {
+  border-radius: 12px;
+}
+[data-pac-phone-file] [data-slot="input-group"] {
+  min-height: 38px;
+  border-radius: 14px;
+  background: var(--pac-touch-sheet);
+}
+[data-pac-phone-file] input[role="searchbox"] {
+  min-height: 38px;
+  font-size: 16px;
+}
+
+/* The project tree uses the same panel and search as desktop, including paths
+ * outside PAC Files. Keep the tree mounted while a phone displays its file. */
+[data-pac-project-folder] [data-slot="dialog-panel"] {
+  padding-inline: 16px;
+  padding-bottom: 16px;
+}
+[data-pac-project-folder] [data-slot="dialog-header"] {
+  padding-block: 12px 6px;
+  min-height: 62px;
+  justify-content: center;
+}
+[data-pac-project-folder] [data-slot="dialog-title"] {
+  font-size: 18px;
+  font-weight: 650;
+}
+[data-pac-project-file-split] {
+  display: grid;
+  grid-template-columns: minmax(230px, 35%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: min(72dvh, 860px);
+  background: var(--card);
+  border: 1px solid var(--pac-touch-hairline);
+  border-radius: 16px;
+  overflow: hidden;
+}
+[data-pac-project-file-split] [data-file-browser-panel] {
+  min-width: 0;
+  border-inline-end: 1px solid var(--pac-touch-hairline);
+}
+[data-pac-project-file-split] [data-surface-subheader] {
+  min-height: 48px;
+}
+[data-pac-project-file-split] [data-surface-subheader] :is([data-slot="input-group"], input) {
+  min-height: 44px;
+}
+[data-pac-project-file-split] input {
+  font-size: 16px;
+}
+[data-pac-project-file-split]:not([data-selected]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 639.98px) {
+  [data-pac-project-file-split] {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - var(--pac-safe-top) - env(safe-area-inset-bottom, 0px) - 112px);
+  }
+  [data-pac-project-file-split][data-selected] [data-file-browser-panel] {
+    display: none;
+  }
+}
+html[data-pac-touch] :is([data-pac-members], [data-pac-join]) :is(button, input) {
+  min-height: 44px;
+}
+html[data-pac-touch] :is([data-pac-members], [data-pac-join]) input {
+  font-size: 16px;
+}
+
+html[data-pac-touch] [data-pac-account-panel] {
+  border-radius: 20px;
+}
+html[data-pac-touch] [data-pac-account-panel] button {
+  min-height: 44px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+
+/* When an image is annotated, reserve room above it for the toolbar and beside it for Close. */
+html[data-pac-touch] [data-pac-expanded-media] {
+  max-width: min(
+    92vw,
+    calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px)
+  );
+}
+html[data-pac-touch] [data-pac-expanded-media]::after {
+  display: none;
+}
+html[data-pac-touch] [data-pac-expanded-media]:has([data-pac-annotation-tools]) {
+  padding-top: 60px;
+}
+html[data-pac-touch] [data-pac-annotation-tools] {
+  border-radius: 16px;
+  max-width: calc(92vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 56px);
+  left: calc(50% - 24px);
+  & > div:first-child {
+    flex-wrap: nowrap;
+    gap: 2px;
+    max-width: 100%;
+  }
+  & button {
+    height: 42px;
+    padding-inline: 0;
+  }
+  & :is([data-slot="toggle-group"], [role="radiogroup"]) {
+    display: flex;
+    justify-content: space-between;
+    padding: 0;
+  }
+  & :is([role="radio"], button:has(svg)) {
+    width: 40px;
+    min-width: 0;
+  }
+  & button:has(svg) > span {
+    display: none;
+  }
+  & > div:first-child > button:last-child {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 700px) {
+  html[data-pac-touch] [data-pac-expanded-media]:has([data-pac-annotation-tools]) {
+    padding-top: 108px;
+  }
+  html[data-pac-touch] [data-pac-annotation-tools] {
+    width: 335px;
+    & button {
+      height: 44px;
+    }
+    & > div:first-child {
+      display: grid;
+      width: 100%;
+      grid-template-columns: minmax(0, 1fr) minmax(32px, 14%) auto;
+    }
+    & [data-slot="toggle-group"] {
+      width: 100%;
+    }
+    & [data-slot="toggle-group"] button {
+      flex: 1 1 0;
+      width: auto;
+    }
+    & [role="radiogroup"] {
+      grid-column: 1/-1;
+      grid-row: 2;
+      width: 100%;
+    }
+    & [role="radio"] {
+      flex: 1 1 0;
+    }
+  }
+}
+
+@media (max-height: 520px) {
+  html[data-pac-compact] [data-chat-composer-form] {
+    & [data-chat-composer-body] {
+      padding-block: 8px 4px;
+    }
+    & [data-chat-composer-body] > div:has(> [data-chat-composer-expanded-image]) {
+      margin-bottom: 4px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+    & [data-chat-composer-expanded-image] {
+      max-height: 60px;
+      max-width: 116px;
+    }
+    & [data-chat-composer-footer] {
+      padding-bottom: 4px;
+    }
+  }
+}
+
+/* Both chat shells have already reserved the home indicator. Only the live
+   conversation needs this adjustment, the centered draft keeps its own spacing. */
+html[data-pac-compact] [data-pac-workspace-chat] > div > div[aria-hidden="true"]:empty:last-child,
+html[data-pac-compact]
+  [data-pac-bot-editor]
+  [data-chat-composer-stack]
+  > div[aria-hidden="true"]:last-child {
+  height: 10px;
+}
+html[data-pac-compact]:has(
+    :is([data-pac-openmaus-home], [data-pac-touch-library], [data-aios-workspace])
+  ),
+html[data-pac-compact]:has(
+    :is([data-pac-openmaus-home], [data-pac-touch-library], [data-aios-workspace])
+  )
+  body,
+html[data-pac-compact]:has(
+    :is([data-pac-openmaus-home], [data-pac-touch-library], [data-aios-workspace])
+  )
+  #root {
+  background-color: var(--pac-touch-sheet);
+}
+
+html[data-pac-compact]:has([data-pac-openmaus-home], [data-pac-phone-bot-opening]) {
+  &,
+  body,
+  #root {
+    background: var(--pac-touch-canvas);
+  }
+}
+/* The loading route and the live Bot keep exactly the same phone canvas. */
+html[data-pac-compact] [data-pac-page]:has([data-phone-bot-header]) {
+  --pac-touch-sheet: var(--pac-touch-canvas);
+  background: var(--pac-touch-canvas);
+}
+html[data-pac-compact] [data-pac-phone-detail-header] {
+  font-family: var(--pac-touch-sans);
+  & > h1 {
+    font-size: 17px;
+    letter-spacing: -0.15px;
+  }
+}
+
+/* Only the chat underneath this bar reserves 52 points. Its inspector fills the same viewport. */
+[data-pac-phone-bot-surface] > [data-phone-bot-header] {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  background: var(--pac-touch-canvas);
+}
+html[data-pac-compact] [data-pac-phone-bot-surface]:has([data-pac-phone-bot-opening]) iframe {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* With a full panel, the frame and composer sit entirely behind it. A partial
+   panel without its own header still relies on the embedded navigation. */
+[data-pac-phone-bot-surface] {
+  & [data-bot-native-memory] {
+    & button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    & button[aria-expanded] {
+      font-size: var(--pac-phone-label, 17px);
+      line-height: 1.35;
+    }
+    & button[aria-expanded] > .truncate {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    & textarea {
+      font: 400 var(--pac-phone-body, 17px)/1.45 var(--pac-touch-sans, system-ui);
+    }
+  }
+  &:has(> [data-pac-bot-panel] > header)
+    > :is(iframe, [data-pac-bot-editor], [data-phone-bot-header]) {
+    visibility: hidden !important;
+  }
+  & > [data-pac-bot-panel] > header {
+    & > div:first-child {
+      height: auto;
+      min-height: 44px;
+      font-size: var(--pac-phone-label, 17px);
+    }
+    & button,
+    & select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    & [role="tablist"] > div {
+      flex-wrap: wrap;
+      justify-content: center;
+      border-radius: 22px;
+    }
+    & [role="tab"] {
+      height: auto;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: var(--pac-phone-caption, 14px);
+    }
+  }
+}
+
+html[data-pac-compact][data-pac-keyboard] [data-pac-phone-bot-welcome] {
+  display: none;
+}
+
+/* The keyboard already covers the home indicator. Leave a small gap below the composer,
+   including when attached to an existing thread rather than a new draft. */
+html[data-pac-touch][data-pac-keyboard]
+  [data-chat-composer-stack]
+  > div
+  > div[aria-hidden="true"]:empty:last-child {
+  height: 6px;
+}
+@media (max-height: 520px) {
+  html[data-pac-compact][data-pac-keyboard] [data-chat-composer-form] {
+    & [data-chat-composer-body] {
+      max-height: max(44px, calc(100dvh - var(--pac-keyboard-height) - 110px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    & [contenteditable="true"] {
+      min-height: 40px;
+      max-height: clamp(40px, calc(100dvh - var(--pac-keyboard-height) - 122px), 78px);
+    }
+    & [data-chat-composer-expanded-image] {
+      max-height: 48px;
+    }
+  }
+}
+
+[data-pac-view-capture="session"] {
+  position: fixed;
+  z-index: 50;
+  top: var(--pac-phone-top);
+  right: calc(6px + env(safe-area-inset-right, 0px));
+}
+html[data-pac-phone-detail] {
+  --pac-thread-gutter: 72px;
+
+  & [data-pac-phone-back=""] {
+    left: calc(18px + env(safe-area-inset-left, 0px));
+  }
+  &:has([data-workspace-titlebar-controls] [data-right-panel-toggle])
+    [data-pac-view-capture="session"] {
+    right: calc(56px + env(safe-area-inset-right, 0px));
+  }
+  &:has([data-slot="sheet-popup"][data-open] > [data-workspace-area="panel"])
+    [data-pac-view-capture="session"] {
+    display: none;
+  }
+}
+html[data-pac-compact] [data-pac-view-capture="rail"] {
+  display: none;
+}
+html[data-pac-touch] [data-pac-touch-status] button {
+  min-height: 44px;
+}
+
+/* The model picker is shared by chats, projects and BOTS. Keep pricing and
+   access options available at small widths and on short landscape phones, and let long model names wrap. */
+@media (width < 40rem), (orientation: landscape) and (max-height: 500px) {
+  html:root[data-pac-product][data-pac-compact]
+    [data-slot="popover-positioner"]:has([data-model-picker-content]) {
+    width: min(
+      440px,
+      calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 28px)
+    );
+  }
+  html:root[data-pac-product][data-pac-compact]
+    [data-slot="popover-popup"]:has([data-model-picker-content]) {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]:not([data-pac-pricing]):has(+ [data-model-picker-effort]) {
+    height: clamp(218px, 36dvh, 272px);
+  }
+  html[data-pac-compact] [data-model-picker-content] {
+    width: 100%;
+    max-width: none;
+  }
+  html:root[data-pac-compact] [data-model-picker-sidebar] {
+    width: 54px;
+  }
+  html:root[data-pac-compact] [data-model-picker-sidebar] button {
+    width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  html[data-pac-compact] [data-model-picker-content] :is(kbd, [data-slot="kbd"]) {
+    display: none;
+  }
+  html[data-pac-compact] [data-model-picker-content] [data-slot="combobox-item-content"] {
+    min-height: 44px;
+    gap: 7px;
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]
+    [data-slot="combobox-item-content"]:has(> div button)
+    > div:has(> div.truncate) {
+    flex-wrap: wrap;
+    column-gap: 5px;
+    row-gap: 1px;
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]
+    [data-slot="combobox-item-content"]
+    > div
+    > div.truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]
+    [data-slot="combobox-item-content"]
+    > div
+    > span.truncate {
+    flex-basis: 100%;
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]:not([data-pac-pricing])
+    + [data-model-picker-effort] {
+    height: auto;
+    max-height: min(32dvh, 252px);
+  }
+  html[data-pac-compact] [data-model-picker-effort] > .overflow-y-auto {
+    flex: 0 1 auto;
+  }
+  html[data-pac-compact] [data-model-picker-effort] [data-effort-row] {
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-pac-compact]
+    [data-model-picker-content]:not([data-pac-pricing]):has(+ [data-model-picker-effort]) {
+    height: clamp(140px, 42dvh, 210px);
+  }
+  html[data-pac-compact]
+    [data-model-picker-content]:not([data-pac-pricing])
+    + [data-model-picker-effort] {
+    max-height: min(36dvh, 140px);
+  }
+}
+
+html[data-pac-compact]
+  :is([data-pac-touch-library="chats"], [data-pac-touch-library="assistants"]) {
+  --pac-touch-sheet: var(--pac-touch-canvas);
+}
+[data-pac-phone-account-panel] {
+  width: min(298px, calc(100vw - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(
+    var(--available-height, 100dvh),
+    calc(100dvh - var(--pac-phone-top, 0px) - var(--pac-phone-bottom, 0px) - 24px)
+  );
+  border-radius: 26px;
+  font: var(--pac-phone-label, 17px) / 1.35 var(--pac-touch-sans);
+  color: var(--pac-touch-ink);
+  filter: drop-shadow(0 6px 18px #0e192e21);
+  & > div {
+    background: var(--pac-touch-card);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+  & > div + div {
+    margin-top: 8px;
+  }
+  & > div > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 9px 19px;
+    &:active {
+      background-color: color-mix(in srgb, currentColor 6%, transparent);
+    }
+    &:disabled {
+      opacity: 0.55;
+    }
+    & + button {
+      border-top: 0.5px solid var(--pac-touch-hairline);
+    }
+    &[data-pac-account-sign-out] {
+      border-top-width: 5px;
+    }
+    & > svg {
+      width: 20px;
+      height: 20px;
+      flex: none;
+    }
+  }
+}
+:is([data-phone-account-button], [data-phone-account-name]) > span {
+  background: linear-gradient(180deg, #5875ad, #335287);
+  & > svg {
+    color: white;
+  }
+}
+
+/* On grouped pages the safe areas are part of the same sheet as the list. */
+html[data-pac-compact]:has(
+    [data-pac-window]:not([hidden]) :is([data-phone-system]:not([hidden]), [data-phone-network])
+  )
+  #root {
+  background-color: var(--pac-touch-sheet);
+}

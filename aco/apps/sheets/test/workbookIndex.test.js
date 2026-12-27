@@ -1,0 +1,85 @@
+import { mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { WorkbookService } from "../src/server/workbooks.js";
+
+const owner = { kind: "user", id: "one", label: "同名" };
+const setup = async (t, dir) => {
+  const path = dir ?? await mkdtemp(join(tmpdir(), "sheets-catalog-"));
+  if (!dir) t.after(() => rm(path, { recursive: true, force: true }));
+  const svc = await new WorkbookService(path, { publish() {} }).init();
+  clearInterval(svc.reminderTimer);
+  return svc;
+};
+
+test("目录与提醒扫描复用同一份摘要，正常编辑、收藏和回收不会再读取正文", async (t) => {
+  const svc = await setup(t);
+  const doc = await svc.create("标题", owner);
+  const sheet = doc.sheets[0].id;
+  const read = svc.store.read.bind(svc.store);
+  let reads = 0;
+  svc.store.read = (id) => { reads++; return read(id); };
+  await svc.apply(doc.id, [{ type: "setCells", sheet, cells: { A1: 31 } }, { type: "renameSheet", sheet, name: "明细" }], doc.version, owner);
+  const [one] = await svc.list();
+  assert.deepEqual(one.sheets, ["明细"]);
+  assert.equal(one.version, 2);
+  assert.equal(one.next, undefined);
+  const [withSize] = await svc.list({ includeSize: true });
+  assert.equal(withSize.size, (await stat(svc.store.pathFor(doc.id))).size);
+  one.sheets[0] = "伪造";
+  one.createdBy.id = "伪造";
+  const [two] = await svc.list();
+  assert.equal(two.size, undefined);
+  assert.deepEqual(two.sheets, ["明细"]);
+  assert.deepEqual(two.createdBy, owner);
+  await Promise.all([svc.patchMeta(doc.id, { starred: true }), svc.patchMeta(doc.id, { title: "测试 ABC" })]);
+  const found = await svc.list({ view: "starred", query: "abc" });
+  assert.equal(found[0].version, 4);
+  assert.equal(found[0].title, "测试 ABC");
+  await svc.trash(doc.id);
+  assert.deepEqual(await svc.list(), []);
+  assert.equal((await svc.list({ view: "trash" }))[0].version, 5);
+  await svc.restore(doc.id);
+  await svc.checkReminders();
+  assert.equal((await svc.list())[0].version, 6);
+  assert.equal(reads, 0);
+  await svc.trash(doc.id);
+  await svc.purge(doc.id);
+  assert.equal(await svc.store.entry(doc.id), null);
+  assert.deepEqual(await svc.list({ view: "trash" }), []);
+});
+
+test("重启后并发查询同一文件只解析一次，原子替换同尺寸文件会让目录和到期时间失效", async (t) => {
+  const first = await setup(t);
+  const doc = await first.create("新表", owner);
+  const svc = await setup(t, first.dataDir);
+  const read = svc.store.read.bind(svc.store);
+  let reads = 0;
+  svc.store.read = (id) => { reads++; return read(id); };
+  await Promise.all([svc.list(), svc.list(), svc.checkReminders()]);
+  assert.equal(reads, 1);
+  const path = svc.store.pathFor(doc.id);
+  const replace = async (title, year) => {
+    const sheet = doc.sheets[0];
+    sheet.cells.B1 = 45658;
+    sheet.styles.B1 = { remind: { at: year + "-01-01T00:00:00Z", on: true, users: ["同名"] } };
+    await writeFile(path + ".tmp", JSON.stringify({ ...doc, title }));
+    await rename(path + ".tmp", path);
+  };
+  await replace("未来", "2090");
+  await svc.checkReminders();
+  assert.equal((await svc.list())[0].title, "未来");
+  assert.equal(reads, 2);
+  await replace("到期", "2020");
+  await svc.checkReminders();
+  const [summary] = await svc.list();
+  assert.equal(summary.title, "到期");
+  assert.equal(summary.version, 2);
+  assert.equal(reads, 3);
+  assert.ok((await read(doc.id)).sheets[0].styles.B1.remind.sentAt);
+  await rm(path);
+  assert.deepEqual(await svc.list(), []);
+  assert.equal(await svc.store.entry(doc.id), null);
+});

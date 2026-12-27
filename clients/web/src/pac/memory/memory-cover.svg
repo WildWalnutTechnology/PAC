@@ -1,0 +1,54 @@
+<svg width="822" height="146" viewBox="0 0 822 146" xmlns="http://www.w3.org/2000/svg">
+        <defs><linearGradient id="night" x1="0" y1="0" x2="1" y2="0.2"><stop offset="0%" stop-color="#242D52" /><stop offset="57%" stop-color="#6477B1" /><stop offset="100%" stop-color="#C59096" /></linearGradient></defs>
+        <rect width="822" height="146" fill="url(#night)" />
+        <circle cx="5" cy="4" r="1.25" fill="#E7E8FA" />
+        <circle cx="136" cy="21" r="0.65" fill="#E7E8FA" />
+        <circle cx="267" cy="72" r="0.65" fill="#E7E8FA" />
+        <circle cx="398" cy="7" r="0.65" fill="#E7E8FA" />
+        <circle cx="529" cy="51" r="1.25" fill="#E7E8FA" />
+        <circle cx="660" cy="54" r="0.65" fill="#E7E8FA" />
+        <circle cx="791" cy="16" r="0.65" fill="#E7E8FA" />
+        <circle cx="110" cy="12" r="0.65" fill="#E7E8FA" />
+        <circle cx="241" cy="42" r="1.25" fill="#E7E8FA" />
+        <circle cx="372" cy="31" r="0.65" fill="#E7E8FA" />
+        <circle cx="503" cy="54" r="0.65" fill="#E7E8FA" />
+        <circle cx="634" cy="36" r="0.65" fill="#E7E8FA" />
+        <circle cx="765" cy="52" r="1.25" fill="#E7E8FA" />
+        <circle cx="84" cy="27" r="0.65" fill="#E7E8FA" />
+        <circle cx="215" cy="36" r="0.65" fill="#E7E8FA" />
+        <circle cx="346" cy="4" r="0.65" fill="#E7E8FA" />
+        <circle cx="477" cy="6" r="1.25" fill="#E7E8FA" />
+        <circle cx="608" cy="42" r="0.65" fill="#E7E8FA" />
+        <circle cx="739" cy="37" r="0.65" fill="#E7E8FA" />
+        <circle cx="58" cy="66" r="0.65" fill="#E7E8FA" />
+        <circle cx="189" cy="54" r="1.25" fill="#E7E8FA" />
+        <circle cx="320" cy="76" r="0.65" fill="#E7E8FA" />
+        <circle cx="451" cy="57" r="0.65" fill="#E7E8FA" />
+        <circle cx="582" cy="72" r="0.65" fill="#E7E8FA" />
+        <circle cx="713" cy="46" r="1.25" fill="#E7E8FA" />
+        <circle cx="32" cy="54" r="0.65" fill="#E7E8FA" />
+        <circle cx="163" cy="21" r="0.65" fill="#E7E8FA" />
+        <circle cx="294" cy="22" r="0.65" fill="#E7E8FA" />
+        <circle cx="425" cy="57" r="1.25" fill="#E7E8FA" />
+        <circle cx="556" cy="51" r="0.65" fill="#E7E8FA" />
+        <circle cx="687" cy="4" r="0.65" fill="#E7E8FA" />
+        <circle cx="6" cy="66" r="0.65" fill="#E7E8FA" />
+        <circle cx="137" cy="12" r="1.25" fill="#E7E8FA" />
+        <circle cx="268" cy="67" r="0.65" fill="#E7E8FA" />
+        <circle cx="399" cy="6" r="0.65" fill="#E7E8FA" />
+        <circle cx="530" cy="54" r="0.65" fill="#E7E8FA" />
+        <circle cx="661" cy="61" r="1.25" fill="#E7E8FA" />
+        <circle cx="792" cy="27" r="0.65" fill="#E7E8FA" />
+        <circle cx="111" cy="27" r="0.65" fill="#E7E8FA" />
+        <circle cx="242" cy="61" r="0.65" fill="#E7E8FA" />
+        <circle cx="373" cy="54" r="1.25" fill="#E7E8FA" />
+        <circle cx="504" cy="6" r="0.65" fill="#E7E8FA" />
+        <circle cx="635" cy="67" r="0.65" fill="#E7E8FA" />
+        <circle cx="766" cy="12" r="0.65" fill="#E7E8FA" />
+        <circle cx="85" cy="66" r="1.25" fill="#E7E8FA" />
+        <circle cx="635" cy="60" r="32" fill="#FFE3CB" />
+        <path d="M0 99L112 57L199 84L259 74L335 102L451 65L507 82L583 69L651 89L745 51L822 70V146H0Z" fill="#8083B6" />
+        <path d="M0 84L122 103L214 63L267 79L299 77L395 105L515 84L588 97L637 89L735 106L822 72V146H0Z" fill="#505F96" />
+        <path d="M0 63L71 78L133 103L217 95L308 114L369 107L491 125L609 107L691 89L742 94L822 63V146H0Z" fill="#333F6D" />
+        <path d="M0 95Q77 84 179 117T391 132L525 141Q626 132 711 104L822 85V146H0Z" fill="#202945" />
+      </svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#829aff"/>
+      <stop offset=".05" stop-color="#e3f7ff"/>
+      <stop offset=".14" stop-color="#8ccaff"/>
+      <stop offset=".44" stop-color="#6085ef"/>
+      <stop offset=".49" stop-color="#afdfff"/>
+      <stop offset=".53" stop-color="#698df9"/>
+      <stop offset=".76" stop-color="#715eee"/>
+      <stop offset=".96" stop-color="#a384fc"/>
+      <stop offset="1" stop-color="#e9c4ff"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#bdffff"/>
+      <stop offset=".32" stop-color="#8ddcfe"/>
+      <stop offset=".64" stop-color="#5985ff"/>
+      <stop offset=".94" stop-color="#ab82fa"/>
+      <stop offset="1" stop-color="#ffcdff"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".36" y2="1">
+      <stop stop-color="white"/><stop offset=".52" stop-color="#e4e7ff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="1" x2=".9" y2="0">
+      <stop stop-color="#f0ffff" stop-opacity=".9"/>
+      <stop offset=".46" stop-color="#f6ffff" stop-opacity=".05"/>
+      <stop offset=".49" stop-color="#fff" stop-opacity=".18"/>
+      <stop offset=".74" stop-color="#fff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#f9ccff"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#614aff" stop-opacity=".44"/><stop offset="1" stop-color="#5e6aff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="tile" d="M-76 -7 -13 -38Q0 -44 13 -38L76 -7Q90 0 76 7L13 38Q0 44 -13 38L-76 7Q-90 0 -76 -7Z"/>
+    <g id="layer">
+      <path d="M-83 0V10Q-83 14 -76 17L-13 48Q0 54 13 48L76 17Q83 14 83 10V0Z" fill="url(#edge)" stroke="url(#rim)"/>
+      <use href="#tile" fill="url(#face)" stroke="url(#rim)" stroke-width="1.6"/>
+      <use href="#tile" fill="url(#glass)"/>
+      <path d="M-77 12  -13 43Q0 49 13 43L76 12" stroke="url(#rim)" stroke-width=".7"/>
+      <path d="M30 35 46 27" stroke="#e1fbff" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <path id="star" d="M0 -23C3 -6 5 -4 21 0C5 3 3 6 0 23C-3 6 -5 3 -21 0C-5 -4 -3 -6 0 -23Z"/>
+  </defs>
+  <ellipse cx="160" cy="160" rx="121" ry="39" fill="url(#shadow)"/>
+  <use href="#layer" x="160" y="117"/>
+  <use href="#layer" x="160" y="92" opacity=".92"/>
+  <use href="#layer" x="160" y="64"/>
+  <ellipse cx="142" cy="62" rx="77" ry="38" fill="url(#light)" opacity=".6"/>
+  <g fill="white">
+    <use href="#star" transform="translate(157 63) scale(1.48 .84)"/>
+    <use href="#star" transform="translate(179 51) scale(.47 .28)"/>
+    <use href="#star" transform="translate(134 75) scale(.33 .22)"/>
+  </g>
+  <g fill="url(#face)" stroke="url(#rim)">
+    <use href="#star" transform="translate(234 37) scale(.84)"/>
+    <use href="#star" transform="translate(254 19) scale(.3)"/>
+    <use href="#star" transform="translate(63 92) scale(.56)"/>
+    <use href="#star" transform="translate(223 151) scale(.32)"/>
+    <circle cx="89" cy="32" r="4"/>
+    <circle cx="265" cy="106" r="3"/>
+    <circle cx="80" cy="141" r="2.5"/>
+  </g>
+</svg>

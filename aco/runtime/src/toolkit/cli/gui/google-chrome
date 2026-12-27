@@ -1,0 +1,3 @@
+#!/bin/sh
+# Only on an ACO task's PATH. A denied launch must never fall back to the host browser.
+exec "${0%/*}/../pac" launch chrome "$@"

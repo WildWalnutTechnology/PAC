@@ -1,0 +1,150 @@
+@font-face {
+  font-family: "Montserrat";
+  src:
+    local("Montserrat Variable"),
+    url("../fonts/Montserrat-VF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+#boot-shell:has(> #pac-boot-error) {
+  inset: 0;
+  z-index: 2147483647;
+  position: fixed;
+  animation: none;
+}
+
+#pac-boot-error {
+  --pac-recovery-background: var(--boot-background, #ffffff);
+  --pac-recovery-text: #121214;
+  --pac-recovery-muted: #5f5f66;
+  --pac-recovery-panel: #ffffff;
+  --pac-recovery-primary: #242424;
+  --pac-recovery-on-primary: #ffffff;
+  --pac-recovery-line: #cdcdcd;
+  --pac-recovery-focus: #3b5bff;
+  align-self: stretch;
+  background: var(--pac-recovery-background);
+  color: var(--pac-recovery-text);
+  font:
+    14px/22px "Montserrat",
+    "MiSans",
+    "PingFang SC",
+    system-ui,
+    sans-serif;
+}
+
+.dark #pac-boot-error {
+  --pac-recovery-background: var(--boot-background, #0a0a0c);
+  --pac-recovery-text: #f1f3f7;
+  --pac-recovery-muted: #a3a3a3;
+  --pac-recovery-panel: #18181b;
+  --pac-recovery-primary: #ffffff;
+  --pac-recovery-on-primary: #0b0c10;
+  --pac-recovery-line: #49494d;
+  --pac-recovery-focus: #4fd6e8;
+}
+
+#pac-boot-error :is(h1, h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#pac-boot-error h1 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+#pac-boot-error p {
+  margin-top: 8px;
+  color: var(--pac-recovery-muted);
+}
+
+.pac-boot-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+#pac-boot-error button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--pac-recovery-line);
+  border-radius: 999px;
+  background: var(--pac-recovery-panel);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#pac-boot-error :is(#boot-error-reload, dialog button:last-child) {
+  border-color: var(--pac-recovery-primary);
+  background: var(--pac-recovery-primary);
+  color: var(--pac-recovery-on-primary);
+}
+
+#pac-boot-error button:not([aria-disabled="true"]):hover {
+  opacity: 0.86;
+}
+
+#pac-boot-error button[aria-disabled="true"] {
+  opacity: 0.64;
+  cursor: default;
+}
+
+#pac-boot-error :is(button, pre):focus-visible {
+  outline: 2px solid var(--pac-recovery-focus);
+  outline-offset: 2px;
+}
+
+#pac-boot-error dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--pac-recovery-line);
+  border-radius: 16px;
+  background: var(--pac-recovery-panel);
+  color: inherit;
+  text-align: start;
+}
+
+#pac-boot-error dialog::backdrop {
+  background: rgb(0 0 0 / 48%);
+}
+
+#pac-boot-error h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+#pac-boot-error pre {
+  max-height: min(19rem, 44dvh);
+  margin: 16px 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--pac-recovery-line);
+  border-radius: 8px;
+  background: var(--pac-recovery-background);
+  font:
+    13px/20px ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#pac-boot-error dialog .pac-boot-error-actions {
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  #pac-boot-error button {
+    min-height: 44px;
+  }
+}

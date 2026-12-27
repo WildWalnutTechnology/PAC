@@ -1,0 +1,85 @@
+[data-work-links] {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    transparent 1px,
+    #000 19px,
+    #000 calc(100% - 19px),
+    transparent calc(100% - 1px)
+  );
+  clip-path: inset(1px 0);
+}
+[data-work-links] [data-work-route] {
+  color: color-mix(in srgb, var(--work-wire) 78%, var(--work-base));
+}
+[data-work-links]:has([data-lit]) [data-work-route]:not([data-lit]) {
+  color: color-mix(in srgb, var(--work-wire) 55%, var(--work-base));
+}
+[data-work-links] [data-work-route][data-lit] {
+  color: var(--work-accent);
+}
+[data-work-links] [data-bridge] {
+  stroke: transparent;
+  stroke-width: 7;
+}
+[data-work-links] [data-work-wire] {
+  stroke-width: 1;
+}
+[data-work-links] [data-lit] [data-work-wire] {
+  stroke-width: 1.5;
+}
+[data-work-links] [data-lit] [data-pin],
+[data-work-links] [data-bit][data-hot] {
+  fill: var(--work-cyan);
+}
+[data-work-links] [data-gridpath] {
+  stroke-opacity: 0;
+}
+[data-work-links] [data-bit] {
+  font:
+    13px "SFMono-Regular",
+    Menlo,
+    monospace;
+  fill: currentColor;
+  white-space: pre;
+}
+[data-work-links] [data-lit] [data-bit]:not([data-hot]) {
+  fill: color-mix(in srgb, var(--work-accent) 88%, transparent);
+}
+[data-work-links] [data-lit] [data-bit][data-hot],
+[data-work-stage][data-variant="align"] [data-work-links] [data-lit] [data-pin] {
+  filter: drop-shadow(0 0 3px var(--work-accent));
+  font-weight: bold;
+}
+[data-work-links] [data-transmit] {
+  font:
+    600 12px "SFMono-Regular",
+    Menlo,
+    monospace;
+  fill: var(--work-cyan);
+  filter: drop-shadow(0 0 4px var(--work-accent));
+}
+
+[data-work-stage][data-variant="light"] [data-work-links] {
+  overflow: visible;
+  clip-path: inset(-56px 0 0);
+  mask-image: none;
+}
+[data-work-links] {
+  --ribbon-ink: #344564;
+  --ribbon-edge: #435474;
+}
+.dark [data-work-links] {
+  --ribbon-ink: #d1d5e1;
+  --ribbon-edge: #fff;
+}
+[data-work-links] [data-ribbon-ink] {
+  transition: opacity 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-work-links] [data-ribbon-ink] {
+    transition: none;
+  }
+}

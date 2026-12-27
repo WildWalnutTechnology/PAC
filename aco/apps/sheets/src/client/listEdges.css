@@ -1,0 +1,6 @@
+.list-edges { scroll-padding: 7px; overscroll-behavior: contain; scrollbar-width: thin; }
+.list-edges[data-above] { --fade-top: transparent; }
+.list-edges[data-below] { --fade-bottom: transparent; }
+.list-edges[data-above], .list-edges[data-below] {
+  mask-image: linear-gradient(to bottom, var(--fade-top, #000), #000 7px, #000 calc(100% - 7px), var(--fade-bottom, #000));
+}

@@ -1,0 +1,153 @@
+html, body, #root { height: 100%; margin: 0; }
+#root { display: flex; flex-direction: column; }
+.pac-board-app { position: relative; flex: 1; min-height: 0; }
+.pac-board-app .drawnix { height: 100%; }
+
+
+.pac-board-app { display: flex; }
+.board-save-error {
+  position: absolute; z-index: 70; inset: auto 12px 12px; margin: auto; width: fit-content;
+  max-width: calc(100% - 24px); padding: 4px 12px; border-radius: 14px;
+  background: #242424; color: white; font: 14px/1.4 "PingFang SC", system-ui, sans-serif;
+}
+.board-save-error button {
+  padding: 0 12px; min-height: 44px; color: inherit; background: none; border: 0;
+  font: inherit; text-decoration: underline; cursor: pointer;
+}
+.board-area { flex: 1; min-width: 0; position: relative; }
+.board-area .drawnix { height: 100%; }
+
+/* ---------- 侧栏（样式同 PAC Docs） ---------- */
+.sidebar {
+  width: 240px; flex: none; border-right: 1px solid #edeff2;
+  display: flex; flex-direction: column; background: #f8f9fb;
+  font-family: system-ui, "PingFang SC", sans-serif;
+}
+.sidebar, .sidebar *, .sidebar *::before, .sidebar *::after { box-sizing: border-box; }
+.sidebar-head { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sidebar-title-row { display: flex; align-items: center; justify-content: space-between; }
+.sidebar-title { font-weight: 700; font-size: 14px; color: #1f2329; }
+.sidebar-collapse {
+  width: 22px; height: 22px; border: none; border-radius: 5px; background: transparent;
+  color: #8a94a6; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.sidebar-collapse:hover { background: #e9edf2; color: #1f2329; }
+.search {
+  width: 100%; padding: 6px 12px; border: 1px solid #e2e5ea; border-radius: 8px;
+  background: #fff; font-size: 13px;
+}
+.search:focus { outline: none; border-color: #1456f0; }
+.new-doc {
+  padding: 7px; border: 1px solid #e2e5ea; border-radius: 8px; background: #fff;
+  cursor: pointer; font-size: 13px; color: #333;
+}
+.new-doc:hover { background: #eef4ff; border-color: #bcd2ff; color: #1456f0; }
+
+.tree { flex: 1; overflow-y: auto; padding: 4px 6px; }
+.tree-item { position: relative; }
+.tree-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px;
+  cursor: pointer; border-radius: 6px; user-select: none; font-size: 14px;
+  position: relative;
+}
+.tree-row:hover { background: #edeff3; }
+.tree-row.active { background: #e1ebff; color: #1456f0; }
+.tree-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-rename {
+  flex: 1; min-width: 0; border: 1px solid #1456f0; border-radius: 4px;
+  padding: 1px 4px; font-size: 13px;
+}
+.tree-btn {
+  display: none; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center;
+  border: none; border-radius: 4px; background: transparent; cursor: pointer; color: #8a94a6;
+}
+.tree-row:hover .tree-btn { display: inline-flex; }
+.tree-btn:hover { background: #dfe3e9; }
+.board-thumb {
+  width: 44px; height: 30px; flex: none; object-fit: contain;
+  border: 1px solid #e2e5ea; border-radius: 4px; background: #fff;
+}
+.board-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.board-text .tree-title { color: #1f2329; }
+.tree-row.active .board-text .tree-title { color: #1456f0; }
+.board-meta-line {
+  color: #8a94a6; font-size: 11px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sidebar-empty { padding: 16px 10px; color: #8a94a6; font-size: 12px; }
+
+.ctx-mask { position: fixed; inset: 0; z-index: 60; }
+.ctx-menu {
+  position: fixed; z-index: 61; min-width: 120px; padding: 4px;
+  background: #fff; border: 1px solid #e2e5ea; border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.12); font-family: system-ui, "PingFang SC", sans-serif;
+}
+.ctx-item { padding: 6px 10px; border-radius: 5px; font-size: 13px; cursor: pointer; color: #1f2329; }
+.ctx-item:hover { background: #edeff3; }
+.ctx-item.danger { color: #e03131; }
+
+/* Drawnix 的教程层默认 position:fixed 覆盖整窗；收进 board-area 里 */
+.board-area .drawnix-tutorial {
+  position: absolute; top: 0; left: 0;
+}
+
+.sidebar-reopen {
+  position: absolute; bottom: 12px; left: 8px; z-index: 30;
+  width: 30px; height: 30px; border: 1px solid #dee2e6; border-radius: 8px;
+  background: rgba(255,255,255,.95); cursor: pointer; color: #495057;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: 14px;
+}
+.sidebar-reopen:hover { background: #f8f9fa; }
+
+.board-loading { margin: auto; font: 15px system-ui, sans-serif; }
+.board-loading button { min-height: 44px; padding: 0 16px; }
+.board-list-failure { color: #c32f32; font-size: 14px; }
+.sidebar-reopen { display: grid; place-items: center; padding: 0; }
+.sidebar-reopen span { display: none; }
+.board-text, .ctx-item {
+  border: 0; background: none; padding: 0; cursor: pointer; text-align: left; font: inherit;
+}
+.ctx-item { display: block; width: 100%; padding: 6px 10px; font-size: 13px; }
+.drawnix .zoom-menu-trigger { padding: 0; border: 0; background: none; font: inherit; }
+.drawnix .menu :is(.touch-zoom, .touch-theme), .drawnix .ttd-cancel { display: none; }
+
+.board-create { display: flex; gap: 6px; }
+.board-create .new-doc { flex: 1; padding-inline: 0; white-space: nowrap; }
+.board-create .board-map-import { display: grid; place-items: center; flex: 0 0 32px; }
+.board-map-picker {
+  position: absolute; left: 50%; bottom: 36px; z-index: 20; transform: translateX(-50%);
+  display: inline-flex; gap: 6px; align-items: center; padding: 0 12px; min-height: 36px;
+  color: #395dbe; background: #fff; border: 1px solid #e2e5ea; border-radius: 8px;
+  font: 14px system-ui, sans-serif; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px #182b4912;
+}
+.board-map-picker:is(:hover, :focus-within) { background: #eef4ff; border-color: #bcd2ff; }
+.board-map-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.board-mind-note { position: absolute; inset: 0; }
+.board-mind-note .mm-frame { border-radius: 0; border: 0; }
+.board-mind-note .mm-foot { padding-left: 48px; }
+.board-note-toast {
+  position: fixed; z-index: 1990; top: 8%; left: 50%; transform: translateX(-50%);
+  padding: 10px 14px; border-radius: 8px; background: #262931; color: #fff; font: 14px/1.5 system-ui, sans-serif;
+}
+.board-note-toast button { font: inherit; margin-left: 10px; background: none; color: #bed3ff; cursor: pointer; border: 0; }
+.pac-board-app[data-phone] .board-map-picker { bottom: 104px; min-height: 40px; }
+.pac-board-app[data-phone] .board-mind-note .mm-foot { padding-left: 6px; }
+@media (prefers-color-scheme: dark) {
+  .board-map-picker { background: #22232a; color: #abc4ff; border-color: #393b44; }
+  .board-map-picker:is(:hover, :focus-within) { background: #29374f; border-color: #7890bd; }
+}
+
+.board-thread { width: 400px; padding: 18px; user-select: text; -webkit-user-select: text; }
+.board-thread form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.board-thread-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
+.board-thread [role=log] { max-height: 42dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.board-thread article { padding-block: 10px; border-top: 1px solid var(--line-soft); }
+.board-thread time { font-size: 12px; margin-left: 10px; color: var(--text-3); }
+.board-thread p { margin: 4px 0 0; white-space: pre-wrap; }
+.board-thread textarea {
+  background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; padding: 8px; resize: vertical; width: 100%;
+}
+.board-thread textarea:focus { outline: none; border-color: var(--primary); }
+.board-thread [role=alert] { color: var(--danger); }
+.board-thread .mm-dialog-actions button:nth-last-child(3) { margin-right: auto; }

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vite-plus/
+.tanstack/
+.env*
+*.tsbuildinfo
+.DS_Store
+*.log
+*.sqlite*
+*.pem
+*.key
+.data/

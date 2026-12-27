@@ -1,0 +1,128 @@
+/* 飞书「文档小组件」第三批：目录导航、时间轴、词条、快译、批量设置格式、文字排版助手。 */
+
+.reading .w3-edit-only { display: none !important; }
+
+/* 通用卡片 */
+.tocw-card, .timeline-card, .glossary-card, .translate-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--bg);
+  display: grid; gap: 8px; font-size: 14px;
+}
+.toc-block.selected .tocw-card, .timeline-block.selected .timeline-card,
+.glossary-block.selected .glossary-card, .translate-block.selected .translate-card {
+  border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary);
+}
+.tocw-head, .timeline-head, .glossary-head, .translate-head { display: flex; align-items: center; gap: 8px; color: var(--text-1); }
+.tocw-head svg, .timeline-head svg, .glossary-head svg, .translate-head svg { color: var(--primary); flex: none; }
+.tocw-card input, .timeline-card input, .glossary-card input, .timeline-card textarea, .glossary-card textarea, .translate-card textarea {
+  border: 1px solid transparent; border-radius: 4px; background: none; font: inherit; color: var(--text-1);
+  padding: 2px 6px; outline: none; min-width: 0;
+}
+.tocw-card input:hover, .timeline-card input:hover, .glossary-card input:hover { border-color: var(--line); }
+.tocw-card input:focus, .timeline-card input:focus, .glossary-card input:focus,
+.timeline-card textarea:focus, .glossary-card textarea:focus, .translate-card textarea:focus { border-color: var(--primary); background: var(--bg); }
+.tocw-card select, .translate-card select { font: inherit; font-size: 12px; color: var(--text-2); border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 2px 4px; }
+.tocw-head .grow, .timeline-head .grow, .glossary-head .grow, .translate-head .grow, .timeline-form-foot .grow { flex: 1; }
+
+/* 目录导航 */
+.tocw-title { font-weight: 600; width: 160px; }
+.tocw-settings { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); }
+.tocw-list { display: grid; gap: 1px; border-left: 2px solid var(--line-soft); }
+.tocw-item {
+  display: flex; align-items: baseline; gap: 6px; border: 0; background: none; text-align: left; cursor: pointer;
+  font: inherit; font-size: 14px; color: var(--text-2); padding: 3px 8px; border-radius: 0 6px 6px 0; line-height: 22px;
+}
+.tocw-item.l0 { color: var(--text-1); font-weight: 500; }
+.tocw-item:hover { background: var(--hover); color: var(--primary); }
+.tocw-num { color: var(--text-3); font-variant-numeric: tabular-nums; flex: none; }
+.tocw-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tocw-empty { padding: 4px 0; }
+
+/* 时间轴 */
+.timeline-title { font-weight: 600; flex: 0 1 260px; }
+.timeline-tools { display: inline-flex; align-items: center; gap: 8px; }
+.timeline-track.vertical { display: grid; gap: 0; padding-left: 4px; }
+.timeline-track.vertical .timeline-item { position: relative; display: flex; gap: 12px; padding-bottom: 14px; }
+.timeline-track.vertical .timeline-item::before {
+  content: ""; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--line);
+}
+.timeline-track.vertical .timeline-item:last-child::before { display: none; }
+.timeline-track.vertical .timeline-item:last-child { padding-bottom: 2px; }
+.timeline-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 3px solid var(--tl); margin-top: 4px; position: relative; z-index: 1; box-sizing: border-box; }
+.timeline-body { flex: 1; min-width: 0; position: relative; border-radius: 6px; padding: 0 6px; }
+.timeline-body:hover { background: var(--hover); }
+.timeline-item.editing .timeline-body:hover { background: none; }
+.timeline-date { font-size: 12px; color: var(--tl); font-weight: 600; line-height: 20px; }
+.timeline-title-text { font-weight: 600; color: var(--text-1); line-height: 22px; }
+.timeline-desc { color: var(--text-2); font-size: 13px; white-space: pre-wrap; line-height: 20px; }
+.timeline-item-tools { position: absolute; top: 0; right: 0; display: none; gap: 2px; background: var(--bg); border-radius: 6px; box-shadow: 0 1px 4px rgba(31, 35, 41, .12); }
+.timeline-body:hover .timeline-item-tools { display: inline-flex; }
+.timeline-item-tools .icon-btn { font-size: 12px; min-width: 22px; }
+.timeline-track.horizontal { display: flex; overflow-x: auto; padding: 4px 0 6px; }
+.timeline-track.horizontal .timeline-item { position: relative; flex: 0 0 180px; display: flex; flex-direction: column; gap: 8px; padding-right: 12px; }
+.timeline-track.horizontal .timeline-item::before { content: ""; position: absolute; left: 12px; right: 0; top: 9px; height: 2px; background: var(--line); }
+.timeline-track.horizontal .timeline-item:last-child::before { display: none; }
+.timeline-track.horizontal .timeline-dot { margin: 3px 0 0; }
+.timeline-track.horizontal .timeline-body { padding: 4px 6px; }
+.timeline-track.horizontal .timeline-item.editing { flex-basis: 260px; }
+.timeline-form { display: grid; gap: 6px; padding: 6px 0; }
+.timeline-form input, .timeline-form textarea { border-color: var(--line) !important; resize: vertical; }
+.timeline-form-foot { display: flex; align-items: center; gap: 8px; }
+.timeline-colors { display: inline-flex; gap: 6px; }
+.timeline-swatch { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.timeline-swatch.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; color: var(--text-2); }
+.timeline-add, .glossary-edit .link-btn { justify-self: start; }
+.timeline-empty { padding: 2px 0; }
+
+/* 词条 */
+.glossary-title { font-weight: 600; }
+input.glossary-title { width: 160px; }
+.glossary-list { margin: 0; display: grid; gap: 6px; }
+.glossary-item { display: grid; grid-template-columns: minmax(80px, 160px) 1fr; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.glossary-item:first-child { border-top: 0; }
+.glossary-item dt { font-weight: 600; color: var(--text-1); display: flex; align-items: baseline; gap: 6px; }
+.glossary-item dd { margin: 0; color: var(--text-2); white-space: pre-wrap; }
+.glossary-count { font-size: 11px; font-weight: 500; color: var(--text-3); background: var(--bg-2); border-radius: 8px; padding: 0 6px; }
+.glossary-edit { display: grid; gap: 6px; }
+.glossary-row { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; align-items: start; }
+.glossary-row input, .glossary-row textarea { border-color: var(--line) !important; resize: vertical; }
+.ProseMirror .glossary-term { text-decoration: underline dashed var(--primary); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
+.glossary-tip {
+  position: fixed; z-index: 1000; background: var(--bg); color: var(--text-1); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(31, 35, 41, .16); padding: 8px 12px; font-size: 13px; line-height: 20px; pointer-events: none;
+}
+.glossary-tip-term { font-weight: 600; margin-bottom: 2px; }
+.glossary-tip-def { color: var(--text-2); white-space: pre-wrap; }
+
+/* 快译 */
+.translate-name { font-weight: 600; }
+.translate-lang { color: var(--text-3); font-size: 12px; }
+.translate-lang-name { color: var(--text-2); font-size: 13px; }
+.translate-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.translate-pane { border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.translate-pane.result { background: var(--primary-bg-soft); border-color: transparent; }
+.translate-label { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
+.translate-actions { margin-left: auto; display: inline-flex; gap: 8px; }
+.translate-pane textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 2px 0; line-height: 22px; }
+.translate-text { white-space: pre-wrap; line-height: 22px; color: var(--text-1); word-break: break-word; }
+.translate-text.muted { color: var(--text-3); font-size: 13px; }
+@media (max-width: 640px) { .translate-panes { grid-template-columns: 1fr; } }
+
+/* 批量设置格式 */
+.bf-form, .ts-form { display: grid; gap: 14px; font-size: 14px; }
+.bf-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bf-label { width: 64px; color: var(--text-2); flex: none; }
+.bf-row select { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--bg); color: var(--text-1); }
+.bf-swatches { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bf-chip { border: 1px solid var(--line); background: var(--bg); color: var(--text-2); border-radius: 6px; font: inherit; font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.bf-chip.on { border-color: var(--primary); color: var(--primary); background: var(--primary-bg-soft); }
+.bf-swatch { width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-weight: 700; cursor: pointer; padding: 0; }
+.bf-swatch.on { box-shadow: 0 0 0 2px var(--primary); border-color: var(--primary); }
+
+/* 文字排版助手 */
+.ts-rule { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; cursor: pointer; }
+.ts-rule.none { opacity: .6; cursor: default; }
+.ts-rule-main { flex: 1; display: grid; gap: 2px; }
+.ts-rule-label { color: var(--text-1); }
+.ts-rule-example { font-size: 12px; color: var(--text-3); white-space: pre-wrap; }
+.ts-count { font-size: 12px; color: var(--text-3); flex: none; }
+.ts-count.has { color: var(--primary); font-weight: 600; }

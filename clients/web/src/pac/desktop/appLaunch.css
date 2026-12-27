@@ -1,0 +1,343 @@
+/* App launch screens (AppLaunch.tsx). */
+[data-pac-launch] {
+  --pac-launch-a: #f9a8d4;
+  --pac-launch-b: #86efac;
+  --pac-launch-c: #93c5fd;
+  /* Appears only after a short moment: an app that is ready at once never flashes it. */
+  animation: pac-launch-in 0.32s ease-out 0.14s both;
+}
+
+:root:not(.dark) [data-pac-launch] {
+  --pac-launch-a: #ec4899;
+  --pac-launch-b: #22c55e;
+  --pac-launch-c: #3b82f6;
+}
+
+@keyframes pac-launch-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-pac-launch-scene] {
+  animation: pac-launch-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s both;
+}
+
+@keyframes pac-launch-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-pac-launch-stage] {
+  animation: pac-launch-in 0.3s ease-out both;
+}
+
+/* A thin bar with the logo's light running through it. */
+[data-pac-launch-bar] {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-pac-fg, currentColor) 10%, transparent);
+}
+
+[data-pac-launch-bar] > span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--pac-launch-a),
+    var(--pac-launch-b),
+    var(--pac-launch-c),
+    transparent
+  );
+  animation: pac-launch-run 1.4s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+
+@keyframes pac-launch-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 表格 */
+[data-scene="sheets"] [data-cell] {
+  opacity: 0;
+  animation: pac-launch-cell 2.2s ease-in-out infinite;
+}
+
+@keyframes pac-launch-cell {
+  0%,
+  8% {
+    opacity: 0;
+  }
+  22%,
+  70% {
+    opacity: 0.55;
+  }
+  90%,
+  100% {
+    opacity: 0;
+  }
+}
+
+[data-scene="sheets"] [data-select] {
+  animation: pac-launch-select 2.2s steps(1, end) infinite;
+}
+
+@keyframes pac-launch-select {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(16px, 0);
+  }
+  50% {
+    transform: translate(16px, 14px);
+  }
+  75% {
+    transform: translate(32px, 28px);
+  }
+}
+
+/* 文档 */
+[data-scene="docs"] [data-line] {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: pac-launch-write 2.4s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+
+@keyframes pac-launch-write {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  30%,
+  80% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+[data-scene="docs"] [data-caret] {
+  animation: pac-launch-blink 0.9s steps(1, end) infinite;
+}
+
+@keyframes pac-launch-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* 画板 */
+[data-scene="board"] [data-branch] {
+  stroke-dasharray: 1;
+  animation: pac-launch-draw 2.6s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+
+@keyframes pac-launch-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  35%,
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+[data-scene="board"] [data-node],
+[data-scene="paper"] [data-shape] {
+  animation: pac-launch-pop 2.6s cubic-bezier(0.2, 1.4, 0.4, 1) infinite;
+}
+
+@keyframes pac-launch-pop {
+  0%,
+  10% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  28%,
+  80% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+[data-scene="board"] [data-core] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pac-launch-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes pac-launch-breathe {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* Paper Design */
+[data-scene="paper"] [data-stroke] {
+  stroke-dasharray: 1;
+  animation: pac-launch-draw 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[data-scene="paper"] [data-pen] {
+  animation: pac-launch-pen 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pac-launch-pen {
+  0% {
+    transform: translate(-47px, -19px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  35%,
+  80% {
+    transform: translate(7px, -51px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(7px, -51px);
+    opacity: 0;
+  }
+}
+
+/* 日历 */
+[data-scene="calendar"] [data-hop] {
+  opacity: 0;
+  animation: pac-launch-hop 2s cubic-bezier(0.2, 1.2, 0.4, 1) infinite;
+}
+
+@keyframes pac-launch-hop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  10%,
+  22% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30%,
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Agent 电脑 */
+[data-pac-launch="computer"] {
+  container-type: size;
+}
+
+[data-pac-corolla] {
+  height: min(100cqh, 100cqw);
+  max-width: 200cqh;
+  background: url("./corolla-gleam.webp") center bottom / auto 100% no-repeat;
+}
+
+/* Only the connecting artwork comes into focus. The first live frame is already sharp. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-computer-device] [data-pac-corolla] {
+    animation: pac-computer-focus 280ms ease-out 140ms backwards;
+  }
+}
+
+@keyframes pac-computer-focus {
+  from {
+    filter: blur(3px);
+  }
+}
+
+[data-pac-launch="computer"] [data-pac-launch-stage] {
+  /* The fan rises through the bottom two thirds of its square stage. */
+  height: calc(100cqh - min(66cqh, 66cqw));
+  font-size: clamp(12px, 7cqh, 18px);
+  line-height: 1.4;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 80%);
+}
+
+/* 远程浏览器 */
+[data-scene="browser"] [data-meridian] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pac-launch-turn 2.4s linear infinite;
+}
+
+@keyframes pac-launch-turn {
+  0% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.05);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Any other app */
+[data-scene="glyph"] [data-orbit] {
+  transform-origin: 48px 48px;
+  animation: pac-launch-orbit 3s linear infinite;
+}
+
+@keyframes pac-launch-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+[data-scene="glyph"] [data-glyph] {
+  animation: pac-launch-breathe 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-launch],
+  [data-pac-launch] * {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+  }
+  [data-scene] [data-cell],
+  [data-scene] [data-hop] {
+    opacity: 0.4;
+  }
+}

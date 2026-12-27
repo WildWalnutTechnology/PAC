@@ -1,0 +1,131 @@
+/* PAC's loading looks. Only `transform` and `opacity` animate, and only while something loads. */
+
+/* The logo with coloured light running along its line: content that is on its way. */
+[data-pac-loader] {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-pac-fg) 14%, transparent);
+}
+
+[data-pac-loader-light] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-pac-running-pink) 28%,
+    var(--color-pac-running-blue) 72%,
+    transparent 100%
+  );
+  will-change: transform;
+  animation: pac-loader-run 1.5s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+
+/* A chat can open mid-navigation: keep the mark legible from its first frame. */
+[data-pac-chat-preload] [data-pac-loader] {
+  background-color: color-mix(in srgb, var(--color-pac-fg) 32%, transparent);
+}
+[data-pac-chat-preload] [data-pac-loader-light] {
+  animation-delay: -0.65s;
+}
+
+@keyframes pac-loader-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The light along the top of a page while newer content replaces what is shown. */
+[data-pac-sync] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+[data-pac-sync="on"] {
+  opacity: 1;
+}
+
+[data-pac-sync] > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-pac-running-pink) 25%,
+    var(--color-pac-running-blue) 75%,
+    transparent 100%
+  );
+}
+
+[data-pac-sync="on"] > span {
+  will-change: transform;
+  animation: pac-sync-run 1.3s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+
+@keyframes pac-sync-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(225%);
+  }
+}
+
+/* Keep the overlay clear of the phone's search and navigation controls.
+   Work reserves up to another 31px when the home indicator is absent. */
+html[data-pac-compact]
+  [data-pac-page-content]
+  > main:has(
+    [data-pac-phone-chats="list"]:not([data-searching]),
+    [data-pac-files-tabs],
+    [data-pac-files-actions],
+    [data-phone-dock]
+  )
+  + [data-pac-link-note] {
+  bottom: max(80px, 107px - var(--pac-phone-bottom, 0px));
+}
+
+/* The dot of the "connecting" note. */
+[data-pac-link-dot="connecting"] {
+  animation: pac-link-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pac-link-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pac-loader-light] {
+    animation: none;
+    transform: none;
+    opacity: 0.6;
+  }
+  [data-pac-sync="on"] > span {
+    animation: none;
+    width: 100%;
+    transform: none;
+    opacity: 0.6;
+  }
+  [data-pac-link-dot] {
+    animation: none;
+  }
+}

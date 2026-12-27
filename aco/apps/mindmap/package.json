@@ -1,0 +1,35 @@
+{
+  "name": "@t3tools/pac-mindmap",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./MindEditor.tsx",
+    "./attributes": "./attributes.js",
+    "./art": "./art.js",
+    "./serialize": "./serialize.js",
+    "./edits": "./edits.js",
+    "./merge": "./merge.js",
+    "./tree": "./tree.js",
+    "./geometry": "./geometry.js",
+    "./outline": "./outline.js",
+    "./model": "./model.ts",
+    "./draft": "./draft.ts",
+    "./selection": "./selection.ts",
+    "./relations": "./relations.js",
+    "./replacements": "./replacements.ts",
+    "./xmind-output": "./xmind-output.js",
+    "./xmind": "./xmind.ts",
+    "./formats": "./formats.ts",
+    "./library": "./LibraryImport.tsx",
+    "./io": "./io.ts",
+    "./locale": "./i18n.js",
+    "./icons": "./icons.tsx",
+    "./layout": "./layout.ts"
+  },
+  "peerDependencies": {
+    "fflate": "0.8.3",
+    "react": "^19.2",
+    "react-dom": "^19.2"
+  }
+}

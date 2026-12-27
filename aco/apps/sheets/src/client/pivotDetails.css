@@ -1,0 +1,63 @@
+.dialog:has(.pivot-detail) {
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+}
+.dialog:has(.pivot-detail) .dialog-body {
+  min-height: 0;
+  display: flex;
+}
+.pivot-detail {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pivot-detail :is(.detail-summary, .detail-tools, .detail-pages) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.detail-summary > *, .detail-pages span:first-child, .detail-grid :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-summary strong, .detail-summary b { color: var(--text); }
+.detail-summary b { margin-left: auto; }
+.detail-pages, .detail-tools { font-size: 12px; }
+.detail-pages span:first-child { margin-right: auto; }
+.detail-tools .search-box { flex: 1; min-width: 0; }
+.detail-grid {
+  overflow: auto;
+  max-height: min(44dvh, 420px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.detail-grid table { border-spacing: 0; width: 100%; text-align: left; }
+.detail-grid :is(th, td) { padding: 0 12px; height: 36px; max-width: 240px; text-align: inherit; }
+.detail-grid tbody :is(th, td) { border-top: 1px solid var(--line-2); }
+.detail-grid th { font-weight: 500; position: sticky; z-index: 1; background: var(--surface); }
+.detail-grid th:first-child { left: 0; width: 52px; text-align: center; padding: 0; min-width: 52px; }
+.detail-grid thead th { background: var(--bg-2); top: 0; z-index: 2; color: var(--text-2); }
+.detail-grid thead th:first-child { z-index: 3; }
+.detail-grid td.numeric { text-align: right; }
+.detail-grid tbody tr:hover > * { background-color: var(--bg-2); }
+.detail-grid .link-btn { width: 100%; min-height: 32px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) {
+  .detail-grid .link-btn { color: #8fa5ff; }
+}
+@media (pointer: coarse) {
+  .detail-grid .link-btn, .detail-pages .icon-btn { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 560px), (max-height: 480px) {
+  .dialog:has(.pivot-detail) :is(.dialog-body, .dialog-foot, .dialog-head) { padding: 6px 12px; }
+  .pivot-detail { gap: 6px; }
+  .detail-pages { gap: 2px; }
+}

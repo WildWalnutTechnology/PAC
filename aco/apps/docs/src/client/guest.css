@@ -1,0 +1,13 @@
+/* 公开链接的只读页面：收起编辑、管理和账号入口。 */
+[data-docs-guest] :is(
+  .open-library, .star-btn, .bar-divider, .bar-search, .bar-create, .bar-user,
+  .crumb-path > button[title="我的文档库"], .crumb-path > button[title="我的文档库"] + span:not(.save-state),
+  .folder-page .folder-actions, .folder-page .page-head > .icon-btn, .row-more, .pd-star, .tpl-use,
+  .like-row, .doc-comment-new, .comment-box, .comment-msg-tools, .comment-reply-hint, .comment-private-toggle,
+  .doc-head-actions, .float-btn[title="帮助"], .read-only-banner
+) { display: none !important; }
+/* 没有评论时不留空标题。 */
+[data-docs-guest] .doc-comments:not(:has(.comment-card)) { display: none; }
+/* 没有上级文件夹时，「只读」前面不留分隔线。 */
+[data-docs-guest] .crumb-path > button[title="我的文档库"] + .save-state { margin-left: 0; padding-left: 0; border-left: 0; }
+[data-docs-guest] .crumb-path > button[title="我的文档库"] + .save-state::before { display: none; }

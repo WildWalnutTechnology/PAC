@@ -1,0 +1,13 @@
+.dialog:has(.names-form) { max-height: calc(100dvh - 20px); display: flex; flex-direction: column; }
+.dialog:has(.names-form) .dialog-body { min-height: 0; overflow-y: auto; }
+.names-form { display: flex; gap: 12px; flex-direction: column; align-items: stretch; }
+.names-form .import-grid { height: clamp(142px, 36dvh, 340px); flex: none; }
+.names-field, .names-actions { display: flex; align-items: center; gap: 8px; }
+.names-field label { font-size: 13px; color: var(--text-2); width: 70px; flex: none; }
+.names-field :is(.input, .select) { min-width: 0; flex: 1; }
+.names-field .link-btn { white-space: nowrap; }
+.names-field .input[aria-invalid="true"] { border-color: var(--danger); }
+.names-actions { justify-content: space-between; }
+.names-form .muted, .names-form .field-error { font-size: 12px; overflow-wrap: anywhere; line-height: 1.6; }
+
+.fx-area-name { max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
