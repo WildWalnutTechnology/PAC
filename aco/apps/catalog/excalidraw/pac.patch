@@ -1,0 +1,776 @@
+--- a/excalidraw-app/App.tsx
++++ b/excalidraw-app/App.tsx
+@@ -810,7 +810,7 @@
+       yield {
+         type: "progress",
+         progress: (total - pending) / total,
+-        message: `Loading images (${total - pending}/${total})...`,
++        message: t("pac.loading", { done: total - pending, total: total }),
+       };
+
+       // Wait for all pending images to finish
+@@ -822,14 +822,14 @@
+         yield {
+           type: "progress",
+           progress: (nowTotal - nowPending) / nowTotal,
+-          message: `Loading images (${nowTotal - nowPending}/${nowTotal})...`,
++          message: t("pac.loading", { done: nowTotal - nowPending, total: nowTotal }),
+         };
+
+         if (nowPending === 0) {
+           await new Promise((r) => setTimeout(r, 500));
+           yield {
+             type: "progress",
+-            message: `Preparing export...`,
++            message: t("pac.preparing"),
+           };
+           return;
+         }
+@@ -857,7 +857,7 @@
+           height: "100%",
+         }}
+       >
+-        <h1>I'm not a pretzel!</h1>
++        <h1>{t("pac.recursive")}</h1>
+       </div>
+     );
+   }
+@@ -878,7 +878,7 @@
+     },
+   };
+   const ExcalidrawPlusAppCommand = {
+-    label: "Sign up",
++    label: t("pac.signUp"),
+     category: DEFAULT_CATEGORIES.links,
+     predicate: true,
+     icon: <div style={{ width: 14 }}>{ExcalLogo}</div>,
+@@ -1207,7 +1207,7 @@
+               ? [
+                   {
+                     ...ExcalidrawPlusAppCommand,
+-                    label: "Sign in / Go to Excalidraw+",
++                    label: t("pac.signInPlus"),
+                   },
+                 ]
+               : [ExcalidrawPlusCommand, ExcalidrawPlusAppCommand]),
+--- a/excalidraw-app/app-language/LanguageList.tsx
++++ b/excalidraw-app/app-language/LanguageList.tsx
+@@ -3,6 +3,7 @@
+
+ import { useSetAtom } from "../app-jotai";
+
++import { keepLanguageChoice } from "./language-detector";
+ import { appLangCodeAtom } from "./language-state";
+
+ export const LanguageList = ({ style }: { style?: React.CSSProperties }) => {
+@@ -12,7 +13,10 @@
+   return (
+     <select
+       className="dropdown-select dropdown-select__language"
+-      onChange={({ target }) => setLangCode(target.value)}
++      onChange={({ target }) => {
++        keepLanguageChoice(target.value);
++        setLangCode(target.value);
++      }}
+       value={langCode}
+       aria-label={t("buttons.selectLanguage")}
+       style={style}
+--- a/excalidraw-app/app-language/language-detector.ts
++++ b/excalidraw-app/app-language/language-detector.ts
+@@ -7,7 +7,52 @@
+   languageUtils: {},
+ });
+
++// PAC: only an explicit selection belongs to every window.
++const launchKey = "pac.launchLanguage";
++
++export const keepLanguageChoice = (code: string) => {
++  try {
++    languageDetector.cacheUserLanguage(code);
++    sessionStorage.removeItem(launchKey);
++  } catch {
++    // Keep the in-memory selection if storage is disabled.
++  }
++};
++
++const launchLanguage = () => {
++  const params = new URLSearchParams(window.location.search);
++  if (params.has("lng")) {
++    return;
++  }
++  const tag = params.get("pac_lang")?.replaceAll("_", "-").toLowerCase();
++  const requested = tag?.split("-")[0];
++  const code =
++    languages.find((lang) => lang.code.toLowerCase() === tag)?.code ||
++    languages.find((lang) => lang.code.split("-")[0] === requested)?.code;
++  try {
++    const saved = localStorage.getItem("i18nextLng");
++    if (saved && languages.some((lang) => lang.code === saved)) {
++      return saved;
++    }
++    if (code) {
++      sessionStorage.setItem(launchKey, code);
++    }
++    const last = sessionStorage.getItem(launchKey);
++    if (last && languages.some((lang) => lang.code === last)) {
++      return last;
++    }
++  } catch {
++    // Allow one-off launches with storage disabled.
++  }
++  return code;
++};
++
+ export const getPreferredLanguage = () => {
++  const launch = launchLanguage();
++  if (launch) {
++    return launch;
++  }
++
+   const detectedLanguages = languageDetector.detect();
+
+   const detectedLanguage = Array.isArray(detectedLanguages)
+--- a/excalidraw-app/app-language/language-state.ts
++++ b/excalidraw-app/app-language/language-state.ts
+@@ -1,17 +1,7 @@
+-import { useEffect } from "react";
+-
+ import { atom, useAtom } from "../app-jotai";
+
+-import { getPreferredLanguage, languageDetector } from "./language-detector";
++import { getPreferredLanguage } from "./language-detector";
+
+ export const appLangCodeAtom = atom(getPreferredLanguage());
+
+-export const useAppLangCode = () => {
+-  const [langCode, setLangCode] = useAtom(appLangCodeAtom);
+-
+-  useEffect(() => {
+-    languageDetector.cacheUserLanguage(langCode);
+-  }, [langCode]);
+-
+-  return [langCode, setLangCode] as const;
+-};
++export const useAppLangCode = () => useAtom(appLangCodeAtom);
+--- a/excalidraw-app/components/AI.tsx
++++ b/excalidraw-app/components/AI.tsx
+@@ -1,3 +1,4 @@
++import { t } from "@excalidraw/excalidraw/i18n";
+ import {
+   DiagramToCodePlugin,
+   exportToBlob,
+@@ -90,13 +91,13 @@
+             const { html } = await response.json();
+
+             if (!html) {
+-              throw new Error("Generation failed (invalid response)");
++              throw new Error(t("pac.invalidResponse"));
+             }
+             return {
+               html,
+             };
+           } catch (error: any) {
+-            throw new Error("Generation failed (invalid response)");
++            throw new Error(t("pac.invalidResponse"));
+           }
+         }}
+       />
+--- a/excalidraw-app/components/AppMainMenu.tsx
++++ b/excalidraw-app/components/AppMainMenu.tsx
+@@ -1,3 +1,4 @@
++import { useI18n } from "@excalidraw/excalidraw/i18n";
+ import {
+   loginIcon,
+   ExcalLogo,
+@@ -23,6 +24,7 @@
+   setTheme: (theme: Theme | "system") => void;
+   refresh: () => void;
+ }> = React.memo((props) => {
++  const { t } = useI18n();
+   return (
+     <MainMenu>
+       <MainMenu.DefaultItems.LoadScene />
+@@ -57,7 +59,7 @@
+         }?utm_source=signin&utm_medium=app&utm_content=hamburger`}
+         className="highlighted"
+       >
+-        {isExcalidrawPlusSignedUser ? "Sign in" : "Sign up"}
++        {isExcalidrawPlusSignedUser ? t("pac.signIn") : t("pac.signUp")}
+       </MainMenu.ItemLink>
+       {isDevEnv() && (
+         <MainMenu.Item
+@@ -73,7 +75,7 @@
+             props?.refresh();
+           }}
+         >
+-          Visual Debug
++          {t("pac.debug")}
+         </MainMenu.Item>
+       )}
+       <MainMenu.Separator />
+--- a/excalidraw-app/components/AppSidebar.tsx
++++ b/excalidraw-app/components/AppSidebar.tsx
+@@ -1,3 +1,4 @@
++import { useI18n } from "@excalidraw/excalidraw/i18n";
+ import { DefaultSidebar, Sidebar, THEME } from "@excalidraw/excalidraw";
+ import {
+   messageCircleIcon,
+@@ -9,6 +10,7 @@
+ import "./AppSidebar.scss";
+
+ export const AppSidebar = () => {
++  const { t } = useI18n();
+   const { theme, openSidebar } = useUIAppState();
+
+   return (
+@@ -39,14 +41,14 @@
+             }}
+           />
+           <div className="app-sidebar-promo-text">
+-            Make comments with Excalidraw+
++            {t("pac.comments")}
+           </div>
+           <LinkButton
+             href={`${
+               import.meta.env.VITE_APP_PLUS_LP
+             }/plus?utm_source=excalidraw&utm_medium=app&utm_content=comments_promo#excalidraw-redirect`}
+           >
+-            Sign up now
++            {t("pac.join")}
+           </LinkButton>
+         </div>
+       </Sidebar.Tab>
+@@ -63,14 +65,14 @@
+             }}
+           />
+           <div className="app-sidebar-promo-text">
+-            Create presentations with Excalidraw+
++            {t("pac.presentations")}
+           </div>
+           <LinkButton
+             href={`${
+               import.meta.env.VITE_APP_PLUS_LP
+             }/plus?utm_source=excalidraw&utm_medium=app&utm_content=presentations_promo#excalidraw-redirect`}
+           >
+-            Sign up now
++            {t("pac.join")}
+           </LinkButton>
+         </div>
+       </Sidebar.Tab>
+--- a/excalidraw-app/components/AppWelcomeScreen.tsx
++++ b/excalidraw-app/components/AppWelcomeScreen.tsx
+@@ -72,7 +72,7 @@
+               shortcut={null}
+               icon={loginIcon}
+             >
+-              Sign up
++              {t("pac.signUp")}
+             </WelcomeScreen.Center.MenuItemLink>
+           )}
+         </WelcomeScreen.Center.Menu>
+--- a/excalidraw-app/components/DebugCanvas.tsx
++++ b/excalidraw-app/components/DebugCanvas.tsx
+@@ -1,3 +1,4 @@
++import { t } from "@excalidraw/excalidraw/i18n";
+ import {
+   ArrowheadArrowIcon,
+   CloseIcon,
+@@ -474,7 +475,7 @@
+       <button
+         className="ToolIcon_type_button"
+         data-testid="debug-forward"
+-        aria-label="Move forward"
++        aria-label={t("buttons.clear")}
+         type="button"
+         onClick={trashFrames}
+       >
+@@ -489,7 +490,7 @@
+       <button
+         className="ToolIcon_type_button"
+         data-testid="debug-forward"
+-        aria-label="Move forward"
++        aria-label={t("pac.back")}
+         type="button"
+         onClick={moveBackward}
+       >
+@@ -504,7 +505,7 @@
+       <button
+         className="ToolIcon_type_button"
+         data-testid="debug-forward"
+-        aria-label="Move forward"
++        aria-label={t("pac.reset")}
+         type="button"
+         onClick={reset}
+       >
+@@ -519,7 +520,7 @@
+       <button
+         className="ToolIcon_type_button"
+         data-testid="debug-backward"
+-        aria-label="Move backward"
++        aria-label={t("pac.forward")}
+         type="button"
+         onClick={moveForward}
+       >
+@@ -557,7 +558,7 @@
+         height={height * scale}
+         ref={ref}
+       >
+-        Debug Canvas
++        {t("pac.debug")}
+       </canvas>
+     );
+   },
+--- a/excalidraw-app/components/TopErrorBoundary.tsx
++++ b/excalidraw-app/components/TopErrorBoundary.tsx
+@@ -104,7 +104,7 @@
+             />
+             <br />
+             <div className="smaller">
+-              <span role="img" aria-label="warning">
++              <span role="img" aria-label={t("pac.warning")}>
+                 ⚠️
+               </span>
+               {t("errorSplash.clearCanvasCaveat")}
+--- a/excalidraw-app/share/QRCode.tsx
++++ b/excalidraw-app/share/QRCode.tsx
+@@ -1,3 +1,4 @@
++import { t } from "@excalidraw/excalidraw/i18n";
+ import { useEffect, useState } from "react";
+ import Spinner from "@excalidraw/excalidraw/components/Spinner";
+
+@@ -49,7 +50,7 @@
+     <div
+       className="ShareDialog__active__qrcode"
+       role="img"
+-      aria-label="QR code for collaboration link"
++      aria-label={t("pac.qrLink")}
+       dangerouslySetInnerHTML={{ __html: svgData }}
+     />
+   );
+--- a/excalidraw-app/share/ShareDialog.tsx
++++ b/excalidraw-app/share/ShareDialog.tsx
+@@ -109,15 +109,15 @@
+       </h3>
+       <TextField
+         defaultValue={collabAPI.getUsername()}
+-        placeholder="Your name"
+-        label="Your name"
++        placeholder={t("labels.yourName")}
++        label={t("labels.yourName")}
+         onChange={collabAPI.setUsername}
+         onKeyDown={(event) => event.key === KEYS.ENTER && handleClose()}
+       />
+       <div className="ShareDialog__active__linkRow">
+         <TextField
+           ref={ref}
+-          label="Link"
++          label={t("labels.link.label")}
+           readonly
+           fullWidth
+           value={activeRoomLink}
+@@ -126,7 +126,7 @@
+           <FilledButton
+             size="large"
+             variant="icon"
+-            label="Share"
++            label={t("labels.share")}
+             icon={getShareIcon()}
+             className="ShareDialog__active__share"
+             onClick={shareRoomLink}
+--- a/packages/excalidraw/actions/actionNavigate.tsx
++++ b/packages/excalidraw/actions/actionNavigate.tsx
+@@ -20,7 +20,7 @@
+
+ export const actionGoToCollaborator = register<Collaborator>({
+   name: "goToCollaborator",
+-  label: "Go to a collaborator",
++  label: "pac.collaborator",
+   viewMode: true,
+   trackEvent: { category: "collab" },
+   perform: (_elements, appState, collaborator) => {
+--- a/packages/excalidraw/actions/actionProperties.tsx
++++ b/packages/excalidraw/actions/actionProperties.tsx
+@@ -1293,7 +1293,7 @@
+
+ export const actionChangeTextAlign = register<TextAlign>({
+   name: "changeTextAlign",
+-  label: "Change text alignment",
++  label: "pac.alignText",
+   trackEvent: false,
+   perform: (elements, appState, value, app) => {
+     return {
+@@ -1394,7 +1394,7 @@
+
+ export const actionChangeVerticalAlign = register<VerticalAlign>({
+   name: "changeVerticalAlign",
+-  label: "Change vertical alignment",
++  label: "pac.alignVertical",
+   trackEvent: { category: "element" },
+   perform: (elements, appState, value, app) => {
+     return {
+@@ -1494,7 +1494,7 @@
+
+ export const actionChangeRoundness = register<"sharp" | "round">({
+   name: "changeRoundness",
+-  label: "Change edge roundness",
++  label: "pac.roundness",
+   trackEvent: false,
+   perform: (elements, appState, value) => {
+     return {
+@@ -1691,7 +1691,7 @@
+   type: Arrowhead;
+ }>({
+   name: "changeArrowhead",
+-  label: "Change arrowheads",
++  label: "pac.arrowheads",
+   trackEvent: false,
+   perform: (elements, appState, value) => {
+     invariant(value, "actionChangeArrowhead: value must be defined");
+@@ -1782,7 +1782,7 @@
+
+ export const actionChangeArrowProperties = register({
+   name: "changeArrowProperties",
+-  label: "Change arrow properties",
++  label: "pac.arrows",
+   trackEvent: false,
+   perform: (elements, appState, value, app) => {
+     // This action doesn't perform any changes directly
+@@ -1801,7 +1801,7 @@
+
+ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
+   name: "changeArrowType",
+-  label: "Change arrow types",
++  label: "pac.arrowType",
+   trackEvent: false,
+   perform: (elements, appState, value, app) => {
+     const newElements = changeProperty(elements, appState, (el) => {
+--- a/packages/excalidraw/components/Actions.tsx
++++ b/packages/excalidraw/components/Actions.tsx
+@@ -1252,7 +1252,7 @@
+             </DropdownMenu.Item>
+           )}
+           <div style={{ margin: "6px 0", fontSize: 14, fontWeight: 600 }}>
+-            Generate
++            {t("pac.generate")}
+           </div>
+           {app.props.aiEnabled !== false && <TTDDialogTriggerTunnel.Out />}
+           <DropdownMenu.Item
+--- a/packages/excalidraw/components/App.tsx
++++ b/packages/excalidraw/components/App.tsx
+@@ -1600,7 +1600,7 @@
+             const data: MagicGenerationData = (el.customData?.generationData ??
+               this.magicGenerations.get(el.id)) || {
+               status: "error",
+-              message: "No generation data",
++              message: t("pac.noData"),
+               code: "ERR_NO_GENERATION_DATA",
+             };
+
+@@ -1698,9 +1698,9 @@
+             } else {
+               let message: string;
+               if (data.code === "ERR_GENERATION_INTERRUPTED") {
+-                message = "Generation was interrupted...";
++                message = t("pac.interrupted");
+               } else {
+-                message = data.message || "Generation failed";
++                message = data.message || t("chat.errors.generationFailed");
+               }
+               src = {
+                 intrinsicSize: { w: el.width, h: el.height },
+@@ -1843,7 +1843,7 @@
+                         // https://stackoverflow.com/q/18470015
+                         scrolling="no"
+                         referrerPolicy="no-referrer-when-downgrade"
+-                        title="Excalidraw Embedded Content"
++                        title={t("pac.embedded")}
+                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                         allowFullScreen={true}
+                         sandbox={`${
+@@ -2282,7 +2282,7 @@
+                                   }
+                                 />
+                                 <ElementCanvasButton
+-                                  title="Enter fullscreen"
++                                  title={t("pac.fullscreen")}
+                                   icon={fullscreenIcon}
+                                   checked={false}
+                                   onChange={() => {
+@@ -2308,7 +2308,7 @@
+                                         console.warn(err);
+                                         this.setState({
+                                           errorMessage:
+-                                            "Couldn't enter fullscreen",
++                                            t("pac.fullscreenError"),
+                                         });
+                                       }
+                                     }
+@@ -2569,7 +2569,7 @@
+
+     if (!magicFrameChildren.length) {
+       if (source === "button") {
+-        this.setState({ errorMessage: "Cannot generate from an empty frame" });
++        this.setState({ errorMessage: t("pac.emptyFrame") });
+         trackEvent("ai", "generate (no-children)", "d2c");
+       } else {
+         this.setActiveTool({ type: "magicframe" });
+@@ -2612,7 +2612,7 @@
+           data: {
+             status: "error",
+             code: "ERR_OAI",
+-            message: "Nothing genereated :(",
++            message: t("pac.noResult"),
+           },
+         });
+         return;
+@@ -2637,7 +2637,7 @@
+         data: {
+           status: "error",
+           code: "ERR_OAI",
+-          message: error.message || "Unknown error during generation",
++          message: error.message || t("pac.unknown"),
+         },
+       });
+     }
+@@ -11834,7 +11834,7 @@
+       );
+
+       const imageFiles = await fileOpen({
+-        description: "Image",
++        description: t("element.image"),
+         extensions: Object.keys(
+           IMAGE_MIME_TYPES,
+         ) as (keyof typeof IMAGE_MIME_TYPES)[],
+--- a/packages/excalidraw/components/ColorPicker/ShadeList.tsx
++++ b/packages/excalidraw/components/ColorPicker/ShadeList.tsx
+@@ -64,7 +64,7 @@
+                 "color-picker__button color-picker__button--large has-outline",
+                 { active: i === shade },
+               )}
+-              aria-label="Shade"
++              aria-label={t("pac.shade")}
+               title={`${colorName} - ${i + 1}`}
+               style={color ? { "--swatch-color": color } : undefined}
+               onClick={() => {
+--- a/packages/excalidraw/components/FollowMode/FollowMode.tsx
++++ b/packages/excalidraw/components/FollowMode/FollowMode.tsx
+@@ -1,3 +1,4 @@
++import { t } from "../../i18n";
+ import { CloseIcon } from "../icons";
+
+ import "./FollowMode.scss";
+@@ -21,7 +22,7 @@
+     <div className="follow-mode" style={{ width, height }}>
+       <div className="follow-mode__badge">
+         <div className="follow-mode__badge__label">
+-          Following{" "}
++          {t("pac.following")}{" "}
+           <span
+             className="follow-mode__badge__username"
+             title={userToFollow.username}
+--- a/packages/excalidraw/components/LayerUI.tsx
++++ b/packages/excalidraw/components/LayerUI.tsx
+@@ -118,7 +118,7 @@
+       <MainMenu.DefaultItems.Help />
+       <MainMenu.DefaultItems.ClearCanvas />
+       <MainMenu.Separator />
+-      <MainMenu.Group title="Excalidraw links">
++      <MainMenu.Group title={t("pac.links")}>
+         <MainMenu.DefaultItems.Socials />
+       </MainMenu.Group>
+       <MainMenu.Separator />
+--- a/packages/excalidraw/components/LibraryMenuHeaderContent.tsx
++++ b/packages/excalidraw/components/LibraryMenuHeaderContent.tsx
+@@ -159,7 +159,7 @@
+     try {
+       await library.updateLibrary({
+         libraryItems: fileOpen({
+-          description: "Excalidraw library files",
++          description: t("pac.libraryFile"),
+           // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
+           // gets resolved. Else, iOS users cannot open `.excalidraw` files.
+           /*
+--- a/packages/excalidraw/components/LibraryMenuItems.tsx
++++ b/packages/excalidraw/components/LibraryMenuItems.tsx
+@@ -341,7 +341,7 @@
+               setSearchInputValue("");
+             }}
+           >
+-            <kbd>esc</kbd> to clear
++            <kbd>esc</kbd> {t("pac.clearHint")}
+           </div>
+         )}
+       </div>
+--- a/packages/excalidraw/components/MobileToolBar.tsx
++++ b/packages/excalidraw/components/MobileToolBar.tsx
+@@ -456,7 +456,7 @@
+             {t("toolBar.laser")}
+           </DropdownMenu.Item>
+           <div style={{ margin: "6px 0", fontSize: 14, fontWeight: 600 }}>
+-            Generate
++            {t("pac.generate")}
+           </div>
+           {app.props.aiEnabled !== false && <TTDDialogTriggerTunnel.Out />}
+           <DropdownMenu.Item
+--- a/packages/excalidraw/components/PublishLibrary.tsx
++++ b/packages/excalidraw/components/PublishLibrary.tsx
+@@ -186,7 +186,7 @@
+             ref={inputRef}
+             style={{ width: "80%", padding: "0.2rem" }}
+             defaultValue={libItem.name}
+-            placeholder="Item name"
++            placeholder={t("publishDialog.itemName")}
+             onChange={(event) => {
+               onChange(event.target.value, index);
+             }}
+--- a/packages/excalidraw/components/ShareableLinkDialog.tsx
++++ b/packages/excalidraw/components/ShareableLinkDialog.tsx
+@@ -50,11 +50,11 @@
+   return (
+     <Dialog onCloseRequest={onCloseRequest} title={false} size="small">
+       <div className="ShareableLinkDialog">
+-        <h3>Shareable link</h3>
++        <h3>{t("exportDialog.link_title")}</h3>
+         <div className="ShareableLinkDialog__linkRow">
+           <TextField
+             ref={ref}
+-            label="Link"
++            label={t("labels.link.label")}
+             readonly
+             fullWidth
+             value={link}
+--- a/packages/excalidraw/components/Stats/CanvasGrid.tsx
++++ b/packages/excalidraw/components/Stats/CanvasGrid.tsx
+@@ -1,3 +1,4 @@
++import { t } from "../../i18n";
+ import type { Scene } from "@excalidraw/element";
+
+ import { getNormalizedGridStep } from "../../scene";
+@@ -24,7 +25,7 @@
+ }: PositionProps) => {
+   return (
+     <StatsDragInput
+-      label="Grid step"
++      label={t("pac.gridStep")}
+       sensitivity={8}
+       elements={[]}
+       dragInputCallback={({
+--- a/packages/excalidraw/components/Stats/index.tsx
++++ b/packages/excalidraw/components/Stats/index.tsx
+@@ -222,7 +222,7 @@
+               </StatsRow>
+               {gridModeEnabled && (
+                 <>
+-                  <StatsRow heading>Canvas</StatsRow>
++                  <StatsRow heading>{t("pac.canvas")}</StatsRow>
+                   <StatsRow>
+                     <CanvasGrid
+                       property="gridStep"
+--- a/packages/excalidraw/components/TTDDialog/Chat/ChatMessage.tsx
++++ b/packages/excalidraw/components/TTDDialog/Chat/ChatMessage.tsx
+@@ -125,7 +125,7 @@
+               <div className="chat-message__error">{message.content}</div>
+               {message.errorType !== "parse" && (
+                 <div className="chat-message__error_message">
+-                  Error: {message.error || t("chat.errors.generationFailed")}
++                  {t("pac.errorPrefix")}{message.error || t("chat.errors.generationFailed")}
+                 </div>
+               )}
+               {message.errorType === "parse" && allowFixingParseError && (
+--- a/packages/excalidraw/components/TTDDialog/MermaidToExcalidraw.tsx
++++ b/packages/excalidraw/components/TTDDialog/MermaidToExcalidraw.tsx
+@@ -109,7 +109,7 @@
+         });
+
+         if (!result.success) {
+-          const err = result.error ?? new Error("Invalid mermaid definition");
++          const err = result.error ?? new Error(t("pac.invalidMermaid"));
+           setError(err);
+         }
+       } catch (err) {
+--- a/packages/excalidraw/components/TTDDialog/TTDDialogOutput.tsx
++++ b/packages/excalidraw/components/TTDDialog/TTDDialogOutput.tsx
+@@ -66,7 +66,7 @@
+                   {syntaxGuidance.summary}
+                 </div>
+                 <div className="ttd-dialog-output-error-summary__label">
+-                  Likely causes:
++                  {t("pac.causes")}
+                 </div>
+                 <ul className="ttd-dialog-output-error-summary__causes">
+                   {syntaxGuidance.likelyCauses.map((cause) => (
+--- a/packages/excalidraw/components/Toast.tsx
++++ b/packages/excalidraw/components/Toast.tsx
+@@ -1,3 +1,4 @@
++import { t } from "../i18n";
+ import { useCallback, useEffect, useRef } from "react";
+
+ import { CloseIcon } from "./icons";
+@@ -67,7 +68,7 @@
+       {closable && (
+         <ToolButton
+           icon={CloseIcon}
+-          aria-label="close"
++          aria-label={t("buttons.close")}
+           type="icon"
+           onClick={onClose}
+           className="close"
+--- a/packages/excalidraw/components/UserList.tsx
++++ b/packages/excalidraw/components/UserList.tsx
+@@ -42,7 +42,7 @@
+   username?: string | null;
+ }) =>
+   shouldWrap ? (
+-    <Tooltip label={username || "Unknown user"}>{children}</Tooltip>
++    <Tooltip label={username || t("pac.user")}>{children}</Tooltip>
+   ) : (
+     <>{children}</>
+   );
+--- a/packages/excalidraw/components/dropdownMenu/DropdownMenu.scss
++++ b/packages/excalidraw/components/dropdownMenu/DropdownMenu.scss
+@@ -290,3 +290,45 @@
+     }
+   }
+ }
++
++// Keep translated preferences readable at the existing menu width.
++.excalidraw .dropdown-menu:is(.main-menu, .excalidraw-main-menu-preferences-submenu) {
++  max-width: min(20rem, 100vw - 1.5rem);
++
++  .dropdown-menu-item,
++  .dropdown-menu-item-bare:has(> .RadioGroup) {
++    height: auto;
++    min-height: 2rem;
++    padding-block: 0.25rem;
++  }
++
++  .dropdown-menu-item__text > span {
++    white-space: normal !important;
++    text-align: start;
++    overflow-wrap: anywhere;
++  }
++
++  .dropdown-menu-item-bare:has(> .RadioGroup) {
++    flex-wrap: wrap;
++    row-gap: 0.25rem;
++
++    .dropdown-menu-item__text {
++      width: auto;
++      flex-grow: 1;
++    }
++
++    .RadioGroup {
++      max-width: 100%;
++      align-items: stretch;
++      margin-inline-start: auto;
++    }
++
++    .RadioGroup__choice {
++      min-height: 24px;
++      height: auto;
++      line-height: 1.25;
++      text-align: center;
++      overflow-wrap: anywhere;
++    }
++  }
++}

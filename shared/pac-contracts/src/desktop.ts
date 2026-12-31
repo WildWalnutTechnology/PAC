@@ -184,6 +184,20 @@ export function parseAppSelection(value: unknown): AppSelection | undefined {
   };
 }
 
+/** A task's saved window is history once its Agent has released the desktop. */
+export function isFinishedAgentWindow(
+  win: { openedBy?: "user" | "agent"; spaceId?: string },
+  space: DesktopSpace | undefined,
+): boolean {
+  return (
+    win.openedBy === "agent" &&
+    !!space &&
+    win.spaceId === space.spaceId &&
+    !space.agent &&
+    !!space.taskResult
+  );
+}
+
 export interface DesktopSpace {
   spaceId: string;
   number: number;

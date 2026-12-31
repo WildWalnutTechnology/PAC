@@ -1,0 +1,31 @@
+{
+  "id": "catalog.it-tools",
+  "version": "2026.12.30.1",
+  "minAcoVersion": "0.5.48",
+  "description": "开发者常用的小工具合集：编码转换、哈希、UUID、JSON 格式化、正则测试等，全部在本地运行。",
+  "category": "developer",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "homepage": "https://it-tools.tech",
+  "source": "https://github.com/CorentinTh/it-tools",
+  "license": "GPL-3.0",
+  "ui": {
+    "title": "IT Tools",
+    "icon": "wrench",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/it-tools:2026.12.30.1",
+    "port": 80,
+    "health": "/"
+  },
+  "data": {
+    "volumes": []
+  },
+  "needs": {
+    "memory_mb": 64,
+    "network": "none",
+    "idle_stop": "30m"
+  }
+}

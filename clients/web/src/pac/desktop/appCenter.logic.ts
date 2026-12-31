@@ -112,6 +112,7 @@ export type AppCenterSection =
   | "updates"
   | "create"
   | "capabilities"
+  | "agent-computer"
   | `category:${AppCategory}`
   | `collection:${string}`;
 
@@ -123,7 +124,8 @@ export type ParsedSection =
         | "installed"
         | "updates"
         | "create"
-        | "capabilities";
+        | "capabilities"
+        | "agent-computer";
     }
   | { readonly kind: "category"; readonly category: AppCategory }
   | { readonly kind: "collection"; readonly id: string };
@@ -145,7 +147,8 @@ export function parseSection(section: AppCenterSection): ParsedSection {
       | "installed"
       | "updates"
       | "create"
-      | "capabilities",
+      | "capabilities"
+      | "agent-computer",
   };
 }
 
@@ -198,6 +201,11 @@ export function sectionEntries(
     default:
       return [...entries];
   }
+}
+
+/** Catalog entries omit "web". Third-party web windows need the native origin isolation. */
+export function requiresPacApp(entry: CatalogApp) {
+  return entry.source === "catalog" && !entry.kind && !entry.toolOnly;
 }
 
 export interface MemoryWarning {

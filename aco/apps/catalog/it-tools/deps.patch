@@ -1,0 +1,40 @@
+--- a/package.json
++++ b/package.json
+@@ -62,4 +62,6 @@
+     "dompurify": "^3.0.6",
+     "email-normalizer": "^1.0.0",
++    "emojibase": "18.0.0",
++    "emojibase-data": "18.0.0",
+     "emojilib": "^3.0.10",
+     "figlet": "^1.7.0",
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -81,4 +81,10 @@
+     specifier: ^1.0.0
+     version: 1.0.0
++  emojibase:
++    specifier: 18.0.0
++    version: 18.0.0
++  emojibase-data:
++    specifier: 18.0.0
++    version: 18.0.0(emojibase@18.0.0)
+   emojilib:
+     specifier: ^3.0.10
+@@ -5034,4 +5040,17 @@
+     dev: false
+ 
++  /emojibase-data@18.0.0(emojibase@18.0.0):
++    resolution: {integrity: sha512-TPPRRYv2zPd0jKI+pTpMquwWNZXYAsC3IVsCMeg2X8y8fEzKwOks4/5bz0YavF5r6d71aGPpb6oDnUEwSLLMoA==}
++    peerDependencies:
++      emojibase: '*'
++    dependencies:
++      emojibase: 18.0.0
++    dev: false
++
++  /emojibase@18.0.0:
++    resolution: {integrity: sha512-5PG+EEt5zQ9qvqdHZw61+T9iz96g+r621QS/w8jEzPg+3mjzAdjl8LPLc+e9ABv/yboNfMwEair7aK9qKnwAbQ==}
++    engines: {node: '>=20.0.0'}
++    dev: false
++
+   /emojilib@3.0.10:
+     resolution: {integrity: sha512-VQtCRroFykPTJaoEBEGFg5tI+rEluabjuaVDDbSftDtiRJ5GuqRG/LGV1mmDzkJP4bh5rzuEBOafMN68/YXQcQ==}

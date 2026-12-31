@@ -78,6 +78,16 @@ export declare class VersionedStore<T extends Record<string, unknown> = Record<s
   remove(key: string, expectedVersion?: number): Promise<void>;
 }
 
+/** `listProjected()` returns `project(doc)` per document and re-reads only changed files. */
+export declare class ProjectedStore<
+  P,
+  T extends Record<string, unknown> = Record<string, unknown>,
+> extends VersionedStore<T> {
+  constructor(dir: string, project: (doc: T & VersionedDoc) => P);
+  /** The entries are frozen; copy one before changing it. */
+  listProjected(): Promise<Array<Readonly<P>>>;
+}
+
 export declare function readJsonBody(
   req: NodeHttp.IncomingMessage,
   limitBytes?: number,

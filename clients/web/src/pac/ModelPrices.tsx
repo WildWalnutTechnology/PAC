@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { T, useGT, useLocale } from "gt-react";
 import { ExternalLinkIcon, InfoIcon } from "lucide-react";
+
 import { ensureLocalApi } from "~/localApi";
 import {
   formatPacModelPrice,
@@ -8,6 +10,7 @@ import {
   type PacTier,
   type Rates,
 } from "./modelPricing";
+
 import { PAC_WEBSITE_URL } from "./website";
 
 const currency = "USD";
@@ -54,8 +57,11 @@ export function PacPriceHeading({
 }) {
   const gt = useGT();
   const discount = useDiscountText(bestAward);
+  const compact =
+    false;
+  // Keep the compact track and its larger tap targets together in the sheet.
   return (
-    <div data-pac-price-heading>
+    <div data-pac-price-heading data-phone-inline-controls={(undefined)}>
       <div data-pac-tier-bar>
         <span data-pac-price-brand>{routerBrand.toUpperCase()}</span>
         {hasAward && (
@@ -73,20 +79,20 @@ export function PacPriceHeading({
               onClick={() => onTierChange("award")}
             >
               {gt`Economy Award`}
-              {discount && <span data-pac-tier-best> · {discount.best}</span>}
+              {(discount) && <span data-pac-tier-best> · {discount.best}</span>}
             </button>
           </div>
         )}
       </div>
       {tier === "award" && (
         <p data-pac-queue-note>
-          <InfoIcon aria-hidden className="size-3.5 shrink-0" />
-          {gt`Award rates are subsidized. Requests may queue longer at peak times.`}
+          {(<InfoIcon aria-hidden className="size-3.5 shrink-0" />)}
+          {(gt`Award rates are subsidized. Requests may queue longer at peak times.`)}
         </p>
       )}
       <div data-pac-price-columns>
         <span className="min-w-0 truncate" aria-label={gt`Per 1M tokens`}>
-          {currency} / 1M
+          {(currency + " / 1M")}
         </span>
         <span data-pac-price-cells>
           <span>{gt`Input`}</span>
@@ -133,7 +139,15 @@ export function PacPriceCells({ price }: { price: PacModelPrice | undefined }) {
   );
 }
 
-function RateRows({ sale, official }: { sale: Rates | undefined; official: Rates | undefined }) {
+function RateRows({
+  sale,
+  official,
+  phone,
+}: {
+  sale: Rates | undefined;
+  official: Rates | undefined;
+  phone: boolean;
+}) {
   const gt = useGT();
   const locale = useLocale();
   const hasCacheWrite = (sale?.cacheWrite ?? official?.cacheWrite) !== undefined;
@@ -149,6 +163,28 @@ function RateRows({ sale, official }: { sale: Rates | undefined; official: Rates
         ["cacheRead", gt`Cache read`],
         ["output", gt`Output`],
       ];
+  if (phone) {
+    return (
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{gt`Usage`}</th>
+            <th scope="col">{gt`PAC price`}</th>
+            <th scope="col">{gt`Official price`}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([key, label]) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              <td>{formatPacModelPrice(sale?.[key], locale)}</td>
+              <td>{formatPacModelPrice(official?.[key], locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
   return (
     <dl className="my-2 flex flex-col gap-1.5 max-sm:my-1 max-sm:gap-1">
       {rows.map(([key, label]) => (
@@ -173,25 +209,54 @@ function RateRows({ sale, official }: { sale: Rates | undefined; official: Rates
 export function PacPriceDetails({
   price,
   preview,
+  phoneIcon,
 }: {
+  phoneIcon?: ReactNode;
   price: PacModelPrice | undefined;
   preview?: string | undefined;
 }) {
   const gt = useGT();
   const discount = useDiscountText(price?.discountRatio);
+  const phone = phoneIcon !== undefined;
   return (
     <section data-pac-price-details>
-      {preview && <p className="mb-1 truncate text-2xs font-medium text-foreground">{preview}</p>}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-1">
-        <h3 className="text-pac-sm font-medium text-foreground">
-          {gt`PAC price`}
-          {price && !price.usdPerMillion && <span> · {gt`Paused`}</span>}
-        </h3>
-        {price?.usdPerMillion && discount && <span data-pac-discount>{discount.details}</span>}
-      </div>
-      <div className="text-2xs">
-        {currency} · {gt`Per 1M tokens`}
-      </div>
+      {phone ? (
+        <>
+          <div data-phone-price-summary="">
+            {phoneIcon}
+            <strong dir="auto">{preview}</strong>
+            {price && !price.usdPerMillion ? (
+              <span>{gt`Paused`}</span>
+            ) : (
+              price?.usdPerMillion && discount && <span data-pac-discount>{discount.details}</span>
+            )}
+          </div>
+          <div data-phone-price-unit="">
+            <span>{gt`USD / million tokens`}</span>
+            {price?.contextTokens !== undefined && (
+              <span>
+                {gt`Context`} {formatPacTokenWindow(price.contextTokens)}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {preview && (
+            <p className="mb-1 truncate text-2xs font-medium text-foreground">{preview}</p>
+          )}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-1">
+            <h3 className="text-pac-sm font-medium text-foreground">
+              {gt`PAC price`}
+              {price && !price.usdPerMillion && <span> · {gt`Paused`}</span>}
+            </h3>
+            {price?.usdPerMillion && discount && <span data-pac-discount>{discount.details}</span>}
+          </div>
+          <div className="text-2xs">
+            {currency} · {gt`Per 1M tokens`}
+          </div>
+        </>
+      )}
       {price?.queueNotice && (
         <p data-pac-queue-note>
           {price.queueNotice === "long_queue"
@@ -199,7 +264,7 @@ export function PacPriceDetails({
             : gt`Award rates are subsidized. Requests may queue longer at peak times.`}
         </p>
       )}
-      {price?.contextTokens !== undefined && (
+      {!phone && price?.contextTokens !== undefined && (
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1 text-2xs">
           <span>{gt`Context window`}</span>
           <span className="font-medium tabular-nums text-foreground">
@@ -207,13 +272,13 @@ export function PacPriceDetails({
           </span>
         </div>
       )}
-      <RateRows sale={price?.usdPerMillion} official={price?.official} />
+      <RateRows phone={phone} sale={price?.usdPerMillion} official={price?.official} />
       {price?.long && (price.long.usdPerMillion || price.long.official) && (
         <div className="mb-2 border-t border-border/60 pt-1.5">
           <div className="text-2xs font-medium text-foreground">
             {`${gt`Input`} > ${formatPacTokenWindow(price.long.above)}`}
           </div>
-          <RateRows sale={price.long.usdPerMillion} official={price.long.official} />
+          <RateRows phone={phone} sale={price.long.usdPerMillion} official={price.long.official} />
         </div>
       )}
       {price?.dynamicPricing && (

@@ -1,3 +1,6 @@
+
+
+import { TouchLoading } from "../cache/PhoneLoading";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -57,6 +60,7 @@ export default function SpaceResourceDialog(props: Props) {
   const { environmentId, api } = project;
   const gt = useGT();
   const list = useProjectBotList(environmentId);
+  const [refreshing, setRefreshing] = useState(false);
   const close = (open: boolean) => {
     if (!open) onClose();
   };
@@ -88,16 +92,38 @@ export default function SpaceResourceDialog(props: Props) {
           onSave={async (patch) => saveBot(await api.patch<Bot>(BOTS.one(bot.botId), patch))}
         />
       ) : (
-        <Instructions project={project} bot={bot} onClose={onClose} />
+        <Instructions key={bot.botId} project={project} bot={bot} onClose={onClose} />
       );
+    const loading = refreshing || (!list.data && !list.failed);
     return (
-      <ReadDialog title={action.node.label} onClose={onClose}>
-        <p>{gt`Could not complete the action`}</p>
+      <ReadDialog
+        title={action.node.label}
+        onClose={onClose}
+        retry={
+          loading
+            ? undefined
+            : () => {
+                setRefreshing(true);
+                void Promise.resolve(list.reload()).finally(() => setRefreshing(false));
+              }
+        }
+      >
+        {((
+          <p>{gt`Could not complete the action`}</p>
+        ))}
       </ReadDialog>
     );
   }
   if (action.kind === "messages")
-    return <Messages project={project} node={action.node} quote={action.quote} onClose={onClose} />;
+    return (
+      <Messages
+        key={action.node.threadId}
+        project={project}
+        node={action.node}
+        quote={action.quote}
+        onClose={onClose}
+      />
+    );
   return <ResourceForm {...props} />;
 }
 
@@ -105,11 +131,14 @@ function ReadDialog({
   title,
   onClose,
   children,
+  retry,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  retry?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   return (
     <Dialog
       open
@@ -122,6 +151,7 @@ function ReadDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogPanel className="max-h-[65dvh] overflow-auto">{children}</DialogPanel>
+
       </DialogPopup>
     </Dialog>
   );
@@ -143,19 +173,24 @@ function Instructions({
   const id = bot.botId;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- request the full instructions only for the bot being edited.
   useEffect(() => {
+    if (error) return;
     const controller = new AbortController();
     void api.get<{ instructions: string }>(BOTS.one(id), { signal: controller.signal }).then(
-      (data) => setInitial(data.instructions ?? ""),
+      (data) => {
+        if (!controller.signal.aborted) setInitial(data.instructions ?? "");
+      },
       (e) => {
         if (!controller.signal.aborted) setError(String(e));
       },
     );
     return () => controller.abort();
-  }, [api, id]);
+  }, [api, id, error]);
   if (initial === null)
     return (
-      <ReadDialog title={bot.name} onClose={onClose}>
-        {error || gt`Loading…`}
+      <ReadDialog title={bot.name} onClose={onClose} retry={error ? () => setError("") : undefined}>
+        {((
+          error || <TouchLoading />
+        ))}
       </ReadDialog>
     );
   return (
@@ -190,6 +225,7 @@ function Messages({
   const id = node.threadId!;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load a single conversation on demand and cancel the read when its dialog closes.
   useEffect(() => {
+    if (error) return;
     const controller = new AbortController();
     void runAtomCommand(
       appAtomRegistry,
@@ -202,7 +238,7 @@ function Messages({
       else setTranscript(result.value);
     });
     return () => controller.abort();
-  }, [environmentId, id]);
+  }, [environmentId, id, error]);
   const messages = transcript?.items.flatMap(({ item }) =>
     item.type === "assistant_message" || item.type === "user_message" ? [item] : [],
   );
@@ -215,16 +251,16 @@ function Messages({
     if (match) target.current?.scrollIntoView({ block: "center" });
   }, [match]);
   return (
-    <ReadDialog title={node.label} onClose={onClose}>
+    <ReadDialog title={node.label} onClose={onClose} retry={error ? () => setError("") : undefined}>
       {quote && !match && (messages || error) && (
         <blockquote className="mb-5 border-s-2 border-pac-focus ps-3 text-sm whitespace-pre-wrap wrap-anywhere">
           {quote.title}
         </blockquote>
       )}
-      {error ? (
+      {(error ? (
         <p role="alert">{error}</p>
       ) : !messages ? (
-        gt`Loading…`
+        <TouchLoading />
       ) : !messages.length ? (
         gt`No messages yet`
       ) : (
@@ -250,7 +286,7 @@ function Messages({
             ))}
           </article>
         ))
-      )}
+      ))}
     </ReadDialog>
   );
 }
@@ -397,12 +433,9 @@ function ResourceForm({ project, action, onSaved, onFile, onClose, homeRoot }: P
                 />
               </label>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={onClose}
-            >{gt`Cancel`}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              {(gt`Cancel`)}
+            </Button>
             <Button
               type="submit"
               disabled={busy || !valid || (action.kind === "session" && !model)}

@@ -137,7 +137,10 @@ export function withAgentScreenSelection<T>(
 export function computerTargetGuard(ctx: PacRuntimeContext): PacToolCallInterceptor {
   return async (tool, args, caller, next) => {
     if (!caller.threadId || caller.kind === "user") return next();
-    if (screenTools.has(tool.name))
+    if (
+      screenTools.has(tool.name) ||
+      (tool.name === "pac_link_screen_show" && args.requestUnlock === true)
+    )
       return withScreenSelection(ctx, caller.threadId, args.device, next);
     if (tool.name.startsWith("pac_computer_") && tool.name !== "pac_computer_status")
       return withAgentScreenSelection(ctx, caller.threadId, next);

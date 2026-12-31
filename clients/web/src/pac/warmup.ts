@@ -1,9 +1,11 @@
 /** Share the first screen's reads between idle time, rail intent and the page itself. */
+import type { EnvironmentId } from "@t3tools/contracts";
 import { isDesktopBotHome } from "@t3tools/pac-bridge/botReload";
 import {
   APPS,
   FILE_ROUTES,
   FILES,
+  type FileListResponse,
   MEMORY,
   MEMORY_API,
   NODES,
@@ -14,11 +16,18 @@ import { use, useEffect, useRef, useState } from "react";
 
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 import type { PacApi } from "./api";
-import { PAC_NAVIGATION_REUSE_MS, prefetchPacRead } from "./cache/pacCache";
+import {
+  PAC_NAVIGATION_REUSE_MS,
+  currentPacApi,
+  prefetchPacRead,
+  reusablePacRead,
+} from "./cache/pacCache";
+import { preloadRecoveryScreen } from "./connection/recoveryAssets";
 import { warmAppOpen } from "./desktop/appWarmup";
 import { PreloadDocs } from "./desktop/DesktopSessions";
 import { desktopCacheOf, ensureDesktopApps, useDesktopStore } from "./desktop/desktopStore";
-import { folderListingQuery } from "./files/files.logic";
+import { folderListingQuery, PHONE_RECENT_QUERY } from "./files/files.logic";
+import { warmRecentPreviews } from "./files/previewReads";
 import { preloadPacPage } from "./pages";
 import type { PacRailDestination } from "./pages.logic";
 import { DEVICE_RECHECK_MS } from "./settings/recentDeviceRead";
@@ -27,6 +36,7 @@ import { PAC_COMPACT_QUERY } from "./shell/pacPhone";
 import { isPacSpaceEnabled } from "./spaceFeature";
 import { APP_CATALOG_TIMEOUT_MS } from "./updates/appProgress";
 import { usePacApi, usePacComputer } from "./usePacApi";
+import { warmPacComputerLink } from "./workspace/useComputerLink";
 
 const firstRead = { reuseMs: PAC_NAVIGATION_REUSE_MS };
 
@@ -35,6 +45,10 @@ function warmRecentProject(api: PacApi, scope: string) {
     void import("./space/useSpaceOverview")
       .then(({ warmSpaceOverview }) => warmSpaceOverview(api, scope))
       .catch(() => {});
+}
+
+function warmProjectList(api: PacApi, scope: string) {
+  void prefetchPacRead(api, scope, SPACE.list, {}, { ...firstRead, persist: false });
 }
 
 /** Settles when the page code has loaded. A slow connection needn't block later imports. */
@@ -71,7 +85,7 @@ export function warmPacPlace(
       },
     );
   } else if (place === "space") {
-    void prefetchPacRead(api, scope, SPACE.list, {}, { ...firstRead, persist: false });
+    warmProjectList(api, scope);
     warmRecentProject(api, scope);
   } else if (place === "create") {
     void prefetchPacRead(
@@ -91,6 +105,20 @@ export function warmPacPlace(
   return code;
 }
 
+export async function warmPhoneFiles(api: PacApi, scope: EnvironmentId, visit: AbortSignal) {
+  if (visit.aborted || currentPacApi(api) !== api) return;
+  const recent = prefetchPacRead(api, scope, FILES.list, PHONE_RECENT_QUERY, firstRead);
+  void prefetchPacRead(api, scope, FILES.roots, {}, firstRead);
+  warmPacComputerLink(scope, api);
+  await recent;
+  if (visit.aborted || currentPacApi(api) !== api) return;
+  const listing = reusablePacRead<FileListResponse>(api, scope, FILES.list, PHONE_RECENT_QUERY);
+  if (!listing?.entries?.length) return;
+  // A stalled thumbnail must not hold the next tab press or cancel a visible reader.
+  const signal = AbortSignal.any([visit, AbortSignal.timeout(PAC_NAVIGATION_REUSE_MS)]);
+  await warmRecentPreviews(api, listing.entries, signal);
+}
+
 const PLACES = [
   "space",
   "computers",
@@ -105,21 +133,21 @@ const PLACES = [
 ] as const;
 // The embedded page still needs its own network round trips after the route import.
 const DOCS_FIRST = ["docs", ...PLACES.filter((place) => place !== "docs")] as const;
-// Phone tabs use the desktop module. Files has a separate route and starts in Recents.
-const PHONE_PLACES = ["desktop", "files"] as const;
+const PHONE_PLACES = ["files", "space", "desktop"] as const;
 const loadDocs = () => import("./docs");
 
 /** Keep only one speculative page import in flight. Clicks and hover bypass this idle queue. */
-export function usePacWarmup(): (
-  place: PacRailDestination,
-  reason?: "intent" | "navigate",
-) => void {
+export function usePacWarmup(
+  phone = false,
+): (place: PacRailDestination, reason?: "intent" | "navigate") => void {
   const api = usePacApi();
   const { computer } = usePacComputer();
   const scope = computer?.environmentId ?? null;
   const preloadDocs = use(PreloadDocs);
   const docsApi = computer?.status === "online" && preloadDocs ? api : null;
   const [idleApi, setIdleApi] = useState<PacApi | null>(null);
+  const phoneApi = phone && computer?.status === "online" ? api : null;
+  const startFiles = useRef<(() => void) | null>(null);
   const startDocs = useRef<(() => void) | null>(null);
   const renewDocs = useRef<(() => void) | null>(null);
   const lastIntent = useRef<{
@@ -188,7 +216,18 @@ export function usePacWarmup(): (
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedule idle imports and reads for this computer and cancel the queue on switch.
   useEffect(() => {
     const visit = new AbortController();
-    const phone = window.__pacFormFactor === "phone";
+    let previews: AbortController | undefined;
+    if (phoneApi && scope) {
+      startFiles.current = () => {
+        if (previews) return;
+        const controller = new AbortController();
+        previews = controller;
+        const done = () => {
+          if (previews === controller) previews = undefined;
+        };
+        void warmPhoneFiles(phoneApi, scope, controller.signal).then(done, done);
+      };
+    }
     const prepareDocs = !phone && !window.matchMedia(PAC_COMPACT_QUERY).matches ? docsApi : null;
     const places = phone ? PHONE_PLACES : prepareDocs ? DOCS_FIRST : PLACES;
     let index = 0;
@@ -202,16 +241,25 @@ export function usePacWarmup(): (
       handle = undefined;
     };
     const schedule = () => {
-      if (visit.signal.aborted || loading || index >= places.length) return;
+      if (visit.signal.aborted) return;
       const { visible, focused } = getDocumentActivity();
-      if (!visible || !focused) return unschedule();
-      if (handle !== undefined) return;
+      if (!visible && phone) {
+        previews?.abort();
+        previews = undefined;
+        index = 0;
+      }
+      if (!visible || (!phone && !focused)) return unschedule();
+      if (loading || index >= places.length || handle !== undefined) return;
       handle = idle
-        ? window.requestIdleCallback(run, { timeout: prepareDocs && index === 0 ? 350 : 1_500 })
+        ? window.requestIdleCallback(run, {
+            timeout: (phone && index < 2) || (prepareDocs && index === 0) ? 350 : 1_500,
+          })
         : window.setTimeout(run, 150);
     };
     const next = () => {
       loading = false;
+      // Early, because a dropped connection can no longer fetch it.
+      preloadRecoveryScreen();
       schedule();
     };
     const run = () => {
@@ -224,6 +272,11 @@ export function usePacWarmup(): (
       // The background editor shares the SSH forward with BOTS. Check the
       // actual route when idle work starts. Hover and clicks still start Docs.
       if (place === "docs" && !isDesktopBotHome(window.location.href)) startDocs.current?.();
+      if (phone && place === "files") {
+        // Start both lists in the first idle slot, but keep the page imports serial.
+        startFiles.current?.();
+        if (phoneApi && scope && isPacSpaceEnabled()) warmProjectList(phoneApi, scope);
+      }
       const readList = !phone && (place === "files" || place === "space");
       void warmPacPlace(readList ? api : null, scope, place).then(next, next);
     };
@@ -245,12 +298,19 @@ export function usePacWarmup(): (
     schedule();
     return () => {
       startDocs.current = null;
+      startFiles.current = null;
+      previews?.abort();
       visit.abort();
       unsubscribe();
       unschedule();
     };
-  }, [api, scope, docsApi]);
+  }, [api, scope, docsApi, phone, phoneApi]);
   return (place, reason = "intent") => {
+    if (phone && place === "files") {
+      startFiles.current?.();
+      void preloadPacPage("files");
+      return;
+    }
     // A single click can deliver hover, pointerdown and focus in quick succession.
     // Docs and Computers have separate activation work on navigation.
     if (place !== "docs" && place !== "computers") {
@@ -266,6 +326,7 @@ export function usePacWarmup(): (
     }
     const client =
       (place === "docs" && runningDocs) ||
+      (phone && place === "space" && !phoneApi) ||
       ((place === "computers" || place === "docs") && computer?.status !== "online")
         ? null
         : api;

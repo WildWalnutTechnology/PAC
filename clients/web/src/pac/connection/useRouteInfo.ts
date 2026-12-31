@@ -51,7 +51,8 @@ export function useRouteInfo(
       (lastInfo?.path === "gateway" || lastInfo?.relayRegion === "PAC 443") &&
       getDocumentActivity().visible;
     const read = async () => {
-      const mine = ++round;
+      round += 1;
+      const mine = round;
       const passive =
         sampling === "passive" ||
         (liveReadout && !liveGateway() && performance.now() - lastPing < ROUTE_REFRESH_MS);

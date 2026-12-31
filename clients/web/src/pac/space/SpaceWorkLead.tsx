@@ -26,6 +26,7 @@ interface SpaceWorkLeadProps {
   variant: WorkLinkVariant;
   selectVariant: (mode: WorkLinkVariant) => void;
   lead: Bot | undefined;
+  phoneLeadLabel?: string | undefined;
   onChat: () => void;
   onInspect?: (() => void) | undefined;
   active?: boolean;
@@ -40,6 +41,7 @@ export function SpaceWorkLead({
   onRename,
   dropProps,
   lead,
+  phoneLeadLabel,
   variant,
   selectVariant,
   onChat,
@@ -50,6 +52,7 @@ export function SpaceWorkLead({
 }: SpaceWorkLeadProps) {
   const gt = useGT();
   const root = useRef<HTMLDivElement>(null);
+  const label = phoneLeadLabel ?? gt`Supervisor bot`;
   const leadKey = lead ? "bot:" + lead.botId : "lead";
   const { waiting, pose } = supervisorAppearance(lead, plan);
   const live = lead && !historical && !lead.paused;
@@ -107,7 +110,7 @@ export function SpaceWorkLead({
       const area = panes.getBoundingClientRect();
       const bounds = host.getBoundingClientRect();
       const size = area.width < 420 ? 48 : area.width < 900 ? 52 : 60;
-      host.style.setProperty("--lead-x", area.left - bounds.left + 8.5 + "px");
+      host.style.setProperty("--lead-trunk-x", area.left - bounds.left + 8.5 + "px");
       host.style.setProperty("--lead-size", size + "px");
       host.style.setProperty("--lead-scale", String(size / 48));
       stop();
@@ -172,7 +175,7 @@ export function SpaceWorkLead({
         <button
           type="button"
           data-lead-actor=""
-          aria-label={lead ? gt`Chat with supervisor bot` : gt`Supervisor bot`}
+          aria-label={lead ? gt`Chat with supervisor bot` : label}
           onClick={chat}
           {...trace}
           className="pointer-events-auto absolute -top-6 -left-6 flex size-12 cursor-pointer items-center justify-center rounded-full"
@@ -203,8 +206,8 @@ export function SpaceWorkLead({
             {...trace}
             className="max-w-48 cursor-pointer truncate pr-2 text-sm leading-5.5 font-semibold"
           >
-            {gt`Supervisor bot`}
-            {lead && !/^(主管|主管 Bot|Supervisor bot)$/iu.test(lead.name) && (
+            {label}
+            {!phoneLeadLabel && lead && !/^(主管|主管 Bot|Supervisor bot)$/iu.test(lead.name) && (
               <span className="ml-2 text-xs font-normal text-pac-muted">{lead.name}</span>
             )}
           </button>

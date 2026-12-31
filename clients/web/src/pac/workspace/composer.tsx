@@ -37,11 +37,7 @@ export function pacComposerPlaceholder(running: boolean): string {
     : msg("Describe a task, or @ an app, file, or device…");
 }
 
-/**
- * The strip under the composer (computer · worktree · branch) stays on for every session in a
- * project. A new session names its computer and project in the composer row; the strip stays
- * only for what that row does not offer: worktree and branch of a project on a cloud computer.
- */
+/** On iPhone the strip is only for choosing a draft's computer, worktree and branch. */
 export function pacShowsComposerContextStrip(input: {
   readonly hasActiveProject: boolean;
   readonly isUnattached: boolean;
@@ -49,8 +45,9 @@ export function pacShowsComposerContextStrip(input: {
   readonly isDraftHeroState: boolean;
   /** Chats have a fixed cloud folder and full-access permissions; nothing in the strip is theirs to change. */
   readonly isChatSession: boolean;
+  readonly isExistingPhoneThread: boolean;
 }): boolean {
-  if (!input.hasActiveProject || input.isChatSession) return false;
+  if (!input.hasActiveProject || input.isChatSession || input.isExistingPhoneThread) return false;
   return !((input.isUnattached || input.isOnDevice) && input.isDraftHeroState);
 }
 

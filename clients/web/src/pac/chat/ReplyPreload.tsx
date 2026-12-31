@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useGT } from "gt-react";
+import { observeIntersection } from "~/lib/observeIntersection";
 import { PacLoader } from "../cache/PacLoading";
 import { PacSkeleton } from "../PacSkeletons";
 
@@ -70,10 +71,12 @@ export function ReplyPreload({
   const waiting = useSyncExternalStore(group.subscribe, group.pending);
   const [openedLive, setOpenedLive] = useState(live);
   if (live && !openedLive) setOpenedLive(true);
-  const pending = waiting && !live && !openedLive;
+  // On phones each attachment owns its measured slot. Keep the rest of the reply readable.
+  const waitForAssets = !live && !openedLive && window.__pacFormFactor !== "phone";
+  const pending = waiting && waitForAssets;
   const gt = useGT();
   return (
-    <ReplyPreloadContext value={live || openedLive ? null : group}>
+    <ReplyPreloadContext value={waitForAssets ? group : null}>
       <div className="relative">
         <div inert={pending}>{children}</div>
         {pending && (
@@ -132,16 +135,21 @@ export function usePendingReplyAsset() {
       node,
       box.height > 0 &&
         box.width > 0 &&
+        box.right > (viewport?.left ?? 0) &&
+        box.left < (viewport?.right ?? innerWidth) &&
         box.bottom > (viewport?.top ?? 0) &&
         box.top < (viewport?.bottom ?? innerHeight),
     );
-    const observer = new IntersectionObserver(
-      ([entry]) => group.mark(node, entry?.isIntersecting === true),
-      { root },
+    // Touching the scroll edge counts as intersecting even when no pixels are visible.
+    // A positive threshold also reports the first visible sliver after that contact.
+    const stop = observeIntersection(
+      node,
+      ({ intersectionRect }) =>
+        group.mark(node, intersectionRect.width > 0 && intersectionRect.height > 0),
+      { root, threshold: Number.EPSILON },
     );
-    observer.observe(node);
     return () => {
-      observer.disconnect();
+      stop();
       group.mark(node, false);
     };
   };

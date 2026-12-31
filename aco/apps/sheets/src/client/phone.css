@@ -17,7 +17,7 @@
 
 /* PAC 外壳已处理安全区与软键盘。仅按当前触屏窗口布局，不缩放工作簿、图表或打印内容。 */
 @media screen {
-  :root[data-sheets-phone] {
+  :root:is([data-sheets-phone], [data-sheets-compact-editor]) {
     -webkit-text-size-adjust: 100%;
 
     :is(button, .menu-item, .tab) { touch-action: manipulation; }
@@ -146,6 +146,28 @@
     :is(.dialog-foot, .panel-foot, .share-actions) .btn, .check-row, .search-box, .sheet-search { min-height: 44px; }
     .panel-head { padding-right: 4px; }
     .panel-body { min-height: 0; }
+    &[data-sheets-phone] {
+      :is(.dialog-head, .panel-head) {
+        display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+        align-items: center; padding: 8px; gap: 4px; min-height: 60px;
+        > :is(span, b) {
+          grid-column: 2; min-width: 0; text-align: center;
+          white-space: normal; overflow-wrap: anywhere; text-wrap: balance; line-height: 1.35;
+          max-height: 24dvh; overflow-y: auto;
+        }
+        > button.icon-btn { width: 44px; height: 44px; margin: 0; }
+      }
+      .dialog-body { min-height: 0; }
+      .dialog-text { text-align: start; overflow-wrap: anywhere; }
+      .dialog-foot {
+        gap: 8px; padding: 12px 16px; max-height: 38dvh; overflow-y: auto;
+        background: var(--bg-2);
+        .btn {
+          height: auto; min-height: 44px; padding: 8px 15px; border-radius: 24px;
+          white-space: normal; overflow-wrap: anywhere;
+        }
+      }
+    }
     .card { border-radius: 14px; }
     .card-field, .card-view-head .btn, .card .link-btn { min-height: 44px; }
     .editor[data-card-view] :is(.toolbar, .formula-bar) { display: none; }
@@ -187,4 +209,16 @@
       .dialog-head { position: sticky; top: 0; background: var(--surface); z-index: 1; }
     }
   }
+}
+
+:root[data-sheets-phone] :is(dialog, .panel-body, [role=dialog]) :is(.field-error, .ph-error, [role=alert], .empty-hint):not(:empty)::before {
+  content: ""; display: inline-block; vertical-align: middle; margin-inline: 6px 12px;
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+  box-shadow: -6px 0, 6px 0, 0 -6px, 0 6px, -4px -4px, 4px 4px, 4px -4px, -4px 4px;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: phone-status-grains 2.4s ease-in-out infinite;
+  }
+}
+@keyframes phone-status-grains {
+  50% { transform: rotate(45deg) scale(.78); opacity: .62; }
 }

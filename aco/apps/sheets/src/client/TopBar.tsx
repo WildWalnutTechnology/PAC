@@ -23,7 +23,7 @@ import { workbookTag } from "../shared/model.js";
 import type { PhoneTool } from "./PhoneTools";
 
 export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, showAgent, onAskAgent, onPrint, phone }: {
-  phone?: { open: (tool: PhoneTool) => void; expanded: boolean; editing: boolean; tools: boolean };
+  phone?: { open: (tool: PhoneTool) => void; expanded: boolean; view: boolean; card: boolean; editing: boolean; tools: boolean };
   showAgent: boolean;
   onAskAgent?: () => void;
   ctl: WorkbookController;
@@ -87,12 +87,22 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
 
   const { open } = useNavigation();
   const users = ctl.presence;
-  const account = getVisitor();
   const star = () => {
     const next = !doc.starred;
     ctl.dispatch([{ type: "star", starred: next }], { undoable: false });
     toast(next ? ui("已收藏") : ui("已取消收藏"));
   };
+  const recovery = !!phone && (ctl.saveState === "offline" || ctl.saveState === "error" || ctl.localRecords.length > 0);
+  const saveIndicator = (
+    <div className={`save-state ${ctl.saveState}${ctl.localRecords.length ? " with-records" : ""}`} role="status" title={save}>
+      {!phone && !ctl.isPublic && ctl.saveState === "saved" && ctl.connected && <I.check size={12} />}
+      <span>{phone && !ctl.isPublic && ctl.saveState === "saved" && ctl.connected ? ui("已同步") : save}</span>
+      {ctl.saveState === "offline" && <button className="link-btn" onClick={ctl.retryNow} data-tip={ui("恢复网络后会自动保存")}>{ui("重试")}</button>}
+      {!!ctl.localRecords.length && <button className="link-btn local-records-btn" onClick={() => onOpenPanel({ kind: "localRecords" })}>
+        {ctl.recordBackupFailed ? ui("记录未备份") : ctl.recordSaving ? ui("记录备份中") : ui("本地记录")}（{ctl.localRecords.length}）
+      </button>}
+    </div>
+  );
   return (
     <div className={phone ? "topbar ph-bar" : "topbar"}>
       {!ctl.isPublic && <button className={phone ? "ph-circle back" : "icon-btn back"} data-tip={ui("返回")} onClick={onBack} aria-label={ui("返回")}>
@@ -136,14 +146,7 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
             {doc.starred ? <I.starFill /> : <I.star />}
           </button>}
         </div>
-        <div className={`save-state ${ctl.saveState}${ctl.localRecords.length ? " with-records" : ""}`} role="status" title={save}>
-          {!phone && !ctl.isPublic && ctl.saveState === "saved" && ctl.connected && <I.check size={12} />}
-          <span>{phone && !ctl.isPublic && ctl.saveState === "saved" && ctl.connected ? ui("已同步") : save}</span>
-          {ctl.saveState === "offline" && <button className="link-btn" onClick={ctl.retryNow} data-tip={ui("恢复网络后会自动保存")}>{ui("重试")}</button>}
-          {!!ctl.localRecords.length && <button className="link-btn local-records-btn" onClick={() => onOpenPanel({ kind: "localRecords" })}>
-            {ui("{0}（{1}）", ctl.recordBackupFailed ? ui("记录未备份") : ctl.recordSaving ? ui("记录备份中") : ui("本地记录"), ctl.localRecords.length)}
-          </button>}
-        </div>
+        {!recovery && saveIndicator}
       </div>
       <div className="topbar-right">
         {users.length > 0 && (
@@ -171,8 +174,8 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
             <I.agent size={17} /><span>{ui("询问 Agent")}</span>
           </button>
         )}
-        {!ctl.isPublic && <button className="btn primary share" aria-label={ui("分享")} aria-expanded={!!share} onClick={(e) => setShare(share ? null : e.currentTarget)}>
-          {phone && account?.label ? <Avatar name={appVisitorLabel(ui, account)} size={39} color="#eb8d76" /> : <><I.share size={15} /><span>{ui("分享")}</span></>}
+        {!phone && !ctl.isPublic && <button className="btn primary share" aria-label={ui("分享")} aria-expanded={!!share} onClick={(e) => setShare(share ? null : e.currentTarget)}>
+          <I.share size={15} /><span>{ui("分享")}</span>
         </button>}
         {phone?.tools && <button className="ph-circle ph-insert" aria-label={phone.expanded ? ui("收起工具") : ui("插入")} disabled={phone.editing}
           onClick={() => phone.open(phone.expanded ? null : "insert")}>
@@ -182,6 +185,7 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
           <I.more size={phone ? 22 : 16} />
         </button>
       </div>
+      {recovery && saveIndicator}
       {share && (
         <Popover anchor={share} onClose={() => setShare(null)} placement="bottom-end">
           <div className="share-panel">
@@ -253,9 +257,11 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
         <Popover anchor={more} onClose={() => setMore(null)} placement="bottom-end">
           <Menu
             onClose={() => setMore(null)}
-            width={200}
+            width={phone ? 276 : 200}
             items={ctl.isPublic ? [
               { label: ui("查找"), icon: <I.search />, onClick: onFind },
+                ...(phone && !phone.card ? [{ label: phone.view ? ui("收起视图工具") : ui("视图与缩放"), icon: <I.zoomIn />, disabled: phone.editing,
+                  onClick: () => phone.open(phone.view ? null : "view") }] : []),
               ...(phone ? [] : [{ label: ui("快捷键"), icon: <I.keyboard />, onClick: () => onOpenPanel({ kind: "shortcuts" }) }]),
             ] : [
               ...(phone ? [
@@ -266,7 +272,9 @@ export function TopBar({ ctl, onBack, onOpenPanel, onFind, sheet, focusGrid, sho
                 { label: ui("查找"), icon: <I.search />, onClick: onFind },
                 { label: ui("评论"), icon: <I.comment />, onClick: () => onOpenPanel({ kind: "comments" }) },
                 ...(showAgent ? [{ label: ui("询问 Agent"), icon: <I.agent />, disabled: !onAskAgent, onClick: onAskAgent }] : []),
-                ...(phone.tools ? [{ label: phone.expanded ? ui("收起工具") : ui("全部工具"), icon: <I.menu />, disabled: phone.editing, onClick: () => phone.open(phone.expanded ? null : "tools") }] : []),
+                ...(phone && !phone.card ? [{ label: phone.view ? ui("收起视图工具") : ui("视图与缩放"), icon: <I.zoomIn />, disabled: phone.editing,
+                  onClick: () => phone.open(phone.view ? null : "view") }] : []),
+                ...(phone.tools ? [{ label: phone.expanded && !phone.view ? ui("收起工具") : ui("全部工具"), icon: <I.menu />, disabled: phone.editing, onClick: () => phone.open(phone.expanded && !phone.view ? null : "tools") }] : []),
                 "-" as const,
               ] : []),
               ...(allowExport ? [

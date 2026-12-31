@@ -9,14 +9,16 @@ export function resolveComposerControlsOwnership(input: {
   readonly collapsed: boolean;
   /** How many trailing blocks the width measurement moved into the overflow menu. */
   readonly measuredHiddenBlockCount: number;
+  /** PAC: iPhone reserves one icon beside Attach even when the model label must shrink. */
+  readonly pinPermission?: boolean;
 }) {
   const accessDisplay = input.matchesDefault
     ? ("hidden" as const)
-    : input.collapsed
+    : input.pinPermission || input.collapsed
       ? ("icon" as const)
       : ("label" as const);
   const showModeBlock = accessDisplay !== "hidden";
-  const modeHidden = showModeBlock && input.measuredHiddenBlockCount > 0;
+  const modeHidden = showModeBlock && !input.pinPermission && input.measuredHiddenBlockCount > 0;
   const hiddenBlockIds = modeHidden ? (["mode"] as const) : ([] as const);
   const overflowShowsPermissions = modeHidden;
   return {

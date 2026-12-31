@@ -7,13 +7,61 @@ import { canonicalDesktopAppId } from "@t3tools/pac-contracts";
 export type BuiltinWallpaperId =
   | "starry"
   | "orbit"
+  | "perihelion"
+  | "lightspeed"
+  | "drift"
+  | "parallax"
+  | "eclipse"
+  | "binary"
+  | "comet"
+  | "vortex"
   | "dawn"
   | "lagoon"
   | "forest"
   | "dune"
   | "aurora"
   | "graphite"
-  | "mist";
+  | "mist"
+  | "amber"
+  | "arctic"
+  | "bamboo"
+  | "beacon"
+  | "borealis"
+  | "canal"
+  | "cassini"
+  | "cyclone"
+  | "delta"
+  | "earthrise"
+  | "helix"
+  | "highlands"
+  | "horizon"
+  | "infinity"
+  | "jade"
+  | "karst"
+  | "meadow"
+  | "medusa"
+  | "moonlit"
+  | "nebula"
+  | "nightline"
+  | "opal"
+  | "portico"
+  | "prism"
+  | "redwoods"
+  | "resonance"
+  | "satin"
+  | "saturn"
+  | "singularity"
+  | "slipstream"
+  | "snowfall"
+  | "solstice"
+  | "sossusvlei"
+  | "stardust"
+  | "summit"
+  | "terraces"
+  | "titan"
+  | "totality"
+  | "undertow"
+  | "yakushima";
 
 /** Whether light (white) or dark text reads best on a wallpaper. */
 export type WallpaperTone = "dark" | "light";
@@ -170,6 +218,14 @@ export interface BuiltinWallpaper {
 export const BUILTIN_WALLPAPERS: ReadonlyArray<BuiltinWallpaper> = [
   { id: "starry", image: null, tone: null },
   { id: "orbit", image: null, tone: "dark" },
+  { id: "perihelion", image: "var(--pac-wallpaper-perihelion)", tone: null },
+  { id: "lightspeed", image: "var(--pac-wallpaper-lightspeed)", tone: null },
+  { id: "drift", image: "var(--pac-wallpaper-drift)", tone: null },
+  { id: "parallax", image: "var(--pac-wallpaper-parallax)", tone: null },
+  { id: "eclipse", image: "var(--pac-wallpaper-eclipse)", tone: null },
+  { id: "binary", image: "var(--pac-wallpaper-binary)", tone: null },
+  { id: "comet", image: "var(--pac-wallpaper-comet)", tone: null },
+  { id: "vortex", image: "var(--pac-wallpaper-vortex)", tone: null },
   {
     id: "dawn",
     image:
@@ -212,6 +268,46 @@ export const BUILTIN_WALLPAPERS: ReadonlyArray<BuiltinWallpaper> = [
       "radial-gradient(100% 80% at 70% 15%, #ffffff 0%, transparent 60%), linear-gradient(165deg, #eef1f5 0%, #d9dee6 55%, #c5ccd8 100%)",
     tone: "light",
   },
+  { id: "amber", image: "var(--pac-wallpaper-amber)", tone: "dark" },
+  { id: "arctic", image: "var(--pac-wallpaper-arctic)", tone: "light" },
+  { id: "bamboo", image: "var(--pac-wallpaper-bamboo)", tone: "light" },
+  { id: "beacon", image: "var(--pac-wallpaper-beacon)", tone: "dark" },
+  { id: "borealis", image: "var(--pac-wallpaper-borealis)", tone: "dark" },
+  { id: "canal", image: "var(--pac-wallpaper-canal)", tone: "dark" },
+  { id: "cassini", image: "var(--pac-wallpaper-cassini)", tone: "dark" },
+  { id: "cyclone", image: "var(--pac-wallpaper-cyclone)", tone: "dark" },
+  { id: "delta", image: "var(--pac-wallpaper-delta)", tone: "dark" },
+  { id: "earthrise", image: "var(--pac-wallpaper-earthrise)", tone: "dark" },
+  { id: "helix", image: "var(--pac-wallpaper-helix)", tone: "dark" },
+  { id: "highlands", image: "var(--pac-wallpaper-highlands)", tone: "light" },
+  { id: "horizon", image: "var(--pac-wallpaper-horizon)", tone: "dark" },
+  { id: "infinity", image: "var(--pac-wallpaper-infinity)", tone: "dark" },
+  { id: "jade", image: "var(--pac-wallpaper-jade)", tone: "light" },
+  { id: "karst", image: "var(--pac-wallpaper-karst)", tone: "light" },
+  { id: "meadow", image: "var(--pac-wallpaper-meadow)", tone: "light" },
+  { id: "medusa", image: "var(--pac-wallpaper-medusa)", tone: "dark" },
+  { id: "moonlit", image: "var(--pac-wallpaper-moonlit)", tone: "dark" },
+  { id: "nebula", image: "var(--pac-wallpaper-nebula)", tone: "dark" },
+  { id: "nightline", image: "var(--pac-wallpaper-nightline)", tone: "dark" },
+  { id: "opal", image: "var(--pac-wallpaper-opal)", tone: "light" },
+  { id: "portico", image: "var(--pac-wallpaper-portico)", tone: "light" },
+  { id: "prism", image: "var(--pac-wallpaper-prism)", tone: "light" },
+  { id: "redwoods", image: "var(--pac-wallpaper-redwoods)", tone: "dark" },
+  { id: "resonance", image: "var(--pac-wallpaper-resonance)", tone: "dark" },
+  { id: "satin", image: "var(--pac-wallpaper-satin)", tone: "dark" },
+  { id: "saturn", image: "var(--pac-wallpaper-saturn)", tone: "dark" },
+  { id: "singularity", image: "var(--pac-wallpaper-singularity)", tone: "dark" },
+  { id: "slipstream", image: "var(--pac-wallpaper-slipstream)", tone: "dark" },
+  { id: "snowfall", image: "var(--pac-wallpaper-snowfall)", tone: "light" },
+  { id: "solstice", image: "var(--pac-wallpaper-solstice)", tone: "light" },
+  { id: "sossusvlei", image: "var(--pac-wallpaper-sossusvlei)", tone: "dark" },
+  { id: "stardust", image: "var(--pac-wallpaper-stardust)", tone: "dark" },
+  { id: "summit", image: "var(--pac-wallpaper-summit)", tone: "dark" },
+  { id: "terraces", image: "var(--pac-wallpaper-terraces)", tone: "dark" },
+  { id: "titan", image: "var(--pac-wallpaper-titan)", tone: "dark" },
+  { id: "totality", image: "var(--pac-wallpaper-totality)", tone: "dark" },
+  { id: "undertow", image: "var(--pac-wallpaper-undertow)", tone: "dark" },
+  { id: "yakushima", image: "var(--pac-wallpaper-yakushima)", tone: "dark" },
 ];
 
 /** Solid colours offered next to the colour picker. */

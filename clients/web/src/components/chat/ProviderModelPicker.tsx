@@ -5,8 +5,7 @@ import { awardModelName, pacliModel } from "~/pac/pacliModel";
 import { PacAwardBadge, PacPriceDetails } from "~/pac/ModelPrices";
 import { isPacProduct } from "~/pac/product";
 // PAC: phone model and reasoning sheet, using the same picker and pricing.
-import { usePacCompact } from "~/pac/shell/pacPhone";
-import { PhoneModelSheet } from "~/pac/touch/PhoneModelSheet";
+
 import { PacSettingsControls } from "~/pac/settings/controlsContext";
 import { ChevronDownIcon } from "lucide-react";
 import {
@@ -75,7 +74,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
     return (
       isElementOfAnyWindow(target) &&
       target.closest(
-        "[data-model-picker-content], [data-model-picker-effort], [data-model-picker-option-menu]",
+        "[data-model-picker-content], [data-model-picker-effort], [data-model-picker-option-menu], [data-phone-model-sheet], [data-pac-chat-sheet=permissions]",
       )
     );
   };
@@ -183,7 +182,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const popupRef = useRef<HTMLDivElement | null>(null);
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
-  const phoneSheet = usePacCompact() && isPacProduct() && props.isComposerOwned;
   const [browsing, setBrowsing] = useState(false);
   const size = props.size ?? "sm";
   const docked = props.effortColumn !== undefined;
@@ -281,10 +279,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       return;
     }
     // PAC: return to the selected model without raising the phone keyboard.
-    if (phoneSheet) {
-      setBrowsing(false);
-      return;
-    }
+
     // The column renders the new model's levels on commit.
     window.requestAnimationFrame(() => focusEffort("levels"));
   };
@@ -416,7 +411,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         ? {
             docked,
             // PAC: the phone list has no adjacent column. Right only moves the caret.
-            ...(!phoneSheet ? { onFocusEffort: () => void focusEffort("any") } : {}),
+            ...(({ onFocusEffort: () => void focusEffort("any") })),
             // Inside the fixed height, so switching to or from a ChatGPT plan never resizes it.
             ...(props.selectedModels === undefined
               ? { listFooter: <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} /> }
@@ -563,9 +558,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer || phoneSheet ? popupRef : searchInputRef}
+        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         data-pac-settings-model-popup={pacSettings || undefined}
-        data-pac-chat-sheet={phoneSheet ? "model" : undefined}
+        data-pac-chat-sheet={(undefined)}
         // PAC: line up with the whole model / effort group, including a wrapped row.
         anchor={
           pacSettings
@@ -582,26 +577,16 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         padding="none"
         touchBackdrop
       >
-        {phoneSheet ? (
-          <PhoneModelSheet
-            browsing={browsing}
-            onBrowse={setBrowsing}
-            onDone={() => setIsMenuOpen(false)}
-            provider={activeEntry}
-            label={allModelNames ?? triggerLabel}
-            picker={picker}
-            effort={props.effortColumn}
-            footer={props.footer}
-            price={
-              isPacli ? <PacPriceDetails price={pacModelPriceFor(pacPrices, props.model)} /> : null
-            }
-          />
-        ) : props.effortColumn ? (
+        {(props.effortColumn ? (
           <DockedPickerContext value={{ modelLabel: triggerTitle }}>
             <div className="flex max-h-(--available-height) flex-col">
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
-              <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
+              {/* PAC: scope the pricing layout check to the picker columns. */}
+              <div
+                data-model-picker-columns=""
+                className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col"
+              >
                 {picker}
                 <div
                   data-model-picker-effort
@@ -629,7 +614,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           </DockedPickerContext>
         ) : (
           picker
-        )}
+        ))}
         {props.selectedModels === undefined && !docked ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}

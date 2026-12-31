@@ -12,6 +12,7 @@ import { closePreviewSession } from "../components/preview/closePreviewSession";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
 import { useMessages } from "gt-react";
 
+import { closePanelApp, panelAppWindows } from "~/pac/workspace/panelAppClose"; // PAC: close the app window with its tab.
 import { previewSourceRef } from "~/pac/workspace/sidePreview"; // PAC: close the source session, retain the panel for reopen.
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
@@ -133,6 +134,27 @@ export function useRightPanelSurfaceClose(input: {
     );
   };
   const finishClose = (toClose: readonly RightPanelSurface[]) => {
+    // PAC: keep a cancelled app open, including when closing several tabs.
+    const remaining = toClose.filter((surface) => {
+      if (surface.kind !== "pac-app" || !panelAppWindows.has(surface)) return true;
+      void closePanelApp(surface)
+        .then((closed) => {
+          if (
+            closed &&
+            threadRef &&
+            selectThreadRightPanelState(
+              useRightPanelStore.getState().byThreadKey,
+              threadRef,
+            ).surfaces.includes(surface)
+          )
+            commitClose([surface]);
+        })
+        .catch(() => undefined);
+      return false;
+    });
+    if (remaining.length) commitClose(remaining);
+  };
+  const commitClose = (toClose: readonly RightPanelSurface[]) => {
     if (!threadRef) return;
     const store = useRightPanelStore.getState();
     const { activeSurfaceId, surfaces } = selectThreadRightPanelState(store.byThreadKey, threadRef);

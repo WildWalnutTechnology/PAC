@@ -1,0 +1,13 @@
+{
+  "id": "catalog.open-design",
+  "version": "0.27.1.5",
+  "minAcoVersion": "0.5.48",
+  "description": "制作原型和幻灯片，在输入框中选择这台电脑的 CLI 和模型，默认使用 PACLI。图片和视频通过 PAC Router 生成，支持图生图、首尾帧、多素材参考和视频续写。",
+  "category": "design",
+  "tags": ["agent-toolbox"],
+  "homepage": "https://github.com/nexu-io/open-design",
+  "ui": { "title": "Open Design", "icon": "pointer", "entry": "/" },
+  "runtime": { "compose": "docker-compose.yml", "service": "web", "port": 7456, "health": "/api/health" },
+  "data": { "volumes": [] },
+  "needs": { "memory_mb": 512, "network": "egress", "idle_stop": "1h" }
+}

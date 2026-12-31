@@ -22,6 +22,7 @@ import { localizedAppFailure } from "../locale/routeErrors.ts";
 import { uiMessage, type UiMessage } from "../locale/messages.ts";
 
 import type { AppImagesService } from "../llm/images.ts";
+import type { createArtGateway } from "./artGateway.ts";
 import {
   json,
   pacWebSocketProxy,
@@ -29,7 +30,7 @@ import {
   type PacHostRoute,
   type PacHttpRoute,
 } from "../module.ts";
-import { PacHttpError, randomId, readBoundedJson, sha256 } from "../util.ts";
+import { PacHttpError, randomId, readBoundedJson, sha256, sleep } from "../util.ts";
 import type { AppsService, AppVisitor } from "./manager.ts";
 import { appSlug } from "./manifest.ts";
 import { asciiJson } from "./mcpClient.ts";
@@ -38,11 +39,18 @@ import type { PublicAddress } from "./publicAddress.ts";
 export const GATEWAY_COOKIE_PREFIX = "pac_gw_";
 
 /** A browser path shares the desktop's origin. Third-party containers need the native app's isolated origin. */
-export function requiresNativeApp(_request: Request, _url: URL, app: InstalledApp): boolean {
-  return app.kind === "docker" && app.source !== "pac";
+export function requiresNativeApp(request: Request, url: URL, app: InstalledApp): boolean {
+  return (
+    app.kind === "docker" &&
+    app.source !== "pac" &&
+    (request.headers.get("x-pac-web-access") === "1" || url.hostname.endsWith(".pac.computer"))
+  );
 }
 
-export const NATIVE_APP_REQUIRED = "Connect to this computer in PAC App, then open the app.";
+export const NATIVE_APP_REQUIRED = "Connect to this computer in PAC, then open the app.";
+
+/** How long a stop waits for saves that are already on their way. */
+const SAVE_WAIT_MS = 3000;
 
 /** Guest sessions held at once across all apps; more visitors wait until old ones expire. */
 export const MAX_GUEST_SESSIONS = 2000;
@@ -125,12 +133,13 @@ export interface GatewayOptions {
   now?: () => number;
   fetch?: typeof fetch;
   /**
-   * The computer's public web address (https://host.example.org). While it is unknown (null)
+   * The computer's public web address (https://<name>.pac.computer). While it is unknown (null)
    * the gateway uses the origin of the last request that came in through the web proxy.
    */
   publicAddress?: () => PublicAddress | null;
   /** Image generation for the built-in design app, whose container has no network. */
   images?: () => AppImagesService | undefined;
+  art?: ReturnType<typeof createArtGateway>;
 }
 
 /** Apps whose page may spend the owner's image credit. Only built-in ones. */
@@ -146,6 +155,8 @@ export class AppGateway {
   /** appId + visitor -> the path-form session token handed out for them. */
   private readonly pathSessions = new Map<string, string>();
   private readonly stopping = new Map<string, Promise<InstalledApp>>();
+  /** Requests that can change something and have no answer yet, by app. */
+  private readonly writes = new Map<string, number>();
   private readonly ticketTtlMs: number;
   private readonly sessionTtlMs: number;
   private readonly now: () => number;
@@ -155,6 +166,7 @@ export class AppGateway {
   private readonly environmentId: string;
   private readonly publicAddress: GatewayOptions["publicAddress"];
   private readonly images: GatewayOptions["images"];
+  private readonly art: GatewayOptions["art"];
   private learnedOrigin: string | null = null;
 
   constructor(apps: AppsService, options: GatewayOptions = {}) {
@@ -166,6 +178,7 @@ export class AppGateway {
     this.fetchImpl = options.fetch ?? fetch;
     this.publicAddress = options.publicAddress;
     this.images = options.images;
+    this.art = options.art;
   }
 
   /** `~pac/images` under the app's own origin. See `appImages.ts` in pac-contracts. */
@@ -338,8 +351,8 @@ export class AppGateway {
   stopApp(appId: string): Promise<InstalledApp> {
     const pending = this.stopping.get(appId);
     if (pending) return pending;
-    const task = this.apps
-      .stop(appId)
+    const task = this.finishWrites(appId)
+      .then(() => this.apps.stop(appId))
       .then((app) => {
         if (app.state === "stopped") this.sweep(appId);
         return app;
@@ -347,6 +360,26 @@ export class AppGateway {
       .finally(() => this.stopping.delete(appId));
     this.stopping.set(appId, task);
     return task;
+  }
+
+  async stopIfUnused(appId: string): Promise<InstalledApp | null> {
+    await this.finishWrites(appId);
+    return this.apps.stopIfUnused(appId, () => this.sweep(appId));
+  }
+
+  /** An editor saves as its window closes, and the container would not wait for that. */
+  private async finishWrites(appId: string): Promise<void> {
+    for (let waited = 0; this.writes.has(appId) && waited < SAVE_WAIT_MS; waited += 50)
+      await sleep(50);
+  }
+
+  private beginWrite(appId: string): () => void {
+    this.writes.set(appId, (this.writes.get(appId) ?? 0) + 1);
+    return () => {
+      const left = (this.writes.get(appId) ?? 1) - 1;
+      if (left > 0) this.writes.set(appId, left);
+      else this.writes.delete(appId);
+    };
   }
 
   private sweep(revokeAppId?: string) {
@@ -410,7 +443,7 @@ export class AppGateway {
             request,
             404,
             say(request, "App not found"),
-            say(request, "It may have been uninstalled. Open it again from the Pac desktop."),
+            say(request, "It may have been uninstalled. Open it again from the PAC desktop."),
           );
         if (isForeignLoopbackWrite(request, url))
           return page(
@@ -441,14 +474,14 @@ export class AppGateway {
             request,
             404,
             say(request, "App not found"),
-            say(request, "It may have been uninstalled. Open it again from the Pac desktop."),
+            say(request, "It may have been uninstalled. Open it again from the PAC desktop."),
           );
         // Check even a previously issued ticket or path session before exchanging or using it.
         if (requiresNativeApp(request, url, app))
           return page(
             request,
             403,
-            say(request, "Open it in PAC App"),
+            say(request, "Open it in PAC"),
             say(request, NATIVE_APP_REQUIRED),
           );
         const prefix = `/pac/app/${encodeURIComponent(id)}`;
@@ -514,7 +547,7 @@ export class AppGateway {
           request,
           401,
           say(request, "This link has expired"),
-          say(request, "Open this app again from the Pac desktop."),
+          say(request, "Open this app again from the PAC desktop."),
         );
       }
       const token = randomId(24);
@@ -576,8 +609,8 @@ export class AppGateway {
       return page(
         request,
         401,
-        say(request, "Open it from the Pac desktop"),
-        say(request, "This app only opens in a window on the Pac desktop."),
+        say(request, "Open it from the PAC desktop"),
+        say(request, "This app only opens in a window on the PAC desktop."),
       );
     }
     // Relative requests and redirects often omit pac_lang. An explicit override
@@ -614,6 +647,13 @@ export class AppGateway {
     }
     session.expiresAt = this.now() + this.sessionTtlMs;
     this.apps.touch(app.id);
+    const art = /^\/~pac\/art(\/.*)?$/.exec(form.forwardPath);
+    if (art) {
+      if (app.id !== "pac.art" || app.source !== "pac" || !this.art)
+        return json({ error: "not_found" }, 404);
+      if (session.visitor.kind !== "user") return json({ error: "forbidden" }, 403);
+      return this.art.handle(request, art[1] ?? "");
+    }
     const images = /^\/~pac\/images(\/.*)?$/.exec(form.forwardPath);
     if (images) return this.serveImages(request, app, session.visitor, images[1] ?? "");
 
@@ -648,7 +688,7 @@ export class AppGateway {
       return sessionNotice(
         401,
         "This link has expired",
-        "Open this app again from the Pac desktop.",
+        "Open this app again from the PAC desktop.",
       );
     if (this.stopping.has(app.id))
       return sessionNotice(503, "The app is stopping", "Open the app again in a moment.");
@@ -714,6 +754,7 @@ export class AppGateway {
     let response: Response;
     // Long-running writes also hold a lease before the first response headers arrive.
     const done = this.apps.beginUse(app.id);
+    const written = method === "GET" || method === "HEAD" ? undefined : this.beginWrite(app.id);
     try {
       response = await this.fetchImpl(upstream, {
         method,
@@ -729,6 +770,8 @@ export class AppGateway {
         void this.apps.status(app.id).catch(() => undefined);
       }
       return startingResponse(request, current, locale);
+    } finally {
+      written?.();
     }
 
     // The lease spans the live response. A cancelled reader or failed upstream never calls flush.
@@ -796,12 +839,156 @@ export class AppGateway {
     out.set("cache-control", buildAsset ? cacheControl : withNoTransform(cacheControl));
     // A session in the path must not leak to other sites through the Referer header.
     if (form.pathSession) out.set("referrer-policy", "same-origin");
+    // A path-session entry is not the origin root. Keep launch assets inside
+    // the session without exposing its token in JS, CSS or cacheable markup.
+    const adaptEntry =
+      form.pathSession &&
+      url.protocol === "http:" &&
+      (url.hostname === "127.0.0.1" || url.hostname === "localhost") &&
+      app.source === "catalog" &&
+      method === "GET" &&
+      (form.forwardPath === "/" || form.forwardPath === "/index.html") &&
+      /^catalog\.(excalidraw|open-design|open-webui|open-notebook|it-tools)$/.test(app.id) &&
+      /\bPAC-iPhone\//.test(request.headers.get("user-agent") ?? "") &&
+      response.status === 200 &&
+      /^text\/html(?:\s*;\s*charset=["']?utf-8["']?)?$/i.test(contentType ?? "") &&
+      !response.headers.has("content-disposition") &&
+      !response.headers.has("content-range");
+    if (adaptEntry && body) {
+      body = phoneCatalogEntry(body);
+      out.delete("etag");
+      out.delete("last-modified");
+      out.set("cache-control", "private, no-store");
+    }
     return new Response(body, {
       status: response.status,
       statusText: response.statusText,
       headers: out,
     });
   }
+}
+
+// Limit edits to the exact src/href token. Attribute-like text in data-*,
+// script bodies and quoted examples is not a network request.
+function phoneAssetTag(name: string, tag: string): string {
+  const attribute =
+    /[\t\n\f\r ]+([^\s/"'=<>]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/gy;
+  const attrs = new Map<string, string>();
+  const target = name === "link" ? "href" : "src";
+  let pathOffset = -1;
+  for (;;) {
+    const match = attribute.exec(tag);
+    if (!match) break;
+    const key = match[1]!.toLowerCase();
+    const value = match[2] ?? match[3] ?? match[4] ?? "";
+    if (attrs.has(key)) return tag;
+    attrs.set(key, value);
+    if (key === target) pathOffset = match.index + match[0].lastIndexOf(value);
+  }
+  // Validate encoded brackets/parentheses used by Next without decoding
+  // separators or altering the original request bytes.
+  const path = attrs
+    .get(target)
+    ?.split(/[?#]/, 1)[0]
+    ?.replace(/%(?:5[bd]|2[89])/gi, "_");
+  if (
+    !path ||
+    /\/\.{1,2}\//.test(path) ||
+    !/^\/(?:(?:assets|static|_next|_app|build|dist|js|css|fonts|images)\/(?:[\w()[\].-]+\/)*)?[\w()[\].-]+\.(?:m?js|css|svg|png|jpe?g|webp|ico|woff2?|ttf)$/i.test(
+      path,
+    )
+  )
+    return tag;
+  if (
+    name === "script" &&
+    (!/\.m?js$/i.test(path) ||
+      !/^(?:module|(?:text|application)\/javascript)?$/i.test(attrs.get("type") ?? ""))
+  )
+    return tag;
+  if (name === "img" && !/\.(?:svg|png|jpe?g|webp|ico)$/i.test(path)) return tag;
+  if (
+    name === "link" &&
+    !/^(?:stylesheet|modulepreload|preload|icon|apple-touch-icon)$/i.test(attrs.get("rel") ?? "")
+  )
+    return tag;
+  return tag.slice(0, pathOffset) + "." + tag.slice(pathOffset);
+}
+
+function rebasePhoneEntry(html: string): string {
+  // A relative prefix would point elsewhere under a <base>. Leave ambiguous
+  // markup intact rather than change where an authenticated resource loads.
+  const start = /<!--|<([a-z][\w:-]*)(?=[\t\n\f\r />])/gi;
+  const tail = /(?:[^"'<>]|"[^"]*"|'[^']*')*>/y;
+  const parts: string[] = [];
+  let offset = 0;
+  for (;;) {
+    const token = start.exec(html);
+    if (!token) break;
+    if (!token[1]) {
+      const end = html.indexOf("-->", start.lastIndex);
+      if (end < 0) return html;
+      start.lastIndex = end + 3;
+      continue;
+    }
+    const name = token[1].toLowerCase();
+    if (name === "base" || name === "plaintext") return html;
+    tail.lastIndex = start.lastIndex;
+    const head = tail.exec(html);
+    if (!head) return html;
+    if (name === "script" || name === "link" || name === "img") {
+      const updated = phoneAssetTag(name, head[0]);
+      if (updated !== head[0]) {
+        parts.push(html.slice(offset, head.index), updated);
+        offset = tail.lastIndex;
+      }
+    }
+    start.lastIndex = tail.lastIndex;
+    if (/^(?:script|style|textarea|title|noscript|xmp|iframe|noembed|noframes)$/.test(name)) {
+      const close = new RegExp("</" + name + "\\s*>", "gi");
+      close.lastIndex = start.lastIndex;
+      if (!close.test(html)) return html;
+      start.lastIndex = close.lastIndex;
+    }
+  }
+  parts.push(html.slice(offset));
+  return parts.join("");
+}
+
+// Only rebase static launch references. Leave script bodies, CSP, integrity,
+// API routes, external URLs and links untouched. Never buffer an unbounded page.
+function phoneCatalogEntry(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const pending: Uint8Array[] = [];
+  let size = 0;
+  const limit = 512 * 1024;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size <= limit) {
+          pending.push(chunk);
+          return;
+        }
+        for (const part of pending) controller.enqueue(part);
+        pending.length = 0;
+        controller.enqueue(chunk);
+      },
+      flush(controller) {
+        if (!pending.length) return;
+        const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+        let html: string;
+        try {
+          html =
+            pending.map((bytes) => decoder.decode(bytes, { stream: true })).join("") +
+            decoder.decode();
+        } catch {
+          for (const part of pending) controller.enqueue(part);
+          return;
+        }
+        const result = rebasePhoneEntry(html);
+        controller.enqueue(new TextEncoder().encode(result));
+      },
+    }),
+  );
 }
 
 /** Kinds of files that are the app's code and look rather than its data. */

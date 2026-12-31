@@ -31,6 +31,7 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/compone
 import { CloudComputerActions } from "../remote/CloudComputerActions";
 import { DeviceForwardDialog, ForwardMenuItem } from "../remote/DevicePortForwards";
 import { useOpenRemoteScreen } from "../remote/openRemoteScreen";
+import { AssistanceButton } from "../remote/AssistanceButton";
 import { LockClientButton } from "../remote/LockClientButton";
 import { useTerminalAccess } from "../remote/RemoteTerminal";
 import { canWakeDevice, WakeDeviceDialog } from "../remote/WakeDeviceDialog";
@@ -211,6 +212,13 @@ export function RemoteTargetList(props: {
   const history = useRemoteHistory(props.environmentId);
   const openRemote = useOpenRemoteScreen();
   const localId = localDeviceIdentity(usePacSnapshot()?.deviceNode)?.deviceId;
+  const local = props.targets.find((target) => target.kind === "device" && target.isLocal);
+  // A Mac without Accessibility is not a local control target, but can still share for viewing.
+  const host = local?.kind === "device" ? local.hostEnvironmentId : props.environmentId;
+  const linked = props.links?.[host];
+  const localDevices = linked?.available
+    ? linked.devices.filter((entry) => entry.id === localId)
+    : [];
   const active = history ? filter : "all";
   const prefix = props.devicesOnly ? encodeDeviceRemoteTarget(props.environmentId, "") : undefined;
   const recent = history?.recent.filter(({ key }) => !prefix || key.startsWith(prefix)) ?? [];
@@ -401,6 +409,18 @@ export function RemoteTargetList(props: {
           )
         )}
       </CommandList>
+      {!props.devicesOnly && (
+        <AssistanceButton
+          environmentId={host}
+          device={
+            local?.kind === "device"
+              ? local.device
+              : localDevices.length === 1
+                ? localDevices[0]
+                : undefined
+          }
+        />
+      )}
     </Command>
   );
 }

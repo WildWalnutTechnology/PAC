@@ -279,6 +279,8 @@ export interface CommandPaletteGroup {
 }
 
 export interface CommandPaletteView {
+  // PAC: an iPhone sources sheet can be a child of the project-name step.
+  readonly returnToNewProject?: EnvironmentId;
   readonly addonIcon: ReactNode;
   readonly groups: ReadonlyArray<CommandPaletteGroup>;
   readonly initialQuery?: string;

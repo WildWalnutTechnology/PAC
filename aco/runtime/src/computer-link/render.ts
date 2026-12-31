@@ -226,7 +226,7 @@ export function renderInstructions(input: {
     `- 传文件用 \`scp\` 或 \`sftp\`，例如：\`scp ${device.slug}:<设备上的路径> <云电脑上的路径>\``,
     "- 不要在云电脑上创建或修改项目代码；这个目录只放这份说明和会话记录。",
     "- `pac_ws_*` / `pac_build_*` 没在工具清单里时，用 `pac_call` 调用；其它 MCP 工具和 Skill 在云电脑上照常使用。",
-    "- ssh 连不上时，先告诉用户，不要改成在云电脑上继续。常见原因：设备离线、设备上的 PAC App 没在运行，或设备上「允许云电脑控制这台设备」的开关没打开（在设备的 PAC App「设置 · 这台设备」里）。",
+    "- ssh 连不上时，先告诉用户，不要改成在云电脑上继续。常见原因：设备离线、设备上的 PAC 没在运行，或设备上「允许云电脑控制这台设备」的开关没打开（在设备的 PAC「设置 · 这台设备」里）。",
   ];
   const commandFirst: Record<PacLinkedDevice["os"], string> = {
     darwin: "读写文件、跑程序、`open -a <应用>`、`osascript`",
@@ -235,16 +235,22 @@ export function renderInstructions(input: {
   };
   if (device.os === "linux") {
     lines.push(
-      "- 这台设备是 Linux：服务器没有屏幕；只有装了 PAC App 的桌面（`pac_link_devices` 里它的 `screen.supported` 为真）才能用下面的屏幕工具。",
+      "- 这台设备是 Linux：服务器没有屏幕；只有装了 PAC 的桌面（`pac_link_devices` 里它的 `screen.supported` 为真）才能用下面的屏幕工具。",
     );
   }
   lines.push(
     `- 要看这台设备的屏幕、操作图形界面的程序（点按钮、填表单、没有命令行的应用）时，用 PAC 的设备工具，设备名填 \`${device.slug}\`。已知设备时直接截图。工具未列出时用 \`pac_call\` 调用，例如 \`pac_call {name: "pac_link_screen_snapshot", arguments: {device: "${device.slug}"}}\`。常用的有：\`pac_link_screen_snapshot\` 截屏（加 \`region\` 只截一块，放大看小字），\`pac_link_screen_input\` 点击、输入文字、按快捷键，\`pac_link_windows\` 列出窗口或把一个窗口提到最前，\`pac_link_clipboard_read\` / \`pac_link_clipboard_write\` 读写剪贴板，\`pac_link_screen_show\` 把这台设备的实时画面（或只一个窗口，比如 \`window: "ios-simulator"\`、\`"android-emulator"\`）拉到用户的对话右侧栏，编译运行好要给用户看时用。坐标按整屏像素计算。把无需中途判断的步骤合在一次输入里，加 \`snapshot: true\` 返回操作后的整屏，直接用它核对并继续。遇到 \`outcome_unknown\`、\`partial_input\` 或 \`snapshot_after_input_failed\` 时不要重放输入。`,
+    `- 遇到系统授权弹窗或需要用户接手时，先用 pac_link_screen_show({device: "${device.slug}"}) 请求在当前对话右侧栏展示整屏，再用 pac_link_screen_snapshot 核对弹窗。仅在用户已明确授权该操作时用 pac_link_screen_input 代点并复核结果，否则让用户接手。身份验证由用户完成。shown=true 只表示请求已受理，侧栏没出现时说明如何手动打开远控或具体障碍。`,
+    ...(device.os === "darwin"
+      ? [
+          `- Mac 桌面不可用时先用 pac_link_screen_info 核对。状态为 locked 或 asleep，且用户要求解锁或已授权本对话自动解锁时，用 pac_link_screen_show({device: "${device.slug}", requestUnlock: true}) 展示整屏。已授权时直接请求，不再询问用户。首次在直连窗口输入并选择是否授权。密码不得进入聊天、工具或剪贴板。用 pac_link_screen_info({device: "${device.slug}", waitForUnlock: true}) 等待一次，只有确认 unlocked 后才重新截取整屏并继续。未确认时停止，不要重试。`,
+        ]
+      : []),
     `- 能用一条 ssh 命令做到的事（${commandFirst[device.os]}）就用命令，不要用截屏和点击。鼠标和键盘是和坐在那台电脑前的用户共用的。`,
     "- `pac_link_screen_input` 回 `user_active` 时，是有人正在那台设备前用键盘或鼠标，这次的输入没有执行：停下来，过一会儿再截一张图看看，或者问用户要不要继续；不要连着重试。",
     "- 屏幕工具说开关没打开或缺系统许可时（`pac_link_screen_info` 能看到缺什么），把它的话转告用户，由用户在设备上打开；不要改用别的办法截屏或发键鼠事件。",
     "- 屏幕工具回「turned off in the PAC tool settings」时，是用户在「设置 · 硬件 · 远控电脑」里关掉了远控：告诉用户，不要改用别的办法。",
-    "- 设备上的 PAC App 要更新时用 `pac_link_app_update`；Linux 服务器上没有 App 的无界面安装用 `pac_link_node_update`。",
+    "- 设备上的 PAC 要更新时用 `pac_link_app_update`；Linux 服务器上没有 App 的无界面安装用 `pac_link_node_update`。",
   );
   if (remotePath) {
     lines.push(
@@ -262,7 +268,7 @@ export function renderInstructions(input: {
   }
   if (!remotePath) {
     lines.push(
-      "- 这里是整台设备，没有指定项目目录。要做具体的项目时，先问用户在设备上的哪个目录里做，或者请用户在 Pac 里把那个目录加成项目，再到那个项目里开始。",
+      "- 这里是整台设备，没有指定项目目录。要做具体的项目时，先问用户在设备上的哪个目录里做，或者请用户在 PAC 里把那个目录加成项目，再到那个项目里开始。",
       `- 没有绑定项目目录时，\`pac_ws_*\` 和 \`pac_build_run\` 都要带 \`device: "${device.slug}"\`，路径写设备上的绝对路径；\`pac_build_run\` 不给 \`cwd\` 时从主目录开始。`,
     );
   }
@@ -286,7 +292,7 @@ export function renderUnlinkedInstructions(input: {
   return [
     `# 设备已断开：${input.name}`,
     "",
-    `这个目录原来对应${target}（\`ssh ${input.slug}\`）。这台设备现在连不上：它已经从账户里移除，或者云电脑切换到了仅中继模式且未获设备授权。`,
+    `这个目录原来对应${target}（\`ssh ${input.slug}\`）。这台设备现在连不上：它已经从账户里移除，或者云电脑切换到了 PAC 通道模式且未获设备授权。`,
     "",
     "- 告诉用户这台设备连不上了，不要改成在云电脑上继续这里的工作。",
     "- 设备重新连上后，这份说明会自动恢复。",
@@ -407,7 +413,7 @@ export function directoryEntries(path: string, entries: readonly SftpEntry[]) {
 }
 
 const BLOCK_BEGIN =
-  "<!-- PAC:BEGIN 这一段由 Pac 自动生成并更新，不要改；要补充的规则写在这一段外面 -->";
+  "<!-- PAC:BEGIN 这一段由 PAC 自动生成并更新，不要改；要补充的规则写在这一段外面 -->";
 const BLOCK_END = "<!-- PAC:END -->";
 const BLOCK_BEGIN_PREFIX = "<!-- PAC:BEGIN";
 /** The headings a whole-file instruction file of an earlier Pac version starts with. */

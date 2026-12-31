@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 
+
 // Own the first visit at the project level. A refresh can change the
 // selected period, the work map and even the entire stage without replaying it.
-export function useWorkEntrance(pending: boolean) {
+export function useWorkEntrance(pending: boolean, playOnEntry: boolean) {
   const root = useRef<HTMLDivElement>(null);
   const preload = useRef<HTMLDivElement>(null);
   const started = useRef(0);
@@ -22,8 +23,8 @@ export function useWorkEntrance(pending: boolean) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const fast = !logo || performance.now() - started.current < 300;
     const stop =
-      sheet && !reduced.matches && sheet.querySelector("[data-clock-track]")
-        ? playEntrance(sheet, fast ? 0.46 : 1, reduced)
+      sheet && playOnEntry && !reduced.matches && sheet.querySelector("[data-clock-track]")
+        ? playEntrance(sheet, (sheet), fast ? 0.46 : 1, reduced)
         : undefined;
     if (!logo) return stop;
     setPhase("fading");
@@ -36,11 +37,19 @@ export function useWorkEntrance(pending: boolean) {
       fade.cancel();
       stop?.();
     };
-  }, [waiting]);
+  }, [waiting, playOnEntry]);
   return { root, waiting, preload: phase === "ready" ? null : preload };
 }
 
-function playEntrance(sheet: HTMLElement, scale: number, reduced: MediaQueryList) {
+function playEntrance(
+  sheet: HTMLElement,
+  surface: HTMLElement,
+  scale: number,
+  reduced: MediaQueryList,
+) {
+  // On the phone the supervisor dock sits outside the sheet. Keep it on the
+  // same timeline and let input anywhere in the project finish the reveal.
+  const dock = surface.querySelector("[data-space-supervisor-dock]");
   const animations: Animation[] = [];
   const controller = new AbortController();
   const { signal } = controller;
@@ -61,13 +70,13 @@ function playEntrance(sheet: HTMLElement, scale: number, reduced: MediaQueryList
     canvas.width = canvas.height = 0;
   }
   for (const event of ["pointerdown", "keydown", "wheel", "focusin", "scroll"]) {
-    sheet.addEventListener(event, finish, { capture: true, passive: true, signal });
+    surface.addEventListener(event, finish, { capture: true, passive: true, signal });
   }
   document.addEventListener("visibilitychange", finish, { signal });
   reduced.addEventListener("change", finish, { signal });
 
   // Wait for the ruler to measure its pitch and the supervisor pane to dock.
-  const cover = sheet.animate([{ opacity: 0 }, { opacity: 0 }], { fill: "both" });
+  const cover = surface.animate([{ opacity: 0 }, { opacity: 0 }], { fill: "both" });
   animations.push(cover);
   frame = requestAnimationFrame((start) => {
     const area = sheet.getBoundingClientRect();
@@ -182,6 +191,7 @@ function playEntrance(sheet: HTMLElement, scale: number, reduced: MediaQueryList
     reveal("[data-clock-return]", 90);
     reveal("[data-work-stage]", 170);
     reveal("[data-work-lead], [data-work-navigation]", 350);
+    if (dock) fade(dock, 350);
     reveal("[data-clock-reading]", 910);
     const sources = new Map<string, number>();
     const stops = Array.from(track.querySelectorAll<HTMLElement>("[data-clock-stop]"));
@@ -306,6 +316,24 @@ function playEntrance(sheet: HTMLElement, scale: number, reduced: MediaQueryList
     reveal("[data-work-details]", 1480);
     const summary = sheet.querySelector("[data-work-summary]");
     if (summary) files(summary, 1650);
+    // A server recap can wrap onto another line while the tree is drawing.
+    // Keep the measured branches anchored until the overlay comes off.
+    const card = dock && sheet.querySelector<HTMLElement>("[data-work-card]");
+    if (card) {
+      const height = card.getBoundingClientRect().height;
+      card.style.height = height + "px";
+      signal.addEventListener("abort", () => {
+        card.style.removeProperty("height");
+        if (!card.isConnected || reduced.matches || document.hidden) return;
+        const next = card.getBoundingClientRect().height;
+        if (Math.abs(next - height) > 0.5) {
+          card.animate(
+            { height: [height + "px", next + "px"] },
+            { duration: 180, easing: "ease-out" },
+          );
+        }
+      });
+    }
     sheet.append(canvas);
     cover.cancel();
     playMeasured();

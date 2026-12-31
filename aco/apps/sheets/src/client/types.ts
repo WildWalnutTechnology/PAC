@@ -187,6 +187,7 @@ export type PivotFieldOptions = {
   groups?: { id?: string; name: string; items: string[] }[];
 };
 export type Pivot = {
+  locale?: string;
   id?: string;
   out?: string;
   source: { sheet: string; range: string };

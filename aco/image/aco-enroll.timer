@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for PAC enrollment on boot
+
+[Timer]
+OnBootSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,9 +1,4 @@
-/**
- * The PAC product shows no T3 branding (decided to keep upstream merges cheap: the upstream text
- * stays, the PAC output layer rewrites it). Translation catalogs pass through here as they load:
- * "T3 Code", and "T3" naming this App or its server ("T3 会话", "T3 服务器"), read "Pac".
- * "T3 Connect" and "T3 Chat" are other T3 products and keep their names.
- */
+/** Adapt catalog values at load time so upstream message keys and other product names stay intact. */
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { isPacProduct } from "./product";
 
@@ -12,15 +7,10 @@ export { isPacProduct };
 const APP_NAME = /T3[ -]Code|T3(?![ -](?:Connect|Chat))(?!\w|\.\w)/g;
 
 export function pacBrandText(text: string): string {
-  return text.replace(APP_NAME, "Pac");
+  return text.replace(APP_NAME, "PAC");
 }
 
-/** Hard-coded copy outside the catalogs (labels, error messages): rebranded in the PAC product only. */
-export function pacBrand(text: string): string {
-  return isPacProduct() ? pacBrandText(text) : text;
-}
-
-/** The T3 MCP server (`t3-code`) shows as "PAC Tool" in tool activity, e.g. "已使用 PAC Tool 集成". */
+/** Show the built-in MCP server as "PAC Tool" in tool activity. */
 const T3_TOOL_SOURCE_NAME = /^(?:t3[-_ ]?code(?:[-_]direct)?|editor_t3_?code_[0-9a-f]{8})$/i;
 const T3_TOOL_SOURCE_KEY = /^mcp:(?:t3[-_ ]?code(?:[-_]direct)?|editor_t3_?code_[0-9a-f]{8})$/i;
 
@@ -107,7 +97,7 @@ export function pacBrandToolText(text: string): string {
 /**
  * Rewrites raw dynamic-tool titles for the PAC UI: strips the internal `t3-code` MCP server prefix
  * (e.g. Antigravity's `Run mcp_t3-code_pac_call`) and surfaces `toolSummary` or the inner `pac_call`
- * tool name when available, while leaving known upstream T3 tools resolvable by `resolveT3McpToolDefinition`.
+ * tool name when available, while leaving known upstream tools resolvable by `resolveT3McpToolDefinition`.
  */
 export function pacBrandDynamicToolTitle(
   rawTitle: string,
@@ -130,7 +120,7 @@ export function pacBrandDynamicToolTitle(
 
   const isPrompt = parsed?.isPrompt ?? bareTrimmed.endsWith("?");
 
-  // Keep known upstream T3 tool IDs bare so `resolveT3McpToolDefinition` maps them to localized copy.
+  // Keep known upstream tool IDs bare so `resolveT3McpToolDefinition` maps them to localized copy.
   if (resolveT3McpToolDefinition(tool) !== null) {
     return withPrompt(tool, isPrompt);
   }

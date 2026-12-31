@@ -1,23 +1,13 @@
 import { useGT } from "gt-react";
-import {
-  BotIcon,
-  ChevronLeftIcon,
-  EllipsisIcon,
-  ExternalLinkIcon,
-  Minimize2Icon,
-  MinusIcon,
-  Share2Icon,
-  TerminalIcon,
-  XIcon,
-} from "lucide-react";
+import { BotIcon, ExternalLinkIcon, Minimize2Icon, MinusIcon, Share2Icon, TerminalIcon, XIcon } from "lucide-react";
 import { useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { ViewCapture } from "../touch/ViewCapture";
+
 import { usePacCompact } from "../shell/pacPhone";
-import { PhoneWindowNavigation } from "../touch/PhoneWindowNavigation";
+
 import { createPortal } from "react-dom";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+
 import type { ConnectionReadout } from "./desktop.logic";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { readLocalApi } from "~/localApi";
@@ -201,69 +191,7 @@ export function DesktopWindowFrame(props: {
                 })),
         }}
       >
-        {phone && !props.inTab && !props.touchStatus?.ownsNavigation ? (
-          <header data-pac-phone-window-bar="">
-            <button
-              type="button"
-              data-pac-phone-circle=""
-              onClick={minimizeWindow}
-              aria-label={gt({ context: "PAC phone tab: the app desktop" })`Desktop`}
-            >
-              <ChevronLeftIcon aria-hidden size={23} />
-            </button>
-            <div className="min-w-0 flex-1 text-center">
-              <h1 className="truncate text-base font-semibold">{props.title}</h1>
-              {props.touchStatus && (
-                <p className="truncate text-xs text-(--pac-touch-quiet)">
-                  {props.touchStatus.label}
-                  {props.touchStatus.readout.tone !== "online" &&
-                    " · " +
-                      (props.touchStatus.readout.tone === "connecting"
-                        ? gt`Connecting…`
-                        : gt`Offline`)}
-                </p>
-              )}
-            </div>
-            <ViewCapture />
-            <Menu>
-              <MenuTrigger
-                render={<button type="button" data-pac-phone-circle="" aria-label={gt`More`} />}
-              >
-                <EllipsisIcon size={22} />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                {props.touchStatus?.readout.tone === "online" &&
-                  props.touchStatus.readout.latencyMs !== null && (
-                    <div className="px-3 py-2 text-sm text-(--pac-touch-quiet)">
-                      {gt`Connected`} · {props.touchStatus.readout.latencyMs} ms
-                    </div>
-                  )}
-                {props.onCollaborate && (
-                  <MenuItem onClick={props.onCollaborate}>
-                    <BotIcon />
-                    {gt`Collaborate with Agent`}
-                  </MenuItem>
-                )}
-                {props.onConnectCli && (
-                  <MenuItem onClick={props.onConnectCli}>
-                    <TerminalIcon />
-                    {gt`Connect external CLI`}
-                  </MenuItem>
-                )}
-                {props.onShare && (
-                  <MenuItem onClick={() => props.onShare?.(frame.current)}>
-                    <Share2Icon />
-                    {gt`Share to Space`}
-                  </MenuItem>
-                )}
-                <MenuItem onClick={closeWindow}>
-                  <XIcon />
-                  {gt`Close ${{ name: props.title }}`}
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
-          </header>
-        ) : null}
+        {(null)}
         <div
           hidden={props.inTab || phone}
           data-pac-window-titlebar=""
@@ -362,13 +290,9 @@ export function DesktopWindowFrame(props: {
           </div>
         </div>
         <div className="group/window-body relative flex min-h-0 flex-1 flex-col">
-          {phone && !props.inTab ? (
-            <PhoneWindowNavigation.Provider value={{ back: minimizeWindow, close: closeWindow }}>
-              {props.children}
-            </PhoneWindowNavigation.Provider>
-          ) : (
+          {((
             props.children
-          )}
+          ))}
           {!props.focused && !props.directAppTouch && (
             <div
               aria-hidden

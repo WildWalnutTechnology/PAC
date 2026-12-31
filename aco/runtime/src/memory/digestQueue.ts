@@ -45,7 +45,7 @@ export const registerDigest = Effect.fn("MemoryDigest.register")(function* (
  * Runs finished while memory was off for their conversation. 自动整理 reads a conversation by
  * ordinal range, so a run left out has to be named; otherwise turning memory back on would let
  * the next digest read what was said while it was off. Created on first use so the table needs
- * no slot in T3's migration list.
+ * no slot in the server's migration list.
  */
 export const ensureDigestSkips = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -111,7 +111,7 @@ export const discard = Effect.fn("MemoryQueue.discard")(function* ({
   const sql = yield* SqlClient.SqlClient;
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      // A native session can be a hash of a T3 id that contains colons.
+      // A native session can be a hash of a server ID that contains colons.
       // Resolve it only inside the authenticated partition before discarding.
       if (peer && threadId && /^thread_[a-f0-9]{64}$/u.test(threadId)) {
         const session = threadId;

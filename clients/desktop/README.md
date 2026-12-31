@@ -13,7 +13,9 @@ npm run build
 npm start
 ```
 
-本机无需安装 ACO、模型 CLI 或 Docker。构建结果在 `dist/PAC Community-<平台>-<架构>/`。在 macOS 可以直接打开其中的 `PAC Community.app`。macOS 构建使用系统自带的 codesign 做本地临时签名，无需开发者证书，未经过商业签名和公证。此版已在 Apple 芯片的 Mac 和 Debian 13 x86_64 上验证。Windows 构建与启动仍待实测。需要分步引导时，可直接复制[本地构建提示词](../../README.zh-CN.md#agent-提示词)。
+本机无需安装 ACO、模型 CLI 或 Docker。构建结果在 `dist/PAC Community-<平台>-<架构>/`。在 macOS 可以直接打开其中的 `PAC Community.app`。macOS 构建使用系统自带的 codesign 做本地临时签名，无需开发者证书，未经过商业签名和公证。构建工具使用锁定的 Electron 版本和对应校验值。在各自系统上独立打包与验证。需要分步引导时，可直接复制[本地构建提示词](../../README.zh-CN.md#更多-agent-提示词)。
+
+Linux 图形桌面需要可用的 Electron 沙箱。如果启动时出现 `SUID sandbox helper` 错误，保留系统保护，用兼容的桌面环境启动，或在本机浏览器中打开新生成的一次性配对链接。浏览器和 PAC App 需要分别配对。
 
 ## 添加与切换
 

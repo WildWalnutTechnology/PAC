@@ -8,7 +8,7 @@ import { useTemplateList, type PersonalTemplate } from "./templateLibrary";
 import { TemplateSettings } from "./TemplateSettings";
 import { I } from "./icons";
 import { SheetLayout, chartFilteredRows } from "./layout";
-import { usePhoneLayout } from "./theme";
+import { useSheetLayout } from "./theme";
 import { paintOutput } from "./render";
 import type { Sheet } from "./types";
 
@@ -144,7 +144,7 @@ export function TemplatePreview({ initial, templates, personal, creating, create
   const [search, setSearch] = useState("");
   const [privateTab, setPrivateTab] = useState(initial === "mine");
   const mine = personal && privateTab;
-  const phone = usePhoneLayout();
+  const phone = useSheetLayout() === "phone";
   const browsing = !phone || mine;
   const library = useTemplateList(mine);
   const query = search.trim().toLowerCase();

@@ -1,3 +1,4 @@
+import { isRemoteApp } from "../community";
 /**
  * The desktop each computer last showed, kept outside React so it stays on screen while the
  * computer is offline (6.13 断网时桌面还在) and the rail's shortcuts can read the open windows.
@@ -6,6 +7,7 @@ import { measureAppOperation } from "../analytics";
 import {
   APPS,
   canonicalDesktopAppId,
+  isFinishedAgentWindow,
   DEFAULT_DESKTOP_SPACE_ID,
   DESKTOP,
   type DesktopEvent,
@@ -56,7 +58,7 @@ import {
   type WindowArrangement,
   type WindowSlot,
 } from "./desktopPlacement";
-import { isRemoteApp } from "../community";
+import { prepareVnc } from "./vncAccess";
 
 interface SingleWindowIntent {
   readonly spaceId?: string;
@@ -84,7 +86,19 @@ interface VirtualDesktops {
   readonly parked: Readonly<Record<number, ParkedDesktop>>;
 }
 
+// Never persist the connection that verified a snapshot or retain a closed API.
+const leases = new WeakMap<PacApi, symbol>();
+export function desktopLease(api: PacApi): symbol {
+  const existing = leases.get(api);
+  if (existing) return existing;
+  const lease = Symbol();
+  leases.set(api, lease);
+  return lease;
+}
+
 export interface DesktopCache {
+  readonly appsLease?: symbol;
+  readonly stateLease?: symbol;
   /** Stable React keys for the lifetime of each window, including transfers between Spaces. */
   readonly mountKeys?: ReadonlyMap<string, string>;
   /** Local, short-lived render slots only. Never part of the shared desktop or saved layout. */
@@ -111,11 +125,12 @@ export interface DesktopCache {
   readonly appCenterSection: AppCenterSection | null;
   readonly appCenterSelectedId?: string | null;
   readonly appCenterRequested?: boolean;
+  /** Local open of the Agent computer or its Chrome. Never saved with the layout. */
+  readonly startComputer?: string | null;
   /** A launch belongs to one mounted window, never to the saved layout or another Space. */
   readonly browserLaunch?: {
     readonly windowKey: string;
     readonly sequence: number;
-    readonly pending: boolean;
   };
 }
 
@@ -909,6 +924,24 @@ export function desktopTabsOf(cache: DesktopCache): DesktopTab[] {
   return tabs;
 }
 
+export function finishedTaskWindow(cache: DesktopCache, tab: DesktopTab): boolean {
+  return (
+    tab.openedBy === "agent" &&
+    isFinishedAgentWindow(
+      tab,
+      cache.state?.spaces?.find((space) => space.spaceId === tab.spaceId),
+    )
+  );
+}
+
+export function discardClosedPages(key: string, appId: string) {
+  if (!desktopCacheOf(key).closedApps?.some((page) => page.tab.appId === appId)) return;
+  updateDesktop(key, (cache) => ({
+    ...cache,
+    closedApps: (cache.closedApps ?? []).filter((page) => page.tab.appId !== appId),
+  }));
+}
+
 export function useDesktopWindowSlots(
   key: string,
   api: PacApi | null,
@@ -1159,6 +1192,8 @@ export function updateDesktop(key: string, change: (cache: DesktopCache) => Desk
     const byIdentity = new Map(tabs.map((tab) => [desktopWindowIdentity(tab), tab]));
     const stack = next.stack.filter((id) => byIdentity.has(id));
     const selected = tabs.find((tab) => tab.id === next.active);
+    if (next.startComputer && (!selected || next.startComputer !== desktopWindowIdentity(selected)))
+      next = { ...next, startComputer: null };
     if (selected) {
       const id = desktopWindowIdentity(selected);
       next = { ...next, stack: [...stack.filter((item) => item !== id), id] };
@@ -1176,6 +1211,14 @@ export function updateDesktop(key: string, change: (cache: DesktopCache) => Desk
       closedApps = sameSpace ? validClosedApps(closedApps, next.apps) : [];
     }
     const mountKeys = retainMountKeys(previous, before, all, closedApps);
+    // The Dock, search and the window switcher all use the same one-use Chrome launch.
+    // A reconnect or layout change must keep the current connection's passive behavior.
+    const browserKey =
+      selected?.kind === "browser" &&
+      next.startComputer &&
+      next.startComputer !== previous.startComputer
+        ? mountKeys.get(selected.id)
+        : undefined;
     if (closedApps?.length) {
       const mounted = new Set(mountKeys.values());
       const remaining = closedApps.filter(({ windowKey }) => !mounted.has(windowKey));
@@ -1184,6 +1227,12 @@ export function updateDesktop(key: string, change: (cache: DesktopCache) => Desk
     next = {
       ...next,
       mountKeys,
+      ...(browserKey && {
+        browserLaunch: {
+          windowKey: browserKey,
+          sequence: (previous.browserLaunch?.sequence ?? 0) + 1,
+        },
+      }),
       ...(closedApps && { closedApps }),
       tiles: availableTiles(next.tiles, byIdentity),
       maximized: next.maximized.filter((id) => byIdentity.has(id)),
@@ -1303,22 +1352,31 @@ export function minimizeDesktopWindow(key: string, windowId: string): void {
   });
 }
 
-export function activateDesktopTab(key: string, tabId: string): void {
+function computerLaunch(tab: { appId: string; target?: string | undefined }) {
+  const appId = canonicalDesktopAppId(tab.appId);
+  return appId === PAC_APP_IDS.computer || (appId === PAC_APP_IDS.browser && !tab.target)
+    ? desktopWindowIdentity(tab)
+    : null;
+}
+
+export function activateDesktopTab(key: string, tabId: string, open = true): void {
   updateDesktop(key, (cache) => {
     const tab = desktopTabsOf(cache).find((candidate) => candidate.id === tabId);
+    const startComputer = open && tab ? computerLaunch(tab) : (cache.startComputer ?? null);
     if (cache.state?.spaces && cache.state.spaces.length > 0 && tab) {
       const spaceId = tab.spaceId ?? DEFAULT_DESKTOP_SPACE_ID;
       const switched =
         spaceId !== (cache.state.activeSpaceId ?? DEFAULT_DESKTOP_SPACE_ID)
           ? focusSpaceWindows(cache, spaceId)
           : cache;
-      return { ...switched, active: tabId };
+      return { ...switched, active: tabId, startComputer };
     }
     const owner = tab && parkedOwner(cache, desktopWindowIdentity(tab));
     const destination = owner && cache.desktops?.parked[Number(owner)];
     return {
       ...(destination ? switchDesk(cache, Number(owner), destination) : cache),
       active: tabId,
+      startComputer,
     };
   });
 }
@@ -1473,10 +1531,18 @@ export function reloadDesktopApps(
         const previous = desktopCacheOf(key);
         const apps = desktopApps(result.apps);
         const sameList = deepEqual(previous.apps, apps);
-        if (sameList && !previous.appsError && previous.appsRevision === result.revision) return;
+        const appsLease = desktopLease(api);
+        if (
+          sameList &&
+          !previous.appsError &&
+          previous.appsRevision === result.revision &&
+          previous.appsLease === appsLease
+        )
+          return;
         updateDesktop(key, (cache) => ({
           ...cache,
           apps: sameList ? previous.apps : apps,
+          appsLease,
           appsRevision: result.revision,
           appsError: null,
         }));
@@ -1517,9 +1583,16 @@ function loadDesktopState(api: PacApi, key: string, signal?: AbortSignal) {
       // An event or mutation may already have installed a newer desktop.
       if (signal?.aborted || desktopCacheOf(key).state !== previous) return;
       const sameState = deepEqual(previous, state);
-      if (sameState && !desktopCacheOf(key).stateError) return;
+      const stateLease = desktopLease(api);
+      if (
+        sameState &&
+        !desktopCacheOf(key).stateError &&
+        desktopCacheOf(key).stateLease === stateLease
+      )
+        return;
       updateDesktop(key, (cache) => ({
         ...cache,
+        stateLease,
         state: sameState ? previous : state,
         stateError: null,
       }));
@@ -1591,7 +1664,12 @@ function desktopFeed(api: PacApi, key: string): DesktopFeed {
   let revision: string | undefined;
   const matches = () => {
     const cache = desktopCacheOf(key);
-    return revision && !cache.appsError && cache.appsRevision === revision;
+    return (
+      revision &&
+      !cache.appsError &&
+      cache.appsLease === desktopLease(api) &&
+      cache.appsRevision === revision
+    );
   };
   // A single list can cover many events. If another revision arrived during
   // the read, discard an outdated response and check the latest state once.
@@ -1625,6 +1703,9 @@ function desktopFeed(api: PacApi, key: string): DesktopFeed {
         const previous = desktopCacheOf(key).state;
         updateDesktop(key, (cache) => {
           const next = applyDesktopFeedEvent(cache, event);
+          if (event.type === "state" && next.stateLease !== desktopLease(api)) {
+            return { ...next, stateLease: desktopLease(api), stateError: null };
+          }
           return !next.stateError || (next === cache && event.type !== "state")
             ? next
             : { ...next, stateError: null };
@@ -1767,8 +1848,8 @@ export async function openDesktopWindow(input: {
   readonly target?: string;
   readonly background?: boolean;
 }): Promise<void> {
-  if (input.background) return openWindow(input);
   if (isRemoteApp(canonicalDesktopAppId(input.appId))) return;
+  if (input.background) return openWindow(input);
   const finish = measureAppOperation(input.key, "app_launch", canonicalDesktopAppId(input.appId));
   try {
     await openWindow(input, finish);
@@ -1837,6 +1918,7 @@ async function openWindow(
     });
     return;
   }
+  const launch = background ? {} : { startComputer: computerLaunch(input) };
   const openLocally = (replaceId?: string) =>
     updateDesktop(key, (current) => {
       const window: DesktopWindow = {
@@ -1853,6 +1935,7 @@ async function openWindow(
       };
       return {
         ...current,
+        ...(!replaceId && launch),
         localWindows: [
           ...current.localWindows.filter((item) => item.windowId !== replaceId),
           window,
@@ -1869,12 +1952,17 @@ async function openWindow(
     else finish?.("failure");
     return;
   }
+  // Shortcuts can skip the icon's warm-up. Bot desktops must check their identity first.
+  if (appId === PAC_APP_IDS.computer && !background && input.target === undefined) {
+    prepareVnc(api);
+  }
   // Shown at once: the window (and its launch screen) appears on click, while the runtime is
   // asked to open it for every device; its answer replaces this window without remounting it.
   const openingId = `${openingPrefix}${appId}${input.target ? `:${input.target}` : ""}`;
   closedWhileOpening.delete(`${key}\n${openingId}`);
   updateDesktop(key, (current) => ({
     ...current,
+    ...launch,
     localWindows: [
       ...current.localWindows.filter((window) => window.windowId !== openingId),
       {

@@ -7,7 +7,7 @@ import { trackScopedSubmission } from "../submissionAnalytics";
 export function submitAppAction(
   api: PacApi,
   id: string,
-  action: Parameters<typeof APPS.action>[1],
+  action: Exclude<Parameters<typeof APPS.action>[1], "stop-if-unused">,
   body?: Record<string, never>,
 ) {
   return trackScopedSubmission(

@@ -1,6 +1,6 @@
 import type { FileMeta } from "@t3tools/pac-contracts";
 import { boardAt, outputKind, previewable, projectTimeline, turnKey } from "./spaceTimeline.logic";
-import type { SpaceEvent, SpaceOverview } from "./spaceOverview.types";
+import type { SpaceEvent, SpaceOverview, SpaceRecords } from "./spaceOverview.types";
 
 export interface BoardFocus {
   id: string;
@@ -10,7 +10,7 @@ export interface BoardFocus {
   referenceOnly?: boolean;
 }
 
-export function boardRecords(overview: SpaceOverview) {
+export function boardRecords(overview: SpaceRecords) {
   return projectTimeline(overview, null).filter((e) => !e.id.startsWith("session:") || e.body);
 }
 
@@ -18,7 +18,7 @@ export function boardRecords(overview: SpaceOverview) {
 // deliveries. Only open history for an already indexed project output.
 export function withSnapshots(
   records: SpaceEvent[],
-  overview: SpaceOverview,
+  overview: SpaceRecords,
   meta: FileMeta | undefined,
 ) {
   const path = meta?.entry?.path;

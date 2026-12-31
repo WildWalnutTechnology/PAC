@@ -1,0 +1,38 @@
+{
+  "id": "pac.slides",
+  "opens": [".pptx", ".ppsx", ".potx", ".pptm", ".ppsm", ".potm", ".ppt", ".pps", ".pot", ".odp", ".otp", ".deckcraft"],
+  "version": "0.2.16",
+  "description": "制作和放映 PowerPoint 演示文稿。编辑版式、文字、图形、图表和备注，设置切换与动画，存成 PPTX 或导出 PDF。",
+  "category": "productivity",
+  "tags": ["agent-toolbox"],
+  "ui": {
+    "title": "PAC PPT",
+    "icon": "presentation",
+    "entry": "/",
+    "singleWindow": true,
+    "aliases": ["PAC Slides", "演示文稿", "幻灯片", "PPT", "Deck"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/slides:0.2.16",
+    "port": 8080,
+    "health": "/healthz",
+    "env": { "PAC_DATA_DIR": "/data", "PAC_SLIDES_DIR": "/presentations", "PAC_SLIDES_SHARED_PATH": "Documents/演示文稿" }
+  },
+  "data": { "volumes": ["/data"], "mounts": ["~/Documents/演示文稿:/presentations"] },
+  "needs": { "memory_mb": 512, "network": "none", "idle_stop": "1h" },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "presentation.list",
+      "presentation.create",
+      "presentation.outline",
+      "presentation.replaceText"
+    ]
+  },
+  "permissions": {
+    "presentation.list": { "effect": "read" },
+    "presentation.create": { "effect": "write", "approval": "by-policy" },
+    "presentation.outline": { "effect": "read" },
+    "presentation.replaceText": { "effect": "write", "approval": "by-policy" }
+  }
+}

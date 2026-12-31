@@ -51,8 +51,14 @@ export function ScreenControlRows({
 }) {
   const gt = useGT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    permission: PacScreenPermission | undefined;
+  } | null>(null);
   const screen = node.screenControl;
+  const granted =
+    failure?.permission === "accessibility" ? screen.accessibility : screen.screenRecording;
+  const error = failure?.permission && (!screen.enabled || granted) ? null : failure?.message;
   const localAgent = window.desktopBridge?.getLocalEnvironmentEnabled?.() === true;
   const state = screenControlState(node, localAgent);
   const waiting = screen.supported && screen.enabled && state !== "ready";
@@ -74,13 +80,16 @@ export function ScreenControlRows({
     return () => window.clearInterval(timer);
   }, [waiting]);
 
-  const run = (action: Promise<unknown> | undefined) => {
+  const run = (action: Promise<unknown> | undefined, permission?: PacScreenPermission) => {
     if (action === undefined) return;
     setBusy(true);
-    setError(null);
+    setFailure(null);
     action
       .catch((cause: unknown) => {
-        setError(mainProcessErrorText(cause) ?? gt`Couldn't change this setting.`);
+        setFailure({
+          message: mainProcessErrorText(cause) ?? gt`Couldn't change this setting.`,
+          permission,
+        });
       })
       .finally(() => setBusy(false));
   };
@@ -88,15 +97,15 @@ export function ScreenControlRows({
   const status =
     error ??
     {
-      unsupported: gt`Screen control requires a supported version of PAC App on Mac or Windows.`,
+      unsupported: gt`Screen control requires a supported version of PAC on Mac or Windows.`,
       off: gt`Off. Agents cannot see this screen or control the mouse and keyboard.`,
       "needs-cloud-control": gt`On, but cloud computers cannot reach this device: turn on the switch above first.`,
       checking: screen.windowsDesktop
         ? gt`On. Checking the Windows desktop…`
-        : gt`On. Checking what macOS allows Pac…`,
+        : gt`On. Checking what macOS allows PAC…`,
       "needs-permission": screen.windowsDesktop
-        ? gt`Sign in to Windows, unlock the desktop and open PAC App.`
-        : gt`On, but macOS has not allowed Pac yet. See below.`,
+        ? gt`Sign in to Windows, unlock the desktop and open PAC.`
+        : gt`On, but macOS has not allowed PAC yet. See below.`,
       ready: localAgent
         ? node.cloudControl.enabled
           ? gt`On for the Local Agent and connected cloud computers.`
@@ -104,6 +113,7 @@ export function ScreenControlRows({
         : gt`On. The Agent of your cloud computers can take screenshots of this device and use its mouse and keyboard.`,
     }[state];
 
+  const recovery = gt`If PAC is already on, remove the old PAC entry, click Allow again and enable the new entry.`;
   const permission = (
     key: PacScreenPermission,
     name: string,
@@ -116,7 +126,7 @@ export function ScreenControlRows({
         ? renderAction({
             label: gt({ context: "button that opens the macOS permission prompt" })`Allow…`,
             disabled: busy,
-            onClick: () => run(pacBridge()?.requestScreenPermission(key)),
+            onClick: () => run(pacBridge()?.requestScreenPermission(key), key),
           })
         : undefined;
     if (compact && granted === false) {
@@ -136,10 +146,12 @@ export function ScreenControlRows({
         title={name}
         description={
           granted === null
-            ? gt`Checking what macOS allows Pac…`
+            ? gt`Checking what macOS allows PAC…`
             : granted
-              ? gt`Allowed for Pac by macOS.`
-              : gt`Not allowed yet. Click Allow, then turn on Pac in System Settings → Privacy & Security → ${{ pane }}.`
+              ? gt`Allowed for PAC by macOS.`
+              : gt`Not allowed yet. Click Allow, then turn on PAC in System Settings → Privacy & Security → ${{ pane }}.` +
+                " " +
+                recovery
         }
         control={action}
       />
@@ -184,7 +196,8 @@ export function ScreenControlRows({
       {permissions && needsAccess ? (
         <div className="rounded-xl bg-foreground/5 px-3 pt-3 pb-2">
           <p className="mb-1 text-xs leading-5 text-muted-foreground">
-            {gt`In System Settings → Privacy & Security, enable the following permissions for PAC.`}
+            {gt`In System Settings → Privacy & Security, enable the following permissions for PAC.`}{" "}
+            {recovery}
           </p>
           {permissions}
         </div>

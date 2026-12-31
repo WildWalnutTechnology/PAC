@@ -1,6 +1,7 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import { PAC_LOCAL_MENTION_ID } from "@t3tools/pac-contracts";
 import { type Msg, msg, useGT, useMessages } from "gt-react";
-import { PaletteIcon, MessagesSquareIcon, QuoteIcon } from "lucide-react";
+import { BotIcon, PaletteIcon, MessagesSquareIcon, QuoteIcon } from "lucide-react";
 import { memo, useLayoutEffect, useRef } from "react";
 
 import {
@@ -29,7 +30,7 @@ import type { PickerNavigation } from "./pickerCategories";
 const BLOCKER_LABELS: Record<PacDeviceBlocker, string | Msg> = {
   offline: msg({ context: "computer status" })`Offline`,
   "control-off": msg("“Let cloud computers control this device” is off there"),
-  "not-set-up": msg("Open Pac on that device once to set it up"),
+  "not-set-up": msg("Open PAC on that device once to set it up"),
 };
 
 export const PacMentionPicker = memo(function PacMentionPicker(props: {
@@ -75,11 +76,13 @@ export const PacMentionPicker = memo(function PacMentionPicker(props: {
     props.unavailableDevices.length > 0;
   const typed = props.query.trim().length > 0;
   const hasDevicesSection = props.sections.some((section) => section.tab === "devices");
-  const emptyText = props.isLoading
-    ? gt`Loading…`
-    : typed
-      ? gt`Nothing matches ${{ query: props.query.trim() }}.`
-      : props.filesEmptyText || gt`No mentionable items yet.`;
+  const emptyText = props.isLoading ? (
+    <TouchLoading />
+  ) : typed ? (
+    gt`Nothing matches ${{ query: props.query.trim() }}.`
+  ) : (
+    props.filesEmptyText || gt`No mentionable items yet.`
+  );
 
   const renderUnavailableDevices = () =>
     props.unavailableDevices.map((device) => (
@@ -237,6 +240,8 @@ function PacMentionIcon(props: { item: ComposerCommandItem; resolvedTheme: "ligh
           className={className}
         />
       );
+    case "pac-bot":
+      return <BotIcon aria-hidden className={className} />;
     case "pac-device":
       return <PacOsIcon os={item.os} className={className} />;
     case "pac-theme":

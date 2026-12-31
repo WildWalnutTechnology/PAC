@@ -18,10 +18,11 @@ export function SpaceNavigation({ onNavigate }: { readonly onNavigate: () => voi
   const { pathname, search } = useRouterState({ select: shownLocation });
   const { computer } = usePacComputer();
   // SpacePage refreshes this computer's list, including after joins and member changes.
-  const listing = usePacCached<{ spaces: SpaceSummary[] }>(
+  // A failed membership refresh clears the data but keeps the cache entry.
+  const listing = usePacCached<{ spaces: SpaceSummary[] } | undefined>(
     computer ? pacCacheKey(computer.environmentId, pacReadName(SPACE.list)) : null,
-  );
-  const spaces = visibleSpaces(listing?.data.spaces ?? [], PAC_SPACE_COLLABORATION_ENABLED);
+  )?.data;
+  const spaces = visibleSpaces(listing?.spaces ?? [], PAC_SPACE_COLLABORATION_ENABLED);
   const { byProject, additionalSpaces } = spaceProjectLinks(projects, spaces);
   const current = spaces.find((space) => pathname.endsWith("/space/" + space.id));
   const selectedKey =
@@ -67,7 +68,11 @@ export function SpaceNavigation({ onNavigate }: { readonly onNavigate: () => voi
             selectPacComputer(project.environmentId);
             void router.navigate({
               to: pacPagePath("space"),
-              search: { spaceProject: pacProjectKey(project), spaceInvite: true },
+              search: {
+                spaceProject: pacProjectKey(project),
+                spaceView: "overview",
+                spaceInvite: true,
+              },
             });
             onNavigate();
           },

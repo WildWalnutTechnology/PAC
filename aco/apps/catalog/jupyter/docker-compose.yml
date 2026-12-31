@@ -1,0 +1,15 @@
+# JupyterLab. The PAC app gateway checks the App session, so the notebook
+# server runs without its own token; it is only reachable through the gateway.
+services:
+  web:
+    image: quay.io/jupyter/base-notebook:latest@sha256:c69a400501596f10e77e07191616e4fd7659e560fffc64c1be676ed28e24ddf8
+    command:
+      - start-notebook.py
+      - --IdentityProvider.token=
+      - --ServerApp.password=
+      - --ServerApp.allow_origin=*
+      - --ServerApp.trust_xheaders=True
+    volumes:
+      - work:/home/jovyan/work
+volumes:
+  work: {}

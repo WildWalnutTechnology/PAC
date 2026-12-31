@@ -18,6 +18,9 @@ import {
 import { useWallpaperImage } from "./appearanceStore";
 import orbit from "./wallpaper-orbit.webp";
 import starry from "../../../../../shared/pac-artwork/starry.jpg";
+import "./wallpapers/wallpapers.css";
+import dayStars from "./stardust-day.webp";
+import nightStars from "./stardust-night.webp";
 import dayOcean from "./ocean-day.webp";
 import nightOcean from "./ocean-night.webp";
 import dayClouds from "./cloudscape-day.webp";
@@ -32,7 +35,7 @@ import nightFluid from "./fluid-night.webp";
 const livePosters = {
   tide: { light: dayClouds, dark: nightClouds, position: "69% 28%" },
   embers: { light: dayOcean, dark: nightOcean, position: "73% 52%" },
-  cosmos: { light: starry, dark: starry, position: "center" },
+  cosmos: { light: dayStars, dark: nightStars, position: "center" },
   rings: { light: dayRings, dark: nightRings, position: "center" },
   ferro: { light: dayFerro, dark: nightFerro, position: "center" },
   fluid: { light: dayFluid, dark: nightFluid, position: "center" },
@@ -64,10 +67,7 @@ function wallpaperCss(
       const poster = livePosters[choice.id];
       return {
         backgroundColor: liveWallpaperColor(choice.id, mode),
-        backgroundImage:
-          choice.id === "cosmos" && mode === "light"
-            ? `linear-gradient(#ecf1fbb3, #c8d8f5b3), url(${starry})`
-            : `url(${poster[mode]})`,
+        backgroundImage: `url(${poster[mode]})`,
         backgroundSize: "cover",
         backgroundPosition: poster.position,
       };

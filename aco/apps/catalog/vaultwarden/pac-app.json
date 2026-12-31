@@ -1,0 +1,39 @@
+{
+  "id": "catalog.vaultwarden",
+  "version": "1.37.5.2",
+  "minAcoVersion": "0.5.48",
+  "description": "密码库：兼容 Bitwarden 客户端的自托管服务，账号、密码和两步验证码存在你自己的电脑上。",
+  "category": "network",
+  "tags": [
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/dani-garcia/vaultwarden",
+  "source": "https://github.com/dani-garcia/vaultwarden",
+  "license": "AGPL-3.0",
+  "ui": {
+    "title": "Vaultwarden",
+    "icon": "key",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/vaultwarden:1.37.5.2",
+    "port": 80,
+    "health": "/alive",
+    "env": {
+      "SIGNUPS_ALLOWED": "true",
+      "WEBSOCKET_ENABLED": "true",
+      "SHOW_PASSWORD_HINT": "false",
+      "DATA_FOLDER": "/data"
+    }
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ]
+  },
+  "needs": {
+    "memory_mb": 128,
+    "network": "none",
+    "idle_stop": "2h"
+  }
+}

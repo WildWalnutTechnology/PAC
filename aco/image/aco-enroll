@@ -1,0 +1,139 @@
+#!/bin/bash
+# Invoked by systemd after cloud-init. The operator supplies a per-server
+# credential, never a shell script or a configurable code-download origin.
+set -euo pipefail
+credential=/etc/pac/enrollment.json
+pending=/etc/pac/enrollment-pending.json
+registered=/etc/pac/enrollment-registered
+
+private_file() {
+  [[ -f $1 && ! -L $1 && $(stat -c '%u:%a' "$1") == 0:600 ]]
+}
+
+finish_registration() {
+  if [[ ${PAC_BOOTSTRAP_SKIP_SYSTEMD:-0} != 1 ]]; then
+    systemctl enable pac-network.service pac-web.service
+    systemctl enable --now pac-connection-watch.service pac-relay-cloud.service
+    systemctl enable --now pac-agent.timer
+    systemctl start --no-block pac-agent.service
+  fi
+  rm -f /etc/issue.d/90-aco.issue
+  if [[ ${PAC_BOOTSTRAP_SKIP_SYSTEMD:-0} != 1 ]]; then
+    agetty --reload >/dev/null 2>&1 || true
+  fi
+  rm -f "$pending" "$credential" "$registered"
+}
+
+# Once the updater may have started, retry only service activation. It may
+# already have replaced the baked runtime and node with a newer release.
+if [[ -e $registered || -L $registered ]]; then
+  private_file "$registered" && private_file /etc/pac/agent.env || exit 1
+  finish_registration
+  exit 0
+fi
+if [[ ! -e $credential ]]; then
+  # The path unit also fires on removal. Warn only on the unbound boot check.
+  [[ -e /etc/pac/agent.env ]] || echo "Waiting for PAC enrollment data from cloud-init. See https://www.pac.computer/guide#qcow2" >&2
+  exit 0
+fi
+private_file "$credential" || exit 1
+jq -es 'length == 1 and (.[0] |
+  (.serverId | type == "string" and test("^[a-zA-Z0-9-]{1,128}\\z")) and
+  (.token | type == "string" and test("^[0-9a-f]{64}\\z")))' "$credential" >/dev/null
+id=$(jq -r '.serverId' "$credential")
+token=$(jq -r '.token' "$credential")
+if [[ ! -e $pending && -e /etc/pac/agent.env ]]; then
+  # A replay of user-data must never reinstall the factory version on a bound disk.
+  echo "Ignoring enrollment data on a bound PAC computer" >&2
+  rm -f "$credential"
+  exit 0
+fi
+
+# Cloud platforms can boot custom images with a 1970 RTC before NTP syncs,
+# causing TLS verification to fail on the first HTTPS request.
+if [ "$(date -u +%Y)" -lt 2025 ]; then
+  systemctl start systemd-timesyncd >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    [ "$(date -u +%Y)" -ge 2025 ] && break
+    sleep 2
+  done
+  if [ "$(date -u +%Y)" -lt 2025 ]; then
+    http_date="$(curl -fsSI --max-time 10 http://archive.ubuntu.com/ubuntu/ 2>/dev/null | awk -F': ' 'tolower($1)=="date"{print $2; exit}' | tr -d '\r' || true)"
+    [ -n "$http_date" ] && date -u -s "$http_date" >/dev/null 2>&1 || true
+  fi
+fi
+
+PAC_CONTROL_PLANE_URL=https://www.pac.computer
+PAC_SERVER_ID=$id
+PAC_RUNTIME_VERSION=$(cat /etc/pac/image-version)
+[[ $PAC_RUNTIME_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+if [[ -e $pending || -L $pending ]]; then
+  private_file "$pending" || exit 1
+  response=""
+else
+  # Only read data from the control plane. No redirect, URL credential or downloaded shell.
+  response=$(curl -q -fsS --proto '=https' --connect-timeout 15 --max-time 45 --max-filesize 4096 -w '\n%{http_code}' \
+    --retry 3 --retry-connrefused --retry-max-time 120 \
+    -H @- -H 'Content-Type: application/json' --data "{\"serverId\":\"$id\",\"enrollmentVersion\":2}" \
+    "$PAC_CONTROL_PLANE_URL/api/runtime/enroll" <<< "Authorization: Bearer $token")
+  [[ ${response##*$'\n'} == 200 ]] || { echo "PAC enrollment refused" >&2; exit 1; }
+  response=${response%$'\n'*}
+fi
+# Persist the validated grant before activation. A lost register response may mean the
+# bootstrap bearer has already expired. Never accept a grant from the cloud-init input.
+fields=$(python3 -I -c '
+import base64, hashlib, ipaddress, json, os, re, sys, tempfile
+try:
+    credential, pending, server_id = sys.argv[1:]
+    with open(credential) as handle:
+        original = json.load(handle)
+    if original["serverId"] != server_id:
+        raise ValueError
+    digest = hashlib.sha256(original["token"].encode()).hexdigest()
+    resume = os.path.exists(pending)
+    if resume:
+        with open(pending) as handle:
+            data = json.load(handle)
+        if data["serverId"] != server_id or data["source"] != digest:
+            raise ValueError
+    else:
+        data = json.load(sys.stdin)
+    token = data["runtimeToken"]
+    if not re.fullmatch(r"[0-9a-f]{64}", token) or token == original["token"]:
+        raise ValueError
+    key, hop = data["sshPublicKey"], data["sshAllowFrom"]
+    match = re.fullmatch(r"ssh-ed25519 ([A-Za-z0-9+/]{68})", key)
+    if not match or not base64.b64decode(match[1], validate=True).startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"):
+        raise ValueError
+    if hop != "":
+        ip = ipaddress.IPv4Address(hop)
+        if str(ip) != hop or ip.is_unspecified or ip.is_loopback or ip.is_multicast or ip.is_reserved:
+            raise ValueError
+    if not resume:
+        directory = os.path.dirname(pending)
+        with tempfile.NamedTemporaryFile("w", dir=directory, delete=False) as temp:
+            try:
+                json.dump({"serverId": server_id, "source": digest, "runtimeToken": token,
+                           "sshPublicKey": key, "sshAllowFrom": hop}, temp)
+                temp.flush()
+                os.fsync(temp.fileno())
+                os.replace(temp.name, pending)
+                fd = os.open(directory, os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            finally:
+                if os.path.exists(temp.name):
+                    os.unlink(temp.name)
+    print(key + "|" + hop + "|" + token)
+except (ValueError, TypeError, KeyError):
+    sys.exit("Invalid PAC enrollment response")
+' "$credential" "$pending" "$id" <<< "$response")
+IFS='|' read -r PAC_SSH_PUBLIC_KEY PAC_SSH_ALLOW_FROM PAC_REGISTRATION_TOKEN <<< "$fields"
+unset token response fields
+PAC_BOOTSTRAP_PHASE=activate
+# Keep the token out of argv and the inherited environment.
+(source /opt/pac/bin/aco-activate)
+mv "$pending" "$registered"
+finish_registration

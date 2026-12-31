@@ -6,6 +6,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 
 import { sleep } from "../util.ts";
 
@@ -34,6 +35,31 @@ export function ensureOwnProfile(profileDir: string, computerDir: string): strin
   }
   NodeFS.mkdirSync(profileDir, { recursive: true });
   return sharedWith;
+}
+
+/** A download can outlive its tab. Read only the state, and keep the browser on any uncertainty. */
+export function chromeDownloadsIdle(profileDir: string, downloadDir: string | undefined): boolean {
+  try {
+    if (downloadDir) {
+      try {
+        if (NodeFS.readdirSync(downloadDir).some((name) => name.endsWith(".crdownload")))
+          return false;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
+      }
+    }
+    const db = new NodeSqlite.DatabaseSync(NodePath.join(profileDir, "Default", "History"), {
+      readOnly: true,
+    });
+    try {
+      // Chrome's History database uses 0 for in-progress (including paused) downloads.
+      return !db.prepare("SELECT 1 FROM downloads WHERE state = 0 LIMIT 1").get();
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  }
 }
 
 /** The browser process that holds this profile, per the lock Chrome keeps in it (Linux). */

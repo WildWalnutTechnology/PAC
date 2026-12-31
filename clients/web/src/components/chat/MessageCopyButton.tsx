@@ -1,6 +1,6 @@
 import { useMessages, useGT } from "gt-react";
 import { memo, useRef } from "react";
-import { CheckIcon, CopyIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, LinkIcon, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import {
@@ -10,6 +10,7 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 // PAC: morph the shared control in the PAC product.
 import { PacMorphIcon } from "~/pac/PacMorphIcon";
+import { isPacPhoneDevice } from "~/pac/shell/pacPhone";
 import { isPacProduct } from "~/pac/product";
 
 export const MessageCopyButton = memo(function MessageCopyButton({
@@ -59,8 +60,8 @@ export const MessageCopyButton = memo(function MessageCopyButton({
         </>
       }
     >
-      {isPacProduct() && Icon === CopyIcon ? (
-        <PacMorphIcon name={isCopied ? "check" : "copy"} size={14} />
+      {isPacProduct() && (Icon === CopyIcon || (Icon === LinkIcon && isPacPhoneDevice())) ? (
+        <PacMorphIcon name={isCopied ? "check" : Icon === LinkIcon ? "link" : "copy"} size={14} />
       ) : isCopied ? (
         <CheckIcon className="size-3 text-primary" />
       ) : (

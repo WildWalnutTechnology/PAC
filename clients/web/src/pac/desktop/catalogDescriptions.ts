@@ -9,7 +9,7 @@ const descriptions = [
     "catalog.1password",
     {
       source:
-        "1Password 密码管理器的网页版。它运行在 1Password 自己的服务器上，Pac 只放一个入口：点开后在浏览器里登录你的 1Password 账号。",
+        "1Password 密码管理器的网页版。它运行在 1Password 自己的服务器上，PAC 只放一个入口：点开后在浏览器里登录你的 1Password 账号。",
       label: msg(
         "Open the 1Password website in your browser and sign in to your account. 1Password hosts the service.",
       ),
@@ -153,6 +153,16 @@ const descriptions = [
     "pac.calendar",
     {
       source:
+        "日历：区分我的待办和 Agent 待办，按天回顾完成记录和提交的 PR。Agent 可以按时间段读、建、改、删日程，接下来的安排显示在桌面上。",
+      label: msg(
+        "See your tasks and agent tasks separately. Browse completed work and pull requests by day. Agents can read, create, edit and delete calendar events. Upcoming events appear on the desktop.",
+      ),
+    },
+  ],
+  [
+    "pac.calendar",
+    {
+      source:
         "日历：你和 Agent 共用的日程。Agent 可以按时间段读、建、改、删日程，接下来的安排显示在桌面上。",
       label: msg(
         "Manage your schedule with an agent. Agents can read, create, edit and delete events. Upcoming events appear on the desktop.",
@@ -206,6 +216,16 @@ const descriptions = [
         "PAC Design 设计画布：支持 HTML/CSS 导入与代码导出、官方 Paper 着色器、图层动效、Flex/Grid 布局、设计 Token 与实时 MCP 协作。",
       label: msg(
         "Import HTML and CSS, export code, and design with Paper shaders, layer animations, Flex and Grid layouts, design tokens and live MCP collaboration.",
+      ),
+    },
+  ],
+  [
+    "pac.art",
+    {
+      source:
+        "PAC Art · 用自己的 Agent 策划画面，按 ACO 的图像和视频设置生成素材，在无限画布中排版、改图和导出作品。",
+      label: msg(
+        "Plan designs with your own Agent and generate images and videos using your ACO settings. Arrange, edit and export your work on an infinite canvas.",
       ),
     },
   ],
@@ -270,7 +290,7 @@ const features = new Map([
     "catalog.libreoffice",
     {
       headline: {
-        source: "Linux 桌面软件，也能装进 Pac",
+        source: "Linux 桌面软件，也能装进 PAC",
         label: msg("Run Linux desktop apps in PAC"),
       },
       body: {

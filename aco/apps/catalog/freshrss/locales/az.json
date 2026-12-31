@@ -1,0 +1,16 @@
+{
+  "admin.stats.entry_repartition": "Məqalələrin paylanması",
+  "admin.update.releaseChannel.latest": "Versiya nömrəli buraxılış (“latest”)",
+  "conf.query.filter.order": "Sıralama meyarı",
+  "conf.reading.title_opens_website": "Məqalənin başlığına kliklədikdə onu ilkin saytda aç",
+  "gen.action.demote": "İnzibatçı hüquqlarını ləğv et",
+  "gen.action.promote": "İnzibatçı təyin et",
+  "gen.action.purge": "Bütün məqalələri sil",
+  "gen.action.read_in_freshrss": "FreshRSS-də oxu",
+  "gen.short.damn": "Xəta",
+  "sub.feed.kind.html_xpath._": "HTML + XPath (veb-səhifələrdən məlumat çıxarma)",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Lentdə təkrarlanan məqalələr olsa belə, seçilmiş meyarı saxla.\">Meyarı saxla</span>",
+  "sub.feed.websub_pending": "WebSub abunəliyi aktivdir. İlk bildiriş gözlənilir.",
+  "sub.menu.stats.repartition": "Məqalələrin paylanması",
+  "user.password.provided_password_too_long": "Daxil etdiyiniz parol çox uzundur."
+}

@@ -1,0 +1,92 @@
+/* The account menu's connection section: a large latency reading and the route as a picture. */
+[data-pac-latency] {
+  font-size: 64px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+[data-pac-route] {
+  /* The moving light sits in a strip that slides past the end of its line. */
+  overflow-x: clip;
+  --route: var(--color-pac-chart-blue);
+  --route-end: color-mix(in oklab, var(--route) 65%, var(--color-pac-fg));
+
+  &[data-quality="slow"] {
+    --route: var(--color-pac-warn-text);
+    --route-end: var(--route);
+  }
+}
+
+[data-pac-route-line] {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--route) var(--from, 18%), transparent),
+    var(--to, var(--route-end))
+  );
+
+  &:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  &[data-half="first"] {
+    --to: color-mix(in srgb, var(--route) 60%, transparent);
+  }
+  &[data-half="second"] {
+    --from: 60%;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px 0;
+    background-image: inherit;
+    filter: blur(4px);
+    opacity: 0.5;
+  }
+
+  /* One light runs along the line. The strip is as wide as the line, so a transform moves it. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px 0;
+    background: radial-gradient(circle at 2px 2px, var(--route-end) 1.5px, transparent 2px)
+      no-repeat;
+    background-size: 4px 4px;
+    opacity: 0;
+  }
+}
+
+[data-pac-route-line="none"] {
+  background: radial-gradient(circle, var(--color-pac-dim) 1px, transparent 1.25px) 0 50% / 7px 2px
+    repeat-x;
+
+  &::before,
+  &::after {
+    content: none;
+  }
+}
+
+@keyframes pac-route-light {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100% - 4px));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pac-route-line]::after {
+    animation: pac-route-light 2.4s linear infinite;
+  }
+}

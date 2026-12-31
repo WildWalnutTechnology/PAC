@@ -1,0 +1,679 @@
+.discover {
+  container-type: inline-size;
+  min-height: 380px;
+}
+.discover-tabs,
+.discover-filters,
+.discover-bar,
+.discover-caption,
+.discover-actions,
+.discover-editor fieldset > div {
+  display: flex;
+  align-items: center;
+}
+.discover-tabs,
+.discover-filters {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.discover-tabs {
+  height: 44px;
+  padding: 0 6px;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.discover-tabs button {
+  height: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.discover-tabs button:hover,
+.discover-tabs button[aria-selected="true"] {
+  background: transparent;
+  color: var(--ink);
+}
+.discover-tabs button[aria-selected="true"] {
+  font-weight: 570;
+}
+.discover-filters {
+  gap: 8px;
+  padding: 12px 0 24px;
+}
+.discover-filters button {
+  padding: 0 12px;
+  min-height: 30px;
+  font-size: 13px;
+  border-radius: 16px;
+  color: var(--muted);
+}
+.discover-filters button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.discover :is(.discover-tabs, .discover-filters) button:focus-visible {
+  outline-offset: -2px;
+}
+.discover-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, 186px);
+  align-items: center;
+  gap: 24px;
+  height: 212px;
+  background: #501107;
+  border-radius: 20px;
+  padding: 23px 24px;
+  color: #ffead9;
+  margin-bottom: 24px;
+}
+.discover-feature button,
+.discover-festival button,
+.discover-open {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  border-radius: 12px;
+}
+.discover-feature button {
+  height: 166px;
+}
+.discover-feature button:hover,
+.discover-festival button:hover,
+.discover-open:hover {
+  background: transparent;
+}
+.discover-intro strong {
+  font:
+    500 clamp(21px, 2.1cqw, 32px)/1.4 "Songti SC",
+    "Noto Serif CJK SC",
+    serif;
+  white-space: normal;
+}
+.discover-intro small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffd4bb;
+  font-size: 13px;
+  white-space: normal;
+  margin-top: 8px;
+}
+.discover-feature button > span,
+.discover-festival button > span {
+  display: block;
+  font-size: 12px;
+  text-align: center;
+  line-height: 18px;
+  margin: 8px 4px 0;
+}
+.discover-crop {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--soft);
+  aspect-ratio: var(--shape, 1.5);
+}
+.discover-feature .discover-crop {
+  --shape: 1.328571;
+  height: 140px;
+}
+.discover-crop > img,
+.discover-crop > .skill-art {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.24s ease;
+}
+.discover-crop > .skill-art {
+  width: max(100%, 150% / var(--shape, 1.5));
+}
+button:is(:hover, :focus-visible) .discover-crop :is(img, .skill-art) {
+  transform: scale(1.04);
+}
+.discover-crop > span,
+.discover-save,
+.discover-go {
+  position: absolute;
+  background: #ffffffed;
+  color: #202020;
+  font-size: 13px;
+  transition: opacity 0.15s;
+  box-shadow: 0 1px 4px #0001;
+  opacity: 0;
+}
+.discover-crop > span {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 16px;
+  border-radius: 20px;
+}
+button:is(:hover, :focus-visible) .discover-crop > span,
+.discover-card:is(:hover, :focus-within) :is(.discover-save, .discover-go),
+.discover-save[aria-pressed="true"] {
+  opacity: 1;
+}
+.discover-festival {
+  width: min(740px, 81vw);
+  display: grid;
+  gap: 20px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 2px;
+}
+#gallery h2 {
+  margin: 0 6px 16px;
+  line-height: 20px;
+  font-size: 14px;
+}
+.discover-grid {
+  column-count: 4;
+  column-gap: 16px;
+}
+.discover-card {
+  position: relative;
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+.discover-card:nth-child(5n + 2) {
+  --shape: 0.82;
+}
+.discover-card:nth-child(5n + 3) {
+  --shape: 1;
+}
+.discover-card:nth-child(5n + 4) {
+  --shape: 1.25;
+}
+.discover-card:nth-child(5n) {
+  --shape: 0.75;
+}
+.discover-save,
+.discover-go {
+  right: 10px;
+  top: 10px;
+  border-radius: 50%;
+}
+.discover-save:hover,
+.discover-go:hover {
+  background: #fff;
+}
+.discover-save + .discover-go {
+  top: 50px;
+}
+.discover-crop > i:not(.skill-art),
+.discover-thumb > svg:not(:only-child) {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  color: white;
+  background: #0007;
+  padding: 4px;
+  border-radius: 5px;
+}
+.discover-caption {
+  justify-content: space-between;
+  min-height: 24px;
+  margin: 6px 4px 0;
+  font-size: 13px;
+  gap: 8px;
+}
+.discover-caption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discover-caption small {
+  flex: none;
+}
+.discover-shelf {
+  width: min(750px, 82vw);
+}
+.discover-bar {
+  margin: 12px 0 24px;
+  gap: 8px;
+}
+.discover-bar .discover-filters,
+.discover-categories {
+  min-width: 0;
+  padding: 0;
+  margin-right: auto;
+}
+.discover-bar .kit-tabs {
+  border-bottom: 0;
+  gap: 8px;
+}
+.discover-bar .kit-tabs button {
+  border: 0;
+  border-radius: 16px;
+  min-height: 30px;
+  padding-inline: 12px;
+}
+.discover-bar .kit-tabs button:is(:hover, [aria-selected="true"]),
+.discover-bar > button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.discover-kits > div {
+  min-width: 0;
+}
+.discover-kits > div > button {
+  font-size: 12px;
+  min-height: 28px;
+  padding-inline: 6px;
+}
+.discover-kits .kit-card {
+  margin-bottom: 4px;
+}
+.discover-kits [data-kit="create"] {
+  align-self: start;
+  min-height: 112px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.discover-source {
+  margin: -10px 6px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.discover-back {
+  font-size: 13px;
+  margin-bottom: 16px;
+  padding: 0 10px;
+}
+.discover-filters [data-board],
+.discover-back {
+  display: block;
+  max-width: min(230px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.discover-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+.discover-board > div {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  place-items: center;
+  aspect-ratio: 1.5;
+  background: var(--soft);
+  color: var(--muted);
+  overflow: hidden;
+  border-radius: 12px;
+}
+.discover-board img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-board > div > :first-child,
+.discover-board > div > :nth-child(2):last-child {
+  grid-row: span 2;
+}
+.discover-status {
+  padding: 96px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.discover-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+  gap: 18px 16px;
+}
+.discover-clip {
+  min-width: 0;
+}
+.discover-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.discover-thumb > :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-actions {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  justify-content: flex-end;
+}
+.discover-actions small,
+.discover-actions a {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.discover-actions a:hover {
+  color: var(--ink);
+}
+.discover-actions button,
+.discover-clip .discover-caption button {
+  font-size: 12px;
+  padding-inline: 6px;
+  min-height: 26px;
+  min-width: 26px;
+}
+.discover-actions button:last-child {
+  background: var(--soft);
+}
+.discover-actions button:last-child:hover {
+  background: var(--hover);
+}
+.discover-editor fieldset {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  margin: 0 0 18px;
+  min-width: 0;
+  border-radius: 14px;
+}
+.discover-editor fieldset > div,
+.discover-choice {
+  gap: 12px;
+  font-size: 13px;
+}
+.discover-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.discover-choice input {
+  min-width: 0;
+  max-width: 100%;
+}
+.discover-choice img {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.clip-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px 12px 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.clip-panel-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  gap: 4px;
+}
+.clip-panel-head h2 {
+  font-size: 16px;
+  line-height: 24px;
+  margin-right: auto;
+  font-weight: 550;
+}
+.clip-panel-head button {
+  min-width: 28px;
+  min-height: 28px;
+  color: var(--muted);
+}
+.clip-panel-head button:is(:hover, .on) {
+  color: var(--ink);
+}
+.clip-panel .discover-filters {
+  flex: none;
+  height: 35px;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+  padding: 0;
+}
+.clip-panel .discover-filters button {
+  padding: 0;
+  min-width: 0;
+  height: 100%;
+  border-radius: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  outline-offset: -2px;
+}
+.clip-panel .discover-filters button:hover,
+.clip-panel .discover-filters button[aria-selected="true"] {
+  color: var(--ink);
+}
+.clip-panel .discover-filters button[aria-selected="true"] {
+  border-color: currentColor;
+  font-weight: 500;
+}
+.clip-panel .discover-source {
+  flex: none;
+  margin: 12px 0 0;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clip-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: 12px;
+}
+.clip-panel .discover-results {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.clip-panel .discover-status {
+  margin: auto;
+  padding: 12px 0;
+}
+.clip-panel .discover-back {
+  align-self: start;
+}
+.clip-panel .discover-files {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.clip-panel fieldset {
+  margin-bottom: 12px;
+  padding: 10px;
+  gap: 8px;
+}
+.clip-panel fieldset > div {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.clip-columns {
+  margin-inline: 2px;
+  columns: 2 112px;
+  column-gap: 12px;
+}
+.clip-tile {
+  position: relative;
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+.clip-tile [data-clip-reference] {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--soft);
+  cursor: grab;
+  -webkit-user-drag: element;
+  outline-offset: -2px;
+}
+.clip-tile [data-clip-reference] > * {
+  pointer-events: none;
+}
+.clip-tile [data-clip-reference]:active {
+  cursor: grabbing;
+}
+.clip-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.clip-tile .clip-link {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  gap: 6px;
+  min-height: 132px;
+  padding: 16px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.clip-link b {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 500;
+}
+.clip-link small {
+  font-size: 11px;
+}
+.clip-tile-tools,
+.clip-hint {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+.clip-tile-tools {
+  top: 6px;
+  right: 6px;
+}
+.clip-hint,
+.clip-tile-tools > :is(button, a) {
+  min-height: 26px;
+  min-width: 26px;
+  justify-content: center;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.clip-tile-tools a {
+  display: inline-flex;
+  align-items: center;
+}
+.clip-hint {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 9px;
+  font-size: 12px;
+}
+.clip-tile:is(:hover, :focus-within) .clip-tile-tools {
+  pointer-events: auto;
+  opacity: 1;
+}
+.clip-tile:is(:hover, :focus-within) .clip-hint {
+  opacity: 1;
+}
+@media (hover: none) {
+  .clip-tile-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@container (max-width: 1150px) {
+  .discover-feature {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 186px);
+  }
+  .discover-feature button:nth-child(n + 5) {
+    display: none;
+  }
+}
+@container (max-width: 960px) {
+  .discover-feature {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 186px);
+  }
+  .discover-feature button:nth-child(n + 4) {
+    display: none;
+  }
+  .discover-grid {
+    column-count: 3;
+  }
+}
+@container (max-width: 740px) {
+  .discover-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .discover-feature button:not(.discover-intro) {
+    display: none;
+  }
+}
+@container (max-width: 650px) {
+  .discover-grid {
+    column-count: 2;
+  }
+  .discover-caption small {
+    display: none;
+  }
+  .discover-bar {
+    flex-wrap: wrap;
+  }
+  .discover-bar .kit-tabs {
+    gap: 4px;
+  }
+  .discover-bar .kit-tabs button {
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 460px) {
+  .discover-categories,
+  .discover-bar .discover-filters {
+    flex: 1 0 100%;
+    overflow: auto;
+  }
+}
+@media (max-width: 650px) {
+  .discover-festival {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (hover: none) {
+  .discover-save,
+  .discover-go {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-crop > :is(img, .skill-art) {
+    transition: none;
+  }
+}

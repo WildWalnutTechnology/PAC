@@ -26,9 +26,9 @@ export function expandCreateAppPrompt(idea: string): string {
   const trimmed = idea.trim();
   if (!trimmed)
     return m(
-      msg`I want to use the ${{ skill: "pac-create-app" }} skill to create a personal PAC app with a live web interface, MCP tools and persistent storage in ${{ path: "~/pac-apps/" }} on my cloud computer. Ask what I want to build first and suggest some ideas.`,
+      msg`I want to use the ${{ skill: "pac-create-app" }} skill to create a personal app for PAC with a live web interface, MCP tools and persistent storage in ${{ path: "~/pac-apps/" }} on my cloud computer. Ask what I want to build first and suggest some ideas.`,
     );
   return m(
-    msg`Use the ${{ skill: "pac-create-app" }} skill to create a personal PAC app in ${{ path: "~/pac-apps/" }} on my cloud computer, with a live web interface, MCP tools and persistent storage. My idea is ${{ idea: trimmed }}. Explain the app directory and its MCP tools, then install it with ${{ install: "pac_app_install" }} and open it on this cloud computer with ${{ open: "pac_desktop_open" }}.`,
+    msg`Use the ${{ skill: "pac-create-app" }} skill to create a personal app for PAC in ${{ path: "~/pac-apps/" }} on my cloud computer, with a live web interface, MCP tools and persistent storage. My idea is ${{ idea: trimmed }}. Explain the app directory and its MCP tools, then install it with ${{ install: "pac_app_install" }} and open it on this cloud computer with ${{ open: "pac_desktop_open" }}.`,
   );
 }

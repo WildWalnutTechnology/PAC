@@ -1,0 +1,677 @@
+@font-face {
+  font-family: Montserrat;
+  src:
+    local("Montserrat Variable"),
+    url("Montserrat-Latin.woff") format("woff");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --pac-font: Montserrat, MiSans, "PingFang SC", system-ui, sans-serif;
+  --pac-bg: #fafafa;
+  --pac-surface: #fff;
+  --pac-hover: #f1f1f3;
+  --pac-fg: #121214;
+  --pac-muted: #5f5f66;
+  --pac-line: rgb(0 0 0 / 16%);
+  --pac-focus: #3b5bff;
+  --pac-focus-start: #0ba5c7;
+  --pac-error: #d63b30;
+  --pac-shadow: 0 3px 12px rgb(0 0 0 / 9%);
+  --pac-target: 32px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pac-bg: #111113;
+    --pac-surface: #202024;
+    --pac-hover: #2a2a2f;
+    --pac-fg: #f1f3f7;
+    --pac-muted: #a3a3a3;
+    --pac-line: rgb(255 255 255 / 12%);
+    --pac-focus: #5b7cff;
+    --pac-focus-start: #4fd6e8;
+    --pac-error: #ff6b5e;
+    --pac-shadow: none;
+  }
+}
+.pac-window-toggle,
+.pac-window-keyboard,
+.pac-window-pan {
+  display: none;
+}
+@media (pointer: coarse) {
+  :root {
+    --pac-target: 44px;
+  }
+}
+#float_menu,
+.pac-open-error,
+#progress {
+  font-family: var(--pac-font);
+  transition:
+    color 200ms,
+    background-color 200ms,
+    border-color 200ms;
+}
+#float_menu {
+  position: absolute;
+  top: 8px;
+  left: auto;
+  right: 8px;
+  width: max-content !important;
+  height: auto;
+  padding: 2px;
+  color: var(--pac-fg);
+  background: var(--pac-surface);
+  border: 1px solid var(--pac-line);
+  box-shadow: var(--pac-shadow);
+  border-radius: 12px;
+  line-height: 0;
+}
+#float_menu .Menu {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  background: transparent;
+  color: var(--pac-fg);
+  font: 500 14px/22px var(--pac-font);
+}
+#float_menu .Menu > li {
+  float: none;
+}
+#float_menu .Menu a {
+  color: var(--pac-fg);
+  background: transparent;
+  border-radius: 8px;
+  text-decoration: none;
+  text-shadow: none;
+}
+#float_menu .Menu > li > a {
+  display: grid;
+  place-items: center;
+  width: var(--pac-target);
+  height: var(--pac-target);
+  padding: 0;
+  box-sizing: border-box;
+}
+#float_menu .Menu > li > a[data-pac-tool]::before {
+  display: none;
+}
+#float_menu .Menu > li > a svg {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+#float_menu .Menu a:hover,
+#float_menu .Menu a:focus-visible,
+#float_menu .Menu li.-active > a {
+  background: var(--pac-hover);
+}
+#float_menu :is(a, button):focus-visible,
+.pac-open-error button:focus-visible,
+.pac-session-retry:focus-visible {
+  outline: 2px solid var(--pac-focus);
+  outline-offset: -2px;
+}
+#float_menu .Menu li > ul {
+  left: auto;
+  right: 100%;
+  padding: 8px;
+  min-width: 152px;
+  max-width: min(360px, 88vw);
+  border-radius: 14px;
+  border: 1px solid var(--pac-line);
+  background: var(--pac-surface);
+  color: var(--pac-fg);
+  box-shadow: var(--pac-shadow);
+  box-sizing: border-box;
+}
+#float_menu .Menu > li > ul {
+  right: 0;
+  top: 100%;
+}
+#float_menu .Menu ul a {
+  min-height: max(var(--pac-target), 36px);
+  padding: 0 24px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+}
+#float_menu .Menu ul a::before {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+}
+#float_menu .Menu li.-hasSubmenu > a::after {
+  border-color: var(--pac-muted);
+}
+#float_menu .windowlist-li {
+  min-width: 0;
+}
+/* Xpra nests window lists inside the menu. Keep them in the same scroll area on a phone. */
+@media (pointer: coarse) {
+  #float_menu .Menu,
+  #float_menu .Menu li,
+  #float_menu .Menu ul a {
+    height: auto;
+  }
+  /* Anchor every dropdown to the toolbar's trailing edge, including the first tool. */
+  #float_menu .Menu,
+  #float_menu .Menu > li {
+    position: static;
+  }
+  #float_menu {
+    display: flex;
+    align-items: center;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #float_menu .Menu > li > ul {
+    width: max-content;
+    max-height: calc(100dvh - var(--pac-target) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  #float_menu .Menu ul a {
+    white-space: normal;
+    word-break: normal;
+    touch-action: manipulation;
+  }
+  #float_menu .Menu ul a::before {
+    flex: none;
+    position: static;
+    margin: 0;
+  }
+  #float_menu .Menu ul li.-hasSubmenu.-active > a::after {
+    transform: rotate(135deg);
+  }
+  #float_menu .Menu li:has(> #startmenu):not(:has(> #startmenu li)),
+  #float_menu #clock_menu_entry:has(> a:empty) {
+    display: none;
+  }
+  html[data-pac-window-pan] {
+    overflow: auto;
+    overscroll-behavior: none;
+  }
+  html[data-pac-window-pan] body {
+    overflow: visible;
+  }
+  html[data-pac-window-pan] #screen {
+    min-width: 800px;
+    min-height: 600px;
+  }
+  html[data-pac-window-pan] #float_menu {
+    position: fixed;
+  }
+  html[data-pac-window-pan] div.window canvas {
+    touch-action: pan-x pan-y !important;
+  }
+  #pasteboard {
+    font-size: 16px;
+  }
+  .pac-open-error {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 24px);
+    align-items: flex-start;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  .pac-open-error button {
+    flex: none;
+  }
+  #float_menu :is(.pac-window-toggle, .pac-window-pan, .pac-window-keyboard) {
+    display: inline-grid;
+    place-items: center;
+    width: var(--pac-target);
+    height: var(--pac-target);
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: 500 14px/1 var(--pac-font);
+    vertical-align: middle;
+    touch-action: manipulation;
+  }
+  #float_menu button[aria-pressed="true"],
+  html[data-pac-window-pan] #float_menu .pac-window-toggle[aria-expanded="false"] {
+    color: var(--pac-bg);
+    background: var(--pac-fg);
+  }
+  #float_menu .pac-window-toggle {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 800px) and (min-height: 600px) {
+  #float_menu .pac-window-pan[aria-pressed="false"] {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 600px),
+  (pointer: coarse) and (max-width: 1000px) and (max-height: 450px) {
+  #float_menu {
+    /* Override Xpra's inline drag coordinates after a rotation or keyboard resize. */
+    --pac-tool-top: clamp(8px, var(--pac-tool-y, 64px), 100dvh - 58px);
+    top: var(--pac-tool-top) !important;
+    left: auto !important;
+    border-radius: 16px;
+  }
+  /* Only move the handle if a dropdown needs space below it. */
+  #float_menu:has(.Menu > li > ul.-visible) {
+    --pac-tool-top: clamp(8px, var(--pac-tool-y, 64px), 100dvh - 220px);
+  }
+  #float_menu .Menu > li > ul {
+    max-height: calc(100dvh - var(--pac-tool-top) - 64px);
+    margin-top: 4px;
+  }
+  #float_menu .pac-window-toggle {
+    display: inline-grid;
+    order: 1;
+    touch-action: none;
+    font-size: 22px;
+  }
+  #float_menu .pac-window-toggle[aria-expanded="false"] ~ :is(.Menu, .pac-window-pan, .pac-window-keyboard) {
+    display: none !important;
+  }
+}
+@media (pointer: coarse) and (max-width: 330px) {
+  #float_menu {
+    right: 3px;
+  }
+}
+@media (max-width: 560px), (pointer: coarse) {
+  #float_menu .Menu ul ul {
+    position: static;
+    padding: 4px 0 4px 8px;
+    min-width: 0;
+    border: none;
+    box-shadow: none;
+  }
+}
+#progress {
+  background: var(--pac-bg);
+  color: var(--pac-fg);
+  opacity: 1;
+  padding: 0;
+}
+#progress-label,
+#progress-details {
+  display: none;
+}
+.pac-session-status,
+#progress-bar,
+.pac-session-retry {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pac-session-status {
+  top: calc(50% - 28px);
+  margin: 0;
+  font: 500 14px/22px var(--pac-font);
+  color: var(--pac-muted);
+}
+#progress-bar {
+  top: calc(50% + 8px);
+  width: 96px;
+  height: 3px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--pac-hover);
+}
+#progress-bar::-webkit-progress-bar {
+  background: var(--pac-hover);
+}
+#progress-bar::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--pac-focus-start), var(--pac-focus));
+}
+#progress-bar::-moz-progress-bar {
+  background: var(--pac-focus);
+}
+.pac-session-retry {
+  top: calc(50% + 24px);
+}
+.pac-open-error {
+  color: var(--pac-fg);
+  background: var(--pac-surface);
+  border: 1px solid var(--pac-line);
+  border-inline-start: 3px solid var(--pac-error);
+  border-radius: 12px;
+  box-shadow: var(--pac-shadow);
+  position: fixed;
+  inset-inline: 12px;
+  bottom: 12px;
+  z-index: 2147483647;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 500 14px/22px var(--pac-font);
+}
+.pac-open-error button,
+.pac-session-retry {
+  min-height: var(--pac-target);
+  padding: 0 12px;
+  border: 1px solid var(--pac-line);
+  border-radius: 999px;
+  color: var(--pac-fg);
+  background: var(--pac-surface);
+  cursor: pointer;
+  font: 500 14px/20px var(--pac-font);
+}
+.pac-open-error button:hover,
+.pac-session-retry:hover {
+  background: var(--pac-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  #float_menu,
+  #float_menu *,
+  #progress,
+  .pac-open-error {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Phone controls sit in the space reserved below the actual Xpra desktop.
+   Its upper-left corner must stay at 0,0 for pointer and scroll calculations. */
+html[data-pac-native] {
+  --pac-font: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  --pac-bg: #e8e9ed;
+  --pac-surface: #f2f2f7;
+  --pac-hover: #fff;
+  --pac-glass: #ffffffe5;
+  --pac-shadow: inset 0 1px 2px #ffffffc4, inset 0 -1px 2px #ffffff70, 0 4px 18px #0e192e21;
+  --pac-fg: #121214;
+  --pac-muted: #65656d;
+  --pac-line: #3c3c4330;
+  --pac-focus: #0066d5;
+  --pac-gap: max(10px, env(safe-area-inset-bottom));
+  --pac-strip: calc(72px + var(--pac-gap));
+}
+html[data-pac-native="media"] {
+  color-scheme: dark;
+  --pac-bg: #101012;
+  --pac-surface: #1e1f24;
+  --pac-hover: #303137;
+  --pac-glass: #242428db;
+  --pac-fg: #fff;
+  --pac-muted: #adb0bc;
+  --pac-line: #ffffff20;
+  --pac-focus: #ff8a28;
+  --pac-focus-start: #ff8a28;
+  --pac-gap: max(22px, env(safe-area-inset-bottom));
+}
+@media (prefers-color-scheme: dark) {
+  html[data-pac-native="files"] {
+    --pac-bg: #101012;
+    --pac-surface: #1e1f24;
+    --pac-hover: #303137;
+    --pac-glass: #242428db;
+    --pac-fg: #fff;
+    --pac-muted: #adb0bc;
+    --pac-line: #ffffff20;
+    --pac-focus: #57aaff;
+    --pac-shadow: inset 0 1px 1px #fff5, 0 4px 18px #0003;
+  }
+}
+html[data-pac-native],
+html[data-pac-native] body {
+  background: var(--pac-bg);
+}
+html[data-pac-native] #screen {
+  position: relative;
+  height: calc(100dvh - var(--pac-strip)) !important;
+  overflow: hidden;
+}
+/* Xpra reserves a full white notification pane on narrow screens even when
+   the server has notifications switched off. Do not intercept canvas taps. */
+html[data-pac-native] .notifications:not(:has(*)) {
+  display: none;
+}
+html[data-pac-native] :is(#about, #sessioninfo, #bugreport) {
+  inset: 8px;
+  width: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  box-sizing: border-box;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--pac-fg);
+  background: var(--pac-surface);
+  border: 0;
+  border-radius: 24px;
+  font: 400 15px/21px var(--pac-font);
+}
+html[data-pac-native] #sessiondata tr:has(#endpoint) {
+  display: none;
+}
+html[data-pac-native] #bugreport :is(input, textarea) {
+  max-width: 100%;
+}
+html[data-pac-native][data-pac-window-pan] body {
+  height: auto;
+  padding-bottom: var(--pac-strip);
+}
+.pac-native-tools,
+.pac-native-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.pac-native-tools {
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--pac-gap);
+  z-index: 99998;
+  box-sizing: border-box;
+  width: min(calc(100% - 44px), 390px);
+  margin-inline: auto;
+  height: 60px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  color: var(--pac-fg);
+  background: var(--pac-glass);
+  box-shadow: var(--pac-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+html[data-pac-native="media"] .pac-native-tools {
+  width: min(calc(100% - 38px), 392px);
+}
+:is(.pac-native-tools, .pac-native-sheet) button {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  color: inherit;
+  font: 500 17px/23px var(--pac-font);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.pac-native-tools, .pac-native-input) button {
+  flex: 1;
+}
+:is(.pac-native-tools, .pac-native-sheet) button[aria-pressed="true"] {
+  color: var(--pac-focus);
+  background: var(--pac-hover);
+}
+:is(.pac-native-tools, .pac-native-sheet) button:focus-visible {
+  outline: 2px solid var(--pac-focus);
+}
+:is(.pac-native-tools, .pac-native-sheet) button:active {
+  opacity: 0.58;
+}
+:is(.pac-native-tools, .pac-native-sheet) button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.pac-native-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100dvh - 8px);
+  margin: 0 auto;
+  padding: 0 22px max(24px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 30px 30px 0 0;
+  font: 400 17px/23px var(--pac-font);
+  background: var(--pac-surface);
+  color: var(--pac-fg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pac-native-sheet::backdrop {
+  background: #0006;
+}
+.pac-native-title::before {
+  content: "";
+  position: absolute;
+  inset: 9px 0 auto;
+  width: 52px;
+  height: 5px;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: var(--pac-muted);
+  opacity: 0.42;
+}
+.pac-native-title {
+  margin: 0;
+  padding: 37px 40px 26px;
+  text-align: center;
+  font: 600 17px/23px var(--pac-font);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pac-native-sheet > button {
+  position: absolute;
+  top: 24px;
+  right: 20px;
+  background: var(--pac-hover);
+}
+.pac-native-rows button {
+  width: 100%;
+  justify-items: start;
+  padding: 16px 8px;
+  font-weight: 400;
+  border-bottom: 0.5px solid var(--pac-line);
+  border-radius: 0;
+}
+.pac-native-rows button:last-child {
+  color: var(--pac-focus);
+}
+.pac-native-input {
+  margin-bottom: 10px;
+}
+.pac-native-sheet #float_menu {
+  position: static !important;
+  width: 100% !important;
+  border: none;
+  box-shadow: none;
+  border-radius: 24px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: var(--pac-hover);
+  -webkit-tap-highlight-color: transparent;
+}
+.pac-native-sheet #float_menu .Menu {
+  width: 100%;
+  justify-content: space-around;
+  font-size: 16px;
+}
+.pac-native-sheet #float_menu .Menu > li:has(> a[style*="display: none"]),
+.pac-native-sheet #float_menu #menu_list li:has(> a[data-icon="cloud_upload"]) {
+  display: none;
+}
+.pac-native-sheet #float_menu .Menu > li > ul {
+  position: static;
+  width: 100%;
+  max-height: none;
+  max-width: 100%;
+  padding: 8px;
+  margin-top: 4px;
+  background: var(--pac-surface);
+  border: 0;
+  box-shadow: none;
+}
+.pac-native-sheet #float_menu .Menu > li:has(> ul.-visible) {
+  width: 100%;
+}
+.pac-native-sheet #float_menu .Menu:has(> li > ul.-visible) > li:not(:has(> ul.-visible)) {
+  display: none;
+}
+.pac-native-sheet #float_menu .Menu > li > a {
+  margin-inline: auto;
+}
+.pac-native-sheet #float_menu .Menu > li > a svg {
+  width: 21px;
+  height: 21px;
+}
+.pac-native-sheet #float_menu .Menu ul a {
+  padding-block: 4px;
+}
+.pac-native-sheet #float_menu .windowlist-li a {
+  padding-inline: 0;
+  justify-content: space-between;
+}
+.pac-native-sheet .menu-divleft {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pac-native-sheet div.menu-content-left {
+  width: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pac-native-sheet .menu-divright {
+  flex: none;
+}
+.pac-native-sheet .menu-content-right {
+  padding: 14px;
+}
+html[data-pac-native] .pac-open-error {
+  bottom: calc(var(--pac-strip) + 4px);
+  max-height: calc(100dvh - var(--pac-strip) - 16px);
+}
+html[data-pac-native] #progress {
+  z-index: 99999;
+}
+@media (max-height: 450px) {
+  html[data-pac-native] {
+    --pac-gap: max(5px, env(safe-area-inset-bottom));
+    --pac-strip: calc(54px + var(--pac-gap));
+  }
+  .pac-native-tools {
+    height: 48px;
+  }
+  .pac-native-title {
+    padding-block: 26px 18px;
+  }
+  .pac-native-sheet > button {
+    top: 14px;
+  }
+}

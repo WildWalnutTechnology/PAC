@@ -2,6 +2,7 @@ import { cn } from "~/lib/utils";
 import type { PullRequestListEntry } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
+import type { MouseEvent } from "react";
 import { ensureLocalApi } from "~/localApi";
 import { taskLink } from "./projectGit";
 import {
@@ -10,7 +11,14 @@ import {
   resolvePullRequestConflict,
   reviewDecisionPresentation,
 } from "~/components/pullRequest/pullRequestPresentation";
-export function RequestRow({ entry }: { entry: PullRequestListEntry }) {
+export function RequestRow({
+  entry,
+  onOpen,
+}: {
+  entry: PullRequestListEntry;
+  /** Opens it in the App instead of the browser. */
+  onOpen?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+}) {
   const resolve = useMessages();
   const status = resolvePullRequestState(entry, resolve);
   const conflict = resolvePullRequestConflict(entry, resolve);
@@ -22,8 +30,9 @@ export function RequestRow({ entry }: { entry: PullRequestListEntry }) {
     <button
       type="button"
       disabled={!link}
-      onClick={() => {
-        if (link) void ensureLocalApi().shell.openExternal(link);
+      onClick={(event) => {
+        if (onOpen) onOpen(event);
+        else if (link) void ensureLocalApi().shell.openExternal(link);
       }}
       className="group flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left enabled:hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
     >
@@ -45,7 +54,7 @@ export function RequestRow({ entry }: { entry: PullRequestListEntry }) {
           {checks && <span className={checks.toneClassName}>{checks.label}</span>}
         </span>
       </span>
-      {link && (
+      {link && !onOpen && (
         <ArrowUpRightIcon
           size={14}
           className="mt-0.5 shrink-0 text-pac-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"

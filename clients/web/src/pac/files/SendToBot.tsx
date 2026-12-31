@@ -5,6 +5,7 @@ import { trackSubmission } from "../submissionAnalytics";
  */
 import type { FileEntry } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
+
 import { BotAvatar } from "@pac/mascot";
 import { useBotProfiles } from "../bots/useHomeLooks";
 import { useState } from "react";
@@ -45,6 +46,7 @@ export function SendToBotDialog(props: {
   const [error, setError] = useState<string | null>(null);
   const files = props.entries.filter((entry) => entry.type !== "dir");
   const list = bots.data?.bots ?? [];
+
   const chosen = list.find((bot) => bot.botId === botId) ?? null;
   const send = async () => {
     if (!api || !chosen || files.length === 0) return;
@@ -83,7 +85,7 @@ export function SendToBotDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {bots.data !== undefined && list.length === 0 ? (
+          {(bots.data !== undefined && list.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {gt`No bots yet. Make one on the Bots page first.`}
             </p>
@@ -98,7 +100,9 @@ export function SendToBotDialog(props: {
                     onClick={() => setBotId(bot.botId)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left",
-                      bot.botId === botId ? "bg-accent" : "hover:bg-accent/60",
+                      (bot.botId === botId
+                          ? "bg-accent"
+                          : "hover:bg-accent/60"),
                     )}
                   >
                     <span aria-hidden className="flex shrink-0">
@@ -110,11 +114,12 @@ export function SendToBotDialog(props: {
                       />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{bot.name}</span>
+
                   </button>
                 </li>
               ))}
             </ul>
-          )}
+          ))}
           <Textarea
             rows={2}
             value={note}
@@ -128,9 +133,11 @@ export function SendToBotDialog(props: {
           <Button variant="ghost" onClick={props.onClose}>
             <T>Cancel</T>
           </Button>
-          <Button disabled={busy || !chosen || files.length === 0} onClick={() => void send()}>
-            {gt({ context: "button, sends files to a bot" })`Send`}
-          </Button>
+          {((
+            <Button disabled={busy || !chosen || files.length === 0} onClick={() => void send()}>
+              {gt({ context: "button, sends files to a bot" })`Send`}
+            </Button>
+          ))}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

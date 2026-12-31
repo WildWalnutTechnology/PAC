@@ -5,8 +5,7 @@ import type {
   DesktopBridge,
 } from "@t3tools/contracts";
 
-import { pacBrand } from "../pac/i18nBrand"; // PAC: no T3 name in client labels.
-import { mobileClientMetadata } from "../pac/connection/mobileMetadata"; // PAC: the mobile shell also exposes desktopBridge.
+import { productName } from "../pac/product"; // PAC: identify the current client.
 
 export interface BrowserIdentity {
   readonly userAgent: string;
@@ -80,10 +79,8 @@ export function clientPresentationMetadata(input: {
 }): AuthClientPresentationMetadata {
   if (input.desktopBridge !== undefined) {
     const platform = input.desktopBridge.getClientPlatform();
-    const mobile = mobileClientMetadata(platform, input.appVersion); // PAC: preserve the native form factor.
-    if (mobile) return mobile;
     return {
-      label: pacBrand("T3 Code Desktop"),
+      label: productName("Desktop"),
       deviceType: "desktop",
       os: clientOsFromElectronPlatform(platform),
       surface: "desktop",
@@ -92,7 +89,7 @@ export function clientPresentationMetadata(input: {
   }
 
   return {
-    label: pacBrand("T3 Code Web"),
+    label: productName("Web"),
     deviceType: browserDeviceType(input.identity),
     os: browserClientOs(input.identity),
     surface: "web",

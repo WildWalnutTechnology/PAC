@@ -1,9 +1,10 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import { useRouter } from "@tanstack/react-router";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { openWorkspaceSession } from "../workspace/openWorkspaceConversation";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { BotIcon, ChevronDownIcon, PinIcon } from "lucide-react";
+import { BotIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -138,7 +139,7 @@ export function SpaceProjectSessions({
           onClick={() => setExpanded(!expanded)}
           className="flex min-h-8 items-center gap-1 rounded-lg px-1 text-xs text-pac-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
         >
-          <ChevronDownIcon size={14} className={cn(expanded && "rotate-180")} />
+          <PacMorphIcon name={expanded ? "down" : "right"} size={14} />
           {expanded ? gt`Collapse` : gt`Show more`}
         </button>
       )}

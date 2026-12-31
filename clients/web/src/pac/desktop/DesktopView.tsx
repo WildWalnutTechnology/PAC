@@ -1,13 +1,15 @@
+
+
 import { appUsage } from "../analytics";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { appDraftText, appendAppDraft } from "./appHandoff";
 import { isPacWeb } from "../product";
-import { PacPhoneDesktopHeader } from "../shell/PacPhoneDesktopHeader";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
-import { TouchHome } from "../touch/TouchHome";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+
+import { usePacCompact } from "../shell/pacPhone";
+
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   DESKTOP,
   desktopChatThreadId,
@@ -36,7 +38,6 @@ import { ConfirmDialog } from "../files/FileDialogs";
 import {
   type AppWindowOptions,
   canPopOutAppWindows,
-  closeAppAndDesktopWindow,
   dockBackAppWindow,
   focusPoppedOutWindowIfOpen,
   popOutDesktopWindow,
@@ -44,6 +45,9 @@ import {
 } from "./appWindows";
 import { canPopOutDesktopApp, findPoppedOutAppWindow } from "./appWindows.logic";
 import { useFileMoves } from "../files/useFileMoves";
+import { liveItems } from "../activity/activity.logic";
+import { activityFeed, useActivity } from "../activity/activityFeed";
+import { closeDockItem, closeUserWindow } from "../activity/quit";
 import { launchDesktopApp, openAppCenter } from "./openDesktopApp";
 import { pacPagePath } from "../pages.logic";
 import { selectPacComputer } from "../usePacApi";
@@ -67,7 +71,7 @@ import {
   updateAppearance,
 } from "./appearanceStore";
 import { AppearancePanel } from "./AppearancePanel";
-import { warmAppOpen } from "./appWarmup";
+import { warmAppOpen, warmComputer } from "./appWarmup";
 import { AppWindow, WindowCover } from "./AppWindow";
 import { registerLiveDesktop } from "./liveDesktopSource";
 import { useDesktopDragEscape } from "./useDesktopDragEscape";
@@ -76,17 +80,7 @@ import { useDockPins } from "./dockPins";
 import { DesktopDock } from "./DesktopDock";
 import { WINDOW_SLOTS } from "./desktopPlacement";
 import { DesktopWindowFrame } from "./DesktopWindowFrame";
-import {
-  buildDesktopIcons,
-  CREATE_APP_ICON_ID,
-  DESKTOP_TAB,
-  isSingleWindowApp,
-  IOS_EDITOR_APP_IDS,
-  PAC_APP_IDS,
-  type ConnectionReadout,
-  type DesktopEntry,
-  type DesktopTab,
-} from "./desktop.logic";
+import { buildDesktopIcons, CREATE_APP_ICON_ID, DESKTOP_TAB, isSingleWindowApp, PAC_APP_IDS, type ConnectionReadout, type DesktopEntry, type DesktopTab } from "./desktop.logic";
 import { DesktopHome, type DesktopBoardSnapshot } from "./DesktopHome";
 import { DesktopWidgetsActive } from "./useDesktopWidget";
 import { DesktopContextMenu, type DesktopContextSubject } from "./DesktopMenus";
@@ -103,7 +97,6 @@ import {
   currentDesktopTabs,
   desktopTabsOf,
   arrangeDesktopWindows,
-  closeDesktopWindow,
   desktopWindowIdentity as identity,
   placeDesktopWindow,
   clampDesktopSplit,
@@ -119,9 +112,11 @@ import { DesktopAgentOverlay } from "./DesktopAgentOverlay";
 import { ExternalMcpDialog } from "./ExternalMcpDialog";
 import { useEntryTitle } from "./glyphs";
 import {
+  ActivityWindow,
   ComputerWindow,
   CreateAppWindow,
   DesktopFilesWindow,
+  MailWindow,
   NetworkWindow,
   RemoteBrowserWindow,
   SystemInfoWindow,
@@ -235,49 +230,31 @@ export function DesktopView(
   const dock = useDockPins(key, activeSpace?.spaceId);
   const layoutKey = desktopAppearanceKey(key, activeSpace?.number ?? cache.desktops?.current);
   const compact = usePacCompact();
-  const touch = usePaperTouch();
+
   const [fullDesktop, setFullDesktop] = useState(false);
   // Parking a phone page sets both preview flags. Keep its home mounted and inert so
   // a visit to another tab doesn't build the desktop UI and discard live widgets.
-  const phone = typeof window !== "undefined" && window.__pacFormFactor === "phone";
-  const touchSurface =
-    touch &&
-    ((!props.embedded && !props.miniature) || (phone && props.parked === true)) &&
-    !props.snapshot &&
-    !!props.environmentId;
-  const paper = touchSurface && !fullDesktop;
-  const paperHome = paper && cache.stack.length === 0;
+
+
+  const paper = false;
+  const paperHome = false;
+  const activity = useActivity(api, "items", interactive && !paperHome);
   const poppedOutWindows = usePoppedOutAppWindows(props.snapshot ? null : key);
   const canPopOutBridge = canPopOutAppWindows();
   const isTabPoppedOut = (tab: DesktopTab) =>
     !props.snapshot &&
     findPoppedOutAppWindow(poppedOutWindows, key, tab.appId, tab.target, cache.apps) !== undefined;
   const canPopOutTab = (tab: DesktopTab) =>
-    !compact &&
-    !props.miniature &&
+    (!props.miniature) &&
     !props.snapshot &&
     canPopOutBridge &&
     canPopOutDesktopApp(tab.appId, cache.apps);
   // Compact windows fill the screen. Restoring every covered editor and
   // browser at once competes with the front window on the same SSH tunnel.
-  const singleWindow = compact && !props.embedded && !props.miniature && !props.snapshot;
-  const frontWindow = singleWindow
-    ? cache.stack.findLast((id) =>
-        currentTabs.some((tab) => identity(tab) === id && !isTabPoppedOut(tab)),
-      )
-    : undefined;
+  const singleWindow = false;
+  const frontWindow = (undefined);
   const active = cache.active;
   const browserLaunch = cache.browserLaunch;
-  // The next render keeps the browser session but cannot replay the gesture after a desk switch.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- acknowledge a local launch only in the interactive desktop
-  useEffect(() => {
-    if (!interactive || !browserLaunch?.pending) return;
-    updateDesktop(key, (current) =>
-      current.browserLaunch === browserLaunch
-        ? { ...current, browserLaunch: { ...browserLaunch, pending: false } }
-        : current,
-    );
-  }, [browserLaunch, interactive, key]);
   const tiles = cache.tiles;
   const split = cache.split;
   const dividerDrag = useRef<{
@@ -352,13 +329,18 @@ export function DesktopView(
     hideDesktopWidget(layoutKey, id, boardSnapshot.current?.cells);
   const open = (appId: string, title: string, target?: string) => {
     if (appId === PAC_APP_IDS.appCenter) return showInAppCenter(null);
+
     void launchDesktopApp(
       {
         api,
         key,
         onCreateApp: creator.start,
         onOpenMemory: props.onOpenMemory,
-        preferMaximized: paperHome && !compact,
+        onOpenPerformance: () => {
+          if (props.environmentId) selectPacComputer(props.environmentId);
+          void router.navigate({ to: pacPagePath("settings", "performance") });
+        },
+        preferMaximized: false,
       },
       appId,
       title,
@@ -378,7 +360,11 @@ export function DesktopView(
       title,
       description: cause instanceof Error ? cause.message : String(cause),
     });
-  const openEntry = (entry: DesktopEntry) => open(entry.id, entryTitle(entry.kind, entry.title));
+  const openEntry = (entry: DesktopEntry) => {
+    // Only a launcher icon resumes. An explicit file or URL still uses open().
+
+    open(entry.id, entryTitle(entry.kind, entry.title));
+  };
   const openEntries = (targets: readonly DesktopEntry[]) => targets.forEach(openEntry);
   const beginRename = (entry: DesktopEntry) => setEditing({ computer: layoutKey, id: entry.id });
   function finishRename(entry: DesktopEntry, value: string, keyboard: boolean) {
@@ -518,6 +504,21 @@ export function DesktopView(
     tab.kind === "app" || ((tab.kind === "computer" || tab.kind === "files") && tab.target)
       ? tab.title
       : entryTitle(tab.kind, null);
+  const showAppTab = () => {
+    if (!props.appTab) return;
+    const { appId, title, target, agentWindowId } = props.appTab;
+    if (agentWindowId && props.thread) {
+      // The agent window is gone or has changed documents. A user launch
+      // replaces the stale binding and lets the thread reuse or open the target.
+      useRightPanelStore.getState().openPacApp(props.thread, {
+        appId,
+        title,
+        ...(target === undefined ? {} : { target }),
+      });
+      return;
+    }
+    open(appId, title, target);
+  };
   const agentWindowId = props.appTab?.agentWindowId;
   const matchesAppTab = (tab: DesktopTab) =>
     (!agentWindowId || tab.id === agentWindowId) &&
@@ -536,7 +537,7 @@ export function DesktopView(
   const wallpaperCovered =
     !!selectedApp ||
     splitActive ||
-    cache.stack.some((id) => compact || cache.maximized.includes(id));
+    cache.stack.some((id) => (cache.maximized.includes(id)));
   useWallpaperRotation(
     interactive && !wallpaperCovered && !panelOpen ? layoutKey : null,
     appearance,
@@ -685,7 +686,9 @@ export function DesktopView(
     return () => window.removeEventListener("keydown", keydown);
   }, [interactive, props.embedded]);
   const close = (tab: DesktopTab) => {
-    void closeDesktopWindow({ api, key, windowId: tab.id }).catch(() => undefined);
+    void closeUserWindow({ api, environmentId: EnvironmentId.make(key) }, tab).catch(
+      () => undefined,
+    );
   };
   const activeTab = active === DESKTOP_TAB ? undefined : tabs.find((tab) => tab.id === active);
   const activeVisible =
@@ -736,8 +739,9 @@ export function DesktopView(
         }
       }}
       data-pac-desktop=""
+      data-phone-workspace={(undefined)}
       data-pac-touch-surface={
-        paperHome && !selectedApp && !props.parked ? wallpaperTone : undefined
+        (undefined)
       }
       data-pac-live-desktop={
         appearance.wallpaper.kind === "live" ? appearance.wallpaper.id : undefined
@@ -761,10 +765,8 @@ export function DesktopView(
           suspended={wallpaperCovered}
         />
       </div>
-      {touchSurface && fullDesktop && !selectedApp && !cache.stack.length && (
-        <PacPhoneDesktopHeader onReturn={() => setFullDesktop(false)} />
-      )}
-      {!compact && !paperHome && !props.embedded && !props.miniature && selectedApp === null ? (
+
+      {(!props.embedded) && !props.miniature && selectedApp === null ? (
         interactive ? (
           <DesktopMenuBar
             computerLabel={props.computerLabel}
@@ -840,7 +842,7 @@ export function DesktopView(
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div className={selectedApp ? "hidden" : "contents"}>
-          {homePending && !(phone && paper && !homeError) ? (
+          {homePending && !(false) ? (
             homeError ? (
               <FileSurfaceFailure message={homeError} onRetry={retry} />
             ) : (
@@ -848,34 +850,7 @@ export function DesktopView(
             )
           ) : (
             <DesktopWidgetsActive value={!!props.snapshot || (displayed && !wallpaperCovered)}>
-              {paper && props.environmentId ? (
-                <TouchHome
-                  key={layoutKey}
-                  environmentId={props.environmentId}
-                  name={props.computerLabel ?? gt`Computers`}
-                  readout={props.readout}
-                  tone={wallpaperTone}
-                  active={displayed && paperHome && !wallpaperCovered}
-                  installedApps={cache.apps}
-                  entries={entries}
-                  api={api}
-                  connectingApi={
-                    phone && displayed && paperHome ? (props.connectingApi ?? null) : null
-                  }
-                  windows={currentTabs}
-                  onSelectWindow={(id) => activateDesktopTab(key, id)}
-                  onCloseWindow={close}
-                  onOpen={openEntry}
-                  onSystem={() => open(PAC_APP_IDS.system, entryTitle("system", null))}
-                  onAppDetails={showInAppCenter}
-                  onOpenFile={(path, title) => open(PAC_APP_IDS.files, title, path)}
-                  onDesktop={() => setFullDesktop(true)}
-                  onAppearance={() => {
-                    if (!compact) setFullDesktop(true);
-                    openPanel();
-                  }}
-                />
-              ) : (
+              {((
                 <DesktopHome
                   key={layoutKey}
                   highlightedWidget={panelOpen ? highlightedWidget : null}
@@ -909,6 +884,17 @@ export function DesktopView(
                       boardSnapshot.current = snap;
                     },
                     onWarm: (entry: DesktopEntry) => {
+                      if (entry.kind === "computer") {
+                        // A delayed hover may outlive a mode change. Read the shared feed at intent time.
+                        const current = api && activityFeed(api).getSnapshot();
+                        if (
+                          current?.report?.energyMode !== "performance" ||
+                          current.failed ||
+                          current.savingMode
+                        )
+                          return;
+                        warmComputer(api);
+                      }
                       warmNativeWindow(entry.kind);
                       if (entry.kind === "app") {
                         if (
@@ -937,7 +923,7 @@ export function DesktopView(
                   onContextMenu={interactive ? setMenu : undefined}
                   onUndoArrange={undoArrangement}
                 />
-              )}
+              ))}
             </DesktopWidgetsActive>
           )}
           <DesktopContextMenu
@@ -1063,7 +1049,7 @@ export function DesktopView(
               if (dividerDrag.current?.pointer === e.pointerId) stopDividerDrag();
             }}
           >
-            {touchSurface && !compact && <span aria-hidden="true" data-pac-touch-divider="" />}
+
           </div>
         )}
         {props.appTab && !tabs.some(matchesAppTab) && (
@@ -1071,12 +1057,7 @@ export function DesktopView(
             {homePending ? (
               <PacCardSkeleton compact />
             ) : (
-              <button
-                className="rounded bg-muted px-3 py-2"
-                onClick={() =>
-                  props.appTab && open(props.appTab.appId, props.appTab.title, props.appTab.target)
-                }
-              >
+              <button className="rounded bg-muted px-3 py-2" onClick={showAppTab}>
                 {gt`Show ${{ name: props.appTab.title }}`}
               </button>
             )}
@@ -1099,29 +1080,28 @@ export function DesktopView(
             !detached &&
             (selectedApp
               ? inTab
-              : depth >= 0 && currentTabs.includes(tab) && (!singleWindow || id === frontWindow));
+              : depth >= 0 && currentTabs.includes(tab) && (true));
 
           // Non-overlapping editors can handle the first tap while notifying the
           // window manager. Keep the focus shield over floating and external apps.
           const directAppTouch =
-            touchSurface &&
-            !compact &&
-            interactive &&
-            visible &&
-            !selectedApp &&
-            placement !== null &&
-            placement !== "maximized" &&
-            tab.kind === "app" &&
-            IOS_EDITOR_APP_IDS.has(tab.appId);
+            false;
 
           if (props.snapshot && !visible && tab.kind !== "files") return null;
+          const onDesktopOpen =
+            interactive && visible && cache.startComputer === id
+              ? () =>
+                  updateDesktop(key, (current) =>
+                    current.startComputer === id ? { ...current, startComputer: null } : current,
+                  )
+              : null;
           const content = () => {
             switch (tab.kind) {
               case "computer":
                 return (
                   <ComputerWindow
-                    observeOnly={props.miniature === true}
-                    previewOnly={props.miniature === true}
+                    previewOnly={props.miniature === true || props.snapshot === true}
+                    onDesktopOpen={onDesktopOpen}
                     key={`${key}\u0000${windowKey}`}
                     api={api}
                     environmentId={props.environmentId}
@@ -1139,7 +1119,7 @@ export function DesktopView(
                     observeOnly={!interactive}
                     active={inTab || active === tab.id}
                     launch={launch?.sequence}
-                    freshLaunch={launch?.pending ?? false}
+                    onDesktopOpen={onDesktopOpen}
                     key={windowKey}
                     environmentId={props.environmentId}
                     online={online}
@@ -1183,9 +1163,12 @@ export function DesktopView(
                 return (
                   <RetainedContent
                     ready={
-                      !props.miniature ||
-                      cache.apps?.some((app) => app.id === tab.appId && app.state === "running") ===
-                        true
+                      // A saved task should not start a hidden app. Once shown, retain its editor on minimize.
+                      (tab.openedBy !== "agent" || visible || !!detached || !!parked) &&
+                      (!props.miniature ||
+                        cache.apps?.some(
+                          (app) => app.id === tab.appId && app.state === "running",
+                        ) === true)
                     }
                     fallback={<WindowCover title={tab.title} />}
                   >
@@ -1197,9 +1180,7 @@ export function DesktopView(
                       icon={cache.apps?.find((app) => app.id === tab.appId)?.icon}
                       visible={visible || !!detached}
                       onTouchActivate={
-                        directAppTouch && active !== tab.id
-                          ? () => activateDesktopTab(key, tab.id)
-                          : undefined
+                        (undefined)
                       }
                       parked={parked}
                       {...(!props.snapshot
@@ -1289,6 +1270,29 @@ export function DesktopView(
                     />
                   </RetainedContent>
                 );
+              case "mail":
+                return (
+                  <RetainedContent ready={visible && interactive}>
+                    <MailWindow
+                      key={windowKey}
+                      api={api}
+                      visible={visible && interactive}
+                      target={tab.target}
+                    />
+                  </RetainedContent>
+                );
+              case "activity":
+                return (
+                  <RetainedContent ready={visible && interactive}>
+                    <ActivityWindow
+                      key={windowKey}
+                      api={api}
+                      environmentId={props.environmentId}
+                      apps={cache.apps}
+                      visible={visible && interactive}
+                    />
+                  </RetainedContent>
+                );
               case "files":
                 return (
                   <RetainedContent ready={visible}>
@@ -1372,14 +1376,16 @@ export function DesktopView(
                 : {})}
               focused={inTab || active === tab.id}
               onFocus={() => {
-                if (!inTab && active !== tab.id) activateDesktopTab(key, tab.id);
+                if (!inTab && active !== tab.id) activateDesktopTab(key, tab.id, false);
               }}
               onPlacement={(next) => {
                 placeDesktopWindow(key, id, next);
-                activateDesktopTab(key, tab.id);
+                activateDesktopTab(key, tab.id, false);
               }}
               onMinimize={() => minimizeDesktopWindow(key, tab.id)}
-              title={windowTitle(tab)}
+              title={
+                (windowTitle(tab))
+              }
             >
               <RetainedContent
                 ready={
@@ -1412,6 +1418,7 @@ export function DesktopView(
           visibleWindows={cache.stack}
           poppedOutWindows={poppedOutWindows}
           apps={cache.apps}
+          items={api ? liveItems(activity, cache.apps) : undefined}
           active={active}
           onLaunch={open}
           onSelect={(id) => activateDesktopTab(key, id)}
@@ -1445,14 +1452,10 @@ export function DesktopView(
                 },
               }
             : {})}
-          onCloseWindow={(appId, target, windowId) => {
-            void closeAppAndDesktopWindow({
-              api,
-              environmentId: key,
-              appId,
-              target,
-              windowId,
-            }).catch(() => undefined);
+          onClose={(view, title) => {
+            void closeDockItem({ api, environmentId: EnvironmentId.make(key) }, view, title).catch(
+              () => undefined,
+            );
           }}
         />
       )}

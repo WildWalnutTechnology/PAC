@@ -3,31 +3,54 @@ import { createPacAppBridge, type PacAppBridge } from "@t3tools/pac-app-sdk/brow
 import { useEffect, useLayoutEffect, useState } from "react";
 import { fileTarget, NavigationContext, useWorkbookNavigation, validId } from "./navigation";
 import { OpenedFile } from "./OpenedFile";
-import { Home } from "./Home";
+import { Home, type PhoneLocation } from "./Home";
 import { DialogHost, Toasts, Tooltip } from "./ui";
 import { VersionController, WorkbookController } from "./workbook";
 import { I } from "./icons";
 import { publicToken } from "./publicMode";
 import { PublicController } from "./publicWorkbook";
-import { usePhoneLayout } from "./theme";
+import { useSheetLayout } from "./theme";
 
 const editorUnavailable = ui("编辑器未能加载，请检查连接后重试");
 
 export function App() {
-  const phone = usePhoneLayout();
-  useLayoutEffect(() => {
-    // 弹窗和菜单挂在 body 上，和表格共用同一布局。
-    document.documentElement.toggleAttribute("data-sheets-phone", phone);
-    return () => document.documentElement.removeAttribute("data-sheets-phone");
-  }, [phone]);
   const navigation = useWorkbookNavigation();
   const { open } = navigation;
   // 公开链接只认链接里的标识，不看地址里的表格和版本。
   const { target, version, file } = publicToken ? { target: "public", version: null, file: false } : navigation.view;
+  const layout = useSheetLayout();
+  const phone = layout === "phone";
+  const compactEditor = layout === "compact" && !!target;
+  useLayoutEffect(() => {
+    // 弹窗和菜单挂在 body 上，和表格共用同一布局。
+    const root = document.documentElement;
+    root.toggleAttribute("data-sheets-phone", phone);
+    root.toggleAttribute("data-sheets-compact-editor", compactEditor);
+    // PAC 已经缩短应用视口。仅在独立页面跟随键盘，不干扰捏合缩放。
+    const viewport = phone && window.parent === window ? window.visualViewport : null;
+    const sync = () => {
+      if (!viewport || viewport.scale !== 1) return;
+      root.style.setProperty("--sheets-top", `${viewport.offsetTop}px`);
+      root.style.setProperty("--sheets-height", `${viewport.height}px`);
+    };
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    return () => {
+      viewport?.removeEventListener("resize", sync);
+      viewport?.removeEventListener("scroll", sync);
+      root.style.removeProperty("--sheets-top");
+      root.style.removeProperty("--sheets-height");
+      root.removeAttribute("data-sheets-phone");
+      root.removeAttribute("data-sheets-compact-editor");
+    };
+  }, [phone, compactEditor]);
   const [bridge, setBridge] = useState<PacAppBridge | null>(null);
   const [loaded, setLoaded] = useState<{ ctl: WorkbookController; Editor: typeof import("./Editor").Editor } | null>(null);
   const ctl = loaded?.ctl;
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [phoneLocation, setPhoneLocation] = useState<PhoneLocation>();
 
   useEffect(() => {
     setLoaded(null);
@@ -55,7 +78,7 @@ export function App() {
       alive = false;
       c.dispose();
     };
-  }, [target, version, file]);
+  }, [target, version, file, attempt]);
 
   useEffect(() => {
     if (!(ctl instanceof VersionController || ctl instanceof PublicController)) return;
@@ -98,19 +121,25 @@ export function App() {
 
   return (
     <NavigationContext.Provider value={navigation}>
-      {!target && <Home onOpen={open} phone={phone} />}
+      {!target && <Home onOpen={open} phone={phone} saved={phone ? phoneLocation : undefined} remember={setPhoneLocation} />}
       {target && file && <OpenedFile key={target} target={target} />}
       {target && !file && error && (
         <div className="load-error">
-          <div>{error}</div>
+          <div role="alert">{error}</div>
           {error === editorUnavailable && <button className="btn" onClick={() => location.reload()}>{ui("重新加载")}</button>}
+          {phone && error !== editorUnavailable && validId(target) && <button className="btn" onClick={() => setAttempt((n) => n + 1)}>{ui("重试")}</button>}
           {version && validId(target) && <button className="btn" onClick={() => open(target)}>{ui("回到源文档")}</button>}
           {!publicToken && <button className="btn primary" onClick={() => open(null)}>
             {ui("返回表格列表")}
           </button>}
         </div>
       )}
-      {target && !file && !error && !ctl && <Skeleton />}
+      {target && !file && !error && !ctl && (phone ? (
+        <div className="ph-opening">
+          {!publicToken && <button className="ph-circle" aria-label={ui("返回表格列表")} onClick={() => open(null)}><I.chevronLeft size={21} /></button>}
+          <div role="status">{ui("正在打开表格…")}</div>
+        </div>
+      ) : <Skeleton />)}
       {target && !file && !error && loaded && ctl && ctl.id === target && ctl.versionId === (version ?? "") &&
         <loaded.Editor bridge={bridge} key={target + ":" + ctl.versionId} ctl={ctl} onBack={() => open(null)} />}
       <Toasts />

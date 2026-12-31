@@ -41,6 +41,12 @@ export const CreateAppWindow = windowModule(async () => ({
 export const SystemInfoWindow = windowModule(async () => ({
   default: (await import("./SystemInfoWindow")).SystemInfoWindow,
 }));
+export const MailWindow = windowModule(async () => ({
+  default: (await import("./mail/MailWindow")).MailWindow,
+}));
+export const ActivityWindow = windowModule(async () => ({
+  default: (await import("../activity/ActivityWindow")).ActivityWindow,
+}));
 const network = pageModule(() => import("../settings/NetworkPage"));
 
 const preload: Partial<Record<DesktopEntryKind, () => Promise<void>>> = {
@@ -52,6 +58,8 @@ const preload: Partial<Record<DesktopEntryKind, () => Promise<void>>> = {
   "create-app": CreateAppWindow.preload,
   network: network.preload,
   system: SystemInfoWindow.preload,
+  activity: ActivityWindow.preload,
+  mail: MailWindow.preload,
 };
 
 export function warmNativeWindow(kind: DesktopEntryKind) {
@@ -72,7 +80,7 @@ export function NetworkWindow(props: {
       <PageSlot
         page={network}
         props={{ ...props, standalone: true }}
-        fallback={<PacLoaderBlock size="sm" />}
+        fallback={<PacLoaderBlock page size="sm" />}
       />
     </div>
   );

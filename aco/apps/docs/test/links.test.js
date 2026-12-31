@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { appLink, appLinkText, commentAnchor, readAnchor, readLink, splitTarget, threadAt, webLink } from "../src/shared/links.js";
 
-const BASE = "https://name.example.test/pac/app/pac.docs/~guest/";
+const BASE = "https://name.pac.computer/pac/app/pac.docs/~guest/";
 
 test("浏览器链接和应用内链接都能带块锚点", () => {
   assert.equal(webLink(BASE, "abc"), `${BASE}?doc=abc`);
@@ -37,7 +37,7 @@ test("评论锚点在 PAC、公开链接和粘贴之间往返，不与块名、�
 
 test("复制出去的每种链接都能识别回来", () => {
   const doc = { id: "abc", blockId: null };
-  for (const text of [webLink(BASE, "abc"), "https://name.example.test/pac/app/pac.docs/?doc=abc", appLink("abc"), appLinkText("abc", "a [b]"), "pac.docs?doc=abc"]) {
+  for (const text of [webLink(BASE, "abc"), "https://name.pac.computer/pac/app/pac.docs/?doc=abc", appLink("abc"), appLinkText("abc", "a [b]"), "pac.docs?doc=abc"]) {
     assert.deepEqual(readLink(text, [BASE]), doc, text);
   }
   for (const text of [webLink(BASE, "abc", "b1"), appLink("abc", "b1"), "pac.docs?doc=abc#block-b1"]) {
@@ -47,8 +47,8 @@ test("复制出去的每种链接都能识别回来", () => {
 
 test("别的电脑、别的应用和普通网址不当成本机文档", () => {
   for (const text of [
-    "", "hello", "https://other.example.test/pac/app/pac.docs/~guest/?doc=abc", "https://name.example.test/pac/app/pac.sheets/~guest/?doc=abc",
-    "https://name.example.test/?doc=abc", "pac-app:pac.sheets?target=abc", "pac-app:pac.docs?target=%2Fetc%2Fpasswd", "javascript:alert(1)", `${BASE}?doc=%E0`,
+    "", "hello", "https://other.pac.computer/pac/app/pac.docs/~guest/?doc=abc", "https://name.pac.computer/pac/app/pac.sheets/~guest/?doc=abc",
+    "https://name.pac.computer/?doc=abc", "pac-app:pac.sheets?target=abc", "pac-app:pac.docs?target=%2Fetc%2Fpasswd", "javascript:alert(1)", `${BASE}?doc=%E0`,
   ]) assert.equal(readLink(text, [BASE]), null, text);
   assert.equal(readLink(webLink(BASE, "abc"), [null]), null);
 });

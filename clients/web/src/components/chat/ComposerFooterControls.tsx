@@ -13,9 +13,9 @@ import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 // PAC: the phone can review each permission before confirming.
-import { isPacProduct } from "~/pac/product";
+
 import { usePacCompact } from "~/pac/shell/pacPhone";
-import { PhonePermissionPicker } from "~/pac/touch/PhoneChatSheets";
+
 import { useComposerMenuState } from "./useComposerMenuState";
 import {
   RuntimeModeLimitsTargetContext,
@@ -47,30 +47,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   const RuntimeModeIcon = runtimeModeOption.icon;
   // PAC: only the compact permission chip uses the sheet.
   const compact = usePacCompact();
-  if (compact && isPacProduct() && accessDisplay !== "hidden") {
-    return (
-      <PhonePermissionPicker
-        mode={props.runtimeMode}
-        options={props.runtimeModeOptions}
-        onChange={props.onRuntimeModeChange}
-        open={open}
-        setOpen={setOpen}
-        trigger={
-          <ComposerControl
-            data-pac-permission={props.runtimeMode}
-            data-composer-shortcut="composer.mode"
-            size={size}
-            aria-label={gt`Permissions: ${{ mode: runtimeModeOption.label }}`}
-          >
-            <ComposerControlIcon icon={RuntimeModeIcon} size={size} />
-            {accessDisplay === "label" && (
-              <span data-composer-control-label>{runtimeModeOption.label}</span>
-            )}
-          </ComposerControl>
-        }
-      />
-    );
-  }
+
   // The chip opens the same Permissions toggle used in the model picker and the overflow menu.
   const permissionsTooltip = gt`Permissions: ${{ mode: runtimeModeOption.label }}. ${{ description: runtimeModeOption.description }}`;
   const permissionsChip = (

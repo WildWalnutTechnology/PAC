@@ -9,7 +9,7 @@ import { randomUUID } from "~/lib/utils";
 
 import { isPacApiError } from "../api";
 import { invalidatePacRead, prefetchPacRead } from "../cache/pacCache";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { pacApiFor, selectPacComputer } from "../usePacApi";
 import { botAppLacksNewBot, onBotAppNewBot, requestBotAppNewBot } from "./botFrame";
 import { joinProjectTeam, type WorkspaceBotTarget } from "./WorkspaceBotDialog";
@@ -79,9 +79,9 @@ function listen() {
 export function useBotAppNewBot(): ((target: WorkspaceBotTarget) => boolean) | null {
   const gt = useGT();
   const router = useRouter();
-  const compact = usePacCompact();
+
   const narrow = useMediaQuery("(max-width: 767px)");
-  if (compact || narrow) return null;
+  if ((narrow)) return null;
   return (target) => {
     if (botAppLacksNewBot(target.environmentId)) return false;
     const request = randomUUID();

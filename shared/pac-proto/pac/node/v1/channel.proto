@@ -6,7 +6,7 @@ syntax = "proto3";
 
 package pac.node.v1;
 
-option go_package = "github.com/WildWalnutTechnology/PAC/shared/pac-node/gen/pacnodev1;pacnodev1";
+option go_package = "github.com/wuzihuang/pac/pac-node/gen/pacnodev1;pacnodev1";
 
 service NodeChannel {
   // 控制流：一条，常驻。

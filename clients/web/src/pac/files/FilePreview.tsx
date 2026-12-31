@@ -10,6 +10,7 @@ import { cn } from "~/lib/utils";
 
 import { PreviewRevision, usePreviewPainted } from "../preview/PreviewRevision";
 import { PreviewLoading } from "../preview/PreviewLoading";
+
 import { PacLoaderBlock } from "../cache/PacLoading";
 import { PacSkeleton } from "../PacSkeletons";
 import { usePacApi, usePacComputer } from "../usePacApi";
@@ -90,6 +91,7 @@ function PreviewError(props: { readonly message: string; readonly onRetry: () =>
       <p className="max-w-sm text-xs">{props.message}</p>
       <button
         type="button"
+        data-phone-files-retry={(undefined)}
         onClick={props.onRetry}
         className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-foreground hover:bg-foreground/5"
       >
@@ -127,7 +129,7 @@ function MediaPreview(props: {
   if (full.url === null && props.kind !== "image") {
     return (
       <div className="flex size-full items-center justify-center bg-pac-base">
-        <PacLoaderBlock />
+        <PacLoaderBlock page />
       </div>
     );
   }
@@ -206,7 +208,7 @@ function MediaPreview(props: {
       <Suspense
         fallback={
           <div className="flex size-full items-center justify-center bg-pac-base">
-            <PacLoaderBlock />
+            <PacLoaderBlock page />
           </div>
         }
       >
@@ -240,6 +242,7 @@ type TextRead = { readonly path: string; readonly attempt: number } & (
 /** Lines of a page, while its text is on the way. */
 function TextSkeleton(props: { readonly panel: boolean }) {
   const gt = useGT();
+
   const widths = ["38%", "92%", "86%", "95%", "71%", "0", "89%", "94%", "62%", "83%", "47%"];
   return (
     <div

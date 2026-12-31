@@ -17,6 +17,7 @@ import { Command, Flag } from "effect/cli";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import { resolveBaseDir } from "../os-jank.ts";
+import { PAC_TRIAGE_DESCRIPTION } from "../pac/cliDescription.ts"; // PAC
 import { buildTriageLaunchPrompt } from "../triage/triagePrompt.ts";
 import { describeServerProcess, writeTriageSession } from "../triage/triageSession.ts";
 import { baseDirFlag } from "./config.ts";
@@ -205,9 +206,7 @@ export const triageCommand = Command.make("triage", {
   agent: agentFlag,
   model: modelFlag,
 }).pipe(
-  Command.withDescription(
-    "Investigate a Pac problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
-  ),
+  Command.withDescription(PAC_TRIAGE_DESCRIPTION),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       // Triage is a user-facing feature: always the userdata state, never dev.
@@ -217,7 +216,6 @@ export const triageCommand = Command.make("triage", {
       const paths = yield* ServerConfig.deriveServerPaths(baseDir, undefined, {});
 
       const session = yield* writeTriageSession({
-        baseDir,
         paths,
         entry: {
           kind: "cli",

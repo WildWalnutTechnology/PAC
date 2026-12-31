@@ -75,5 +75,22 @@ export default {
   "{0} 不是有效的时间：{1}": "Invalid time for {0}: {1}",
   "没有这个日程：{0}": "Event not found: {0}",
   "缺少 expectedVersion（上次读到的 version）": "Missing expectedVersion (the last version read).",
-  "请求失败（{0}）": "Request failed ({0})"
+  "请求失败（{0}）": "Request failed ({0})",
+  "{0} 项日程": "Events: {0}",
+  "上一周": "Previous week",
+  "下一周": "Next week",
+  "为{0}添加日程": "Add event for {0}",
+  "单日": "Day",
+  "搜索日程": "Search events",
+  "搜索标题、地点或备注": "Search titles, locations or notes",
+  "无法读取日程": "Couldn’t load events",
+  "暂无日程": "No events",
+  "正在读取日程…": "Loading events…",
+  "添加日程": "Add event",
+  "清除搜索": "Clear search",
+  "结束时间应在开始时间之后": "End time must be after start time",
+  "请输入日程标题": "Enter an event title",
+  "这个月暂无日程": "No events this month",
+  "这个月没有匹配的日程": "No matching events this month",
+  "这条日程刚被改过。请先复制要保留的修改，再取消编辑查看最新日程。": "This event just changed. Copy any edits you want to keep, then cancel editing to see the latest version."
 };

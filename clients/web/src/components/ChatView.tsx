@@ -219,8 +219,8 @@ import {
 } from "../pac/workspace/composer";
 import { PacDraftHero, PacDraftShelf } from "../pac/workspace/DraftHero";
 // PAC: phone conversations have their own title, project picker and docked draft.
-import { usePacCompact } from "../pac/shell/pacPhone";
-import { PhoneDraftHero } from "../pac/touch/PhoneConversation";
+
+
 import {
   PacDraftTargetPickers,
   resolvePacProjectToolbar,
@@ -405,6 +405,7 @@ import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/Expand
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
   BranchRestoreConfirmHost,
+  DeviceSetupDialogHost,
   openBranchRestoreConfirm,
   PullRequestThreadDialogHost,
   RevertConfirmHost,
@@ -660,8 +661,8 @@ export default function ChatView(props: ChatViewProps) {
   } = props;
   const embedded = parentPanel !== undefined;
   // PAC: keep embedded editors and regular-width workspaces unchanged.
-  const compact = usePacCompact();
-  const pacPhone = isPacProduct() && compact && !embedded;
+
+  const pacPhone = false;
   const view = useOwnerWindow();
   // A thread pop-out draws the whole workspace in its own window. It is pinned to its thread:
   // only the main window's chat follows the app's route and takes app-wide actions.
@@ -2344,7 +2345,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const showComposerContextStrip =
     !embedded &&
-    // PAC: the strip (computer, worktree, branch) stays on for every session in a project.
+    // PAC: keep project controls on iPhone drafts, but not above the follow-up editor.
     (isPacProduct()
       ? pacShowsComposerContextStrip({
           hasActiveProject: activeProject !== null && !showProviderSubagentBar,
@@ -2352,6 +2353,7 @@ export default function ChatView(props: ChatViewProps) {
           isOnDevice: pacProjectToolbar.isOnDevice,
           isDraftHeroState,
           isChatSession: pacChatLocked,
+          isExistingPhoneThread: isServerThread && window.__pacFormFactor === "phone",
         })
       : shouldShowComposerContextStrip({
           isDraftHeroState,
@@ -2597,7 +2599,7 @@ export default function ChatView(props: ChatViewProps) {
     reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
   const subagentsSurfaceAvailable =
-    isServerThread &&
+    (isServerThread) &&
     activeThreadId !== null &&
     (pendingSubagentTasks.length > 0 ||
       (activeThreadShell?.runningSubagentCount ?? 0) > 0 ||
@@ -3058,6 +3060,7 @@ export default function ChatView(props: ChatViewProps) {
     : null;
   const {
     activateRightPanelSurfaceStable,
+    addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
     addPullRequestSurfaceStable,
@@ -3081,6 +3084,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadRef,
     activeProject,
     activeRightPanelSurface,
+    serverSettings: serverConfig?.settings ?? null,
     pullRequestPanelTarget,
     threadPanelPresentation,
     isServerThread,
@@ -3144,7 +3148,8 @@ export default function ChatView(props: ChatViewProps) {
     isWorking,
     // A waiting run is checkpoint drain; Stop there reaches its background work.
     runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
-    pendingBackgroundTasks,
+    // PAC: user decisions remain actionable through ChildThreadApprovals.
+    pendingBackgroundTasks: (pendingBackgroundTasks),
     turnItems: serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
     activePendingApproval,
     activePendingUserInput,
@@ -4275,14 +4280,16 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      // PAC: Explore chats have the right panel, but no project details or terminal drawer button.
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && !pacChatLocked}
+      showTerminalControl={!pacChatLocked}
     />
   );
   const threadPanelHeaderControl = pacChatLocked ? null : (
     <ThreadPanelHeaderControl {...panelToggleControlProps} />
   );
   const panelLayoutControls =
-    pacChatLocked || (pacPhone && !rightPanelOpen) ? null : (
+    ((
       <WorkspaceTitlebarControls
         showMaximizeControl={!shouldUsePlanSidebarSheet}
         rightPanelOpen={rightPanelOpen}
@@ -4293,7 +4300,7 @@ export default function ChatView(props: ChatViewProps) {
       >
         {panelToggleControls}
       </WorkspaceTitlebarControls>
-    );
+    ));
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
     setDragActive: setIsWorkspaceFileDragActive,
     addFiles: addDroppedFilesToComposer,
@@ -4311,12 +4318,12 @@ export default function ChatView(props: ChatViewProps) {
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
   // PAC: a device project is still Work even when its branch strip is hidden.
-  const phoneWorkDraft = activeProject !== null && !activeProjectIsScratch;
+
   const pacDraftTarget =
     isDraftHeroState &&
     isPacProduct() &&
     composerMounted &&
-    (pacPhone ? phoneWorkDraft : !pacChatLocked) ? (
+    ((!pacChatLocked)) ? (
       <PacDraftTargetPickers
         draftId={draftId}
         activeProjectRef={activeProjectRef}
@@ -4337,6 +4344,9 @@ export default function ChatView(props: ChatViewProps) {
       }
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
+      {embedded ? null : (
+        <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
+      )}
       {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
       <div
         className={cn(
@@ -4346,7 +4356,7 @@ export default function ChatView(props: ChatViewProps) {
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
         // PAC: scope phone chat styling to the main conversation.
-        data-pac-phone-conversation={pacPhone ? "" : undefined}
+        data-pac-phone-conversation={(undefined)}
         style={
           {
             "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
@@ -4386,11 +4396,7 @@ export default function ChatView(props: ChatViewProps) {
             <ChatHeader
               // PAC: the phone title menu owns the panel action.
               phonePanel={
-                pacPhone
-                  ? !pacChatLocked && panelToggleControlProps.rightPanelAvailable
-                    ? toggleRightPanelOrScreen
-                    : null
-                  : undefined
+                (undefined)
               }
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
@@ -4621,13 +4627,9 @@ export default function ChatView(props: ChatViewProps) {
             >
               {/* PAC: center the welcome prompt with the draft composer. */}
               {isDraftHeroState && isPacProduct() ? (
-                pacPhone ? (
-                  <PhoneDraftHero draftId={draftId} project={phoneWorkDraft}>
-                    {pacDraftTarget}
-                  </PhoneDraftHero>
-                ) : (
+                ((
                   <PacDraftHero isChat={pacChatLocked} draftId={draftId} />
-                )
+                ))
               ) : null}
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
@@ -4725,7 +4727,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
-                                  pacPhone || (forceExpandedMobileComposer && isDraftHeroState)
+                                  ((forceExpandedMobileComposer && isDraftHeroState))
                                 }
                                 projectSelectionRequired={
                                   isLocalDraftThread && activeProject === null
@@ -4942,7 +4944,7 @@ export default function ChatView(props: ChatViewProps) {
                                   leading={
                                     isPacProduct() ? (
                                       <>
-                                        {(!pacPhone && pacDraftTarget) || (
+                                        {((pacDraftTarget)) || (
                                           <PacChatProjectLabel
                                             title={
                                               activeProjectIsScratch ? null : activeProject?.title
@@ -5175,7 +5177,7 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
       </div>
 
-      {rightPanelPresent && activeThreadRef && !embedded && !pacChatLocked ? (
+      {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}
           threadRef={activeThreadRef}
@@ -5239,6 +5241,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddFiles={addFilesSurfaceStable}
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
+          onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
@@ -5247,6 +5250,7 @@ export default function ChatView(props: ChatViewProps) {
           filesAvailable={activeProject !== null}
           pullRequestAvailable={pullRequestSurfaceAvailable}
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
+          deviceAvailable={activeThreadRef !== null}
           subagentsAvailable={subagentsSurfaceAvailable}
           subagentsStatus={subagentsTabStatus}
           sideChatAvailable={sideChat.available}

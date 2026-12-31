@@ -1,0 +1,16 @@
+[Unit]
+Description=ACO data export, restore and computer migration
+ConditionUser=pac
+ConditionPathExists=/etc/pac/runtime.env
+
+[Service]
+Type=simple
+ExecStart=/opt/pac/node/bin/node %h/.local/share/aco-portability/worker.mjs
+Environment=PATH=/opt/pac/node/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

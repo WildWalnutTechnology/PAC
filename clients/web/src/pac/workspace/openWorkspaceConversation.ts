@@ -5,6 +5,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { SPACE, type SpaceTeam } from "@t3tools/pac-contracts";
 import { pacCache, pacCacheKey, pacReadName } from "../cache/pacCache";
 import { pacPagePath, workBotSubpath } from "../pages.logic";
+import { confirmedTeam } from "../shell/workspaceTeam.logic";
 import { pacProjectKey } from "../shell/workspaceSidebar.logic";
 import { selectPacComputer } from "../usePacApi";
 
@@ -16,7 +17,11 @@ export function openWorkspaceSpace(
   selectPacComputer(environmentId);
   return router.navigate({
     to: pacPagePath("space"),
-    search: { spaceProject: pacProjectKey({ environmentId, id: projectId }) },
+    // Show the project's team, not its Factory board.
+    search: {
+      spaceProject: pacProjectKey({ environmentId, id: projectId }),
+      spaceView: "overview",
+    },
   });
 }
 
@@ -30,13 +35,12 @@ export function openWorkspaceBot(
   const team = pacCache.read(
     pacCacheKey(environmentId, pacReadName(SPACE.collaboration(projectId))),
   )?.data as SpaceTeam | undefined;
-  const lead = supervisor ?? team?.leadId === botId;
+  const lead = supervisor ?? confirmedTeam(team)?.leadId === botId;
   selectPacComputer(environmentId);
+  const path = lead ? workBotSubpath({ environmentId, projectId, botId }) : botId;
   return router.navigate({
     to: "/pac/$",
-    params: {
-      _splat: "bots/" + (lead ? workBotSubpath({ environmentId, projectId, botId }) : botId),
-    },
+    params: { _splat: "bots/" + path },
   });
 }
 

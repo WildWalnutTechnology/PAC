@@ -7,6 +7,80 @@ interface Region {
   height: number;
 }
 
+export interface PhoneControlItem {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  badge?: string;
+  /** A local PAC glyph rasterized at 3x, with no URL or executable markup. */
+  icon?: string;
+  /** Inline drawer artwork in points, independent of the button's hit region. */
+  drawerIcon?: { size: number; muted: boolean; offsetX: number };
+  original?: boolean;
+  menu?: boolean;
+  title?: string;
+  subtitle?: string;
+  value?: string;
+  symbol?: string;
+  composerAction?: "attach" | "permission" | "model" | "send" | "resize";
+  inline?: boolean;
+  destructive?: boolean;
+  trailing?: boolean;
+  connectionLog?: boolean;
+  row?: "model" | "level" | "permission" | "toggle" | "rate" | "note" | "prices" | "link";
+  levels?: string[];
+  emphasis?: boolean;
+  autofocus?: boolean;
+  maximum?: number;
+}
+
+export interface PhoneControl extends Region {
+  key: number;
+  /** The viewport and scroll offset sampled with the control's screen rect. */
+  scroll?: Region & { top: number };
+  /** Fixed library controls are below the moving page, even while it is being dragged. */
+  drawer?: boolean;
+  /** UIKit draws the button, but the web page owns its tap and drag. */
+  drawerTrigger?: boolean;
+  /** Initial opacity of a desktop dock control. Subsequent swipe samples bypass layout. */
+  dockOpacity?: number;
+  kind:
+    | "tabs"
+    | "segments"
+    | "button"
+    | "toolbar"
+    | "remoteToolbar"
+    | "windows"
+    | "connection"
+    | "search"
+    | "text"
+    | "toggle"
+    | "slider"
+    | "picker"
+    | "list"
+    | "model"
+    | "prompt"
+    | "heading"
+    | "sheet";
+  items: PhoneControlItem[];
+  focusEditor?: boolean;
+}
+
+/** Native material behind content and interactive UIKit controls above it. */
+export interface PhoneGlassLayout {
+  id: number;
+  /** Keep the page controls on the moving card even when it has no icon-only trigger. */
+  drawerPage?: boolean;
+  /** The exposed sheet behind the moving page uses the shared sidebar fill. */
+  drawerCanvas?: boolean;
+  /** Match full-screen phone dialogs through the status bar safe area. */
+  dialogCanvas?: boolean;
+  canvas: "#ffffff" | "#f2f2f7";
+  wallpaper: string | null;
+  controls: PhoneControl[];
+  surfaces: Array<Region & { key: number; radius: number }>;
+}
+
 export interface PhoneWindow {
   width: number;
   height: number;

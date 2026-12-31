@@ -105,7 +105,7 @@ export async function handBackSpace(
     }
   };
   verify();
-  // External clients resume by making another tool call. They have no T3 run to interrupt
+  // External clients resume by making another tool call. They have no active workspace run to interrupt
   // or chat to receive a handback message. Keep decisions local to the guarded Space.
   const external = isExternalDesktopOwner(agent.threadId);
   const threadId = external ? undefined : agent.threadId;

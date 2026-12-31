@@ -18,8 +18,9 @@ export const remoteActionUsesScreen = (action: PacRemoteWindowAction = "control"
   action === "control" || action === "view";
 export type PacScreenQuality = "auto" | "smooth" | "balanced" | "high" | "original";
 export type PacScreenCodec = "jpeg" | "h264";
-/** How the controller reaches the device: straight over the account network, or via the cloud computer. */
-export type PacScreenRoute = "auto" | "direct" | "relay";
+/** The user's preference, independent of the path negotiated for a session. */
+export const PAC_SCREEN_ROUTES = ["normal", "weak", "global"] as const;
+export type PacScreenRoute = (typeof PAC_SCREEN_ROUTES)[number];
 /** Local MessagePort metadata only. Device control frames always arrive as JSON strings. */
 export interface PacScreenPathReport {
   readonly screenPath: "p2p" | "turn";
@@ -165,6 +166,8 @@ export interface PacScreenOpenOptions {
   viewport?: PacScreenViewport;
   /** Share only this window. Needs `share.window` from `screen info`. */
   window?: string;
+  /** Preempt an existing screen sharing request or session when this controller is authorized. */
+  takeover?: boolean;
 }
 
 export interface PacScreenReady {
@@ -368,6 +371,10 @@ export interface PacRemoteScreenBridge {
   /** Desktop broker can read folder selections and unpack clipboard downloads. */
   readonly supportsFolderPaste?: boolean;
   readonly supportsDrive?: boolean;
+  /** Older viewers open the ordinary device path regardless of the requested strategy. */
+  readonly supportsScreenRoutes?: boolean;
+  /** The local native video subscriber is installed. The device must also accept it. */
+  readonly supportsGlobalAcceleration?: boolean;
   /** Subscribe before requesting capture. Locking, suspending or signing out stops all viewers. */
   onMicrophoneStop?(listener: () => void): () => void;
   /** Recheck the current window, login and OS session on each explicit microphone start. */
@@ -377,7 +384,7 @@ export interface PacRemoteScreenBridge {
   /** Elapsed time is measured in the desktop process, starting before window creation. */
   startupStage?(stage: PacScreenStartupStage): Promise<void>;
   /** Starts peer negotiation only. No screen port, ticket or device access. */
-  prepareDirect?(computerId: string, deviceId: string): Promise<void>;
+  prepareDirect?(computerId: string, deviceId: string, route?: PacScreenRoute): Promise<void>;
   /** This App's address in the account network of that cloud computer, or null when it has none. */
   localAddress(computerId: string): Promise<string | null>;
   /**
@@ -394,6 +401,9 @@ export interface PacRemoteScreenBridge {
     computerId: string;
     host: string;
     port: number;
+    route?: PacScreenRoute;
+    /** May only shorten the local deadline for this dial. */
+    dialTimeoutMs?: number;
     /** A discarded port must not consume a ticket. Older Apps send hello immediately. */
     waitForPing?: boolean;
     /** Also receive a PacScreenPathReport if the local node knows the selected path. */

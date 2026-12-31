@@ -158,11 +158,18 @@
   }
 }
 
+.pac-portrait .spirit-sticker {
+  stroke: white;
+  stroke-width: 10;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
 .pac-portrait[data-spirit][data-pose="offline"] .eyesG {
   scale: 1 0.17;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Bloub's six outlines all have the same ordered cubic segments. */
+  /* Bloub's outlines all have the same ordered cubic segments. */
   .pac-portrait[data-motion="live"] .spirit-body {
     transition:
       d 450ms cubic-bezier(0.22, 1, 0.36, 1),

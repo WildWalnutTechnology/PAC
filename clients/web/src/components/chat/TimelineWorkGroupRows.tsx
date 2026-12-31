@@ -2,7 +2,7 @@
 import { isPacProduct } from "~/pac/product";
 import { PacStatusDot } from "~/pac/shell/PacStatusDot";
 import { PacDisclosureLabel } from "~/pac/chat/PacDisclosureLabel";
-import { PhoneActivitySummary } from "~/pac/chat/PhoneActivitySummary";
+
 import { usePacCompact } from "~/pac/shell/pacPhone";
 import { PacThoughtTail } from "~/pac/chat/PacThoughtTail";
 import { pacLiveThoughtLabel, pacThinkingSlotId } from "~/pac/chat/thoughtSummary";
@@ -766,32 +766,7 @@ export function LiveWorkEntryTimelineRow({
 
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   // PAC: keep the pending decision above actionable. Expand a tool to inspect its full log.
-  if (phone && isPacProduct())
-    return (
-      <PhoneActivitySummary
-        label={
-          row.entry.itemType === "reasoning"
-            ? row.active
-              ? gt`Thinking`
-              : gt`Thought`
-            : (threadLabel?.text ?? label)
-        }
-        failed={failed}
-        active={row.active}
-        expanded={row.expanded}
-        toggle={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
-        elapsed={row.active && !failed && <WorkingTimer createdAt={row.entry.createdAt} />}
-        icon={
-          <ToolActivityIconView
-            entry={row.entry}
-            icon={row.entry.toolIcon ?? serverIcon}
-            fallbackName={workEntryIconName(row.entry)}
-            className="size-4"
-            muted
-          />
-        }
-      />
-    );
+
   const pacThought =
     isPacProduct() && !row.expanded && row.active
       ? (
@@ -902,23 +877,7 @@ export function WorkGroupToggleTimelineRow({
   // PAC: use the same touch target for settled and live groups.
   const phone = usePacCompact();
   const gt = useGT();
-  if (phone && isPacProduct())
-    return (
-      <PhoneActivitySummary
-        label={row.summaryKind === "reasoning" ? gt`Thought` : row.summary}
-        failed={row.hasFailure}
-        expanded={row.expanded}
-        toggle={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
-        icon={
-          <ToolActivityIconView
-            icon={row.toolIcon ?? serverIcon}
-            fallbackName={row.toolSurface ?? toolGroupSummaryIconName(row.summaryKind)}
-            className="size-4"
-            muted
-          />
-        }
-      />
-    );
+
   return (
     <WorkGroupHeader
       label={row.summary}

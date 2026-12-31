@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Button } from "~/components/ui/button";
-import { usePaperTouch } from "../shell/pacPhone";
+
 import { usePacComputer } from "../usePacApi";
 import { useOpenMemoryView } from "./useMemoryNav";
 
@@ -39,13 +39,13 @@ export function MemoryShell({
   const { computer } = usePacComputer();
   const open = useOpenMemoryView();
   const [expanded, setExpanded] = useState(false);
-  const touch = usePaperTouch();
+
   const label = gt({ context: "AIOS saved memories" })`Memory`;
   const ability = gt`Capabilities`;
   const manage = (
     <Menu>
       <MenuTrigger
-        render={<Button size="icon" variant="ghost" className={touch ? "size-11" : undefined} />}
+        render={<Button size="icon" variant="ghost" className={(undefined)} />}
         aria-label={gt`Manage`}
       >
         <EllipsisIcon />
@@ -55,9 +55,7 @@ export function MemoryShell({
         <MenuItem onClick={() => open("skills")}>{gt`Skills`}</MenuItem>
         <MenuItem onClick={() => open("cli")}>{gt`CLI tools`}</MenuItem>
         <MenuItem onClick={() => open("plugins")}>{gt`Manage plugins`}</MenuItem>
-        {touch && (
-          <MenuItem onClick={() => open("library/settings")}>{gt`Memory settings`}</MenuItem>
-        )}
+
       </MenuPopup>
     </Menu>
   );
@@ -87,24 +85,7 @@ export function MemoryShell({
       ))}
     </nav>
   );
-  if (touch && !memory) {
-    return (
-      <div data-aios-workspace="" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <header className="flex shrink-0 items-center gap-3 px-4 pt-2 pb-1">
-          {sections}
-          {manage}
-        </header>
-        <nav
-          aria-label={ability}
-          data-pac-memory-nav=""
-          className="flex shrink-0 items-center gap-2 border-b border-border/60 px-4"
-        >
-          {sidebar}
-        </nav>
-        {children}
-      </div>
-    );
-  }
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col @container/aios">
       <div aria-hidden className="pac-native-caption-space pac-native-caption-compact" />
@@ -153,7 +134,7 @@ export function MemoryShell({
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
           <header className="flex min-h-12 shrink-0 items-center gap-1 border-b border-foreground/7 px-3 text-sm text-muted-foreground @[760px]/aios:h-16 @[760px]/aios:px-6">
-            {(!touch || back) && (
+            {((
               <Button
                 size="icon"
                 variant="ghost"
@@ -162,8 +143,8 @@ export function MemoryShell({
               >
                 <ChevronLeftIcon />
               </Button>
-            )}
-            {(!touch || forward) && (
+            ))}
+            {((
               <Button
                 size="icon"
                 variant="ghost"
@@ -172,11 +153,11 @@ export function MemoryShell({
               >
                 <ChevronRightIcon />
               </Button>
-            )}
+            ))}
             <div className="mx-2 min-w-0 flex-1 truncate">{title}</div>
             {actions ?? (
               <>
-                {!touch && (
+                {((
                   <Button
                     size="icon"
                     variant="ghost"
@@ -186,7 +167,7 @@ export function MemoryShell({
                   >
                     <HistoryIcon />
                   </Button>
-                )}
+                ))}
                 {manage}
                 <Button
                   variant="ghost"

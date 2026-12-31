@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PAC catalog entry",
+  "description": "One packaged open-source app. `manifest` follows AppManifest in app/packages/pac-contracts.",
+  "type": "object",
+  "required": ["description", "manifest"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "一句话说明，显示在应用中心"
+    },
+    "category": {
+      "enum": ["productivity", "developer", "ai", "design", "data", "network"],
+      "description": "应用中心的类别：效率办公、开发工具、AI 与模型、设计与创作、数据与自动化、网络与安全"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "精选合集用的标签（collections.json 里的 tag）"
+    },
+    "featured": {
+      "type": "object",
+      "required": ["headline", "body"],
+      "properties": {
+        "headline": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "description": "应用中心顶部推荐位的文案"
+    },
+    "homepage": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "license": {
+      "type": "string"
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^catalog\\.[a-z0-9-]+$"
+        },
+        "version": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": ["web", "linux", "link"],
+          "description": "web：Docker 网页服务（默认）；linux：Linux 桌面软件，容器把程序窗口串流成网页；link：别人运行的网上服务，只放一个入口，打开它的网址"
+        },
+        "ui": {
+          "type": "object",
+          "required": ["title"],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "entry": {
+              "type": "string"
+            }
+          }
+        },
+        "link": {
+          "type": "object",
+          "required": ["url"],
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          },
+          "description": "kind 为 link 时必填：点图标打开的网址"
+        },
+        "runtime": {
+          "type": "object",
+          "required": ["port"],
+          "properties": {
+            "image": {
+              "type": "string"
+            },
+            "compose": {
+              "type": "string"
+            },
+            "service": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer"
+            },
+            "health": {
+              "type": "string"
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "kind 为 link 时不写，其他都要写"
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "data": {
+          "type": "object"
+        },
+        "needs": {
+          "type": "object",
+          "properties": {
+            "memory_mb": {
+              "type": "integer"
+            },
+            "network": {
+              "enum": ["none", "egress"]
+            },
+            "idle_stop": {
+              "type": "string"
+            },
+            "shm_mb": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 8192,
+              "description": "容器的 /dev/shm 大小；linux 应用不写时是 1024"
+            }
+          }
+        },
+        "permissions": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

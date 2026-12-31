@@ -1,0 +1,126 @@
+OpenMausBot #10534 · https://github.com/milind-soni/OpenMausBot/commit/a5da17bf9c9368c1dbfac2efbaf202a167b3bf2c
+diff --git a/src/components/RichTable.tsx b/src/components/RichTable.tsx
+--- a/src/components/RichTable.tsx
++++ b/src/components/RichTable.tsx
+@@ -193,7 +193,9 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort,
+   useEffect(() => {
+     const element = scroll.current;
+     if (!element || typeof ResizeObserver === "undefined") return;
+-    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || null));
++    // A classic scrollbar shrinks clientWidth, and `fit` decides whether that scrollbar exists, so measuring the
++    // content box would feed back and oscillate; the border box stays put when the scrollbar appears.
++    const observer = new ResizeObserver(() => setAvailable(element.getBoundingClientRect().width || null));
+     observer.observe(element);
+     return () => observer.disconnect();
+   }, []);
+OpenMausBot #10683 · https://github.com/milind-soni/OpenMausBot/commit/e6bc2715a154c5da409b768795d4cf5884da6b3d
+diff --git a/src/components/ChatMarkdown.tsx b/src/components/ChatMarkdown.tsx
+--- a/src/components/ChatMarkdown.tsx
++++ b/src/components/ChatMarkdown.tsx
+@@ -515,7 +515,7 @@ function Spoiler({ children }: { children?: ReactNode }) {
+
+ const NO_MENTION_PEERS: readonly MentionPeer[] = [];
+
+-const MARKDOWN_IMAGE = "![";
++export const MARKDOWN_IMAGE = "![";
+
+ export function normalizeMathDelimiters(text: string, imageOffsets?: Map<number, number>): string {
+   if (!imageOffsets && !mayHoldMath(text)) return text;
+diff --git a/src/components/TranscriptImageQueue.tsx b/src/components/TranscriptImageQueue.tsx
+--- a/src/components/TranscriptImageQueue.tsx
++++ b/src/components/TranscriptImageQueue.tsx
+@@ -20,7 +20,7 @@ import {
+   previewImage,
+   type PreviewImage,
+ } from "./AttachmentPreview";
+-import { chatUrlTransform, localFilePath, normalizeMathDelimiters } from "./ChatMarkdown";
++import { chatUrlTransform, localFilePath, MARKDOWN_IMAGE, normalizeMathDelimiters } from "./ChatMarkdown";
+ import { screenFramePreview } from "./ScreenFrame";
+ import {
+   normalizeExternalImageUrl,
+@@ -88,6 +88,7 @@ function appendMarkdownImages(
+   approvedExternal: ReadonlySet<string> | undefined,
+   allowLocal: boolean,
+ ): void {
++  if (!text.includes(MARKDOWN_IMAGE)) return;
+   const imageOffsets = new Map<number, number>();
+   const normalizedText = normalizeMathDelimiters(text, imageOffsets);
+   let tree: MdastNode;
+OpenMausBot #10717 · https://github.com/milind-soni/OpenMausBot/commit/2648a551dbece75647683aba06cb1baafc5b36a4
+diff --git a/src/state/awaited-chat.ts b/src/state/awaited-chat.ts
+new file mode 100644
+--- /dev/null
++++ b/src/state/awaited-chat.ts
+@@ -0,0 +1,40 @@
++// The open chat moved to another conversation because its own was deleted, and that one's messages have not come: its
++// box is locked until they do. The window that deleted it gets them with the answer, and the server sends them along
++// when the bot's own open conversation changed with it. Anyone else who had the deleted one open reads them here.
++import { useEffect } from "react";
++import { api, retryRequest } from "./api";
++import { selectedOwner } from "./message-history";
++import { SWITCH_MESSAGE_COUNT, type Action, type AppState, type Bot, type Message } from "./store";
++
++type Page = { messages: Message[]; hasMore?: boolean; activeLeafId?: string | null };
++
++/** How long the messages may take to come by themselves before they are read. */
++const COMING_MS = 300;
++/** A read that never ends counts as failed, so it is tried again. */
++const READ_TIMEOUT_MS = 60_000;
++
++/** The bot whose open chat waits for its messages: not one that a blank new chat covers, or that is moving on to a
++ * conversation the person has just chosen, which brings its own. */
++export function awaitedChat(state: Pick<AppState, "bots" | "groups" | "selectedId" | "newChat">): Bot | undefined {
++  const owner = selectedOwner(state);
++  return owner && "awaitingThreadSnapshot" in owner && owner.awaitingThreadSnapshot && !owner.switchingTo && state.newChat?.botId !== owner.id ? owner : undefined;
++}
++
++/** Reads the messages the open chat waits for, once for each time it waits and again only after a failed read. In the
++ * background: a page out of sight, or a Cloud asleep, is not woken for it. */
++export function useAwaitedChat(current: AppState, state: () => AppState, dispatch: (action: Action) => void): void {
++  const waiting = awaitedChat(current), botId = waiting?.id, threadId = waiting?.threadId;
++  useEffect(() => {
++    if (!botId || !threadId) return;
++    let over = false;
++    const stillWaits = () => { const bot = over ? undefined : awaitedChat(state()); return bot?.id === botId && bot.threadId === threadId ? bot : undefined; };
++    const timer = setTimeout(() => retryRequest(() => Boolean(stillWaits()), async () => {
++      if (!stillWaits()) return;
++      const page = await api<Page>(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=${SWITCH_MESSAGE_COUNT}`, { background: true, timeoutMs: READ_TIMEOUT_MS });
++      if (!Array.isArray(page.messages)) throw new Error("no messages in the answer");
++      const bot = stillWaits();
++      if (bot) dispatch({ type: "botPatched", bot: { ...bot, ...page } });
++    }), COMING_MS);
++    return () => { over = true; clearTimeout(timer); };
++  }, [botId, threadId, state, dispatch]);
++}
+diff --git a/src/state/store.tsx b/src/state/store.tsx
+--- a/src/state/store.tsx
++++ b/src/state/store.tsx
+@@ -69,7 +69,7 @@ import { t } from "@/lib/i18n";
+ export { formatTime } from "@/lib/clock-time";
+ import { createBotPatchQueue, flushWhenLeaving, keepaliveFits, type BotUpdatePatch } from "./bot-patch-queue"; import { createNewTaskOnce } from "./new-task-once"; import { createNewChat, reduceNewChat, type NewChatAction, type NewChat } from "./new-chat";
+ import { liveCallFromFrame, nextLiveCallLookup } from "./live-call";
+-import { isNoAiRefusal, useChatErrorClear } from "./chat-error";
++import { isNoAiRefusal, useChatErrorClear } from "./chat-error"; import { useAwaitedChat } from "./awaited-chat";
+ import { openLiveEvents, placeFrames, publishLiveFrame, publishMissedFrames, withoutScreenPixels } from "@/lib/live-events"; import { isPlaceId, keptPlaceBots } from "@/lib/place-chat";
+ import { unlessRefused } from "@/lib/admin-scope";
+ import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
+@@ -1127,8 +1127,8 @@ function reduceApp(state: AppState, action: Action): AppState {
+       }
+       if ((switchedThread || (before.awaitingThreadSnapshot && action.bot.threadId === before.threadId)) &&
+           Array.isArray(action.bot.messages)) {
+-        // The slim deletion broadcast can beat the full snapshot; later duplicate snapshots must not overwrite newer messages.
+-        return reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, computer: action.bot.computer, section: action.bot.section, toolScope: action.bot.toolScope, managedSections: action.bot.managedSections, messages: action.bot.messages, browserProfile: action.bot.browserProfile, vpsAlias: action.bot.vpsAlias, phoneApps: action.bot.phoneApps, onlyPeopleAdded: action.bot.onlyPeopleAdded, departmentShared: action.bot.departmentShared, departmentPlusPeople: action.bot.departmentPlusPeople, liveVoice: action.bot.liveVoice, newThreadModel: action.bot.newThreadModel } });
++        // The slim deletion broadcast can beat the full snapshot; later duplicate snapshots must not overwrite newer messages. Neither leaves a blank new chat.
++        return { ...reducer(switching, { type: "taskSwitched", bot: { ...before, ...action.bot, computer: action.bot.computer, section: action.bot.section, toolScope: action.bot.toolScope, managedSections: action.bot.managedSections, messages: action.bot.messages, browserProfile: action.bot.browserProfile, vpsAlias: action.bot.vpsAlias, phoneApps: action.bot.phoneApps, onlyPeopleAdded: action.bot.onlyPeopleAdded, departmentShared: action.bot.departmentShared, departmentPlusPeople: action.bot.departmentPlusPeople, liveVoice: action.bot.liveVoice, newThreadModel: action.bot.newThreadModel } }), newChat: switching.newChat };
+       }
+       const patched = updateBot(switching, action.bot.id, (b) => ({
+         ...b,
+@@ -2004,7 +2004,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
+   const clearChatError = useCallback(() => {
+     rawDispatch({ type: "error", message: null });
+   }, []);
+-  useChatErrorClear(state.error, clearChatError);
++  useChatErrorClear(state.error, clearChatError); useAwaitedChat(state, store.getState, rawDispatch);
+   useEffect(() => {
+     if (state.selectedId) rememberConversation(state.selectedId);
+   }, [state.selectedId]);

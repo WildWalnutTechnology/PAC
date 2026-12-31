@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>PAC Art</title>
+    <link rel="icon" href="./mark.webp" type="image/webp" />
+    <link rel="stylesheet" href="./main.css" />
+    <link rel="stylesheet" href="./library.css" />
+    <link rel="stylesheet" href="./studio.css" />
+    <link rel="stylesheet" href="./skills.css" />
+    <link rel="stylesheet" href="./assistant.css" />
+    <link rel="stylesheet" href="./conversation.css" />
+    <link rel="stylesheet" href="./artifacts.css" />
+    <link rel="stylesheet" href="./pages.css" />
+    <link rel="stylesheet" href="./imageTools.css" />
+    <link rel="stylesheet" href="./explore.css" />
+    <link rel="stylesheet" href="./personal.css" />
+    <link rel="stylesheet" href="./kits.css" />
+    <link rel="stylesheet" href="./desktop.css" />
+    <link rel="stylesheet" href="./workspace.css" />
+    <link rel="stylesheet" href="./audioStudio.css" />
+    <link rel="stylesheet" href="./typeStudio.css" />
+    <link rel="stylesheet" href="./references.css" />
+    <link rel="stylesheet" href="./marks.css" />
+    <link rel="stylesheet" href="./overview.css" />
+    <link rel="stylesheet" href="./publish.css" />
+    <link rel="stylesheet" href="./videoEditor.css" />
+    <link rel="stylesheet" href="./talking.css" />
+    <link rel="stylesheet" href="./toolOrder.css" />
+    <link rel="stylesheet" href="./layerPanel.css" />
+  </head>
+  <body>
+    <main id="app" aria-label="PAC Art"><div class="boot">PAC Art</div></main>
+    <div id="menu" popover="auto"></div>
+    <div id="art-modes" role="menu" aria-label="创作模式" popover="auto"></div>
+    <div id="suggestions" popover="manual"></div>
+    <div id="preferences" popover="auto"></div>
+    <div id="camera-moves" role="dialog" aria-label="基础镜头" popover="auto"></div>
+    <dialog id="modal"></dialog>
+    <div role="status" aria-live="polite" id="toast" hidden></div>
+    <input
+      id="files"
+      hidden
+      type="file"
+      multiple
+      accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov"
+    />
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

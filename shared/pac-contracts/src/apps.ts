@@ -10,8 +10,8 @@ export const APPS = {
   updatePolicy: "/pac/apps/update-policy", // POST { autoUpdate: boolean }
   progress: "/pac/apps/progress", // GET -> AppProgressResponse (installs and upgrades in flight)
   install: "/pac/apps/install", // POST AppInstallRequest -> InstalledApp (202, state "installing"; ?wait=1 waits for health)
-  action: (id: string, action: "start" | "stop" | "restart" | "uninstall") =>
-    `/pac/apps/${encodeURIComponent(id)}/${action}`, // POST -> InstalledApp | { ok: true }
+  action: (id: string, action: "start" | "stop" | "stop-if-unused" | "restart" | "uninstall") =>
+    `/pac/apps/${encodeURIComponent(id)}/${action}`, // POST -> InstalledApp | { ok: true } | { inUse: true }
   open: (id: string) => `/pac/apps/${encodeURIComponent(id)}/open`, // POST { target?, warmup? } -> AppOpenResponse. Warm-up never starts a stopped app.
   logs: (id: string) => `/pac/apps/${encodeURIComponent(id)}/logs`, // GET ?tail= -> { lines: string[] }
   status: (id: string) => `/pac/apps/${encodeURIComponent(id)}/status`, // GET -> InstalledApp & { container?, target?, events? }. ?verifyStopped=1 checks every Compose service.
@@ -441,7 +441,7 @@ export function isAppListed(
   if (id === "pac.git") return false;
   if (discover === null || source === "custom") return true;
   if (isRetiredCatalogApp(id)) return false;
-  return source === "pac" ? id !== "pac.vlc" : discover.includes(id);
+  return source === "pac" || discover.includes(id);
 }
 
 export interface CatalogResponse {

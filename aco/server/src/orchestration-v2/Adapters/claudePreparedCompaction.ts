@@ -11,7 +11,11 @@ const CHAIN_TYPES: ReadonlySet<unknown> = new Set(["user", "assistant", "attachm
 type Entry = object;
 
 // The SDK writes this title when it creates the fork, before an import can claim it.
-export const CLAUDE_COMPACTION_TITLE = "T3 Code (background compaction)";
+export const CLAUDE_COMPACTION_TITLE = "Pac (background compaction)";
+
+// PAC: recognize old background forks when importing sessions or checking an interrupted copy.
+export const isClaudeCompactionTitle = (value: unknown) =>
+  value === CLAUDE_COMPACTION_TITLE || value === "T3 Code (background compaction)";
 
 const queuedCommand = (entry: Entry) =>
   field(field(entry, "attachment"), "type") === "queued_command";
@@ -198,7 +202,7 @@ type Entries = ReadonlyArray<Entry> | undefined;
 // A fork can also be opened from Claude itself. Never append to or delete someone else's work.
 export function isUnusedClaudeCompaction(entries: Entries, interruptedCut?: string) {
   const title = entries?.findLast((entry) => field(entry, "type") === "custom-title");
-  if (!entries || field(title, "customTitle") !== CLAUDE_COMPACTION_TITLE) return false;
+  if (!entries || !isClaudeCompactionTitle(field(title, "customTitle"))) return false;
   // Only cleanup may accept Claude's queued task notification: a failed copy is still
   // nobody else's work, but applying one would fold the copy's view of the task in.
   // Each notification enqueue must be Claude's own, written back as a system entry in this copy.

@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- The index crawls the real disk with node:fs.
 /**
  * 5.10 搜索: SQLite FTS5 (trigram, so Chinese works) over file names, paths
- * and text (≤ 1 MB), and over T3 session titles and messages. Incremental
+ * and text (≤ 1 MB), and over session titles and messages. Incremental
  * crawl by size + mtime; writes through the file service re-index at once.
  */
 import * as NodeCrypto from "node:crypto";

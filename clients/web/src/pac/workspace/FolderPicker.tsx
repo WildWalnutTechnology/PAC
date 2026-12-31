@@ -156,12 +156,11 @@ function FolderButton(props: PickerProps & { local: boolean; target: MacFolderBr
           title: gt`Could not open the folder picker.`,
           description: cause instanceof Error ? cause.message : String(cause),
         });
-    } finally {
-      setBusy(false);
-      requestAnimationFrame(() => {
-        if (button.isConnected && document.activeElement === document.body) button.focus();
-      });
     }
+    setBusy(false);
+    requestAnimationFrame(() => {
+      if (button.isConnected && document.activeElement === document.body) button.focus();
+    });
   };
   const trigger = {
     disabled: Boolean(props.disabled || busy),

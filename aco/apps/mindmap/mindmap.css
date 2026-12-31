@@ -291,6 +291,36 @@
 .mm-details [role=alert] { color: var(--danger); font-size: 12px; }
 .mm-dialog { color: var(--text-1); background: var(--bg); border: 0; border-radius: 13px; max-width: calc(100vw - 18px); max-height: calc(100dvh - 18px); box-shadow: var(--shadow-2); margin: auto; }
 .mm-dialog::backdrop { background: #151d3040; }
+:root:is([data-docs-phone], :has(.pac-board-app[data-phone])) {
+  & .mm-dialog {
+    border-radius: 22px;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+  }
+  & .mm-dialog-head {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    text-align: center;
+    text-wrap: balance;
+    & strong { grid-column: 2; }
+    & .mm-tool { width: 44px; height: 44px; }
+  }
+  & .mm-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: 10px;
+    background: var(--bg);
+    & button {
+      min-height: 44px;
+      height: auto;
+      border-radius: 22px;
+      white-space: normal;
+      padding-inline: 14px;
+    }
+    & .mm-delete { background: #c23d38; color: white; border: none; }
+  }
+  & .mm-menu > button { min-height: 44px; text-align: start; }
+}
 .mm-dialog-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
 .mm-import { width: 442px; padding: 16px 20px 20px; }
 .mm-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
@@ -482,4 +512,16 @@
 @media (max-width: 395px) {
   .mm-library-import { padding-inline: 14px; }
   .mm-library-import .mm-dialog-actions button { padding-inline: 8px; }
+}
+
+:root:is([data-docs-phone], :has(.pac-board-app[data-phone])) :is(.mm-dialog, .mm-library-import) :is([role=alert], [role=status]):not(:empty)::before {
+  content: ""; display: inline-block; vertical-align: middle; margin-inline: 6px 12px;
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+  box-shadow: -6px 0, 6px 0, 0 -6px, 0 6px, -4px -4px, 4px 4px, 4px -4px, -4px 4px;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: phone-status-grains 2.4s ease-in-out infinite;
+  }
+}
+@keyframes phone-status-grains {
+  50% { transform: rotate(45deg) scale(.78); opacity: .62; }
 }

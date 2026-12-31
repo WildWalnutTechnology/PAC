@@ -19,7 +19,7 @@ export function controlPlaneOrigin(
   install: Pick<PacDeviceInstall, "unix"> | null,
   fallback: string,
 ): string {
-  const match = install?.unix.match(/https?:\/\/[^/\s'"|]+/u);
+  const match = install?.unix.match(/https?:\/\/[a-zA-Z0-9.-]+(?::[0-9]+)?(?=\/)/u);
   return match ? match[0] : fallback;
 }
 

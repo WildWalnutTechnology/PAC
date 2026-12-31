@@ -75,5 +75,22 @@ export default {
   "{0} 不是有效的时间：{1}": "Ungültige Zeit für „{0}“: {1}",
   "没有这个日程：{0}": "Termin nicht gefunden: {0}",
   "缺少 expectedVersion（上次读到的 version）": "expectedVersion fehlt (zuletzt gelesene Version).",
-  "请求失败（{0}）": "Anfrage fehlgeschlagen ({0})"
+  "请求失败（{0}）": "Anfrage fehlgeschlagen ({0})",
+  "{0} 项日程": "Termine: {0}",
+  "上一周": "Vorige Woche",
+  "下一周": "Nächste Woche",
+  "为{0}添加日程": "Termin für {0} hinzufügen",
+  "单日": "Tag",
+  "搜索日程": "Termine suchen",
+  "搜索标题、地点或备注": "Titel, Orte oder Notizen suchen",
+  "无法读取日程": "Termine konnten nicht geladen werden",
+  "暂无日程": "Keine Termine",
+  "正在读取日程…": "Termine werden geladen…",
+  "添加日程": "Termin hinzufügen",
+  "清除搜索": "Suche löschen",
+  "结束时间应在开始时间之后": "Das Ende muss nach dem Beginn liegen",
+  "请输入日程标题": "Termintitel eingeben",
+  "这个月暂无日程": "Keine Termine in diesem Monat",
+  "这个月没有匹配的日程": "Keine passenden Termine in diesem Monat",
+  "这条日程刚被改过。请先复制要保留的修改，再取消编辑查看最新日程。": "Dieser Termin wurde geändert. Kopiere deine Änderungen, bevor du die Bearbeitung abbrichst, um die aktuelle Version zu sehen."
 };

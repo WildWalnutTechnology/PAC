@@ -696,8 +696,8 @@ test("互联网上获得链接的人：公网访客入口来自 PAC 网关的 x-
     return (await res.json()).url;
   };
   assert.equal(await guestUrl(), null);
-  assert.equal(await guestUrl("https://pc-1.example.test/pac/app/pac.docs/~guest/"), "https://pc-1.example.test/pac/app/pac.docs/~guest/");
-  assert.equal(await guestUrl("http://pc-1.example.test/pac/app/pac.docs/~guest/"), null);
+  assert.equal(await guestUrl("https://pc-1.pac.computer/pac/app/pac.docs/~guest/"), "https://pc-1.pac.computer/pac/app/pac.docs/~guest/");
+  assert.equal(await guestUrl("http://pc-1.pac.computer/pac/app/pac.docs/~guest/"), null);
   assert.equal(await guestUrl("https://evil.example/phish?x=1"), null);
   assert.equal(await guestUrl("javascript:alert(1)"), null);
 });
@@ -718,7 +718,7 @@ const share = (id, body, headers) => fetch(`${base}/api/docs/${id}/share`, {
   method: "PUT", body: JSON.stringify(body),
   headers: { "content-type": "application/json", "x-pac-visitor": JSON.stringify(A), ...headers },
 });
-const domain = (state) => ({ ...(state !== "none" && { "x-pac-guest-url": "https://pc-1.example.test/pac/app/pac.docs/~guest/" }), "x-pac-public-access": JSON.stringify({ state, setupUrl: "https://www.example.test/computers/s1" }) });
+const domain = (state) => ({ ...(state !== "none" && { "x-pac-guest-url": "https://pc-1.pac.computer/pac/app/pac.docs/~guest/" }), "x-pac-public-access": JSON.stringify({ state, setupUrl: "https://www.example.test/computers/s1" }) });
 
 test("全网可看只能阅读：链接设成可编辑也只对组织内的人生效", async () => {
   const doc = await newDoc("公开说明");

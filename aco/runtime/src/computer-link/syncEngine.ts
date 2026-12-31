@@ -14,6 +14,12 @@ import * as NodeUtil from "node:util";
 
 import type { PacProjectDeviceTarget } from "@t3tools/pac-contracts";
 
+import {
+  planDeviceChecks,
+  SyncSnapshotStore,
+  type SavedFile,
+  type SnapshotKey,
+} from "./syncSnapshotStore.ts";
 import { WsRpcUnsupportedError, type WsRpcClientPool } from "./wsRpcClient.ts";
 
 const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
@@ -38,6 +44,10 @@ export interface FileManifestEntry {
   size: number;
   mtimeMs: number;
   sha256: string;
+  /** Permission bits when the file was hashed. */
+  mode?: number;
+  /** A symlink to a file: the node does not unpack those, so the device cannot vouch for it. */
+  link?: true;
 }
 
 export type WorkspaceManifest = Map<string, FileManifestEntry>;
@@ -225,8 +235,11 @@ async function computeManifest(
       const rel = files[i]!;
       const full = NodePath.join(localRoot, rel);
       let st: NodeFS.Stats;
+      let link = false;
       try {
-        st = await NodeFS.promises.stat(full);
+        st = await NodeFS.promises.lstat(full);
+        link = st.isSymbolicLink();
+        if (link) st = await NodeFS.promises.stat(full);
       } catch {
         continue;
       }
@@ -243,7 +256,13 @@ async function computeManifest(
         continue;
       }
       const sha256 = NodeCrypto.createHash("sha256").update(buf).digest("hex");
-      next.set(rel, { size: st.size, mtimeMs: st.mtimeMs, sha256 });
+      next.set(rel, {
+        size: st.size,
+        mtimeMs: st.mtimeMs,
+        sha256,
+        mode: st.mode & 0o777,
+        ...(link ? { link } : {}),
+      });
     }
   });
   await Promise.all(workers);
@@ -309,12 +328,13 @@ async function sshRunWithStdin(
   slug: string,
   remoteCmd: string,
   stdinBuf?: Buffer,
+  timeout?: number,
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve, reject) => {
     const proc = NodeChildProcess.spawn(
       "ssh",
       ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "--", slug, remoteCmd],
-      { stdio: ["pipe", "pipe", "pipe"] },
+      { stdio: ["pipe", "pipe", "pipe"], ...(timeout !== undefined ? { timeout } : {}) },
     );
     let stdout = "";
     let stderr = "";
@@ -333,12 +353,90 @@ async function sshRunWithStdin(
   });
 }
 
+/** Below this a full sync is as cheap as asking the device what it has. */
+const SAVED_SNAPSHOT_MIN_BYTES = 256 * 1024;
+/** The device gets this long to hash its files; a full sync follows when it is not done. */
+const DEVICE_CHECK_MAX_MS = 30_000;
+
 export class WorkspaceSyncEngine {
   private readonly snapshots = new Map<string, SyncSnapshot>();
   private readonly wsRpc: WsRpcClientPool;
+  private readonly saved: SyncSnapshotStore | undefined;
 
-  constructor(wsRpc: WsRpcClientPool) {
+  /** With a data directory the snapshots also survive an ACO restart. */
+  constructor(wsRpc: WsRpcClientPool, dataDir?: string) {
     this.wsRpc = wsRpc;
+    this.saved = dataDir ? new SyncSnapshotStore(dataDir) : undefined;
+  }
+
+  /**
+   * Paths a first sync after a restart need not send: the saved snapshot has them as they are now,
+   * and the device proved it still does too. Undefined means send everything.
+   */
+  private async provenOnDevice(
+    key: SnapshotKey,
+    target: PacProjectDeviceTarget,
+    remoteRoot: string,
+    remoteEpoch: string,
+    manifest: WorkspaceManifest,
+    useWsRpc: boolean,
+  ): Promise<Set<string> | undefined> {
+    // Our own epochs are 16 hex digits; this one goes into a shell command.
+    if (!this.saved || target.os === "windows" || !/^[0-9a-f]{16}$/u.test(remoteEpoch)) {
+      return undefined;
+    }
+    const snapshot = await this.saved.load(key);
+    if (snapshot?.epochId !== remoteEpoch || snapshot.remoteRoot !== remoteRoot) return undefined;
+    const same = new Map<string, SavedFile>();
+    let bytes = 0;
+    for (const [rel, entry] of manifest) {
+      const old = snapshot.files.get(rel);
+      if (!old || entry.link || old.sha256 !== entry.sha256 || old.mode !== entry.mode) continue;
+      // Checksum tools print these names escaped; send the file instead.
+      if (/[\\\n\r]/u.test(rel)) continue;
+      same.set(rel, old);
+      bytes += entry.size;
+    }
+    if (bytes < SAVED_SNAPSHOT_MIN_BYTES) return undefined;
+    const deadline = performance.now() + DEVICE_CHECK_MAX_MS;
+    try {
+      for (const { command, expected } of planDeviceChecks(same, remoteEpoch, !useWsRpc)) {
+        const left = Math.floor(deadline - performance.now());
+        if (left < 1_000) return undefined;
+        let output: string;
+        if (useWsRpc) {
+          const waitSec = Math.floor(left / 1000);
+          const job = await this.wsRpc.call<{
+            jobId?: string;
+            status?: string;
+            exitCode?: number;
+            output?: string;
+          }>(
+            target.deviceSlug,
+            "ws.exec_start",
+            { root: remoteRoot, command, env: {}, waitSec },
+            (waitSec + 15) * 1000,
+          );
+          if (job.status === "running") {
+            await this.wsRpc.call(target.deviceSlug, "ws.exec_cancel", { jobId: job.jobId });
+            return undefined;
+          }
+          if (job.status !== "exited" || job.exitCode !== 0) return undefined;
+          output = job.output ?? "";
+        } else {
+          const script = buildRemoteExecCommand(target.os, remoteRoot, command, {}, true);
+          const run = await sshRunWithStdin(target.deviceSlug, script, undefined, left);
+          if (run.code !== 0) return undefined;
+          output = run.stdout;
+        }
+        // The node runs a login shell, whose profile may print something first.
+        if (!output.trimEnd().endsWith(expected)) return undefined;
+      }
+    } catch {
+      // The full sync that follows reports a device that is really gone.
+      return undefined;
+    }
+    return new Set(same.keys());
   }
 
   private key(projectId: string, checkoutKey: string, deviceSlug: string): string {
@@ -408,6 +506,18 @@ export class WorkspaceSyncEngine {
     const canIncremental =
       Boolean(prevSnap) && Boolean(remoteEpoch) && prevSnap!.epochId === remoteEpoch;
 
+    const proven =
+      prevSnap || opts.forceFull
+        ? undefined
+        : await this.provenOnDevice(
+            [opts.projectId, checkoutKey, opts.target.deviceSlug],
+            opts.target,
+            remoteRoot,
+            remoteEpoch,
+            nextManifest,
+            useWsRpc,
+          );
+
     const changedPaths: string[] = [];
     const deletedPaths: string[] = [];
 
@@ -424,18 +534,27 @@ export class WorkspaceSyncEngine {
         }
       }
     } else {
+      // The first sync after a restart sends no deletions, with or without a saved snapshot.
       for (const rel of nextManifest.keys()) {
-        changedPaths.push(rel);
+        if (!proven?.has(rel)) changedPaths.push(rel);
       }
     }
 
-    if (canIncremental && changedPaths.length === 0 && deletedPaths.length === 0) {
+    if ((canIncremental || proven) && changedPaths.length === 0 && deletedPaths.length === 0) {
+      if (proven) {
+        this.snapshots.set(snapKey, {
+          epochId: remoteEpoch,
+          manifest: nextManifest,
+          remoteRoot: platformRoot,
+          updatedAt: Date.now(),
+        });
+      }
       return {
         deviceSlug: opts.target.deviceSlug,
         remoteRoot: platformRoot,
         mode: "noop",
         transport: useWsRpc ? "ws-rpc" : "ssh-tar",
-        epochId: prevSnap!.epochId,
+        epochId: remoteEpoch,
         totalFiles: nextManifest.size,
         changedFiles: 0,
         deletedFiles: 0,
@@ -524,11 +643,22 @@ export class WorkspaceSyncEngine {
       remoteRoot: platformRoot,
       updatedAt: Date.now(),
     });
+    if (this.saved && opts.target.os !== "windows") {
+      const files = new Map<string, SavedFile>();
+      for (const [rel, { sha256, mode, link }] of nextManifest) {
+        if (mode !== undefined && !link) files.set(rel, { sha256, mode });
+      }
+      await this.saved.save([opts.projectId, checkoutKey, opts.target.deviceSlug], {
+        epochId: nextEpoch,
+        remoteRoot,
+        files,
+      });
+    }
 
     return {
       deviceSlug: opts.target.deviceSlug,
       remoteRoot: platformRoot,
-      mode: canIncremental ? "incremental" : "full",
+      mode: canIncremental || proven ? "incremental" : "full",
       transport: useWsRpc ? "ws-rpc" : "ssh-tar",
       epochId: nextEpoch,
       totalFiles: nextManifest.size,

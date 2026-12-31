@@ -43,7 +43,7 @@ export type CuratedExtension = Listing &
     | { readonly kind: "cli"; readonly command: string; readonly id: string }
     | { readonly kind: "skill"; readonly name: string; readonly companions: readonly string[] }
   );
-export type Repository = { title: string; folder?: { branch: string; path: string } };
+export type Repository = { title: string; folder?: { branch?: string; path: string } };
 
 const github = "https://github.com/";
 const connectorSources: Readonly<Record<string, string>> = {
@@ -452,7 +452,15 @@ export function marketInstallPlan(id: string, report: PacCliToolsReport | undefi
   const plan = cliInstallPlan(id, platform);
   if (!plan) return;
   const pkg = marketCliPackage(id);
+  // Linux cloud images do not provide Homebrew or general sudo access.
+  // Leave the project link available instead of copying an unusable command.
+  if (platform === "linux" && pkg?.manager === "brew" && !report?.marketManagers?.includes("brew"))
+    return;
   if (pkg) return { ...plan, id, canRun: report?.marketManagers?.includes(pkg.manager) === true };
+  if (platform === "linux" && plan.command.startsWith("sudo ")) {
+    if (report?.installPlans && offered?.command !== plan.command) return;
+    return { id, command: plan.command.slice(5), canRun: false, administrator: true };
+  }
   if (!report?.installPlans) return { ...plan, id };
   if (offered?.command !== plan.command) return;
   return { ...plan, id, canRun: offered.canRun && !plan.command.startsWith("sudo ") };

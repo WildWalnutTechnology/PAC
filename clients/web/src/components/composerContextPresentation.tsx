@@ -56,7 +56,7 @@ import { isQueuedFileAttachment, isQueuedImageAttachment } from "./chat/queuedMe
 import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTerminalContexts";
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
 import { pacContextReferenceChip } from "~/pac/mention/PacDeviceMentionChip";
-import { phoneAttachment } from "~/pac/touch/PhoneAttachment";
+
 import { ThreadContextChip } from "./ThreadContextChip";
 import { useLinkedEnvironments } from "~/state/peerLinks";
 import {
@@ -729,5 +729,5 @@ export function ComposerContextReferenceChip(props: {
     onRemove: props.onRemove,
   });
   // PAC: keep the preview and retry actions, with a separate touch target to remove a file.
-  return phoneAttachment(entry, props.onRemove, chip);
+  return chip;
 }

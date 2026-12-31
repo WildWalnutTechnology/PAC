@@ -1,7 +1,18 @@
 import type { AssistantCitation } from "@t3tools/contracts";
 
-/** What the PAC @ picker adds to the composer's menu items. */
+/** What the PAC @ and / pickers add to the composer's menu items. */
 export type PacComposerCommandItem =
+  | { id: string; type: "pac-bot"; label: string; description: string }
+  | {
+      id: string;
+      type: "pac-capability";
+      kind: "mcp" | "skill";
+      /** The MCP server name or the exact key accepted by pac_skills_read. */
+      key: string;
+      label: string;
+      description: string;
+      source: string;
+    }
   | { id: string; type: "pac-theme"; label: string; description: string }
   | {
       id: string;

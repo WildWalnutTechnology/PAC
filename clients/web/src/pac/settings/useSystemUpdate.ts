@@ -1,3 +1,4 @@
+import type { PacRuntimeChannel } from "@t3tools/pac-bridge";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { MAINTENANCE, PAC_PROGRESS_PHASES, type PacVersions } from "@t3tools/pac-contracts";
 import { useEffect } from "react";
@@ -7,13 +8,14 @@ import { environmentSession } from "~/state/session";
 
 import {
   accountComputerById,
+  readAccountDetailsAgain,
   readAccountUpdate,
   refreshAccountDetails,
   refreshUpdateAccount,
   subscribeAccountDetails,
   useAccountDetails,
 } from "../account/useAccountDetails";
-import { readPacSnapshot, subscribePacSnapshot } from "../account/pacAccountStore";
+import { pacBridge, readPacSnapshot, subscribePacSnapshot } from "../account/pacAccountStore";
 import { resetPacUpdateRuns } from "../updates/updateAllRun";
 import { pacCache, pacCacheKey, pacReadName, usePacCached } from "../cache/pacCache";
 import { pacApiFor, usePacApi, usePacComputer } from "../usePacApi";
@@ -30,6 +32,7 @@ import {
   type PendingUpdate,
   type UpdateSource,
 } from "./systemUpdate";
+import { channelReleases } from "./systemVersion.logic";
 import { useBridgeComputer } from "./useBridgeComputer";
 
 const versionsKey = (id: string) => pacCacheKey(id, pacReadName(MAINTENANCE.versions));
@@ -157,6 +160,14 @@ function monitor(id: EnvironmentId, bridgeId: string | undefined): Observer {
   };
 }
 
+export async function saveRuntimeChannel(
+  computerId: string,
+  channel: PacRuntimeChannel,
+): Promise<void> {
+  await pacBridge()?.setRuntimeChannel?.(computerId, channel);
+  await readAccountDetailsAgain();
+}
+
 export function useSystemUpdate() {
   const { computer } = usePacComputer();
   const id = computer && !computer.isLocal ? computer.environmentId : null;
@@ -212,7 +223,12 @@ export function useSystemUpdate() {
     loading: !versions && !!api,
     healthy: versions?.runtimeHealthy !== false,
     phase: phase ?? ({ kind: "idle" } as const),
-    releases: details?.runtime,
+    releases: channelReleases(account, details?.runtime),
+    /** Null where the choice is not offered: signed out, or an older App or account service. */
+    channel:
+      bridgeId && account?.runtimeChannel && pacBridge()?.setRuntimeChannel
+        ? { computerId: bridgeId, value: account.runtimeChannel }
+        : null,
     hasDetails: details !== null,
     reload,
   };

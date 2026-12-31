@@ -63,7 +63,7 @@ export function pacConnectionFromPrepared(
   if (authorization?._tag === "Dpop") {
     throw new PacApiError({
       kind: "unsupported",
-      message: m(msg("Pac pages need a direct or SSH connection to the computer.")),
+      message: m(msg("PAC pages need a direct or SSH connection to the computer.")),
     });
   }
   return {
@@ -75,6 +75,7 @@ export function pacConnectionFromPrepared(
 export type PacQuery = Readonly<Record<string, string | number | boolean | null | undefined>>;
 
 export interface PacRequestOptions {
+  readonly cache?: "no-store";
   readonly query?: PacQuery;
   readonly signal?: AbortSignal;
   readonly headers?: Readonly<Record<string, string>>;
@@ -138,7 +139,16 @@ export interface PacUploadRequest {
   abort(): void;
 }
 
+export const isSpacePath = (path: string): boolean =>
+  /^\/pac\/(space|project-spaces)(?:\/|$)/.test(path);
+
+interface SpaceIdentity {
+  readonly computerId: string;
+  readonly issue: (computerId: string, challenge: string) => Promise<string>;
+}
+
 export interface PacApiDeps {
+  readonly spaceIdentity?: () => SpaceIdentity | null;
   readonly fetch?: typeof fetch;
   readonly createUploadRequest?: () => PacUploadRequest;
   /** Wait before an event stream reconnects. */
@@ -270,6 +280,9 @@ function openEventStream(request: Promise<Response>, signal: AbortSignal): Promi
 
 export class PacApi {
   readonly connection: PacConnection;
+  private readonly spaceIdentity: PacApiDeps["spaceIdentity"];
+  private verifiedSpaceRoute = false;
+  private spaceChallenge: Promise<string | null> | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly createUploadRequest: () => PacUploadRequest;
   private readonly retryMs: number;
@@ -280,6 +293,7 @@ export class PacApi {
 
   constructor(connection: PacConnection, deps: PacApiDeps = {}) {
     this.connection = connection;
+    this.spaceIdentity = deps.spaceIdentity;
     this.fetchImpl = deps.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.createUploadRequest =
       deps.createUploadRequest ?? (() => new XMLHttpRequest() as unknown as PacUploadRequest);
@@ -316,6 +330,7 @@ export class PacApi {
       headers: { ...headers, ...(extra.headers as Record<string, string> | undefined) },
       ...(this.connection.authorization === null ? { credentials: "include" as const } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.cache ? { cache: options.cache } : {}),
       ...(extra.body === undefined ? {} : { body: extra.body }),
     };
   }
@@ -332,6 +347,72 @@ export class PacApi {
       url.hostname = "localhost";
     }
     return url.toString();
+  }
+
+  private async readSpaceChallenge(computerId: string): Promise<string | null> {
+    const response = await this.fetchImpl(this.url("/pac/space-identity"), {
+      ...this.init("GET", { signal: AbortSignal.timeout(6000) }),
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (!response.ok) {
+      const error = await errorFromResponse(response);
+      // Only pre-protocol ACO installations keep using session-only access.
+      if (!this.verifiedSpaceRoute && error.status === 404 && error.code === "not_found")
+        return null;
+      throw error;
+    }
+    const body = (await response.json()) as { serverId?: unknown; challenge?: unknown };
+    if (
+      typeof body?.serverId !== "string" ||
+      "server-" + body.serverId !== computerId ||
+      typeof body.challenge !== "string" ||
+      !/^[a-f0-9]{64}$/.test(body.challenge)
+    )
+      throw new PacApiError({ kind: "invalid-response", message: "Invalid Space identity." });
+    this.verifiedSpaceRoute = true;
+    return body.challenge;
+  }
+
+  private async spaceRequest(
+    url: string,
+    init: RequestInit,
+    identity: SpaceIdentity,
+    retry?: { binding: string; error: PacApiError },
+  ): Promise<Response> {
+    const challenge = (this.spaceChallenge ??= this.readSpaceChallenge(identity.computerId));
+    try {
+      const binding = await challenge;
+      if (retry && binding === retry.binding) throw retry.error;
+      if (!binding) return await this.fetchImpl(url, init);
+      init.signal?.throwIfAborted();
+      const grant = await identity.issue(identity.computerId, binding);
+      init.signal?.throwIfAborted();
+      if (typeof grant !== "string" || !/^[a-f0-9]{64}$/.test(grant))
+        throw new PacApiError({ kind: "invalid-response", message: "Invalid Space grant." });
+      const headers = new Headers(init.headers);
+      headers.set("x-pac-space-grant", grant);
+      const response = await this.fetchImpl(url, {
+        ...init,
+        headers,
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (response.status === 403) {
+        const error = await errorFromResponse(response);
+        // ACO rotates its challenge on restart. Recover a read only if it
+        // actually changed. Never replay mutations or retry an ACL rejection.
+        if (error.code === "space_grant_invalid" && init.method === "GET" && !retry) {
+          if (this.spaceChallenge === challenge) this.spaceChallenge = undefined;
+          return this.spaceRequest(url, init, identity, { binding, error });
+        }
+        throw error;
+      }
+      return response;
+    } catch (error) {
+      if (this.spaceChallenge === challenge) this.spaceChallenge = undefined;
+      throw error;
+    }
   }
 
   /** Sends a request; resolves with the response only for 2xx, else throws `PacApiError`. */
@@ -368,8 +449,14 @@ export class PacApi {
           this.openingStreams.add(url);
         }
       }
-      response = await this.fetchImpl(url, init);
+      const identity =
+        this.spaceIdentity && isSpacePath(new URL(url).pathname) ? this.spaceIdentity() : null;
+      response =
+        identity && new URL(url).origin === new URL(this.connection.baseUrl).origin
+          ? await this.spaceRequest(url, init, identity)
+          : await this.fetchImpl(url, init);
     } catch (error) {
+      if (isPacApiError(error)) throw error;
       throw transportError(error, options.signal);
     } finally {
       if (opening) this.openingStreams.delete(opening);

@@ -7,6 +7,7 @@ import { type CSSProperties, type ReactNode, use } from "react";
 
 import { cn } from "~/lib/utils";
 
+
 import { PacLinkContext, PacLoader } from "./cache/PacLoading";
 import "./pacMotion.css";
 
@@ -36,6 +37,7 @@ function SkeletonGroup(props: { readonly className?: string; readonly children: 
       </div>
     );
   }
+
   return (
     <div
       role="status"
@@ -158,6 +160,8 @@ export function PacConversationSkeleton({ draftTitle }: { draftTitle?: string | 
 }
 
 export function PacDocsSkeleton() {
+  // Landscape phones also match md:block. Never mount a second sidebar mark.
+
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden bg-background">
       <div className="hidden w-[260px] shrink-0 bg-sidebar md:block">

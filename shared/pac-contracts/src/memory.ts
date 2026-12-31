@@ -8,6 +8,7 @@ export const MEMORY = {
 export const MEMORY_API = {
   /** GET -> MemoryQuota */
   quota: "/pac/memory/quota",
+  dream: "/pac/memory/dream",
   checkout: "/pac/memory/checkout",
   /** GET -> { scopes: MemoryScope[] } */
   scopes: "/pac/memory/scopes",
@@ -97,6 +98,7 @@ export interface MemoryStatusDetail {
   dream?: {
     timeZone: string;
     running: boolean;
+    deferred?: "idle" | "retry";
     last?: { at: number; episodes: number; updated: boolean };
   };
 }
@@ -191,6 +193,9 @@ export interface NativeMemorySnapshot {
   readonly truncated: boolean;
   readonly mainDoc: NativeMemoryDoc;
   readonly topics: readonly NativeMemoryTopic[];
+  /** Newest first. Only an explicitly selected day's private note is loaded. */
+  readonly dailyDates?: readonly string[];
+  readonly dailyDoc?: NativeMemoryDoc;
   /** Older ACO versions omit pagination. Page numbers start at 1 and clamp to the last page. */
   readonly topicPage?: number;
   readonly topicPageSize?: number;
@@ -279,6 +284,13 @@ export interface SkillListReport {
   skills: SkillInfo[];
   /** This ACO can import a single GitHub directory and rejects an existing skill in that scope. */
   githubFolders?: boolean;
+  registry?: {
+    linked: string[];
+    missing: string[];
+    conflicts: string[];
+    unavailable: string[];
+    rootIssues?: Record<string, string>;
+  };
 }
 
 export type SkillImport =

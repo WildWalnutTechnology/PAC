@@ -1,4 +1,5 @@
 import type {
+  ProjectLayoutSnapshot,
   SpaceDetail,
   SpaceInvite,
   SpaceInviteRole,
@@ -87,6 +88,9 @@ const migrations = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX sync_commits_space_created ON sync_commits (space_id, created_at DESC);`,
+  `CREATE TABLE project_layouts (
+    principal TEXT PRIMARY KEY, revision INTEGER NOT NULL, layout TEXT NOT NULL
+  );`,
 ];
 
 interface SpaceActor {
@@ -166,6 +170,35 @@ export class SpaceService {
     this.db.close();
   }
 
+  projectLayout(actor: string): ProjectLayoutSnapshot {
+    const row = this.db.get<{ revision: number; layout: string }>(
+      "SELECT revision,layout FROM project_layouts WHERE principal=?",
+      actor,
+    );
+    return row
+      ? { ...JSON.parse(row.layout), revision: row.revision }
+      : { revision: 0, groups: [], order: [] };
+  }
+
+  saveProjectLayout(actor: string, input: ProjectLayoutSnapshot): ProjectLayoutSnapshot {
+    return this.db.transaction(() => {
+      const current = this.projectLayout(actor);
+      if (current.revision !== input.revision)
+        throw new PacHttpError(409, "conflict", "Project groups changed.");
+      const revision = current.revision + 1;
+      const groups = input.groups.map(({ id, name, projects }) => ({ id, name, projects }));
+      const order = input.order;
+      this.db.run(
+        `INSERT INTO project_layouts (principal,revision,layout) VALUES (?,?,?)
+        ON CONFLICT(principal) DO UPDATE SET revision=excluded.revision,layout=excluded.layout`,
+        actor,
+        revision,
+        JSON.stringify({ groups, order }),
+      );
+      return { revision, groups, order };
+    });
+  }
+
   list(principal: string): SpaceSummary[] {
     const local = this.db
       .all<SpaceSummary>(
@@ -232,6 +265,19 @@ export class SpaceService {
 
   assertMemberAccess(principal: string, id: string): SpaceMember {
     return this.member(principal, id);
+  }
+
+  hasInvitationAccess(project: string, member: string | null) {
+    const id = this.findProjectSpaceId(project);
+    if (!id) return member === null;
+    return (
+      !!member &&
+      !!this.db.get(
+        "SELECT 1 FROM members WHERE space_id=? AND id=? AND role!='viewer'",
+        id,
+        member,
+      )
+    );
   }
 
   assertEditorAccess(principal: string, id: string): SpaceMember {

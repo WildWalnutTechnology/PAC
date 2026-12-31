@@ -50,6 +50,7 @@ export type MindHost = {
   exit: () => void;
   openBoard?: () => void;
   closeBoard?: () => void;
+  phone?: boolean;
   autoFocus?: () => boolean;
   target?: string;
   targetRev?: number;
@@ -444,6 +445,26 @@ export function MindEditor({ host, root, readOnly, height, onResize, children }:
     center: () => { view.centerOn(scene.boxes[0], true); topics.setActive(topics.branch.id); focus(); },
   });
 
+  if (host.phone && popup?.name === "more") {
+    const anchor = popup.anchor;
+    more.unshift({
+      label: fullscreen ? ui("退出全屏") : ui("全屏查看"),
+      icon: fullscreen ? <I.shrink /> : <I.expand />,
+      onClick: toggleFull,
+    }, "-");
+    if (!readOnly) more.push("-", {
+      label: ui("导图快捷键"), icon: <I.keyboard />, onClick: () => setPopup({ name: "keys", anchor }),
+    });
+    if (people.first) more.unshift({
+      label: ui("查看协作者位置"), icon: <PeerDot mark={people.first} inline />,
+      onClick: () => setPopup({ name: "peers", anchor }),
+    });
+    if (!readOnly && !list) more.unshift(
+      { label: ui("布局"), icon: <I.branch />, onClick: () => setPopup({ name: "layout", anchor }) },
+      { label: ui("样式"), icon: <I.palette />, onClick: () => setPopup({ name: "theme", anchor }) },
+    );
+  }
+
   if (!list) canvas.unshift(
     { label: ui("放大画布"), icon: <I.plus />, hint: "+", onClick: () => zoomBy(1) },
     { label: ui("缩小画布"), icon: <I.minus />, hint: "−", onClick: () => zoomBy(-1) },
@@ -499,20 +520,20 @@ export function MindEditor({ host, root, readOnly, height, onResize, children }:
             <Tool name={ui("大纲视图")} icon={<I.bullet />} text={ui("大纲")} active={list} onClick={() => switchView(true)} />
           </div>
           <div className="mm-actions">
-            {people.first && <Tool name={ui("查看协作者位置")} icon={<PeerDot mark={people.first} inline />}
+            {!host.phone && people.first && <Tool name={ui("查看协作者位置")} icon={<PeerDot mark={people.first} inline />}
               text={ui("{0} 人正在编辑", people.count)} active={popup?.name === "peers"} onClick={open("peers")} />}
             {!readOnly && <>
               <Tool name={ui("撤销")} icon={<I.undo />} onClick={() => { history.undo(); focus(); }} disabled={!history.canUndo} />
               <Tool name={ui("重做")} icon={<I.redo />} onClick={() => { history.undo(true); focus(); }} disabled={!history.canRedo} />
-              <i className="mm-divider" />
-              {!list && <>
+              {!host.phone && <i className="mm-divider" />}
+              {!host.phone && !list && <>
                 <Tool name={ui("布局")} icon={<I.branch />} text={ui("布局")} active={popup?.name === "layout"} onClick={open("layout")} />
                 <Tool name={ui("样式")} icon={<I.palette />} text={ui("样式")} active={popup?.name === "theme"} onClick={open("theme")} />
               </>}
             </>}
-            <Tool name={ui("查找主题")} className="mm-search-tool" icon={<I.search />} active={searching} onClick={() => search()} />
+            {!host.phone && <Tool name={ui("查找主题")} className="mm-search-tool" icon={<I.search />} active={searching} onClick={() => search()} />}
             <Tool name={ui("导图菜单")} icon={<I.more />} active={popup?.name === "more"} onClick={open("more")} />
-            <Tool name={fullscreen ? ui("退出全屏") : ui("全屏查看")} icon={fullscreen ? <I.shrink /> : <I.expand />} onClick={toggleFull} />
+            {!host.phone && <Tool name={fullscreen ? ui("退出全屏") : ui("全屏查看")} icon={fullscreen ? <I.shrink /> : <I.expand />} onClick={toggleFull} />}
           </div>
         </div>
 
@@ -604,9 +625,15 @@ export function MindEditor({ host, root, readOnly, height, onResize, children }:
                 onClick={() => links.list(activeItem.id)} />}
               {host.comment && <Tool name={ui("添加评论")} icon={<I.comment />} onClick={comment} />}
               {selected?.parent && <Tool name={ui("聚焦此主题")} icon={<I.target />} onClick={() => zoomInto(activeItem)} />}
-              <Tool name={ui("主题菜单")} icon={<I.more />} onClick={open("topic")} />
+              <Tool name={ui("主题菜单")} className={host.phone ? "mm-topic-menu" : undefined} icon={<I.more />} onClick={open("topic")} />
             </> : <>
-              {!readOnly && <Tool name={ui("导图快捷键")} icon={<I.keyboard />} onClick={open("keys")} />}
+              {host.phone ? <>
+                <Tool name={ui("查找主题")} className="mm-map-search" icon={<I.search />} active={searching} onClick={() => search()} />
+                {!readOnly && !list && <>
+                  <Tool name={ui("布局")} icon={<I.branch />} active={popup?.name === "layout"} onClick={open("layout")} />
+                  <Tool name={ui("样式")} icon={<I.palette />} active={popup?.name === "theme"} onClick={open("theme")} />
+                </>}
+              </> : !readOnly && <Tool name={ui("导图快捷键")} icon={<I.keyboard />} onClick={open("keys")} />}
               <span className="mm-hint">{draft ? (list ? ui("Enter 新建同级 · Tab 缩进 · Shift + Tab 提升") : ui("Enter 完成 · Shift + Enter 换行")) :
                 readOnly ? ui("只读") : list ? ui("单击文字编辑 · 双击圆点聚焦") : ui("双击编辑 · 拖动空白处平移")}</span>
             </>}

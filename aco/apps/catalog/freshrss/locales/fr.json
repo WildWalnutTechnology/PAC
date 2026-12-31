@@ -1,0 +1,12 @@
+{
+  "admin.stats.entry_per_day_of_week": "Par jour de la semaine (moyenne : %.2f articles)",
+  "admin.stats.entry_per_hour": "Par heure (moyenne : %.2f articles)",
+  "admin.stats.entry_per_month": "Par mois (moyenne : %.2f articles)",
+  "gen.action.demote": "Retirer les droits d’administration",
+  "gen.action.promote": "Nommer administrateur",
+  "gen.action.purge": "Supprimer tous les articles",
+  "gen.short.damn": "Erreur",
+  "install.this_is_the_end": "Installation terminée",
+  "sub.feed.kind.html_xpath.item.help": "Exemple : <code>//div[@class=\"news-item\"]</code>",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Conserver le critère choisi même si le flux contient des articles en double.\">Garder ce critère</span>"
+}

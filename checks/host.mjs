@@ -4,11 +4,14 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DockerDriver, runArgs } from "../aco/runtime/src/apps/docker.ts";
+import { fileURLToPath } from "node:url";
+import { loadCatalog } from "../aco/runtime/src/apps/catalog.ts";
+import { mailRequest } from "../aco/runtime/src/mail/module.ts";
+import { buildArgs, DockerDriver, runArgs } from "../aco/runtime/src/apps/docker.ts";
 import { connectionModule } from "../aco/runtime/src/connection/module.ts";
 import { ingressModule, readIngressConfig } from "../aco/runtime/src/ingress/module.ts";
 import { createLlmModule } from "../aco/runtime/src/llm/module.ts";
-import { maintenanceModule } from "../aco/runtime/src/maintenance/module.ts";
+import { maintenanceModule, runtimeReleaseOfProcess } from "../aco/runtime/src/maintenance/module.ts";
 import { EverOSClient } from "../aco/runtime/src/memory/everos.ts";
 import { eventAccess } from "../aco/runtime/src/system/eventAccess.ts";
 import { webAccessModule } from "../aco/runtime/src/web-access/module.ts";
@@ -24,6 +27,7 @@ test("hosted services stay disabled even with inherited enrollment settings", as
     throw new Error("Unexpected network access");
   });
   for (const [key, value] of Object.entries({
+    PAC_COMMUNITY: "1",
     PAC_CONTROL_PLANE_URL: "https://example.invalid",
     PAC_SERVER_ID: "test",
     PAC_RUNTIME_TOKEN: "test",
@@ -46,6 +50,11 @@ test("hosted services stay disabled even with inherited enrollment settings", as
   assert.equal(cloud.hasCloudPublicConfig, false);
   assert.equal(cloud.resolveRelayClientTracingConfig(), null);
   assert.equal(readIngressConfig(), undefined);
+  await assert.rejects(mailRequest({}, "status", {}), { status: 503, code: "not_configured" });
+  const { acoVersion } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+  assert.equal(runtimeReleaseOfProcess(process.execPath, {
+    PAC_COMMUNITY: "1", PAC_COMMUNITY_ACO_VERSION: acoVersion,
+  }), acoVersion);
   assert.equal(ingressModule.service().status().configured, false);
   assert.equal(ingressModule.service().oauthCallback(), undefined);
   assert.deepEqual(await new EverOSClient({}).quota(), {
@@ -61,7 +70,7 @@ test("hosted services stay disabled even with inherited enrollment settings", as
   ])
     assert.doesNotMatch(route.path, /heartbeat|feedback|email|\/update$/);
   const dataDir = temporaryDirectory(t);
-  const llm = createLlmModule({ installed: async () => ({ codex: false, antigravity: false }) });
+  const llm = createLlmModule(undefined, globalThis.fetch, { installed: async () => ({ codex: false, antigravity: false }) });
   await llm.start({ dataDir, homeDir: dataDir, getService: () => undefined });
   try {
     const routes = llm.routes();
@@ -70,13 +79,20 @@ test("hosted services stay disabled even with inherited enrollment settings", as
     const settings = await (await get.handle()).json();
     assert.equal(settings.billingSource, "none");
     assert.equal(settings.routerAvailable, false);
+    assert.ok(!settings.preferences.image.includes("router"));
+    assert.equal(settings.preferences.videoModel, null);
+    assert.equal(settings.preferences.audioModel, null);
+    assert.deepEqual(llm.tools()[0].inputSchema.properties.kind.enum, ["image"]);
     const update = await put.handle(
       requestWithJson(put.path, {
         revision: settings.revision,
-        preferences: { ...settings.preferences, image: ["router", "codex"] },
+        preferences: { ...settings.preferences, image: ["router", "codex"], videoModel: "disabled" },
       }),
     );
-    assert.deepEqual((await update.json()).preferences.image, ["codex"]);
+    const saved = (await update.json()).preferences;
+    assert.deepEqual(saved.image, ["codex"]);
+    assert.equal(saved.videoModel, null);
+    assert.deepEqual((await (await get.handle()).json()).preferences, saved);
     assert.deepEqual(
       llm.tools().map((tool) => tool.name),
       ["pac_media_generate", "pac_llm_status"],
@@ -104,7 +120,7 @@ test("managed connections stay off independently of local authentication", async
     new URL("../aco/server/src/device/DeviceHubProxy.ts", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(proxy, /webrtc/i);
+  assert.match(proxy, /PAC_COMMUNITY === "1" && hubPath\.includes\("\/webrtc\/"\)/);
   assert.match(proxy, /authenticateMediaRequest\(/);
 });
 
@@ -188,4 +204,32 @@ test("bundled apps use only a local image or Dockerfile, without invoking Docker
   );
   assert.ok(commands[2].includes(image));
   assert.ok(runArgs(layout).includes("--pull=never"));
+});
+
+test("all nine self-hosted applications load with their local build contexts", (t) => {
+  const previous = process.env.PAC_COMMUNITY;
+  process.env.PAC_COMMUNITY = "1";
+  t.after(() => {
+    if (previous === undefined) delete process.env.PAC_COMMUNITY;
+    else process.env.PAC_COMMUNITY = previous;
+  });
+  const root = fileURLToPath(new URL("../aco/apps/", import.meta.url));
+  const entries = loadCatalog(root);
+  const names = ["art", "board", "calendar", "docs", "everything", "paper", "sheets", "slides", "vlc"];
+  assert.deepEqual(entries.map(({ manifest }) => manifest.id).sort(), names.map(name => "pac." + name));
+  for (const { dir, manifest } of entries) {
+    const { image } = manifest.runtime;
+    const recipe = join(dir, "Dockerfile");
+    const args = buildArgs(image, dir, recipe);
+    const source = readFileSync(recipe, "utf8");
+    for (const [name, folder] of [
+      ["sdk", join(root, "../app-sdk")],
+      ["pac-mindmap", join(root, "mindmap")],
+      ["pac-window", join(root, "native-window")],
+    ]) {
+      if (source.includes("--from=" + name + " ")) assert.ok(args.includes(name + "=" + folder), manifest.id + " needs " + name);
+    }
+    assert.equal(args.at(-1), dir);
+    assert.equal(args[2], image);
+  }
 });

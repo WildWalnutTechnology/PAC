@@ -1,3 +1,4 @@
+import { isPacProduct } from "../../pac/product"; // PAC
 import { buildHostedPairingUrl } from "../../hostedPairing";
 import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
 
@@ -9,7 +10,8 @@ export function resolveDesktopPairingUrl(endpointUrl: string, credential: string
 
 export function resolveHostedPairingUrl(endpointUrl: string, credential: string): string | null {
   const url = new URL(endpointUrl);
-  if (url.protocol !== "https:") {
+  // PAC: pair directly with the advertised endpoint, including for HTTPS.
+  if (isPacProduct() || url.protocol !== "https:") {
     return null;
   }
 

@@ -1,12 +1,12 @@
-import { Navigate, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { SidebarInset } from "~/components/ui/sidebar";
 import { useAllEnvironmentShellsBootstrapped } from "~/state/entities";
 
-import { usePaperTouch } from "../shell/pacPhone";
+
 import { ChatLoadingLogo } from "../chat/ChatLoadingLogo";
-import { isPacWeb } from "../product";
+
 
 import { usePacStartNewSession } from "./useStartNewSession";
 
@@ -15,14 +15,12 @@ import { usePacStartNewSession } from "./useStartNewSession";
  * the most recent project), used when no computer offers a scratch folder.
  */
 export function PacIndexLanding(props: { readonly fallback: ReactNode }) {
-  const touch = usePaperTouch();
+
   // The ACO browser entry already maps home to /pac/desktop. Its internal
   // index is the new chat destination, including visits through /chat.
-  return touch && !isPacWeb() ? (
-    <Navigate to="/pac/$" params={{ _splat: "desktop" }} replace />
-  ) : (
+  return ((
     <PacSessionLanding {...props} />
-  );
+  ));
 }
 
 function PacSessionLanding(props: { readonly fallback: ReactNode }) {

@@ -7,6 +7,15 @@ const presets = [
   { id: "triangle", body: "obj-egg", color: "#f39a26" },
   { id: "octopus", body: "obj-sprout", color: "#ef6877" },
   { id: "jellyfish", body: "obj-watering-can", color: "#cc5ac3" },
+  { id: "circle", body: "circle", color: "#5286ef" },
+  { id: "diamond", body: "diamond", color: "#17a578" },
+  { id: "squircle", body: "squircle", color: "#9162dd" },
+  { id: "capsule", body: "capsule", color: "#db5796" },
+  { id: "hexagon", body: "hexagon", color: "#159db2" },
+  { id: "pebble", body: "blob", color: "#b77953" },
+  { id: "spark", body: "star", color: "#f05443" },
+  { id: "pentagon", body: "shield", color: "#5869cb" },
+  { id: "flower", body: "obj-sprout", color: "#e99a20" },
 ] as const;
 
 export const spirits = presets.map(({ id, body, color }) => ({
@@ -22,6 +31,11 @@ export const spirits = presets.map(({ id, body, color }) => ({
 }));
 
 export type Spirit = (typeof spirits)[number];
+
+/** Pick once when a creation draft starts, never while rendering its avatar. */
+export function newBotSpirit(): Spirit {
+  return spirits[Math.floor(Math.random() * spirits.length)]!;
+}
 
 export function spiritOf(spec?: string | null) {
   return spirits.find((spirit) => spirit.spec === spec);

@@ -1,11 +1,7 @@
 // PAC: a single compact execution line uses the existing activity group.
-import { usePacCompact } from "~/pac/shell/pacPhone";
-import { estimateTimelineItemSize, usePhoneHistoryScroll } from "~/pac/chat/usePhoneHistoryScroll"; // PAC: iPhone history.
-import {
-  phoneActivityRows,
-  withPacThinkingSlot,
-  pacThinkingSlotId,
-} from "~/pac/chat/thoughtSummary";
+
+
+import { withPacThinkingSlot, pacThinkingSlotId } from "~/pac/chat/thoughtSummary";
 import { usePacReplyTurn, type ReplyPlayback } from "~/pac/chat/usePacedReplyText";
 // PAC: compaction uses the same activity mark as the working row.
 import { ReplyPreload, ReplyReadiness } from "~/pac/chat/ReplyPreload"; // PAC: reveal visible assets with the reply.
@@ -13,8 +9,7 @@ import { ChatLayoutPreload } from "~/pac/chat/ChatLayoutPreload";
 import { createMinimapMarks } from "~/pac/minimap/minimapMarks";
 import { settleTimelineEnd } from "~/pac/chat/settleTimelineEnd";
 import { isPacProduct } from "~/pac/product";
-// PAC: the phone conversation date belongs to the measured history header.
-import { PhoneConversationDate } from "~/pac/touch/PhoneConversation";
+
 import { pacReplyTailId } from "~/pac/chat/replyTail";
 import { PacStatusDot } from "~/pac/shell/PacStatusDot";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
@@ -202,7 +197,10 @@ function timelineListStateFor(identity: string): {
   readonly rememberedPosition: RememberedTimelinePosition | undefined;
   readonly workGroupViewState: WorkGroupViewState;
 } {
-  const rememberedPosition = readTimelinePosition(identity);
+  // PAC: after a phone process restart, use the same restore path as a warm return.
+  const rememberedPosition =
+    readTimelinePosition(identity) ??
+    ((undefined));
   return {
     identity,
     rememberedPosition,
@@ -465,7 +463,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   awaitingUser = null,
   awaitingRequestId = null,
   listRef,
-  timelineEntries,
+  timelineEntries: allEntries,
   findOpen = false,
   findExpanded = false,
   findQuery = "",
@@ -520,6 +518,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   topFadeEnabled = false,
   historyControls,
 }: MessagesTimelineProps) {
+  // PAC: remove phone-only omissions before grouping or measuring the conversation.
+
+  const timelineEntries = (allEntries);
   const m = useMessages();
   const windowsHost = useAtomValue(
     serverEnvironment.configValueAtom(activeThreadEnvironmentId),
@@ -843,16 +844,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     !awaitingUser &&
     (!latestRun?.turnEnded || startingNewTurn) &&
     !pendingApprovalRequestIds.size;
-  const phone = usePacCompact();
   const displayRows =
-    isPacProduct() && phone && isWorking
-      ? phoneActivityRows(rawRows, {
-          paused: !!awaitingUser || pendingApprovalRequestIds.size > 0,
-          setup: isCompacting || isPreparingWorktree || worktreeSetup?.phase === "running",
-        })
-      : showThinkingSlot
+    (showThinkingSlot
         ? withPacThinkingSlot(rawRows)
-        : rawRows;
+        : rawRows);
   const rows = useStableRows(displayRows, listIdentityKey);
   const replyTurn = usePacReplyTurn(listIdentityKey, timelineEntries, isWorking, syncing);
   // PAC: Keep the last reply marked across tool work after its text stream closes.
@@ -1039,7 +1034,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const [timelineScrollNode, setTimelineScrollNode] = useState<HTMLElement | null>(null);
   // PAC: pause iOS momentum only while earlier messages are inserted.
-  usePhoneHistoryScroll(timelineScrollNode, rows);
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -1463,9 +1457,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // PAC: WKWebView can replay a relative anchor adjustment after Legend has
   // pinned the new end. Leave the anchor intact when reading earlier rows.
   const followingPhoneEnd =
-    typeof window !== "undefined" &&
-    window.__pacFormFactor === "phone" &&
-    maintainScrollAtEnd === TIMELINE_MAINTAIN_SCROLL_AT_END;
+    false;
   // Legend animates every end pin of an animated list and queues resize pins behind a running
   // smooth scroll, so narrowing the timeline or shrinking its height pushes the live end away.
   // The scroll observer fires before Legend's item ResizeObserver, so also pin after rewrapped
@@ -1702,12 +1694,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       {parentThreadLink === null ? listHeaderLeadingContent : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
       {parentThreadLink !== null ? listHeaderLeadingContent : null}
-      {isPacProduct() && firstMessageRow?.kind === "message" ? (
-        <PhoneConversationDate
-          createdAt={firstMessageRow.message.createdAt}
-          format={timestampFormat}
-        />
-      ) : null}
+      {(null)}
     </>
   );
 
@@ -2064,7 +2051,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               keyExtractor={keyExtractor}
               getItemType={getItemType}
               renderItem={renderItem}
-              estimatedItemSize={estimateTimelineItemSize(rows)}
+              estimatedItemSize={90}
               initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
               // Legend needs a data refresh to mount new pins without a scroll event.
               dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}

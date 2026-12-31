@@ -1,6 +1,7 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import type { PacComputerStatus, PacNodeLogEntry } from "@t3tools/pac-bridge";
 import { T, useGT, useLocale } from "gt-react";
-import { ArrowUpIcon, CheckIcon, ChevronDownIcon, CopyIcon, DownloadIcon } from "lucide-react";
+import { ArrowUpIcon, DownloadIcon } from "lucide-react";
 import { createContext, type ReactNode, use, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -96,7 +97,7 @@ function Timeline(props: TimelineProps) {
     onError: (cause) => setError(cause.message),
   });
   const sources = {
-    app: "PAC App",
+    app: "PAC",
     cloud: gt`Cloud computer`,
     computer: gt`Network node`,
     device: gt`Device node · all computers`,
@@ -186,7 +187,7 @@ function Timeline(props: TimelineProps) {
           copyToClipboard(share());
         }}
       >
-        {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+        <PacMorphIcon name={isCopied ? "check" : "copy"} />
         {isCopied ? gt`Copied` : gt`Copy log`}
       </Button>
       <Button
@@ -302,7 +303,7 @@ function ActivityPreview({
               onClick={() => setExpanded(!expanded)}
             >
               <T>Connection log</T>
-              <ChevronDownIcon aria-hidden className={expanded ? "rotate-180" : undefined} />
+              <PacMorphIcon name={expanded ? "down" : "right"} />
             </Button>
           )}
         </div>

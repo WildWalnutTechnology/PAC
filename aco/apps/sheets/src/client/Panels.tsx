@@ -33,7 +33,7 @@ import { CommentsPanel } from "./CommentsPanel";
 import { ChartPanel } from "./ChartPanel";
 import { ReminderPanel } from "./ReminderPanel";
 import { PhoneChart } from "./PhoneChart";
-import { usePhoneLayout } from "./theme";
+import { useCompactControls } from "./theme";
 import * as cmd from "./commands";
 import type { Ctx } from "./commands";
 import { I } from "./icons";
@@ -104,7 +104,7 @@ type Props = {
 };
 
 export function SidePanel(p: Props) {
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const [advancedChart, setAdvancedChart] = useState<string | null>(null);
   const close = () => {
     p.setPanel(null);

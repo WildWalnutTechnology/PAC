@@ -29,6 +29,7 @@ import {
   collapseDesktopWindow,
   desktopCacheOf,
   desktopTabsOf,
+  finishedTaskWindow,
   openDesktopWindow,
 } from "./desktopStore";
 
@@ -130,11 +131,8 @@ function createBrowserAppWindowsBridge(): BrowserAppWindowsBridge {
         emit({ type: "state", windows: listLive() });
         emit({ type: "dock-back", window: meta });
       } else if (payload.type === "closed") {
-        const found = findEntry(payload.target);
-        if (!found) return;
-        entries.delete(found.key);
-        emit({ type: "state", windows: listLive() });
-        emit({ type: "closed-by-user", window: found.entry.meta });
+        // pagehide fires on reload, too. Only a closed WindowProxy is a close.
+        window.setTimeout(sweepClosed, 0);
       }
     };
   }
@@ -405,7 +403,21 @@ function handleAppWindowEvent(event: PacAppWindowEvent): void {
   }
   const { environmentId, appId, target } = event.window;
   const existing = desktopTabFor(environmentId, appId, target);
-  if (existing) {
+  if (
+    desktopCacheOf(environmentId).apps?.some((app) => app.id === appId && app.kind === "docker")
+  ) {
+    const key = environmentId as EnvironmentId;
+    void import("../activity/quit")
+      .then(async ({ closeUserWindow, closeAppView }) => {
+        const computer = { api: pacApiFor(key), environmentId: key };
+        if (existing) {
+          if (!(await closeUserWindow(computer, existing))) dockBackToDesktop(event.window);
+        } else if (!(await closeAppView(computer, event.window, event.window.title))) {
+          dockBackToDesktop(event.window);
+        }
+      })
+      .catch(() => dockBackToDesktop(event.window));
+  } else if (existing) {
     collapseDesktopWindow(environmentId, existing.id);
   }
 }
@@ -599,13 +611,37 @@ export function useStandaloneAppWindowLifecycle(target: PacAppWindowTarget): voi
   }, [singleWindow, target.appId, target.environmentId, target.target]);
 }
 
-export async function closeAppAndDesktopWindow(input: {
-  readonly api: PacApi | null;
-  readonly environmentId: string;
+export interface AppView {
   readonly appId: string;
   readonly target?: string | undefined;
+  /** Its window on the desktop. A separate window can have one too, collapsed. */
   readonly windowId?: string | undefined;
-}): Promise<void> {
+}
+
+/** Every window of this computer, on any virtual desktop and in windows of their own. */
+export function openAppWindows(environmentId: string, skipFinishedTasks = false): AppView[] {
+  const cache = desktopCacheOf(environmentId);
+  const { windows } = useAppWindowsStore.getState();
+  return [
+    ...desktopTabsOf(cache)
+      .filter((tab) => !skipFinishedTasks || !finishedTaskWindow(cache, tab))
+      .map(({ id, appId, target }) => ({
+        appId,
+        target,
+        windowId: id,
+      })),
+    ...windows
+      .filter((window) => window.environmentId === environmentId)
+      .map(({ appId, target }) => ({ appId, target })),
+  ];
+}
+
+export async function closeAppAndDesktopWindow(
+  input: AppView & {
+    readonly api: PacApi | null;
+    readonly environmentId: string;
+  },
+): Promise<void> {
   // Only a window that is popped out for this item: another separate window of the app shows
   // something else.
   const apps = desktopCacheOf(input.environmentId).apps;

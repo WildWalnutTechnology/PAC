@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC ansluter till enheter i ditt lokala nätverk för fjärrmiljöer och för kommandon som körs av terminaler och kodningsagenter.";
+"NSCalendarsUsageDescription" = "Kommandon som du kör i PAC kan behöva åtkomst till dina kalendrar.";
+"NSCalendarsFullAccessUsageDescription" = "Kommandon som du kör i PAC kan behöva läsa och skriva kalenderhändelser.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Kommandon som du kör i PAC kan behöva lägga till händelser i dina kalendrar.";
+"NSScreenCaptureUsageDescription" = "PAC tar en bild av det aktiva fönstret när du använder kortkommandot för fönsteravbildning.";
+"NSCameraUsageDescription" = "PAC låter kommandon som körs av terminaler och kodningsagenter använda kameran.";
+"NSMicrophoneUsageDescription" = "PAC låter kommandon som körs av terminaler och kodningsagenter använda mikrofonen.";
+"NSAppleEventsUsageDescription" = "PAC låter kommandon som körs av terminaler och kodningsagenter styra andra appar.";
+"NSSpeechRecognitionUsageDescription" = "När du väljer Apple Speech omvandlar PAC ditt tal till text på den här datorn.";
+"NSAudioCaptureUsageDescription" = "PAC använder systemljudet för att animera chattens tidslinje.";

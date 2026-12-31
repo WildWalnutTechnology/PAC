@@ -1,0 +1,41 @@
+{
+  "deckcraft": {
+    "version": "0.20.0",
+    "sha256": "3eeca5e71c3ee75d050a4e6f9017921bcb59e1a643c775eabc7e33b3b54f2436"
+  },
+  "fonts": {
+    "revision": "37827adc41fd165f9a9234ac40f94dbad353aa69",
+    "sha256": {
+      "fonts/biz-ud-pgothic/BIZUDPGothic-Regular.ttf": "258d7156c165f2ff774b6efee637c22c3b950de0d8a10e501137061bc8085d01",
+      "fonts/biz-ud-pgothic/OFL.txt": "e753d7155d53c747d037a445e584c8ecfca6dd79846db610417e282a736b28bc",
+      "fonts/inter/Inter-Bold.ttf": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f",
+      "fonts/inter/Inter-Regular.ttf": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+      "fonts/inter/OFL.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+      "fonts/latin-manifest.txt": "ed0271fc566c46642ad4280bafd2fd4125b3df5ebe582ca9f85e14372a503542",
+      "fonts/lxgw-wenkai-lite/LXGWWenKaiLite-Regular.ttf": "f799a538a3355877e597a0ae04050e897932c9ae7689eb9227c2953c5dd549ea",
+      "fonts/lxgw-wenkai-lite/OFL.txt": "0333a85fe077b6849f8e417acc44e8bd879442ceb681e271acf93e2d57fd4e2e",
+      "fonts/manifest.txt": "e825709cd46ff7abe213c141e981c0c11e098195a134951e95dada85eaea778a",
+      "fonts/nanum-gothic/NanumGothic-Regular.ttf": "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31",
+      "fonts/nanum-gothic/OFL.txt": "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f",
+      "fonts/simplified-chinese-manifest.txt": "5e42723fe7148934bff0ddf28191e59cc41b021cf82c21803a5477031a24b7c1"
+    }
+  },
+  "binaryen": {
+    "version": "version_134.a",
+    "sha256": {
+      "aarch64-linux": "9dee1c7735f4aaff2a18bd62b6087147f49dff66e709de436ffa7560a208c4df",
+      "arm64-macos": "59b85a599916ea2956cf2cd83d7daf26911b3aa695c2102bb1daf39b818d732c",
+      "x86_64-linux": "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd",
+      "x86_64-macos": "d79456af91d338282f04bce729445c84da569442b91fb1f0eab2c94175ed99ac"
+    }
+  },
+  "wasm-bindgen": {
+    "version": "0.2.129",
+    "sha256": {
+      "aarch64-apple-darwin": "81d4a23d56b3c3eb8187658329116d50e0b228a93b343825fb71f70179051cd1",
+      "aarch64-unknown-linux-gnu": "1797c349a0f45d30946e8986b184135e12839ab576c9a04203e85febfc5dcb35",
+      "x86_64-apple-darwin": "7e028879a68ec53dae14048b55cc5215f6df75b17a9c1426fac8fa086d3202fd",
+      "x86_64-unknown-linux-musl": "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e"
+    }
+  }
+}

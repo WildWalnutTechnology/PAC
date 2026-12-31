@@ -8,23 +8,15 @@ import {
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { getTerminalLabel, terminalNumber } from "@t3tools/shared/terminalLabels";
+
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
-import { usePhoneWindowNavigation } from "../touch/PhoneWindowNavigation";
-import {
-  PhoneTerminalBar,
-  PhoneTerminalEnded,
-  PhoneTerminalOffline,
-  TerminalKeyboardButton,
-  TerminalKeys,
-} from "../touch/TerminalKeys";
-import { usePacComputer } from "../usePacApi";
+
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "~/appearanceFonts";
 import { TerminalViewport } from "~/components/ThreadTerminalDrawer";
 import {
@@ -57,6 +49,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "~/terminalUiStateStore";
 
 import { WindowCover } from "./AppWindow";
+
+
 import { PacLoaderBlock } from "../cache/PacLoading";
 import {
   allocateDesktopTerminalId,
@@ -67,33 +61,6 @@ import {
   resolveDesktopTerminalTabLabel,
   shouldBootstrapDesktopTerminal,
 } from "./terminalWindow.logic";
-
-function PhoneDesktopTerminalBar({
-  environmentId,
-  hostname,
-  ...controls
-}: Omit<
-  ComponentProps<typeof PhoneTerminalBar>,
-  "computer" | "onBack" | "onClose" | "closeLabel"
-> & {
-  readonly environmentId: EnvironmentId | null;
-  readonly hostname?: string | undefined;
-}) {
-  const gt = useGT();
-  const { computer, computers } = usePacComputer();
-  const { back, close } = usePhoneWindowNavigation();
-  const target =
-    environmentId === null ? computer : computers.find((c) => c.environmentId === environmentId);
-  return (
-    <PhoneTerminalBar
-      {...controls}
-      computer={target?.label || hostname || gt`Computer`}
-      onBack={back}
-      onClose={close}
-      closeLabel={gt`Close window`}
-    />
-  );
-}
 
 /**
  * 终端 (native window): multi-tab shells on the computer. Sessions keep running when the window
@@ -110,6 +77,8 @@ export function TerminalWindow(props: {
   const gt = useGT();
   const phone = usePacCompact();
   const root = useRef<HTMLDivElement>(null);
+  const darkHeader =
+    false;
   if (props.environmentId === null) {
     return (
       <div
@@ -117,28 +86,21 @@ export function TerminalWindow(props: {
         className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background"
         hidden={!props.visible}
         data-pac-native-window="terminal"
-        data-pac-phone-terminal={phone ? "" : undefined}
+        data-pac-dark-header={(undefined)}
+        data-pac-phone-terminal={(undefined)}
         data-thread-terminal-drawer
       >
-        {phone ? (
-          <PhoneDesktopTerminalBar
-            root={root}
-            environmentId={null}
-            tabs={[]}
-            activeId={null}
-            keyboard={false}
-            onSelect={() => {}}
-            onAdd={null}
-            newLabel={gt`New Terminal`}
-            onCloseTab={null}
-          />
-        ) : (
+        {((
           <div className="flex h-10 shrink-0 items-center border-b border-foreground/8 bg-background px-2" />
-        )}
-        <div className="relative min-h-0 flex-1 bg-(--terminal-background) px-2 pt-1.5" />
-        {props.online ? null : phone ? (
-          <PhoneTerminalOffline />
-        ) : (
+        ))}
+        <div
+          data-pac-shell-viewport={(undefined)}
+          className="relative min-h-0 flex-1 bg-(--terminal-background) px-2 pt-1.5"
+        >
+
+
+        </div>
+        {!props.online && !phone && (
           <WindowCover
             title={gt`Offline`}
             detail={gt`The terminal comes back when you reconnect.`}
@@ -295,7 +257,7 @@ function ConnectedTerminalWindow(props: {
         cwd: serverConfig.cwd,
       },
     });
-    if (props.visible && (!touch || document.documentElement.hasAttribute("data-pac-keyboard")))
+    if (props.visible && (true))
       focusTerminal(threadRef, terminalId);
   });
 
@@ -351,7 +313,7 @@ function ConnectedTerminalWindow(props: {
         });
       }
     });
-    if (props.visible && (!touch || document.documentElement.hasAttribute("data-pac-keyboard"))) {
+    if (props.visible && (true)) {
       const nextActive = selectThreadTerminalUiState(
         useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
         threadRef,
@@ -375,7 +337,7 @@ function ConnectedTerminalWindow(props: {
 
   const selectTab = (terminalId: string) => {
     storeSetActiveTerminal(threadRef, terminalId);
-    if (props.visible && (!touch || document.documentElement.hasAttribute("data-pac-keyboard")))
+    if (props.visible && (true))
       focusTerminal(threadRef, terminalId);
   };
 
@@ -438,14 +400,7 @@ function ConnectedTerminalWindow(props: {
     activeTerminalId === null
       ? fallbackTerminalLabel
       : (labelsById.get(activeTerminalId) ?? fallbackTerminalLabel);
-  const touchKeys =
-    touch &&
-    props.visible &&
-    props.online &&
-    !props.observeOnly &&
-    canRead &&
-    canOperate &&
-    activeTerminalId !== null;
+
   const waitingForInitialSessions =
     activeTerminalId === null && canRead && metadata === null && !userClosedAll;
 
@@ -455,41 +410,19 @@ function ConnectedTerminalWindow(props: {
       className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background"
       hidden={!props.visible}
       data-pac-native-window="terminal"
-      data-pac-phone-terminal={phone ? "" : undefined}
+      data-pac-dark-header={
+        (undefined)
+      }
+      data-pac-phone-terminal={(undefined)}
       data-thread-terminal-drawer
     >
-      {phone ? (
-        <PhoneDesktopTerminalBar
-          root={containerRef}
-          environmentId={environmentId}
-          hostname={serverConfig?.hostname}
-          tabs={terminalIds.map((id, i) => {
-            const summary = sessionsById.get(id)?.state.summary;
-            const process = summary?.label.trim();
-            return {
-              id,
-              number: terminalNumber(id) ?? String(i + 1),
-              label: labelsById.get(id) ?? fallbackTerminalLabel,
-              process: process !== getTerminalLabel(id) ? process : undefined,
-              running: summary?.hasRunningSubprocess,
-            };
-          })}
-          activeId={activeTerminalId}
-          keyboard={touchKeys}
-          onSelect={selectTab}
-          onAdd={
-            props.online && !props.observeOnly && canOperate && serverConfig ? openNewTab : null
-          }
-          newLabel={newTerminalLabel}
-          onCloseTab={props.online && !props.observeOnly && canOperate ? requestCloseTab : null}
-        />
-      ) : (
+      {((
         <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-foreground/8 bg-background px-2">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <div
               role="tablist"
               aria-label={fallbackTerminalLabel}
-              className={cn("flex min-w-0 items-center gap-1 overflow-x-auto", touch && "flex-1")}
+              className={cn("flex min-w-0 items-center gap-1 overflow-x-auto", false)}
             >
               {terminalIds.map((id) => {
                 const label = labelsById.get(id) ?? fallbackTerminalLabel;
@@ -498,7 +431,7 @@ function ConnectedTerminalWindow(props: {
                   <TerminalTab
                     key={id}
                     selected={id === activeTerminalId}
-                    reveal={touch && props.visible && id === activeTerminalId}
+                    reveal={false}
                     label={label}
                     running={running}
                     canClose={props.online && canOperate && !props.observeOnly}
@@ -528,27 +461,29 @@ function ConnectedTerminalWindow(props: {
               <TooltipPopup side="bottom">{newTerminalLabel}</TooltipPopup>
             </Tooltip>
           </div>
-          {touchKeys && <TerminalKeyboardButton root={containerRef} />}
-          {!touch && activeCwd ? (
+
+          {(activeCwd) ? (
             <span className="hidden min-w-0 max-w-[35%] shrink truncate font-mono text-xs text-muted-foreground sm:block">
               {activeCwd}
             </span>
           ) : null}
         </div>
-      )}
+      ))}
       <div
         className="relative min-h-0 flex-1 bg-(--terminal-background) px-2 pt-1.5"
         data-pac-shell-viewport=""
       >
-        {!props.online ? null : serverConfig === null || waitingForInitialSessions ? (
-          <PacLoaderBlock size="sm" />
-        ) : !canOperate ? (
+        {!props.online ? (
+          (null)
+        ) : serverConfig === null || waitingForInitialSessions ? (
+          ((
+            <PacLoaderBlock size="sm" />
+          ))
+        ) : (!canOperate ? (
           <p className="p-4 text-sm text-muted-foreground">
             {gt`This connection cannot control terminals.`}
           </p>
-        ) : phone && activeTerminalId === null ? (
-          <PhoneTerminalEnded onOpen={props.observeOnly ? null : openNewTab} />
-        ) : activeTerminalId === null ? (
+        ) : (activeTerminalId === null ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
             <T>The shell has ended.</T>
             <Button size="sm" variant="outline" onClick={openNewTab}>
@@ -576,12 +511,10 @@ function ConnectedTerminalWindow(props: {
             visible={props.visible}
             keybindings={serverConfig.keybindings}
           />
-        )}
+        )))}
       </div>
-      {touchKeys && <TerminalKeys key={activeTerminalId} root={containerRef} />}
-      {props.online ? null : phone ? (
-        <PhoneTerminalOffline />
-      ) : (
+
+      {!props.online && !phone && (
         <WindowCover title={gt`Offline`} detail={gt`The terminal comes back when you reconnect.`} />
       )}
     </div>

@@ -3,20 +3,27 @@
  * while the pointer rests on its icon, so the click skips that round trip. Answers carry one-use
  * tickets that expire after a minute: each is used once, and only while fresh.
  */
-import { APPS, type AppOpenResponse, type InstalledApp } from "@t3tools/pac-contracts";
+import {
+  APPS,
+  COMPUTER,
+  DEFAULT_COMPUTER_DESKTOP_ID,
+  type AppOpenResponse,
+  type ComputerStatus,
+  type InstalledApp,
+} from "@t3tools/pac-contracts";
 import { msg } from "gt-react";
 
 import { m, getActiveLocale } from "~/i18n/messages";
 import { isPacApiError, type PacApi } from "../api";
 import { currentPacApi } from "../cache/pacCache";
 import { isPacWeb } from "../product";
+import { prepareVnc } from "./vncAccess";
 
 export function needsNativeApp(app: Pick<InstalledApp, "kind" | "source">): boolean {
   return app.kind === "docker" && app.source !== "pac";
 }
 
-export const nativeAppMessage = () =>
-  m(msg("Connect to this computer in PAC App to open this app."));
+export const nativeAppMessage = () => m(msg("Connect to this computer in PAC to open this app."));
 
 /** Tickets live 60 s on the runtime; keep a margin for the page load that spends them. */
 export const WARM_OPEN_TTL_MS = 40_000;
@@ -155,4 +162,71 @@ export function takeAppOpen(
 /** How long the window waits between status checks while the app starts: quick first, then calmer. */
 export function startingPollDelay(attempt: number): number {
   return Math.min(400 + attempt * 200, 1_500);
+}
+
+interface ComputerWarmup {
+  readonly at: number;
+  readonly controller: AbortController;
+  readonly timeout: AbortSignal;
+  pending: Promise<ComputerStatus> | null;
+}
+
+const computers = new WeakMap<PacApi, Map<string, ComputerWarmup>>();
+
+/**
+ * The pointer rests on Agent 电脑: start its virtual desktop now (idempotent on the runtime), so
+ * the window that opens a moment later finds it starting or already up.
+ */
+export function warmComputer(
+  api: PacApi | null,
+  desktopIdOrNow?: string | number,
+  nowArg?: number,
+) {
+  if (api === null) return;
+  const desktopId =
+    typeof desktopIdOrNow === "string" && desktopIdOrNow !== DEFAULT_COMPUTER_DESKTOP_ID
+      ? desktopIdOrNow
+      : undefined;
+  const now = typeof desktopIdOrNow === "number" ? desktopIdOrNow : (nowArg ?? Date.now());
+  // The same intent prepares either H.264 or VNC. Merely displaying an icon needs no ticket.
+  prepareVnc(api, desktopId);
+  let byDesktop = computers.get(api);
+  if (!byDesktop) {
+    byDesktop = new Map();
+    computers.set(api, byDesktop);
+  }
+  const key = desktopId ?? DEFAULT_COMPUTER_DESKTOP_ID;
+  const last = byDesktop.get(key);
+  if (last && now - last.at < WARM_OPEN_TTL_MS) return;
+  const controller = new AbortController();
+  const timeout = AbortSignal.timeout(30_000);
+  const pending = api.post<ComputerStatus>(COMPUTER.start, undefined, {
+    // A guess must not take the slot of a desktop that is running.
+    query: { warmup: "1", ...(desktopId ? { desktopId } : {}) },
+    signal: AbortSignal.any([controller.signal, timeout]),
+  });
+  const start: ComputerWarmup = { at: now, controller, timeout, pending };
+  byDesktop.set(key, start);
+  void pending.then(
+    () => {
+      start.pending = null;
+    },
+    () => {
+      if (byDesktop.get(key) === start) byDesktop.delete(key);
+    },
+  );
+}
+
+/** A real window may claim one in-flight start. Never replay a completed control state. */
+export function takeComputerStart(api: PacApi, desktopId: string | undefined, signal: AbortSignal) {
+  const start = computers.get(api)?.get(desktopId ?? DEFAULT_COMPUTER_DESKTOP_ID);
+  if (!start?.pending || start.timeout.aborted || signal.aborted) return;
+  const pending = start.pending;
+  start.pending = null;
+  const cancel = () => start.controller.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  return {
+    timeout: start.timeout,
+    pending: pending.finally(() => signal.removeEventListener("abort", cancel)),
+  };
 }

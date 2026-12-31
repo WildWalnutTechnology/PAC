@@ -1,5 +1,6 @@
 import { useId, useEffect, useRef, useState, type CSSProperties } from "react";
 import { CAST_IDS } from "../appearance.ts";
+import { watchPlayback, type Playback } from "../playback.ts";
 import type { PortraitState } from "../portrait/buddy.js";
 import { pointGaze, restGaze } from "./gaze.ts";
 import { playGestures } from "./gestures.ts";
@@ -23,52 +24,6 @@ const seconds: Record<CastState, number> = {
   error: 1.2,
   offline: 1,
 };
-
-type Playback = "hidden" | "still" | "active";
-type ActivityListener = (playback: Playback) => void;
-const listeners = new Map<Element, ActivityListener>();
-const visible = new Set<Element>();
-let observer: IntersectionObserver | undefined;
-let motionQuery: MediaQueryList | undefined;
-
-function notify(element: Element) {
-  const hidden = !visible.has(element) || document.hidden;
-  listeners.get(element)?.(hidden ? "hidden" : motionQuery?.matches ? "still" : "active");
-}
-
-function refresh() {
-  for (const element of listeners.keys()) notify(element);
-}
-
-function watchPlayback(element: Element, callback: ActivityListener) {
-  if (!observer) {
-    motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-    motionQuery.addEventListener("change", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!listeners.has(entry.target)) continue;
-        if (entry.isIntersecting) visible.add(entry.target);
-        else visible.delete(entry.target);
-        notify(entry.target);
-      }
-    });
-  }
-  listeners.set(element, callback);
-  observer.observe(element);
-  return () => {
-    observer?.unobserve(element);
-    listeners.delete(element);
-    visible.delete(element);
-    if (!listeners.size) {
-      observer?.disconnect();
-      observer = undefined;
-      motionQuery?.removeEventListener("change", refresh);
-      motionQuery = undefined;
-      document.removeEventListener("visibilitychange", refresh);
-    }
-  };
-}
 
 // Vite needs the template literal inside new URL to collect the sprite sheets.
 // Keep it outside the component so React Compiler cannot hoist its argument.
@@ -138,7 +93,8 @@ export function CastAvatar({
     const element = root.current;
     if (element) return watchPlayback(element, setPlayback);
   }, []);
-  const playing = canPlay && playback === "active";
+  // Keep the current sheet mounted while CSS holds its frame in a resting window.
+  const playing = canPlay && (playback === "active" || playback === "resting");
   const standing = state === "idle" || state === "searching";
   const clip = standing ? (!playing && frame === undefined ? "portrait" : "idle") : state;
   const atlas = clip !== "portrait" && clip !== "offline";
@@ -156,7 +112,7 @@ export function CastAvatar({
     "--cast-phase": phase,
   } as CSSProperties;
   const tracking = follow && interactive && playing;
-  const idle = playing && state === "idle" && !idleAction;
+  const idle = playing && playback === "active" && state === "idle" && !idleAction;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the gesture timer and compositor animation as soon as playback or the pose changes.
   useEffect(() => {
     const host = root.current;

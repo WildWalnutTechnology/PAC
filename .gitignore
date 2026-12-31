@@ -1,5 +1,20 @@
 node_modules/
 dist/
+dist-electron/
+.electron-runtime/
+.pac-build/
+__pycache__/
+*.pyc
+*.pfx
+*.p12
+*.kdbx
+*.db
+*.env
+*.local
+*.crt
+*.cer
+*.jks
+*.keystore
 .vite-plus/
 .tanstack/
 .env*
@@ -10,3 +25,10 @@ dist/
 *.pem
 *.key
 .data/
+
+# Optional local simulator artwork
+clients/web/src/components/device/models/*.glb
+
+# Locally built desktop helpers
+t3/native/*/build/
+t3/native/*/target/

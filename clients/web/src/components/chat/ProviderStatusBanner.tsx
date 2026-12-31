@@ -219,7 +219,13 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
       gt`this computer`;
     return (
       <div className="pointer-events-auto mx-auto w-fit max-w-[calc(100%-2rem)] pt-3">
-        <Alert role="status" surface="glass" controlAlignment="first-line">
+        {/* PAC: the same setup action and dismissal are separate targets on iPhone. */}
+        <Alert
+          role="status"
+          data-pac-provider-setup={setup}
+          surface="glass"
+          controlAlignment="first-line"
+        >
           <InfoIcon />
           <AlertTitle>
             {setup === "install"
@@ -269,6 +275,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     <div className="pointer-events-auto mx-auto w-fit max-w-[calc(100%-2rem)] pt-3">
       <Alert
         variant={isWarning ? "warning" : "error"}
+        aria-busy={isRefreshing}
         role={incompatible && incompatible.status !== "broken" ? "status" : "alert"}
         surface="glass"
         controlAlignment="first-line"

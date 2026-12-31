@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import -- An independent user service survives a stopped T3 service.
+// oxlint-disable effecttsgo/node-builtin-import -- An independent user service survives a stopped ACO server.
 import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 import { PORTABILITY, PORTABILITY_CHUNK_BYTES } from "@t3tools/pac-contracts";

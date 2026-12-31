@@ -72,6 +72,7 @@ interface SpaceServiceLookup {
 
 export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule {
   let memory: MemoryService | undefined;
+  let runNow: (() => Promise<void>) | undefined;
   let client: EverOSLike | undefined;
   let queue: PacT3Access["memoryQueue"];
   let homeDir = "";
@@ -170,6 +171,16 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
         new EverOSClient({
           homeDir: ctx.homeDir,
           dataDir: ctx.dataDir,
+          enabled: () => memory?.memoryEnabled() === true,
+          // After a top-up, retry what failed while credit was out instead of waiting a week.
+          onActive: () => {
+            void queue?.retry().catch(() => undefined);
+            try {
+              memory?.botQueue.retry();
+            } catch {
+              /* The Bot queue may be closing. */
+            }
+          },
         });
       const bots = () => ctx.getService<BotsLookup>("bots");
       const listHostedSpaces = (): KnownSpaceSummary[] => [
@@ -209,7 +220,12 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
         autoDigest: () => installed.settings().autoDigest,
         profileSummary: () => installed.settings().profileSummary !== false,
         resetPersonalWindow: () => installed.resetPersonalWindow(),
-        dream: async (activity, signal) => {
+        dream: async (activity, signal, manual = false) => {
+          // The server supplies live SQL queries, never a snapshot of allowed threads.
+          if (!manual)
+            runNow = async () => {
+              await pacMemoryPolicy()?.dream?.(activity, new AbortController().signal, true);
+            };
           const prepare = engine.preparePersonal?.bind(engine);
           const commit = engine.commitPersonal?.bind(engine);
           if (!prepare || !commit || !ctx.projects) return;
@@ -219,6 +235,7 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
             if (
               signal.aborted ||
               memory !== installed ||
+              dispatchStatus(ctx.dataDir).paused ||
               readOnly() ||
               !engine.searchReady() ||
               !ctx.getService<SpaceServiceLookup>("space")?.listHostedSpaces
@@ -234,63 +251,66 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
               installed.portraitLocale() === locale
             );
           };
-          await installed.dream.run({
-            enabled,
-            idleSince: async (cutoff) => {
-              if (!enabled() || !(await activity.idleSince(cutoff))) return false;
-              const dispatch = dispatchStatus(ctx.dataDir);
-              return (
-                !dispatch.paused &&
-                !hasActiveDispatch(dispatch) &&
-                !bots()?.hasActivitySince?.(cutoff)
-              );
-            },
-            scopes: async () =>
-              (await installed.scopes(true)).filter(
-                (s) => s.kind !== "project" || (!!s.peerId && installed.hasPeer(s.peerId)),
-              ),
-            sessions: async (scope) => {
-              const threads = await activity.threads(scope.projectId!, scope.peerId!);
-              if (!enabled()) return new Set();
-              return new Set(
-                threads
-                  .filter((thread) => {
-                    const setting = installed.threadSetting(thread);
-                    return setting.enabled && !setting.peerId;
-                  })
-                  .map(everosSession),
-              );
-            },
-            list: async (scope, recent) => {
-              const first = await installed.list(scope, "episode", 1);
-              const records = first.items;
-              // Retain the previous 30-entry lookback. On busy days include the
-              // rest of the current interval, without importing older history.
-              for (let page = 2; page <= 4 && records.length < first.total; page++) {
-                if (!enabled() || !(Date.parse(records.at(-1)?.timestamp ?? "") >= recent)) break;
-                const more = await installed.list(scope, "episode", page);
-                if (!more.items.length) break;
-                records.push(
-                  ...more.items.filter((row) => Date.parse(row.timestamp ?? "") >= recent),
+          await installed.dream.run(
+            {
+              enabled,
+              idleSince: async (cutoff) => {
+                if (!enabled() || !(await activity.idleSince(cutoff))) return false;
+                const dispatch = dispatchStatus(ctx.dataDir);
+                return (
+                  !dispatch.paused &&
+                  !hasActiveDispatch(dispatch) &&
+                  !bots()?.hasActivitySince?.(cutoff)
                 );
-              }
-              return records;
+              },
+              scopes: async () =>
+                (await installed.scopes(true)).filter(
+                  (s) => s.kind !== "project" || (!!s.peerId && installed.hasPeer(s.peerId)),
+                ),
+              sessions: async (scope) => {
+                const threads = await activity.threads(scope.projectId!, scope.peerId!);
+                if (!enabled()) return new Set();
+                return new Set(
+                  threads
+                    .filter((thread) => {
+                      const setting = installed.threadSetting(thread);
+                      return setting.enabled && !setting.peerId;
+                    })
+                    .map(everosSession),
+                );
+              },
+              list: async (scope, recent) => {
+                const first = await installed.list(scope, "episode", 1);
+                const records = first.items;
+                // Retain the previous 30-entry lookback. On busy days include the
+                // rest of the current interval, without importing older history.
+                for (let page = 2; page <= 4 && records.length < first.total; page++) {
+                  if (!enabled() || !(Date.parse(records.at(-1)?.timestamp ?? "") >= recent)) break;
+                  const more = await installed.list(scope, "episode", page);
+                  if (!more.items.length) break;
+                  records.push(
+                    ...more.items.filter((row) => Date.parse(row.timestamp ?? "") >= recent),
+                  );
+                }
+                return records;
+              },
+              profile: (scope) => installed.profile(scope),
+              name,
+              locale,
+              preparePersonal: prepare,
+              ...(engine.preparePatterns
+                ? { preparePatterns: engine.preparePatterns.bind(engine) }
+                : {}),
+              ...(engine.preparePortrait
+                ? { preparePortrait: engine.preparePortrait.bind(engine) }
+                : {}),
+              commitPersonal: async (ticket) => {
+                await commit(ticket);
+                if (memory === installed) installed.rememberPeer("personal");
+              },
             },
-            profile: (scope) => installed.profile(scope),
-            name,
-            locale,
-            preparePersonal: prepare,
-            ...(engine.preparePatterns
-              ? { preparePatterns: engine.preparePatterns.bind(engine) }
-              : {}),
-            ...(engine.preparePortrait
-              ? { preparePortrait: engine.preparePortrait.bind(engine) }
-              : {}),
-            commitPersonal: async (ticket) => {
-              await commit(ticket);
-              if (memory === installed) installed.rememberPeer("personal");
-            },
-          });
+            manual,
+          );
         },
         spaceForProject: (projectId) => {
           const found = listHostedSpaces().find((candidate) => candidate.projectId === projectId);
@@ -315,6 +335,7 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
       });
     },
     async stop() {
+      runNow = undefined;
       setPacMemoryPolicy(undefined);
       setPacEverOS(undefined);
       const clientToClose = client;
@@ -339,6 +360,13 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
       }),
       route("GET", MEMORY.status, status),
       route("GET", MEMORY_API.quota, async () => engine().quota()),
+      route("POST", MEMORY_API.checkout, async (request) => {
+        const url = await engine()
+          .checkout?.(pacUiLocaleFromAcceptLanguage(request.headers.get("accept-language")))
+          .catch(() => undefined);
+        if (!url) throw new PacHttpError(503, "unavailable", "API 额度充值暂不可用，请稍后再试。");
+        return { url };
+      }),
       route("GET", MEMORY_API.scopes, async () => ({ scopes: await service().scopes() })),
       route("GET", MEMORY_API.items, async (_, { url, caller }) =>
         service().list(
@@ -421,6 +449,19 @@ export function createMemoryModule(options: MemoryModuleOptions = {}): PacModule
           throw memoryUnavailable();
         const [digests, queued] = await Promise.all([queue?.retry(), engine().repair()]);
         return { digests: (digests ?? 0) + service().botQueue.retry(), queued };
+      }),
+      route("POST", MEMORY_API.dream, async (_, { caller }) => {
+        if (caller.botId || caller.threadId)
+          throw new PacHttpError(403, "forbidden", "User session required.");
+        const current = service();
+        if (!runNow || current.dream.status().running)
+          throw new PacHttpError(409, "unavailable", "Dream worker is not ready.");
+        // A manual claim is synchronous. The model may take much longer than an HTTP request.
+        void runNow().catch(() => {
+          // MemoryDream exposes interrupted runs through the status endpoint.
+        });
+        if (!current.dream.status().running) throw memoryUnavailable();
+        return { running: true };
       }),
       route("POST", MEMORY_API.reflect, async () => ({ status: await engine().reflect() })),
       route("GET", MEMORY_API.instructions, async () => readGlobalInstructions(homeDir)),

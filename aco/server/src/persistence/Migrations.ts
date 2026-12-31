@@ -615,7 +615,7 @@ export function checkMigrationHistory(
   );
   if (unknown) {
     return {
-      reason: `This Pac build does not support database migration ${unknown.id}_${unknown.name}. Its latest migration is ${BUILD_MIGRATION_HEAD}. Start the build that wrote the database or update to a release that includes this migration.`,
+      reason: `This PAC build does not support database migration ${unknown.id}_${unknown.name}. Its latest migration is ${BUILD_MIGRATION_HEAD}. Start the build that wrote the database or update to a release that includes this migration.`,
     };
   }
 

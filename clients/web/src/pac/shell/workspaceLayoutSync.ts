@@ -14,6 +14,8 @@ import {
   joinLayouts,
   layoutFor,
   mergeLayouts,
+  rekeyWorkspace,
+  workspaceScope,
   withLayout,
   type LocalLayout,
 } from "./workspaceLayout.logic";
@@ -81,7 +83,10 @@ function writeLocalLayout(
   if (!same(now.assignments, next.assignments))
     writeLocalStorageValue(assignmentsKey(user), next.assignments, {}, ProjectAssignments);
   for (const id of new Set([...Object.keys(now.trees), ...Object.keys(next.trees)])) {
-    const tree = next.trees[id] ?? initialLayout;
+    const shared = next.trees[id] ?? initialLayout;
+    // Session positions from older phone builds belong to this device only.
+    const sessions = now.trees[id]?.order.filter((item) => item.startsWith("session:")) ?? [];
+    const tree = sessions.length ? { ...shared, order: [...shared.order, ...sessions] } : shared;
     if (same(now.trees[id], tree)) continue;
     const key = workspaceTreeKey(workspaceTreeId(user, environmentId, id));
     writeLocalStorageValue(key, tree, initialLayout, TreeLayout);
@@ -109,37 +114,72 @@ export async function syncWorkspaceLayout(
   api: Pick<PacApi, "get" | "put">,
   user: string,
   environmentId: string,
-): Promise<void> {
+  lease?: { readonly signal: AbortSignal; readonly active: () => boolean },
+): Promise<void | "unsupported"> {
   const key = savedKey(user, environmentId);
   const query = { user };
+  const options = lease ? { query, signal: lease.signal } : { query };
   for (let attempt = 0; attempt < 3; attempt++) {
-    const remote = await api.get<WorkspaceLayoutState>(WORKSPACE_LAYOUT.layout, { query });
+    if (lease && !lease.active()) return;
+    let remote: WorkspaceLayoutState;
+    try {
+      remote = await api.get<WorkspaceLayoutState>(WORKSPACE_LAYOUT.layout, options);
+    } catch (error) {
+      // Only a missing GET route permits the phone to use the older store.
+      if (
+        lease &&
+        isPacApiError(error) &&
+        error.status === 404 &&
+        error.code === "not_found" &&
+        error.originalMessage === "No PAC route " + WORKSPACE_LAYOUT.layout + "."
+      )
+        return "unsupported";
+      throw error;
+    }
+    if (lease && !lease.active()) return;
+    if (
+      !(remote.layout === null && remote.revision === null) &&
+      !(remote.layout && typeof remote.revision === "string" && remote.revision)
+    )
+      throw new Error("Invalid workspace layout response");
+    const scope = remote.layout ? (workspaceScope(remote.layout) ?? environmentId) : environmentId;
+    const shared = remote.layout && rekeyWorkspace(remote.layout, scope, environmentId);
     // Read after the request: the person may have moved something while it was in flight.
     const saved = readSaved(key);
     const local = readLocalLayout(user, environmentId);
     const mine = layoutFor(environmentId, local);
-    const next = !remote.layout
+    const next = !shared
       ? mine
       : !saved
-        ? joinLayouts(mine, remote.layout)
+        ? joinLayouts(mine, shared)
         : saved.revision === remote.revision
           ? mine
-          : mergeLayouts(saved.layout, mine, remote.layout);
+          : mergeLayouts(saved.layout, mine, shared);
     if (!same(mine, next)) {
       writeLocalLayout(user, environmentId, local, withLayout(environmentId, local, next));
       // A full or blocked storage keeps the old layout. Never mistake that for an edit.
       if (!same(layoutFor(environmentId, readLocalLayout(user, environmentId)), next)) return;
     }
-    if (remote.layout)
+    if (shared)
       window.localStorage.setItem(
         key,
-        JSON.stringify({ ...remote } satisfies WorkspaceLayoutState),
+        JSON.stringify({
+          revision: remote.revision,
+          layout: shared,
+        } satisfies WorkspaceLayoutState),
       );
-    if (same(next, remote.layout)) return;
+    if (same(next, shared)) return;
     try {
-      const body: WorkspaceLayoutUpdate = { baseRevision: remote.revision, layout: next };
-      const written = await api.put<WorkspaceLayoutState>(WORKSPACE_LAYOUT.layout, body, { query });
-      window.localStorage.setItem(key, JSON.stringify(written));
+      const body: WorkspaceLayoutUpdate = {
+        baseRevision: remote.revision,
+        layout: rekeyWorkspace(next, environmentId, scope),
+      };
+      const written = await api.put<WorkspaceLayoutState>(WORKSPACE_LAYOUT.layout, body, options);
+      if (lease && !lease.active()) return;
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({ revision: written.revision, layout: next }),
+      );
       return;
     } catch (error) {
       if (!isPacApiError(error) || error.status !== 409) throw error;

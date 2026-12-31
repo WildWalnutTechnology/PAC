@@ -19,7 +19,7 @@ const readDismissed = () => dismissedKeys;
 const dismissKey = (environmentId: EnvironmentId, runId: RunId) => `${environmentId}\u0000${runId}`;
 
 /**
- * The suggestion to insert when Tab or the hint accepts it. The hint unmounts a render after
+ * The suggestion to insert when Space or the hint accepts it. The hint unmounts a render after
  * typing starts, so a late accept must not prepend the suggestion to a draft that has text.
  */
 export function promptSuggestionToAccept(suggestion: string | null, draft: string): string | null {

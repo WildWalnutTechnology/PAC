@@ -1,13 +1,14 @@
 import { ui } from "./i18n.js";
 // 子页面列表（飞书「使用子页面列表」）和 AI 生图（飞书「在文档中插入即梦AI」）。
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import type { Editor, Range } from "@tiptap/core";
 import { createPacAppBridge } from "@t3tools/pac-app-sdk/browser";
 
-import { api, type DocMeta } from "./api.js";
+import { api, subscribeDocs, type DocMeta } from "./api.js";
 import { I } from "./icons.js";
+import { liveLoad } from "./liveLoad.js";
 import { promptDialog, relTime, toast, useEditable } from "./ui.js";
 import { openDoc } from "./widgets2.js";
 import type { MenuItem } from "./suggestion.js";
@@ -17,28 +18,21 @@ function docIdOf(editor: Editor): string {
   return String((ext?.options as any)?.docId ?? new URLSearchParams(location.search).get("doc") ?? "");
 }
 
-/** 文档树变化（新建、移动、删除、改名）时刷新：切回页面、每 15 秒，以及本组件自己新建之后。 */
+/** 文档树变化（新建、移动、删除、改名）时刷新：收到 tree 事件、切回页面、可见时每分钟，以及本组件自己新建之后。 */
 function useChildren(docId: string) {
   const [list, setList] = useState<DocMeta[] | null>(null);
-  const [tick, setTick] = useState(0);
+  const reload = useRef(() => {});
   useEffect(() => {
-    let live = true;
-    const load = () =>
-      api.listDocs().then(
-        (all) => live && setList(all.filter((d) => d.parentId === docId && !d.trashedAt && !d.versionOf).sort((a, b) => ((a as any).order ?? 0) - ((b as any).order ?? 0) || String(a.createdAt).localeCompare(String(b.createdAt)))),
-        () => live && setList([]),
-      );
-    load();
-    const timer = setInterval(load, 15000);
-    const onVis = () => document.visibilityState === "visible" && load();
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [docId, tick]);
-  return [list, () => setTick((t) => t + 1)] as const;
+    const children = liveLoad({
+      load: () => api.listDocs(),
+      subscribe: (listener) => subscribeDocs("tree", listener),
+      onData: (all) => setList(all.filter((d) => d.parentId === docId && !d.trashedAt && !d.versionOf).sort((a, b) => ((a as any).order ?? 0) - ((b as any).order ?? 0) || String(a.createdAt).localeCompare(String(b.createdAt)))),
+      onFirstError: () => setList([]),
+    });
+    reload.current = children.reload;
+    return children.stop;
+  }, [docId]);
+  return [list, () => reload.current()] as const;
 }
 
 export function SubpagesView({ node, updateAttributes, editor, selected }: NodeViewProps) {

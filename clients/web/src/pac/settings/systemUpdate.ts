@@ -96,6 +96,7 @@ const passiveExpiry = new Map<string, ReturnType<typeof setTimeout>>();
 function setPhase(key: string, phase: SystemUpdatePhase): void {
   clearTimeout(passiveExpiry.get(key));
   passiveExpiry.delete(key);
+  if (phase.kind !== "idle") dismissedFailures.delete(key);
   if (phase.kind === "waiting" && !phase.manual) {
     const expires = (lastReports.get(key) ?? Date.now()) + REPORT_TTL_MS;
     passiveExpiry.set(
@@ -327,6 +328,12 @@ const running = new Map<string, Promise<SystemUpdatePhase>>();
 // An account refresh can finish after the local check. Never let an older response
 // replace a failure, or bring back an earlier attempt when manual polling ends.
 const lastReports = new Map<string, number>();
+// The updater repeats its last failure, sometimes with a fresh timestamp. A dismissed one stays
+// away until any other phase is shown: a new attempt, a success or a different failure.
+const dismissedFailures = new Map<
+  string,
+  { readonly at: number; readonly phase: SystemUpdatePhase }
+>();
 
 export function runSystemUpdate(input: {
   readonly source: UpdateSource;
@@ -500,6 +507,7 @@ export function observeSystemUpdate(
     const at = Date.parse(report.at);
     if (
       at < lastAt ||
+      (report.phase === "failed" && isDismissed(key, report)) ||
       (at === lastAt &&
         (previous?.kind === "timeout" ||
           (previous?.kind === "idle" && report.phase === "ready") ||
@@ -576,9 +584,30 @@ export function observeSystemUpdate(
   );
 }
 
+function isDismissed(key: string, report: PacRuntimeUpdateFailure): boolean {
+  const dismissed = dismissedFailures.get(key);
+  if (!dismissed) return false;
+  const { at, phase } = dismissed;
+  return (
+    Date.parse(report.at) <= at ||
+    (phase.kind === "notInstalled" &&
+      phase.target === report.target &&
+      phase.error === report.error)
+  );
+}
+
+/** Closing the update dialog acknowledges a failure. An update still in progress stays. */
+export function dismissSystemUpdateFailure(key: string): void {
+  const phase = useSystemUpdateStore.getState().phases[key];
+  if (running.has(key) || (phase?.kind !== "notInstalled" && phase?.kind !== "failed")) return;
+  dismissedFailures.set(key, { at: lastReports.get(key) ?? 0, phase });
+  setPhase(key, { kind: "idle" });
+}
+
 export function resetSystemUpdates(): void {
   running.clear();
   lastReports.clear();
+  dismissedFailures.clear();
   for (const timer of passiveExpiry.values()) clearTimeout(timer);
   passiveExpiry.clear();
   useSystemUpdateStore.setState({ phases: {} });

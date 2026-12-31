@@ -22,6 +22,12 @@
   initial-value: 0px;
 }
 
+@property --pac-scroll-pinned-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @property --pac-scroll-gutter-left {
   syntax: "<length>";
   inherits: false;
@@ -112,21 +118,47 @@
 :root[data-pac-product] [data-pac-scroll-edges] {
   --pac-scroll-thumb-alpha: 0;
 
-  /* Add the opaque scrollbar lanes and sticky header after intersecting the two content fades. */
+  /* Protect sticky bars and scrollbar lanes from both content masks. */
   mask-image:
     linear-gradient(black, black), linear-gradient(black, black), linear-gradient(black, black),
-    linear-gradient(black, black), var(--pac-scroll-fade-x), var(--pac-scroll-fade-y);
+    linear-gradient(black, black), linear-gradient(black, black), var(--pac-scroll-fade-x),
+    var(--pac-scroll-fade-y);
   mask-size:
     var(--pac-scroll-gutter-left) 100%,
     var(--pac-scroll-gutter-right) 100%,
     100% var(--pac-scroll-gutter-bottom),
     100% var(--pac-scroll-pinned-top),
+    100% var(--pac-scroll-pinned-bottom),
     100% 100%,
     100% 100%;
-  mask-position: left, right, bottom, top, center, center;
+  mask-position: left, right, bottom, top, bottom, center, center;
   mask-repeat: no-repeat;
   mask-origin: padding-box;
-  mask-composite: add, add, add, add, intersect, add;
+  mask-composite: add, add, add, add, add, intersect, add;
+}
+
+/* Single-axis lists only need the active gradient and their native scrollbar lanes.
+   Sticky bars and two-dimensional viewports still use the intersecting masks above. */
+:root[data-pac-product] [data-pac-scroll-edges="single"] {
+  mask-image: var(--pac-scroll-fade-y, var(--pac-scroll-fade-x));
+  mask-size: 100% 100%;
+}
+
+:root[data-pac-product] [data-pac-scroll-edges="vertical"] {
+  mask-image:
+    linear-gradient(black, black), linear-gradient(black, black), var(--pac-scroll-fade-y);
+  mask-size:
+    var(--pac-scroll-gutter-left) 100%,
+    var(--pac-scroll-gutter-right) 100%,
+    100% 100%;
+}
+
+:root[data-pac-product] [data-pac-scroll-edges="horizontal"] {
+  mask-image: linear-gradient(black, black), var(--pac-scroll-fade-x);
+  mask-size:
+    100% var(--pac-scroll-gutter-bottom),
+    100% 100%;
+  mask-position: bottom, center;
 }
 
 :root[data-pac-product] [data-pac-scroll-edges]:is(:focus-visible, :has(:focus-visible)) {
@@ -179,8 +211,80 @@
   transition-duration: 0ms;
 }
 
+/* Touch indicators float above the mask without reserving a gutter. Base UI
+   already paints a sibling thumb and keeps its pointer interactions. */
+@media (pointer: coarse) {
+  :root[data-pac-product] [data-pac-scroll-overlay] {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+:root[data-pac-product][data-pac-ios] [data-pac-scroll-overlay] {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Phone drawers and recent projects keep their edge fades without a thumb.
+   The overlay is mounted on body, so pass this preference down to its scroll host. */
+:root[data-pac-product] :is([data-phone-session-drawer], [data-project-recents]),
+:root[data-pac-product][data-pac-compact]
+  :is(
+    [data-app-sidebar],
+    [data-pac-workspace-sidebar],
+    [data-pac-space-sidebar],
+    [data-company-sidebar]
+  ) {
+  --pac-scroll-indicator: none;
+  &,
+  & * {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  & [data-slot="scroll-area-scrollbar"] {
+    display: none;
+  }
+}
+
+:root[data-pac-product] [data-pac-scroll-indicator] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-toast, 100);
+  overflow: clip;
+  --pac-scroll-thumb-color: rgb(var(--pac-scrollbar-ink) / 0.22);
+  --pac-scroll-thumb-stops:
+    transparent, var(--pac-scroll-thumb-color) 28%, var(--pac-scroll-thumb-color) 72%, transparent;
+  & [data-pac-scroll-thumb] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 3px;
+    width: var(--pac-scrollbar-thumb-width);
+    height: var(--pac-scrollbar-thumb-width);
+    background: linear-gradient(to bottom, var(--pac-scroll-thumb-stops));
+  }
+  & [data-pac-scroll-thumb="x"] {
+    background: linear-gradient(to right, var(--pac-scroll-thumb-stops));
+  }
+  &[data-idle] {
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+  &[data-idle][data-hint] {
+    opacity: 0.65;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
 @supports not selector(::-webkit-scrollbar) {
-  :root[data-pac-product] [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"]) {
+  :root[data-pac-product]
+    [data-pac-scroll-edges]:not([data-slot="scroll-area-viewport"], [data-pac-scroll-overlay]) {
     scrollbar-color: rgb(var(--pac-scrollbar-ink) / calc(0.22 * var(--pac-scroll-thumb-alpha)))
       transparent;
     scrollbar-width: thin;
@@ -198,6 +302,12 @@
   :root[data-pac-product] [data-pac-scroll-edges] {
     mask-image: none;
     --pac-scroll-thumb-alpha: 1;
+    &:not([data-slot="scroll-area-viewport"]) {
+      scrollbar-width: auto;
+      &::-webkit-scrollbar {
+        display: block;
+      }
+    }
   }
 
   :root[data-pac-product] [data-slot="scroll-area-scrollbar"] {

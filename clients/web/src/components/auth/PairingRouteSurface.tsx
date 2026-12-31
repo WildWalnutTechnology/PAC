@@ -1,4 +1,5 @@
 // PAC: browser pairing is automatic on a computer's own domain.
+
 import { isPacProduct } from "../../pac/product";
 import { WebUnavailable } from "../../pac/web/WebGate";
 import { ChatLoadingLogo } from "../../pac/chat/ChatLoadingLogo";
@@ -231,20 +232,21 @@ export function HostedPairingRouteSurface() {
     );
   };
 
+  // PAC: keep the hosted confirmation step and its original origin disclosure on iPhone.
+
+  const title =
+    status === "paired"
+      ? gt`Backend paired`
+      : status === "error"
+        ? gt`Pairing failed`
+        : status === "confirm"
+          ? gt`Add this backend?`
+          : gt`Pairing backend`;
   return (
     <StandalonePage>
-      <StandalonePageHeader
-        title={
-          status === "paired"
-            ? gt`Backend paired`
-            : status === "error"
-              ? gt`Pairing failed`
-              : status === "confirm"
-                ? gt`Add this backend?`
-                : gt`Pairing backend`
-        }
-        description={message}
-      />
+      {((
+        <StandalonePageHeader title={title} description={message} />
+      ))}
 
       {request ? (
         <div className="mt-5 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
@@ -268,7 +270,12 @@ export function HostedPairingRouteSurface() {
         </Alert>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div
+        className={
+          ("mt-6 flex flex-wrap gap-2")
+        }
+      >
+
         {status === "confirm" ? (
           <>
             <Button size="sm" onClick={() => void submitHostedPairingRequest()}>

@@ -134,7 +134,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
         return { targetVersion: report.state.currentVersion, method: "desktop-app" as const };
       }
       return yield* failWith(
-        `The Pac desktop app on this machine is already up to date on ${report.state.currentVersion}.`,
+        `The PAC desktop app on this machine is already up to date on ${report.state.currentVersion}.`,
       );
     }
     const reason = report.reason ?? report.state.message ?? "The desktop app update failed.";
@@ -155,7 +155,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
     function* (reportProgress, target) {
       if (!available) {
         return yield* failWith(
-          "This server was not started by the Pac desktop app, so it cannot drive a desktop update.",
+          "This server was not started by the PAC desktop app, so it cannot drive a desktop update.",
         );
       }
       if (yield* Ref.getAndSet(inFlight, true)) {
@@ -177,7 +177,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
             .requestDesktopUpdate(requestId, target)
             .pipe(
               Effect.mapError((error) =>
-                failWith("Could not reach the Pac desktop app on this machine.", error),
+                failWith("Could not reach the PAC desktop app on this machine.", error),
               ),
             );
           return yield* consumeReports(
@@ -214,7 +214,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
         });
         yield* Effect.uninterruptible(
           receiver.commitDesktopUpdate(requestId).pipe(
-            Effect.mapError((error) => failWith("Could not reach the Pac desktop app.", error)),
+            Effect.mapError((error) => failWith("Could not reach the PAC desktop app.", error)),
             Effect.tap(() => onHandoffAccepted()),
           ),
         );

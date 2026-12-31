@@ -11,15 +11,27 @@ import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { entryKindOf, hasDesktopWindow, PAC_APP_IDS } from "../desktop/desktop.logic";
-import { APP_DESKTOP_SURFACE, DEVICE_CONTROL_SURFACE } from "./panelSurfaces";
+import {
+  APP_DESKTOP_SURFACE,
+  DEVICE_CONTROL_SURFACE,
+  PROJECT_TASKS_SURFACE,
+} from "./panelSurfaces";
 
-export type PanelWindow = { appId: string; title: string; target?: string; agentWindowId?: string };
+export type PanelWindow = {
+  appId: string;
+  title: string;
+  target?: string;
+  agentWindowId?: string;
+  /** One-shot, in-memory request. Never encode this in the saved panel target. */
+  unlockUntil?: number;
+};
 type PanelApp = Extract<RightPanelSurface, { kind: "pac-app" }>;
 
 export type AgentActivity = Pick<
   ThreadStructureTurnItem,
   "ordinal" | "type" | "status" | "toolNonExecutionKind" | "deferredWork"
 > & {
+  readonly completedAt?: ThreadStructureTurnItem["completedAt"];
   readonly id?: string;
   readonly toolName?: string | null;
   readonly input?: unknown;
@@ -89,6 +101,10 @@ function windowForAgentAction(item: AgentActivity, threadId: string, state: Desk
 }
 
 const SCREEN_SHOW_TOOL = "pac_link_screen_show";
+// A third-party tool with a matching suffix must never consume a chat approval.
+// Match the direct PAC tool and its T3 MCP wrappers, without display-label parsing.
+const PAC_UNLOCK_TOOL =
+  /^(?:(?:mcp__)?(?:t3(?:[-_]?code(?:[-_]direct)?)?|editor_t3_?code_[0-9a-f]{8})(?:__|\.))?(?:pac_call|pac_link_screen_show)$/u;
 /** Only recent calls can still need a panel; older history was already shown or dismissed. */
 const SCREEN_SHOW_SCAN = 40;
 
@@ -98,6 +114,7 @@ export interface AgentScreenShow {
   /** The device id from the tool result, or the alias the Agent passed. */
   readonly device: string;
   readonly window?: string;
+  readonly unlockRequested?: true;
 }
 
 const recordOf = (value: unknown): Record<string, unknown> =>
@@ -150,7 +167,25 @@ export function agentScreenShows(items: readonly AgentActivity[]): AgentScreenSh
         : typeof args.window === "string" && args.window.trim()
           ? args.window.trim()
           : undefined;
-    shows.unshift({ id: item.id, device, ...(window === undefined ? {} : { window }) });
+    const unlockRequested =
+      !item.toolNonExecutionKind &&
+      PAC_UNLOCK_TOOL.test(item.toolName ?? "") &&
+      recordOf(item.output).isError !== true &&
+      result.isError !== true &&
+      typeof args.device === "string" &&
+      args.device.trim() !== "" &&
+      args.window === undefined &&
+      result.window === undefined &&
+      args.requestUnlock === true &&
+      result.shown === true &&
+      result.unlockRequested === true &&
+      result.deviceId === device;
+    shows.unshift({
+      id: item.id,
+      device,
+      ...(window === undefined ? {} : { window }),
+      ...(unlockRequested ? { unlockRequested: true } : {}),
+    });
   }
   return shows;
 }
@@ -166,6 +201,7 @@ export function isPanelAppTab(appId: string): boolean {
   return (
     appId !== APP_DESKTOP_SURFACE &&
     appId !== DEVICE_CONTROL_SURFACE &&
+    appId !== PROJECT_TASKS_SURFACE &&
     appId !== PAC_APP_IDS.computer &&
     appId !== PAC_APP_IDS.browser
   );
@@ -176,17 +212,23 @@ export function isPanelAppTab(appId: string): boolean {
  * cloud host even for a local chat. */
 export function panelAppSurface(input: PanelWindow, current?: PanelApp): PanelApp {
   const { appId, title, target } = input;
+  // One tab switches between a project's lists; the others open a tab per target.
+  const oneTab = appId === PROJECT_TASKS_SURFACE;
   if (
+    oneTab ||
     appId === DEVICE_CONTROL_SURFACE ||
     appId === PAC_APP_IDS.computer ||
     appId === PAC_APP_IDS.browser
   ) {
     return {
       kind: "pac-app",
-      id: `pac-app:${appId}${target === undefined ? "" : `:${encodeURIComponent(target)}`}`,
+      id: `pac-app:${appId}${oneTab || target === undefined ? "" : `:${encodeURIComponent(target)}`}`,
       appId,
       title,
       ...(target === undefined ? {} : { target }),
+      ...(appId === DEVICE_CONTROL_SURFACE && input.unlockUntil !== undefined
+        ? { pendingWindows: [input] }
+        : {}),
     };
   }
   if (isPanelAppTab(appId)) {

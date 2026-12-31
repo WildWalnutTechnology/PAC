@@ -1,11 +1,14 @@
+
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useGT } from "gt-react";
 import { pacBridge, usePacSnapshot, readPacSnapshot } from "../account/pacAccountStore";
 import { ChatLoadingLogo } from "./ChatLoadingLogo";
 import { pacCache, usePacCached } from "../cache/pacCache";
 import { measureConversation, type ConversationLayout } from "./conversationLayout";
 import { onDraftOpening } from "../workspace/draftOpening";
+
+import { savedReadingPosition, type PhoneConversationResume } from "./phoneConversationResume";
 import "../pacMotion.css";
 
 function layoutOwner(account: ReturnType<typeof readPacSnapshot>) {
@@ -13,7 +16,15 @@ function layoutOwner(account: ReturnType<typeof readPacSnapshot>) {
   return account?.account.status === "signed-in" ? account.account.user?.email : null;
 }
 function layoutKey(owner: string | null | undefined, identity: string | null) {
-  return identity && owner ? JSON.stringify(["chat-layout-v1", owner, identity]) : null;
+  const version = ("chat-layout-v1");
+  return identity && owner ? JSON.stringify([version, owner, identity]) : null;
+}
+
+export function readPhoneReadingPosition(identity: string) {
+  const key = layoutKey(layoutOwner(readPacSnapshot()), identity);
+  return key
+    ? savedReadingPosition(pacCache.read(key)?.data as PhoneConversationResume | undefined)
+    : undefined;
 }
 
 /** The router signals before it reuses the column for the next conversation. */
@@ -23,7 +34,7 @@ export function ChatLayoutRecorder({ identity }: { identity: string }) {
   const key = layoutKey(owner, identity);
   const router = useRouter();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- snapshot the visible geometry before navigation or window close
-  useEffect(() => {
+  useLayoutEffect(() => {
     const column = marker.current?.parentElement;
     if (!column || !key) return;
     function capture() {
@@ -34,8 +45,12 @@ export function ChatLayoutRecorder({ identity }: { identity: string }) {
         column.querySelector("[data-pac-chat-preload]")
       )
         return;
+
+
       const layout = measureConversation(column);
-      if (layout) pacCache.write(key, layout);
+      if (!layout) return;
+      const snapshot = (layout);
+      if (snapshot) pacCache.write(key, snapshot);
     }
     function saveOnClose() {
       capture();
@@ -56,7 +71,7 @@ export function ChatLayoutRecorder({ identity }: { identity: string }) {
       window.removeEventListener("pagehide", saveOnClose);
       document.removeEventListener("visibilitychange", onHidden);
     };
-  }, [key, owner, router]);
+  }, [identity, key, owner, router]);
   return <span ref={marker} hidden />;
 }
 
@@ -68,9 +83,8 @@ export function ChatLayoutPreload({
   transcriptOnly?: boolean;
 }) {
   const gt = useGT();
-  const layout = usePacCached<ConversationLayout>(
-    layoutKey(layoutOwner(usePacSnapshot()), identity),
-  )?.data;
+  const key = layoutKey(layoutOwner(usePacSnapshot()), identity);
+  const layout = usePacCached<ConversationLayout>(key)?.data;
   const frame = transcriptOnly ? layout?.transcript : layout?.page;
   if (!frame?.boxes.length || !frame.width || !frame.height) {
     return <ChatLoadingLogo />;

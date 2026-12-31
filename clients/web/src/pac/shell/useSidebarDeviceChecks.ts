@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import type { PacLinkedDevice } from "@t3tools/pac-contracts";
 import { useEffect, useRef, useState } from "react";
 
 import type { PacApi } from "../api";
@@ -52,14 +53,35 @@ export function useSidebarDeviceChecks(hosts: ReadonlyMap<EnvironmentId, PacApi>
     };
   }, []);
 
-  function phase(id: EnvironmentId, deviceId: string): DevicePhase {
+  function snapshot(id: EnvironmentId): DeviceLinkCheck | null {
     const api = hosts.get(id);
-    if (!api) return "unverified";
-    const check = checks.get(api) ?? deviceLinkStore(api).getSnapshot();
+    if (!api) return null;
+    return checks.get(api) ?? deviceLinkStore(api).getSnapshot();
+  }
+
+  function device(id: EnvironmentId, deviceId: string): PacLinkedDevice | null {
+    const state = snapshot(id)?.state;
+    if (!state?.available) return null;
+    return state.devices.find((candidate) => candidate.id === deviceId) ?? null;
+  }
+
+  function canPrepareScreen(id: EnvironmentId): boolean {
+    return snapshot(id)?.state?.canPrepareScreen === true;
+  }
+
+  function phase(id: EnvironmentId, deviceId: string): DevicePhase {
+    if (!hosts.has(id)) return "unverified";
+    const check = snapshot(id);
     if (!check) return "checking";
     const { state } = check;
-    const device = state?.available && state.devices.find((candidate) => candidate.id === deviceId);
-    if (device && device.node && device.online && device.ready && device.controlEnabled) {
+    const candidate = state?.available && state.devices.find((entry) => entry.id === deviceId);
+    if (
+      candidate &&
+      candidate.node &&
+      candidate.online &&
+      candidate.ready &&
+      candidate.controlEnabled
+    ) {
       return "connected";
     }
     return check.retrying ? "checking" : "check-failed";
@@ -71,5 +93,5 @@ export function useSidebarDeviceChecks(hosts: ReadonlyMap<EnvironmentId, PacApi>
       if (api) deviceLinkStore(api).retry();
     }
   }
-  return { phase, retry };
+  return { phase, device, canPrepareScreen, retry };
 }

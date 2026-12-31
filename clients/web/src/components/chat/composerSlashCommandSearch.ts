@@ -32,7 +32,8 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
     if (query === "skill") {
       return 0;
     }
-    const skillQuery = query.startsWith("skill:") ? query.slice("skill:".length) : query;
+    // PAC: Chinese input methods can produce a full-width colon after /skill.
+    const skillQuery = query.replace(/^skill[:：]/u, "");
     const skillScore = skillQuery ? scoreProviderSkill(item.skill, skillQuery) : 0;
     if (skillScore !== null) {
       return skillScore;

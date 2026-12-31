@@ -1,3 +1,4 @@
+import { isCommunity, isRemoteApp } from "../community";
 /**
  * `pac-app:<appId>[?target=…]` links an agent puts in its reply (6.4): clicking one opens the app
  * in the thread’s desktop or the current desktop outside a thread.
@@ -8,7 +9,7 @@ import { createContext } from "react";
 
 import { useRightPanelStore } from "~/rightPanelStore";
 
-import { isRemoteApp } from "../community";
+import { PAC_APP_IDS } from "../desktop/desktop.logic";
 import { desktopCacheOf, openDesktopWindow } from "../desktop/desktopStore";
 import { isPacProduct } from "../product";
 import { pacApiFor } from "../usePacApi";
@@ -21,7 +22,7 @@ export const BotComputerLinkContext = createContext<(() => void) | null>(null);
  * What a `pac-app:` link's label can call it: the installed app's title when the computer's app
  * list knows it, else the id.
  */
-function appLinkTitle(environmentId: EnvironmentId | null, appId: string): string {
+export function appLinkTitle(environmentId: EnvironmentId | null, appId: string): string {
   const installed =
     environmentId === null
       ? undefined
@@ -40,12 +41,17 @@ export function openPacAppFromLink(input: {
   readonly target?: string;
 }): void {
   if (isRemoteApp(input.appId)) return;
+  const computerLink = !isCommunity && (input.appId === PAC_APP_IDS.computer || input.appId === PAC_APP_IDS.browser);
+  if (input.openBotComputer && computerLink) {
+    input.openBotComputer();
+    return;
+  }
   if (isPacProduct() && input.threadRef !== undefined) {
-    const { appId } = input;
+    const appId = computerLink ? PAC_APP_IDS.computer : input.appId;
     useRightPanelStore.getState().openPacApp(input.threadRef, {
       appId,
       title: appLinkTitle(input.environmentId, appId),
-      ...(input.target === undefined ? {} : { target: input.target }),
+      ...(computerLink || input.target === undefined ? {} : { target: input.target }),
     });
     return;
   }

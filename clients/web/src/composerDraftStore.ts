@@ -112,6 +112,7 @@ import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import { useShallow } from "zustand/react/shallow";
 import { draftModelSelectionApplies } from "./lib/chatThreadActions";
+import { holdReloadWhile } from "./lib/chunkReloadGuard"; // PAC
 import { createDeferredStorage, createMemoryStorage } from "./lib/storage";
 import { getDefaultServerModel } from "./providerModels";
 import { isPacliProvider } from "./pac/pacli.logic"; // PAC: Pacli never falls back to stock Pi's "default".
@@ -2880,6 +2881,19 @@ function verifyPersistedAttachments(
   });
   return !deferred;
 }
+
+// PAC: a reload keeps text and images that were stored, but not a file that was never uploaded.
+export function composerDraftsNeedThisPage(): boolean {
+  if (!composerDebouncedStorage.flush()) return true;
+  if (composerDraftPendingWrite?.text !== composerDraftLastWrite?.text) return true; // Storage is full.
+  const { draftsByThreadKey, sendingDraftsByThreadKey } = composerDraftStore.getState();
+  return [...Object.values(draftsByThreadKey), ...Object.values(sendingDraftsByThreadKey)].some(
+    ({ images, persistedAttachments, files }) =>
+      images.some(({ id }) => !persistedAttachments.some((saved) => saved.id === id)) ||
+      files.some(({ file, uploadedAttachmentId }) => file && !uploadedAttachmentId),
+  );
+}
+holdReloadWhile(composerDraftsNeedThisPage);
 
 function confirmWrittenAttachments(written: PersistedComposerDraftStoreState): void {
   composerDraftStore.setState((state) => {

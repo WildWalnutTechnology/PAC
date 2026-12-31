@@ -1,9 +1,11 @@
 import { runtimeReleaseOfProcess } from "../maintenance/module.ts";
+import { canSleepAutomatically, energyPolicy } from "../system/energy.ts";
 import { recordSystemEvent } from "../system/events.ts";
 /** 06 应用: APPS routes, the app gateway, pac_app_* tools and the apps' own MCP tools. */
 import {
   APPS,
   canonicalDesktopAppId,
+  isFinishedAgentWindow,
   pacUiLocaleFromAcceptLanguage,
   PAC_UI_DEFAULT_LOCALE,
   spaceComputerDesktopId,
@@ -18,7 +20,10 @@ import { uiMessage } from "../locale/messages.ts";
 import type { ComputerModuleService } from "../computer/module.ts";
 import type { DesktopShellService } from "../desktop-shell/service.ts";
 import type { FilesService } from "../files/service.ts";
+import { readIngressConfig } from "../ingress/module.ts";
 import type { AppImagesService } from "../llm/images.ts";
+import type { ArtMediaService } from "../llm/art.ts";
+import { createArtGateway } from "./artGateway.ts";
 import {
   json,
   type PacCaller,
@@ -29,16 +34,21 @@ import {
 } from "../module.ts";
 import { optionalString, PacHttpError, readJson, requireString } from "../util.ts";
 import { locatePacAssetDir } from "../assets.ts";
+import { appPublicationTools } from "./appPublication.ts";
+import { AppDomains, appDomainTools, type AppDomainOptions } from "./appDomains.ts";
 import { devBrowserIsForUser, installedAppsRevision } from "./builtin.ts";
+import { DEFAULT_APP_CATALOG_URL } from "./catalog.ts";
 import type { Exec } from "./docker.ts";
 import { AppGateway, NATIVE_APP_REQUIRED, requiresNativeApp } from "./gateway.ts";
 import { AppsService, OWNER_VISITOR, visitorForCaller } from "./manager.ts";
 import { appToolName } from "./manifest.ts";
+import { PublicAddressLookup } from "./publicAddress.ts";
 
 export type { AppsService } from "./manager.ts";
 export type { AppGateway } from "./gateway.ts";
 
 export interface AppsModuleOptions {
+  appDomains?: AppDomainOptions;
   exec?: Exec;
   catalogDir?: string;
   network?: string;
@@ -49,6 +59,7 @@ export interface AppsModuleOptions {
   fetch?: typeof fetch;
   /** Reconcile container states with docker at start (default true). */
   reconcile?: boolean;
+  factoryAppsFile?: string;
 }
 
 export interface AppsModuleService {
@@ -65,6 +76,8 @@ export interface AppsModuleService {
 export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
   let apps: AppsService | undefined;
   let gateway: AppGateway | undefined;
+  let art: ReturnType<typeof createArtGateway> | undefined;
+  let domains: AppDomains | undefined;
   let runtime: PacRuntimeContext | undefined;
   const service = () => {
     if (!apps || !gateway)
@@ -72,10 +85,21 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     return { apps, gateway };
   };
   const desktop = () => runtime?.getService<DesktopShellService>("desktop-shell");
-  const hasWindow = (id: string) =>
-    desktop()
-      ?.windows()
-      .some((win) => win.appId === id) ?? true;
+  const hasWindow = (id: string) => {
+    const shell = desktop();
+    if (!shell) return true;
+    return shell
+      .windows()
+      .some(
+        (win) =>
+          win.appId === id &&
+          !(
+            win.openedBy === "agent" &&
+            win.spaceId &&
+            isFinishedAgentWindow(win, shell.space(win.spaceId))
+          ),
+      );
+  };
   const changeAppState = (id: string, action: "start" | "stop" | "restart") => {
     const { apps, gateway } = service();
     if (action === "stop") return gateway.stopApp(id);
@@ -175,6 +199,8 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     description: "App id, e.g. pac.sheets (see pac_app_list).",
   };
   const tools = (): PacTool[] => [
+    ...appDomainTools(() => domains),
+    ...appPublicationTools(() => service().apps, options.appDomains),
     {
       name: "pac_app_list",
       description:
@@ -256,7 +282,7 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     {
       name: "pac_app_install",
       description:
-        'Install a PAC app from: (1) catalog `{ id }`, (2) local folder `{ dir: "~/pac-apps/<slug>", replace?: true }` containing `pac-app.json` (supports fast `runtime.runner: "node"` with bundled `@t3tools/pac-app-sdk` + `/mcp`, or a Dockerfile), or (3) custom Docker/Compose `{ custom: { name, image|compose, port, mcp?: { endpoint: "/mcp" }, ... } }`. Always needs the user\'s approval. Check any `mounts` first and tell the user before installing.',
+        'Install a PAC app from: (1) catalog `{ id }`, (2) local folder `{ dir: "~/pac-apps/<slug>", replace?: true }` containing `pac-app.json` (supports fast `runtime.runner: "node"` with bundled `@t3tools/pac-app-sdk` + `/mcp`, or a Dockerfile), or (3) custom Docker/Compose `{ custom: { name, image|compose, port, mcp?: { endpoint: "/mcp" }, ... } }`. Needs the user\'s approval unless this session has full access. Check any `mounts` first and tell the user before installing.',
       inputSchema: {
         type: "object",
         properties: {
@@ -332,7 +358,7 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     {
       name: "pac_app_upgrade",
       description:
-        "Upgrade an installed app to the catalog's version, or to a given version (image tag). Data volumes are kept and snapshotted first; if the new version does not start, the app is rolled back. Always needs the user's approval. If the new version adds `mounts` (home folders such as \"~/文档\"), the app gains read/write access to them. Tell the user before upgrading.",
+        "Upgrade an installed app to the catalog's version, or to a given version (image tag). Data volumes are kept and snapshotted first; if the new version does not start, the app is rolled back. Needs the user's approval unless this session has full access. If the new version adds `mounts` (home folders such as \"~/文档\"), the app gains read/write access to them. Tell the user before upgrading.",
       inputSchema: {
         type: "object",
         properties: {
@@ -364,7 +390,7 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     {
       name: "pac_app_uninstall",
       description:
-        "Uninstall an app. Its data volume is kept unless deleteData is true. Always needs the user's approval.",
+        "Uninstall an app. Its data volume is kept unless deleteData is true. Needs the user's approval unless this session has full access.",
       inputSchema: {
         type: "object",
         properties: { appId: appIdSchema, deleteData: { type: "boolean" } },
@@ -417,7 +443,7 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
     },
   ];
 
-  const action = (name: "start" | "stop" | "restart" | "uninstall") => ({
+  const action = (name: "start" | "stop" | "stop-if-unused" | "restart" | "uninstall") => ({
     method: "POST" as const,
     path: `/pac/apps/:id/${name}`,
     handle: async (request: Request, { params }: { params: Record<string, string> }) => {
@@ -425,6 +451,9 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
       if (name === "uninstall") {
         const body = await readJson<{ deleteData?: unknown }>(request);
         return json(await service().apps.uninstall(id, { deleteData: body.deleteData === true }));
+      }
+      if (name === "stop-if-unused") {
+        return json((await service().gateway.stopIfUnused(id)) ?? { inUse: true });
       }
       return json(await changeAppState(id, name));
     },
@@ -436,6 +465,9 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
       runtime = ctx;
       const network = options.network ?? (process.env.PAC_APPS_NETWORK?.trim() || undefined);
       const localCatalog = options.catalogDir ?? locatePacAssetDir("pac-apps");
+      const catalogUrl = options.catalogDir || process.env.PAC_COMMUNITY === "1"
+        ? undefined
+        : process.env.PAC_APPS_CATALOG_URL || (!localCatalog ? DEFAULT_APP_CATALOG_URL : undefined);
       apps = new AppsService({
         onRestart: (oom) => recordSystemEvent(ctx, oom ? "appOutOfMemory" : "appRestarted"),
         acoVersion: () => runtimeReleaseOfProcess(process.execPath, process.env),
@@ -444,12 +476,19 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
         log: ctx.log,
         ...(options.exec ? { exec: options.exec } : {}),
         ...(localCatalog ? { catalogDir: localCatalog } : {}),
+        ...(catalogUrl ? { catalogUrl } : {}),
         ...(network ? { network } : {}),
         ...(options.resolveTarget ? { resolveTarget: options.resolveTarget } : {}),
         ...(options.healthTimeoutMs ? { healthTimeoutMs: options.healthTimeoutMs } : {}),
         ...(options.healthIntervalMs ? { healthIntervalMs: options.healthIntervalMs } : {}),
         ...(options.idleStop !== undefined ? { idleStop: options.idleStop } : {}),
         hasWindow,
+        energy: {
+          idleMs: () => energyPolicy(ctx)?.idleMs ?? Infinity,
+          canRelease: () => canSleepAutomatically(ctx),
+        },
+        factoryAppsFile: options.factoryAppsFile ??
+          (process.env.PAC_COMMUNITY === "1" ? "/dev/null" : "/opt/pac/default-apps.txt"),
         ...(options.fetch ? { fetch: options.fetch } : {}),
         resolveFile: async (path, caller) => {
           const files = ctx.getService<FilesService>("files");
@@ -458,16 +497,38 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
           return (await files.resolveForCaller(path, caller, "read")).abs;
         },
         images: () => ctx.getService<AppImagesService>("llm"),
+        onRemoved: (id, resource) => {
+          if (resource === undefined) domains?.removed(id);
+        },
         onChange: () =>
           void desktop()
             ?.refresh()
             .catch(() => undefined),
       });
+      const publicConfig =
+        options.appDomains?.config === undefined
+          ? readIngressConfig()
+          : (options.appDomains.config ?? undefined);
+      const publicAddress = publicConfig
+        ? new PublicAddressLookup(
+            publicConfig,
+            options.appDomains?.fetch ? { fetch: options.appDomains.fetch } : {},
+          )
+        : undefined;
+      art = createArtGateway({
+        dataDir: ctx.dataDir,
+        agent: ctx.t3?.artAgent,
+        media: () => ctx.getService<{ art: ArtMediaService }>("llm")?.art,
+      });
       gateway = new AppGateway(apps, {
+        art,
+        ...(publicAddress ? { publicAddress: () => publicAddress.current() } : {}),
         ...(ctx.environmentId ? { environmentId: ctx.environmentId } : {}),
         ...(options.fetch ? { fetch: options.fetch } : {}),
         images: () => ctx.getService<AppImagesService>("llm"),
       });
+      domains = new AppDomains(apps, ctx.log, options.appDomains);
+      await domains.start();
       apps.startIdleStop();
       const started = apps;
       const reconciled = options.reconcile === false ? Promise.resolve() : started.reconcile();
@@ -475,15 +536,23 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
         .catch((error: unknown) =>
           ctx.log.warn("PAC app reconcile failed", { error: String(error) }),
         )
+        .then(() => (apps === started ? started.registerFactoryApps() : undefined))
+        .catch((error: unknown) =>
+          ctx.log.warn("PAC factory apps failed", { error: String(error) }),
+        )
         .then(() => {
           if (apps === started) started.startAutoUpdates();
         });
     },
     async stop() {
       const drained = apps?.drainUpdates();
+      await domains?.close();
+      domains = undefined;
       await drained;
       apps?.close();
       apps = undefined;
+      art?.close();
+      art = undefined;
       gateway = undefined;
     },
     service: (): AppsModuleService | undefined =>
@@ -583,6 +652,7 @@ export function createAppsModule(options: AppsModuleOptions = {}): PacModule {
       },
       action("start"),
       action("stop"),
+      action("stop-if-unused"),
       action("restart"),
       action("uninstall"),
       {

@@ -280,7 +280,7 @@ const isCount = (value: unknown): value is number =>
 export function screenOpenOptions(
   body: Record<string, unknown>,
 ): Omit<PacScreenOpenOptions, "mode"> {
-  const { display, quality, codec, window } = body;
+  const { display, quality, codec, window, takeover } = body;
   const viewport = body.viewport === undefined ? undefined : viewportOf(body.viewport);
   if (viewport === null || viewport?.width === 0 || viewport?.height === 0) {
     throw new PacHttpError(
@@ -305,12 +305,16 @@ export function screenOpenOptions(
   if (window !== undefined && !isWindowQuery(window)) {
     throw new PacHttpError(400, "invalid_window", "window 要是窗口 id、程序名或模拟器别名。");
   }
+  if (takeover !== undefined && typeof takeover !== "boolean") {
+    throw new PacHttpError(400, "invalid_takeover", "takeover 要是布尔值。");
+  }
   return {
     ...(window === undefined ? {} : { window }),
     ...(display === undefined ? {} : { display }),
     ...(quality === undefined ? {} : { quality }),
     ...(codec === undefined ? {} : { codec }),
     ...(viewport === undefined ? {} : { viewport }),
+    ...(takeover === true ? { takeover: true } : {}),
   };
 }
 
@@ -353,6 +357,7 @@ export function shareArguments(
       ? ["--viewport", `${viewport.width}x${viewport.height}`]
       : []),
     ...(options.window === undefined ? [] : ["--window", options.window]),
+    ...(options.takeover === true ? ["--takeover"] : []),
   ];
 }
 

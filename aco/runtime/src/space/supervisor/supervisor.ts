@@ -8,6 +8,7 @@ import type {
   SupervisorToolCall,
 } from "@t3tools/pac-contracts";
 import type { PacCaller, PacProject, PacRuntimeContext, PacTool } from "../../module.ts";
+import { botApprovalCeiling, clampPermissionMode } from "../../bots/botSessions.ts";
 import type { BotsService } from "../../bots/module.ts";
 import type { PacDb } from "../../store/sqlite.ts";
 import type { ToolkitService } from "../../toolkit/module.ts";
@@ -32,6 +33,7 @@ interface Job {
   lead: string;
   thread: string;
   homeBot: string;
+  approvalCeiling?: PacCaller["botApprovalCeiling"];
   plan: SupervisorPlan;
   notified?: string;
   // Kept with the job across restarts, never returned to the model or client.
@@ -206,6 +208,21 @@ export class Supervisor {
         if (item.createOnly !== undefined && typeof item.createOnly !== "boolean") invalid();
         const createOnly = item.createOnly === true;
         if (createOnly && (member || session || item.prompt !== undefined)) invalid();
+        const engine = item.engine === undefined ? undefined : field(item.engine, 120);
+        const model = item.model === undefined ? undefined : field(item.model, 200);
+        const effort = item.effort === undefined ? undefined : field(item.effort, 60);
+        if (member && (engine || model || effort))
+          throw new PacHttpError(
+            400,
+            "invalid_argument",
+            "成员 Bot 使用自己的模型设置。要指定引擎、模型或思考程度，请改为新建 Session。",
+          );
+        if (session && engine)
+          throw new PacHttpError(
+            400,
+            "invalid_argument",
+            "已有 Session 不能更换引擎，只能更换模型或思考程度。换引擎请新建 Session。",
+          );
         const target = member ?? session;
         if (target && targets.has(target)) invalid();
         if (target) targets.add(target);
@@ -216,6 +233,9 @@ export class Supervisor {
             ? "仅新建空白 Session，不发送消息或启动任务。"
             : field(item.prompt, 4000),
           ...(createOnly && { createOnly: true }),
+          ...(engine && { engine }),
+          ...(model && { model }),
+          ...(effort && { effort }),
           state: "queued",
           ...(member && { botId: member, targetName: bots?.store.getBot(member)?.name ?? member }),
           ...(session && { sessionId: session, targetName: owner?.title ?? session }),
@@ -234,6 +254,23 @@ export class Supervisor {
             "forbidden",
             `当前主管未启用 ${tool}，无法提交这项派发计划。`,
           );
+      }
+      // Check the choice before the user approves it, and pin the names they see.
+      for (const task of plan.tasks) {
+        const { engine, model, effort, sessionId } = task;
+        if (!engine && !model && !effort) continue;
+        if (!this.ctx.t3?.resolveSessionModel)
+          throw new PacHttpError(503, "unavailable", "当前 ACO 服务端不支持指定 Session 的模型。");
+        const chosen = await this.ctx.t3.resolveSessionModel({
+          projectId: project.id,
+          ...(sessionId && { sessionId }),
+          ...(engine && { engine }),
+          ...(model && { model }),
+          ...(effort && { effort }),
+        });
+        if (!sessionId) task.engine = chosen.engine;
+        task.model = chosen.model;
+        if (chosen.effort) task.effort = chosen.effort;
       }
       if (
         this.closed ||
@@ -255,7 +292,10 @@ export class Supervisor {
           task.createOnly === next.createOnly &&
           task.prompt === next.prompt &&
           task.botId === next.botId &&
-          task.sessionId === next.sessionId
+          task.sessionId === next.sessionId &&
+          task.engine === next.engine &&
+          task.model === next.model &&
+          task.effort === next.effort
         );
       })
     )
@@ -267,7 +307,17 @@ export class Supervisor {
       this.timers.has(project.id)
     )
       conflict();
-    this.save({ project, lead: botId, homeBot: homeBotId, thread: homeThreadId, plan }, false);
+    this.save(
+      {
+        project,
+        lead: botId,
+        homeBot: homeBotId,
+        thread: homeThreadId,
+        plan,
+        approvalCeiling: caller.botApprovalCeiling ?? "supervised",
+      },
+      false,
+    );
     return { id: plan.id, state: plan.state };
   }
   decide(project: PacProject, data: Record<string, unknown>) {
@@ -312,6 +362,16 @@ export class Supervisor {
         !this.matches(project, job)
       )
         conflict();
+      // Never widen a pending plan after a permission change or a restart.
+      if (!task.botId && job.approvalCeiling && job.approvalCeiling !== "supervised") {
+        const tasks = this.ctx.getService<BotsService>("bots")?.spaceTasks;
+        if (!tasks) conflict();
+        const mode = await tasks.approvalMode(lead, thread, project, homeBot);
+        caller.botApprovalCeiling = clampPermissionMode(
+          job.approvalCeiling,
+          botApprovalCeiling([mode]),
+        ).mode;
+      }
       const tracking = (job.tracking ??= {});
       const cursor: TaskCursor = (tracking[task.id] = { misses: 0 });
       if (task.botId && this.team.task(project, task.botId)) {
@@ -331,18 +391,23 @@ export class Supervisor {
           conflict();
       }
       if (this.closed || !this.matches(project, job)) conflict();
+      const choice = {
+        ...(task.model && { model: task.model }),
+        ...(task.effort && { effort: task.effort }),
+      };
       const result = await registry.call(
         name,
         task.botId
           ? { botId: task.botId, text: prompt, requestId }
           : task.sessionId
-            ? { sessionId: task.sessionId, message: prompt }
+            ? { sessionId: task.sessionId, message: prompt, ...choice }
             : {
                 prompt,
                 title: task.title,
                 requestId,
                 notifyOnComplete: false,
-                runtimeMode: "supervised",
+                ...(task.engine && { engine: task.engine }),
+                ...choice,
               },
         caller,
       );
@@ -515,7 +580,7 @@ export function supervisorPlanTool(get: () => { supervisor: Supervisor }): PacTo
     readOnly: false,
     approval: "by-policy",
     description:
-      "仅当前工作区主管可用。提交需要用户确认的计划，等待继续或退回。先用 pac_space_work_list 查上下文。每项默认新建 Session，指定 sessionId 续发自己的 Session，或用 botId 指定成员。空数组只请求决策。",
+      "仅当前工作区主管可用。提交需要用户确认的计划，等待继续或退回。先用 pac_space_work_list 查上下文。每项默认新建 Session，指定 sessionId 续发自己的 Session，或用 botId 指定成员。Session 可指定 model 和 effort，取值见 pac_session_targets。空数组只请求决策。",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -539,6 +604,21 @@ export function supervisorPlanTool(get: () => { supervisor: Supervisor }): PacTo
               prompt: { type: "string", maxLength: 4000, description: "执行任务时必填。" },
               botId: { type: "string" },
               sessionId: { type: "string" },
+              engine: {
+                type: "string",
+                maxLength: 120,
+                description: "可选引擎，仅用于新建 Session。省略使用项目默认引擎。",
+              },
+              model: {
+                type: "string",
+                maxLength: 200,
+                description: "可选模型 ID。续发已有 Session 时从本次起改用它。不能与 botId 同用。",
+              },
+              effort: {
+                type: "string",
+                maxLength: 60,
+                description: "可选思考程度，取该模型 efforts 的值。不能与 botId 同用。",
+              },
             },
           },
         },

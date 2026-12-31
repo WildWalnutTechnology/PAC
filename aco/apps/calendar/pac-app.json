@@ -1,9 +1,9 @@
 {
   "id": "pac.calendar",
-  "version": "0.1.10",
+  "version": "0.1.12",
   "appApi": 1,
   "provides": ["agenda.v1"],
-  "description": "日历：你和 Agent 共用的日程。Agent 可以按时间段读、建、改、删日程，接下来的安排显示在桌面上。",
+  "description": "日历：区分我的待办和 Agent 待办，按天回顾完成记录和提交的 PR。Agent 可以按时间段读、建、改、删日程，接下来的安排显示在桌面上。",
   "category": "productivity",
   "tags": ["agent-toolbox"],
   "ui": {
@@ -13,7 +13,7 @@
     "aliases": ["PAC Calendar", "日程", "会议"]
   },
   "runtime": {
-    "image": "localhost/pac-community/calendar:0.1.10",
+    "image": "localhost/pac-community/calendar:0.1.12",
     "port": 8080,
     "health": "/healthz",
     "env": { "PAC_DATA_DIR": "/data" }

@@ -20,6 +20,7 @@ import {
   Minimize2Icon,
   PackageIcon,
   PanelRightIcon,
+  PlugIcon,
   PuzzleIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -54,6 +55,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import type { ComposerTriggerKind } from "~/composer-logic";
 import { cn } from "~/lib/utils";
 
+import { DesktopGlyph } from "../desktop/glyphs";
+import { pacAppGlyphKind } from "./PacDeviceMentionChip";
 import { PacPickerFrame, SECTION_LABELS } from "./PacPickerFrame";
 import {
   commandSectionOf,
@@ -251,7 +254,9 @@ export const PacCommandMenu = memo(function PacCommandMenu(props: {
             source={
               current?.type === "skill"
                 ? m(SKILL_SOURCE_LABELS[resolveProviderSkillSourceKind(current.skill)])
-                : undefined
+                : current?.type === "pac-capability"
+                  ? current.source
+                  : undefined
             }
           >
             {list}
@@ -279,6 +284,11 @@ const PacCommandRow = memo(function PacCommandRow(props: {
   const skillSourceKind = item.type === "skill" ? resolveProviderSkillSourceKind(item.skill) : null;
   const isSlashSkill =
     props.triggerKind === "slash-command" && item.type === "skill" ? item.skill : null;
+  const source = skillSourceKind
+    ? m(SKILL_SOURCE_LABELS[skillSourceKind])
+    : item.type === "pac-capability"
+      ? item.source
+      : null;
 
   return (
     <CommandItem
@@ -295,7 +305,14 @@ const PacCommandRow = memo(function PacCommandRow(props: {
     >
       <PacCommandIcon item={item} resolvedTheme={props.resolvedTheme} />
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-pac-sm font-medium text-pac-fg">
+        <span
+          className={cn(
+            "min-w-0 shrink-0 truncate font-sans text-pac-sm font-medium text-pac-fg",
+            item.type === "pac-capability" || isSlashSkill
+              ? "max-w-[70%] only:max-w-full"
+              : "max-w-[45%]",
+          )}
+        >
           {isSlashSkill ? (
             <>
               <span className="text-pac-dim">/skill:</span>
@@ -327,9 +344,9 @@ const PacCommandRow = memo(function PacCommandRow(props: {
           </Tooltip>
         ) : null}
       </span>
-      {skillSourceKind ? (
-        <span className="ms-auto shrink-0 rounded-full border border-pac-action/14 px-2 py-0.5 text-2xs leading-none text-pac-dim">
-          {m(SKILL_SOURCE_LABELS[skillSourceKind])}
+      {source ? (
+        <span className="ms-auto max-w-[35%] shrink-0 truncate rounded-full border border-pac-action/14 px-2 py-0.5 text-2xs leading-none text-pac-dim">
+          {source}
         </span>
       ) : null}
     </CommandItem>
@@ -344,6 +361,22 @@ function PacCommandIcon(props: { item: ComposerCommandItem; resolvedTheme: "ligh
     case "slash-command":
     case "provider-slash-command":
       return renderSlashCommandIcon(item.label, className);
+    case "pac-app":
+      return (
+        <DesktopGlyph
+          kind={pacAppGlyphKind(item.appId)}
+          appId={item.appId}
+          icon={item.icon}
+          size={18}
+          className="shrink-0"
+        />
+      );
+    case "pac-capability":
+      return item.kind === "mcp" ? (
+        <PlugIcon aria-hidden="true" className={className} />
+      ) : (
+        <BookOpenIcon aria-hidden="true" className={className} />
+      );
     case "skill": {
       const sourceKind = resolveProviderSkillSourceKind(item.skill);
       const Icon = SKILL_SOURCE_ICONS[sourceKind];

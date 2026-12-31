@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { applyOp, newSheet } from "../src/shared/model.js";
-import { calculationPlan, computePivot, pivotDetail, pivotFilterOptions, pivotValueAt } from "../src/shared/pivot.js";
+import { AGGS, calculationPlan, computePivot, pivotDetail, pivotFilterOptions, pivotValueAt } from "../src/shared/pivot.js";
+import { pivotLabels } from "../src/shared/pivotLabels.js";
 import { clearPivotGroup, groupInterval, withPivotGroup } from "../src/shared/pivotGroups.js";
 import { serialFromParts } from "../src/shared/format.js";
 import { evaluateWorkbook, refName } from "../src/shared/formula.js";
@@ -21,6 +23,56 @@ function sales() {
   const edit = (type, index, count = 1) => applyOp(doc, { type, sheet: src.id, index, count });
   return { doc, src, report, config, refresh, edit };
 }
+
+test("新透视表按创建时的语言写入提示、字段和指标，刷新保留自定义标题和源文字", () => {
+  const { src, config } = sales();
+  const name = "金额 $& {0}";
+  src.cells.D1 = name;
+  delete src.cells.B1;
+  for (const locale of ["zh", "en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv"]) {
+    const dict = locale === "zh" ? {} : JSON.parse(readFileSync(new URL(`../src/shared/locales/${locale}.json`, import.meta.url)));
+    const ui = (s) => dict[s] ?? s;
+    const labels = pivotLabels(locale);
+    const cells = (patch) => computePivot({ ...config, locale, ...patch }, src, src.cells).cells;
+    assert.equal(cells({ rows: [], values: [] }).A1, labels.hint);
+    assert.ok(cells({ values: [] }).A1.includes(ui("值")), locale);
+    assert.equal(labels.blank, ui("（空白）"));
+    assert.equal(labels.value, ui("值"));
+    for (const [agg, title] of Object.entries(AGGS)) {
+      const out = cells({ values: [{ col: 3, agg }] });
+      assert.equal(out.A1, ui("列{0}").replace("{0}", 1));
+      assert.ok(out.B1.includes(ui(title)) && out.B1.includes(name), out.B1);
+      assert.equal(out.A4, ui("总计"));
+    }
+    const own = cells({ values: [{ col: 3, name: "Total {0}" }], display: { totalLabel: "我的统计" } });
+    assert.equal(own.B1, "Total {0}");
+    assert.equal(own.A4, "我的统计");
+  }
+  assert.equal(computePivot(config, src, src.cells).cells.B1, "求和项:" + name);
+  assert.equal(pivotLabels("__proto__"), pivotLabels("zh"));
+});
+
+test("本地化空白值、日期组和行列小计与筛选、取数共用同一标签", () => {
+  const { doc, src, report, config, refresh } = sales();
+  delete src.cells.B1;
+  delete src.cells.B2;
+  const p = { ...config, locale: "en" };
+  refresh(p);
+  assert.equal(report.cells.A4, "(Blanks)");
+  src.cells.G1 = '=GETPIVOTDATA("金额",汇总!A1,"Column 1","")';
+  assert.equal(evaluateWorkbook(doc.sheets).values.销售.G1, 900);
+  assert.ok(pivotFilterOptions(p, src, src.cells, 1).items.some(([k]) => k === "(Blanks)"));
+  refresh({ ...p, filters: { 1: ["(Blanks)"] } });
+  assert.equal(report.cells.B4, 1900);
+  src.cells.B2 = src.cells.B3 = src.cells.B4 = serialFromParts(2026, 2, 5);
+  for (const col of [false, true]) {
+    refresh({ ...p, rows: col ? [] : [1, 2], cols: col ? [1, 2] : [],
+      fieldOpts: { 1: { date: "quarter" } }, display: { subtotal: !col, colSubtotal: col } });
+    assert.ok(Object.values(report.cells).includes("Q1 2026 total"));
+    src.cells.G1 = '=GETPIVOTDATA("金额",汇总!A1,"Column 1","Q1 2026")';
+    assert.equal(evaluateWorkbook(doc.sheets).values.销售.G1, 2800);
+  }
+});
 
 test("透视表拒绝通过样式遮住生成值，普通格式、区域外附件和移除媒体仍然可用", () => {
   for (const separate of [true, false]) {

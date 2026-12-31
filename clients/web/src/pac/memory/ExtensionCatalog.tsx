@@ -8,18 +8,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import snapshot from "@t3tools/pac-contracts/marketSnapshot.json";
-import { MCP_SERVER_PRESETS, macOnlyCli } from "@t3tools/pac-contracts";
+import { MARKET_PATH, MCP_SERVER_PRESETS, macOnlyCli } from "@t3tools/pac-contracts";
+import { useAiosVisitField } from "./phoneAiosVisit";
 import { useGT, useMessages, useLocale } from "gt-react";
-import {
-  StarIcon,
-  CheckIcon,
-  FolderOpenIcon,
-  ExternalLinkIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-  ChevronDownIcon,
-} from "lucide-react";
-import { useRef, useState } from "react";
+import { StarIcon, ExternalLinkIcon, SearchIcon, SlidersHorizontalIcon, ChevronDownIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import {
@@ -36,13 +29,15 @@ import {
 import { cn } from "~/lib/utils";
 
 import { usePacCompact } from "../shell/pacPhone";
-import { PhoneAiosSearch, PhoneMemoryChrome } from "./PhoneMemoryChrome";
+
+
 import { CatalogSection, ConnectedStack } from "../settings/ConnectorCatalog";
 import { matchesServer, serverIconId, serverStatus } from "../settings/connectorStatus.logic";
 import { ExtensionIcon } from "../settings/ExtensionIcon";
 import { useLocalizedPreset } from "../settings/ConnectorsPage";
-import { MiniBadge, PillButton, Segmented, SettingsNote, SettingsPageBody } from "../settings/ui";
+import { MiniBadge, PillButton, SettingsNote, SettingsPageBody } from "../settings/ui";
 import { usePacComputer } from "../usePacApi";
+import { PAC_WEBSITE_URL } from "../website";
 import {
   connectionState,
   curatedExtensions,
@@ -83,6 +78,68 @@ const batch = 48;
 const baseline = readMarket(snapshot);
 const views = { cli: "cli", mcp: "connectors", skill: "skills" } as const;
 
+function useMarket() {
+  const [feed, setFeed] = useState<{ entries: CuratedExtension[]; stars: Record<string, number> }>({
+    entries: baseline,
+    stars: snapshot.stars,
+  });
+  const [offline, setOffline] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronize the public catalog while the marketplace is open.
+  useEffect(() => {
+    const controller = new AbortController();
+    let etag: string | null = null;
+    let loading = false;
+    const fetchFeed = async () => {
+      const response = await fetch(PAC_WEBSITE_URL + MARKET_PATH, {
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+        headers: etag ? { "If-None-Match": etag } : {},
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      });
+      if (response.status !== 304) {
+        if (!response.ok) throw new Error("Catalog unavailable");
+        const data = await response.json();
+        const entries = readMarket(data);
+        if (controller.signal.aborted) return;
+        // Older servers only send incremental discoveries. Keep the bundled
+        // directory until the server includes this snapshot or a newer one.
+        setFeed(
+          data.snapshotVersion >= snapshot.updatedAt
+            ? { entries, stars: data.stars ?? {} }
+            : {
+                entries: mergeMarket(baseline, entries),
+                stars: { ...snapshot.stars, ...data.stars },
+              },
+        );
+        etag = response.headers.get("ETag");
+      }
+      setOffline(false);
+    };
+    const refresh = async () => {
+      if (loading || document.hidden) return;
+      loading = true;
+      try {
+        await fetchFeed();
+      } catch {
+        if (!controller.signal.aborted) setOffline(true);
+      }
+      loading = false;
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 15 * 60_000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  return { feed, offline };
+}
+
 export default function ExtensionCatalog({
   initialKind,
   inventory,
@@ -96,21 +153,26 @@ export default function ExtensionCatalog({
   const open = useOpenMemoryView();
   const localize = useLocalizedPreset();
   const compact = usePacCompact();
+  const { feed, offline } = useMarket();
   const linux = (inventory.cli.data?.platform ?? computer?.os)?.toLowerCase() === "linux";
-  const entries = mergeMarket(curatedExtensions(m, localize), baseline).filter(
+  const entries = mergeMarket(curatedExtensions(m, localize), feed.entries).filter(
     (entry) => !linux || entry.kind !== "cli" || !macOnlyCli(entry.id),
   );
   const byKey = new Map(entries.map((item) => [item.key, item]));
-  const [kind, setKind] = useState<ExtensionFilter>(
+  const [kind, setKind] = useAiosVisitField(
+    "marketType",
     isExtensionKind(initialKind) ? initialKind : "all",
+    initialKind,
   );
-  const [sort, setSort] = useState<MarketSort>(
+  const [sort, setSort] = useAiosVisitField(
+    "marketSort",
     isExtensionKind(initialKind) ? "popular" : "recommended",
+    initialKind,
   );
-  const [topic, setTopic] = useState<MarketTopic | "all">("all");
+  const [topic, setTopic] = useAiosVisitField("marketTopic", "all", initialKind);
   const top = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(batch);
+  const [query, setQuery] = useAiosVisitField("marketQuery", "", initialKind);
+  const [limit, setLimit] = useAiosVisitField("marketLimit", batch, initialKind);
   const [active, setActive] = useState<CuratedExtension[]>([]);
   const [native, setNative] = useState<NativePlugin | null>(null);
   const [repo, setRepo] = useState<Repository | null>(null);
@@ -131,7 +193,7 @@ export default function ExtensionCatalog({
     other: gt`More plugins`,
   };
   const sorts = { recommended: gt`Recommended`, popular: gt`Popular`, latest: gt`Latest` };
-  const directory = marketDirectory(entries, snapshot.stars);
+  const directory = marketDirectory(entries, feed.stars);
   const connected = (inventory.servers.data?.servers ?? [])
     .filter((server) => serverStatus(server) === "connected")
     .map((server) => {
@@ -221,72 +283,7 @@ export default function ExtensionCatalog({
   const filtered = kind !== "all" || sort !== "recommended";
   const moreTopics = marketTopics.slice(5);
   const moreActive = topic !== "all" && moreTopics.includes(topic);
-  const filters = compact ? (
-    <>
-      <button
-        type="button"
-        data-pac-phone-circle=""
-        aria-label={gt`Filter`}
-        data-filtered={filtered ? "" : undefined}
-        onClick={() => setDraft({ kind, sort })}
-      >
-        <SlidersHorizontalIcon size={20} />
-      </button>
-      {draft && (
-        <Dialog open onOpenChange={(value) => !value && setDraft(null)}>
-          <DialogPopup data-aios-popup="filter">
-            <DialogHeader>
-              <DialogTitle>{gt`Filter`}</DialogTitle>
-              <button
-                type="button"
-                data-pac-phone-circle="solid"
-                aria-label={gt`Done`}
-                onClick={() => {
-                  setKind(draft.kind);
-                  setSort(draft.sort);
-                  setLimit(batch);
-                  setDraft(null);
-                }}
-              >
-                <CheckIcon size={21} />
-              </button>
-            </DialogHeader>
-            <DialogPanel>
-              <p data-aios-caption="">{gt`Sort by`}</p>
-              <Segmented
-                label={gt`Sort by`}
-                value={draft.sort}
-                options={(["recommended", "popular", "latest"] as const).map((value) => ({
-                  value,
-                  label: sorts[value],
-                }))}
-                onChange={(value) => setDraft({ ...draft, sort: value })}
-              />
-              <p data-aios-caption="">{gt`Filter by type`}</p>
-              <Segmented
-                label={gt`Filter by type`}
-                value={draft.kind}
-                options={(["all", ...EXTENSION_KINDS] as const).map((value) => ({
-                  value,
-                  label: labels[value],
-                }))}
-                onChange={(value) => setDraft({ ...draft, kind: value })}
-              />
-            </DialogPanel>
-            <DialogFooter>
-              <button
-                type="button"
-                onClick={() => {
-                  resetFilters();
-                  setDraft(null);
-                }}
-              >{gt`Clear filters`}</button>
-            </DialogFooter>
-          </DialogPopup>
-        </Dialog>
-      )}
-    </>
-  ) : (
+  const filters = ((
     <Menu>
       <MenuTrigger render={<PillButton />} aria-label={gt`Filter`}>
         <SlidersHorizontalIcon />
@@ -344,24 +341,14 @@ export default function ExtensionCatalog({
         )}
       </MenuPopup>
     </Menu>
-  );
+  ));
   const catalog = (
     <>
       <div className="flex flex-col gap-6">
         <div ref={top} className="flex scroll-mt-24 flex-col gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <div className="min-w-0 flex-1">
-              {compact ? (
-                <PhoneAiosSearch
-                  label={gt`Search plugins`}
-                  placeholder={gt`Search plugins or paste a GitHub link`}
-                  value={query}
-                  onChange={(text) => {
-                    setQuery(text);
-                    setLimit(batch);
-                  }}
-                />
-              ) : (
+              {((
                 <InputGroup size="lg">
                   <InputGroupAddon>
                     <SearchIcon className="size-4" />
@@ -378,11 +365,11 @@ export default function ExtensionCatalog({
                     }}
                   />
                 </InputGroup>
-              )}
+              ))}
             </div>
-            {!compact && filters}
+            {(filters)}
           </div>
-          {(!compact || !showRepo) && (
+          {((
             <div
               role="group"
               aria-label={gt`Category`}
@@ -413,6 +400,13 @@ export default function ExtensionCatalog({
                 </MenuPopup>
               </Menu>
             </div>
+          ))}
+          {offline && (
+            <SettingsNote>
+              {feed.entries.length
+                ? gt`Showing the last available catalog.`
+                : gt`Showing built-in extensions. The marketplace will retry automatically.`}
+            </SettingsNote>
           )}
         </div>
         {added && (
@@ -428,29 +422,14 @@ export default function ExtensionCatalog({
           </div>
         )}
         {showRepo &&
-          (compact ? (
-            <section data-aios-repo="">
-              <header>
-                <ExtensionIcon kind="repo" id="github" size="lg" />
-                <div className="min-w-0 wrap-anywhere">
-                  <h2>{repository.folder ? term : repository.title.replace("/", " / ")}</h2>
-                  <p>{gt`GitHub repository`}</p>
-                </div>
-              </header>
-              <p>{gt`Browse skills in the repository and choose the folder you need.`}</p>
-              <button type="button" onClick={() => setRepo(repository)}>
-                <FolderOpenIcon size={19} />
-                {gt`Browse skills`}
-              </button>
-            </section>
-          ) : (
+          (((
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-pac-card border border-foreground/10 bg-card p-4">
               <span className="min-w-0 text-sm wrap-anywhere">
                 {repository.folder ? term : repository.title}
               </span>
               <PillButton onClick={() => setRepo(repository)}>{gt`Browse skills`}</PillButton>
             </div>
-          ))}
+          )))}
         {overview ? (
           <>
             {overview.featured.length > 0 && (
@@ -488,8 +467,12 @@ export default function ExtensionCatalog({
           </CatalogSection>
         ) : (
           !showRepo && (
-            <div>
-              <SettingsNote boxed>{gt`No matching extensions. Try another keyword.`}</SettingsNote>
+            <div data-aios-empty={(undefined)}>
+              {((
+                <SettingsNote
+                  boxed
+                >{gt`No matching extensions. Try another keyword.`}</SettingsNote>
+              ))}
               {(filtered || topic !== "all") && (
                 <PillButton tone="ghost" onClick={resetFilters}>{gt`Clear filters`}</PillButton>
               )}
@@ -513,6 +496,10 @@ export default function ExtensionCatalog({
             setNative(null);
             choose([service]);
           }}
+          onBrowse={(source) => {
+            setNative(null);
+            setRepo(source);
+          }}
           onClose={() => setNative(null)}
         />
       )}
@@ -535,31 +522,7 @@ export default function ExtensionCatalog({
       )}
     </>
   );
-  if (compact)
-    return (
-      <PhoneMemoryChrome
-        page={showRepo ? "discover/repository" : "discover"}
-        {...(showRepo
-          ? {
-              back: () => {
-                setQuery("");
-                setLimit(batch);
-              },
-            }
-          : {})}
-        title={gt`Plugin marketplace`}
-        standalone
-        actions={filters}
-        aside={
-          <button
-            type="button"
-            onClick={() => open("connectors")}
-          >{gt`Connected · ${{ count: connected.length }}`}</button>
-        }
-      >
-        <div data-aios-market="">{catalog}</div>
-      </PhoneMemoryChrome>
-    );
+
   return (
     <SettingsPageBody
       wide
@@ -634,6 +597,7 @@ function ExtensionRow({
   };
   return (
     <article
+      data-phone-inline-controls={(undefined)}
       aria-label={[item.title, label, item.kind === "cli" ? item.command : ""]
         .filter(Boolean)
         .join(" · ")}
@@ -678,13 +642,16 @@ function ExtensionRow({
       )}
       {details && item.kind !== "plugin" && (
         <Dialog open onOpenChange={setDetails}>
-          <DialogPopup data-pac-task-dialog="" className="max-w-md">
+          <DialogPopup
+            data-pac-task-dialog=""
+            data-aios-task={(undefined)}
+            className="max-w-md"
+          >
             <DialogHeader>
-              {compact && <DialogTitle>{item.title}</DialogTitle>}
               <div data-aios-identity="" className="flex min-w-0 items-center gap-3 pr-6">
                 <ExtensionIcon kind={item.kind} id={id} source={item.url} size="lg" />
                 <div className="min-w-0">
-                  {compact ? <h2>{item.title}</h2> : <DialogTitle>{item.title}</DialogTitle>}
+                  <DialogTitle>{item.title}</DialogTitle>
                   <a
                     href={item.url}
                     target="_blank"

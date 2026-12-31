@@ -1,0 +1,12 @@
+{
+  "id": "catalog.baserow",
+  "version": "2.4.3",
+  "description": "在云电脑上管理关联表、视图和数据库。桌面窗口打开 Baserow，数据保存在本机。",
+  "homepage": "https://baserow.io",
+  "category": "data",
+  "tags": ["self-hosted", "agent-toolbox"],
+  "ui": { "title": "Baserow", "icon": "table", "entry": "/" },
+  "runtime": { "compose": "docker-compose.yml", "service": "web", "port": 5800, "health": "/" },
+  "data": { "volumes": [] },
+  "needs": { "memory_mb": 4096, "network": "none" }
+}

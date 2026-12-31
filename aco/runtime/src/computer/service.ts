@@ -67,10 +67,12 @@ export interface BridgeStatus {
   setupCommand?: string;
 }
 
-/** What the adapter hands in from T3's ServerDesktop. */
+/** Desktop operations used by the computer service. */
 export interface DesktopBridge {
   /** Current state; never starts the desktop. */
   status(): Promise<BridgeStatus>;
+  /** The started desktop: the processes that keep it up, and its session once it is ready. */
+  running?(): { scope?: string; pids: number[]; session?: DesktopSessionInfo } | undefined;
   /** Starts the desktop when needed and waits for it (up to ~20 s, then PacHttpError 503 computer_starting). */
   ensure(): Promise<DesktopSessionInfo>;
   /** Stops the desktop; the next ensure() starts it again with the current settings. */
@@ -79,6 +81,8 @@ export interface DesktopBridge {
   stop?(): Promise<void>;
   /** True only when the already running desktop has no user windows or browser work. */
   isEmpty?(): Promise<boolean>;
+  /** Explicit browser requests only. A desktop, its preview image and status need no browser. */
+  ensureBrowser?(): Promise<void>;
   /** Opens a page in the Agent 电脑's Chrome. */
   openUrl?(
     url: string,
@@ -90,7 +94,7 @@ export interface DesktopBridge {
   restoreBrowserWindow?(assertCurrent: () => void): Promise<void>;
   /** Chrome's DevTools endpoint while the desktop runs (preview_* drive this Chrome, 7.5). */
   devToolsEndpoint?(): string | undefined;
-  /** Chrome's egress (T3 proxy settings). */
+  /** Chrome's egress (server proxy settings). */
   egress?(): Promise<{ enabled: boolean; label?: string; timezone?: string }>;
 }
 
@@ -130,7 +134,7 @@ export interface ComputerServiceOptions {
   log: PacLogger;
   bridge?: DesktopBridge;
   screenSupport?: () => Promise<NonNullable<ComputerStatus["stream"]> | null>;
-  ensureSession?: (bridge: DesktopBridge) => Promise<DesktopSessionInfo>;
+  ensureSession?: (bridge: DesktopBridge, warmup?: boolean) => Promise<DesktopSessionInfo>;
   x11?: X11Tools;
   connect?: RfbConnect;
   /** Pause between synthetic key/mouse events (ms). */
@@ -335,10 +339,15 @@ export class ComputerService {
   readonly control = new DesktopControl();
   private bridge: DesktopBridge | undefined;
   private readonly screenSupport: ComputerServiceOptions["screenSupport"];
-  private readonly ensureSession: (bridge: DesktopBridge) => Promise<DesktopSessionInfo>;
+  private readonly ensureSession: (
+    bridge: DesktopBridge,
+    warmup?: boolean,
+  ) => Promise<DesktopSessionInfo>;
   private activeOperations = 0;
   private readonly x11: X11Tools;
-  private focusingBrowser: { generation: number; done: Promise<void> } | undefined;
+  private focusingBrowser:
+    | { generation: number; existingOnly: boolean; done: Promise<void> }
+    | undefined;
   private readonly connect: RfbConnect;
   private rfbGeneration = 0;
   private idleRfb: IdleRfb | undefined;
@@ -596,9 +605,9 @@ export class ComputerService {
     };
   }
 
-  async start(): Promise<ComputerStatus> {
+  async start(warmup = false): Promise<ComputerStatus> {
     try {
-      await this.session();
+      await this.session(warmup);
     } catch (error) {
       if (!(error instanceof PacHttpError) || error.code !== "computer_starting") throw error;
     }
@@ -616,9 +625,9 @@ export class ComputerService {
     return status;
   }
 
-  async session(): Promise<DesktopSessionInfo> {
-    this.touch();
-    return this.ensureSession(this.requireBridge());
+  async session(warmup = false): Promise<DesktopSessionInfo> {
+    if (!warmup) this.touch();
+    return this.ensureSession(this.requireBridge(), warmup);
   }
 
   /** `phase` tells the windows still open on this desktop why it stopped. */
@@ -666,6 +675,7 @@ export class ComputerService {
       unsubscribe?.();
       if (heartbeat) clearInterval(heartbeat);
       this.control.disconnect(connectionId);
+      if (!this.viewerCount) this.touch();
     };
     return new ReadableStream<Uint8Array>({
       start: async (controller) => {
@@ -889,7 +899,10 @@ export class ComputerService {
   }
 
   /** Capture for a live view without writing the viewer's screen history to disk. */
-  async captureFrame(caller: PacCaller, options: SnapshotOptions = {}) {
+  async captureFrame(
+    caller: PacCaller,
+    options: SnapshotOptions & { afterBrowserLaunch?: boolean } = {},
+  ) {
     const { region: rect, maxWidth = 1280, waitForChangeMs } = snapshotOptions(options);
     const session = await this.session();
     checkAgentScreenDispatch();
@@ -940,6 +953,18 @@ export class ComputerService {
       const started = performance.now();
       frame = await capture();
       const readMs = performance.now() - started;
+      // CDP confirms Chromium's paint, but the X11 compositor may still be showing
+      // the previous tab. Take pending damage on this same frame. A title bar or
+      // pointer update can precede the page, so bound both the wait and the count.
+      if (options.afterBrowserLaunch && session.displayBackend === "Xtigervnc" && rfb.refresh) {
+        const until = performance.now() + 180;
+        for (let n = 0; n < 4 && rfb.reusable && current(); n++) {
+          const left = until - performance.now();
+          if (left <= 0) break;
+          checkAgentScreenDispatch();
+          frame = await rfb.refresh(frame, region, left);
+        }
+      }
       // Chromium can still be painting a long run of keys. Check for a stable
       // image before encoding it. Bound the work even if the screen is animated.
       if (paint?.burst && remaining > -100) {
@@ -1534,7 +1559,9 @@ export class ComputerService {
     };
     try {
       if (await verify()) {
-        const frame = await this.captureFrame(caller);
+        const frame = await this.captureFrame(caller, {
+          afterBrowserLaunch: "url" in launch && !launch.loading,
+        });
         if (await verify()) {
           if ("loading" in launch && launch.loading) {
             this.requireNewView(caller);
@@ -1656,8 +1683,7 @@ export class ComputerService {
       throw new ControlChangedError("control_changed", "请先接管这台 Agent 电脑。");
   }
 
-  async browserWindow() {
-    const session = await this.session();
+  async browserWindow(session: DesktopSessionInfo) {
     const pid = this.requireBridge().browserPid?.();
     const target = pid && (await this.x11.browserWindow(session, pid));
     if (!target || !/^0x[0-9a-f]+$/i.test(target.id))
@@ -1668,20 +1694,27 @@ export class ComputerService {
   async viewerFocusBrowser(request: ComputerFocusBrowserRequest) {
     const assertCurrent = () => this.assertBrowserControl(request);
     assertCurrent();
-    const generation = request.expectedGeneration;
-    if (this.focusingBrowser?.generation === generation) return this.focusingBrowser.done;
+    const { expectedGeneration: generation, existingOnly = false } = request;
+    if (
+      this.focusingBrowser?.generation === generation &&
+      this.focusingBrowser.existingOnly === existingOnly
+    )
+      return this.focusingBrowser.done;
     const done = this.withDesktopChange({ kind: "user" }, async () => {
-      const session = await this.session();
       const bridge = this.requireBridge();
+      const session = existingOnly ? bridge.running?.()?.session : await this.session();
+      assertCurrent();
+      if (!existingOnly) await bridge.ensureBrowser?.();
       // The desktop stream can be ready before Chrome restores its windows.
-      for (let attempt = 0; attempt < 40; attempt++) {
+      for (let attempt = 0; session && attempt < 40; attempt++) {
         assertCurrent();
         const pid = bridge.browserPid?.();
         if (
-          (!bridge.browserPid || pid !== undefined) &&
+          ((!existingOnly && !bridge.browserPid) || pid !== undefined) &&
           (await this.x11.focusBrowser(session, assertCurrent, pid))
         )
           return;
+        if (existingOnly) break;
         if (attempt === 10) {
           assertCurrent();
           await bridge.restoreBrowserWindow?.(assertCurrent);
@@ -1691,7 +1724,7 @@ export class ComputerService {
       assertCurrent();
       throw new PacHttpError(503, "browser_unavailable", "这台 Agent 电脑的 Chrome 窗口尚未就绪。");
     });
-    this.focusingBrowser = { generation, done };
+    this.focusingBrowser = { generation, existingOnly, done };
     try {
       await done;
     } finally {

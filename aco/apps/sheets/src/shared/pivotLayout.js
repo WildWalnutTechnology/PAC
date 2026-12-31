@@ -1,3 +1,5 @@
+import { pivotSubtotal } from "./pivotLabels.js";
+
 // 旧工作簿的多级列标题占一行，升级时不能移动已有公式引用的结果格。
 export function pivotHeaderRows(pivot) {
   const count = pivot.cols?.length ?? 0;
@@ -28,7 +30,7 @@ export function pivotColumns(pivot, width, at) {
     const labels = Array.from({ length: levels }, (_, i) => String(at(c, i + colHeader) ?? ""));
     const last = labels.findLastIndex(Boolean);
     const subtotal = !!pivot.display?.colSubtotal && last >= 0 && last + 1 < levels &&
-      labels[last] === `${prev[last]} 汇总`;
+      labels[last] === pivotSubtotal(pivot.locale, prev[last]);
     if (subtotal) columns.push({ c, key: prev.slice(0, last + 1), subtotal });
     else {
       prev = labels.map((s, i) => s || prev[i] || "");

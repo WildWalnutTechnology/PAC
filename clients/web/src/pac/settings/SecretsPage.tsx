@@ -337,6 +337,7 @@ export default function SecretsPage({ rest }: PacSettingsPageProps) {
             <div
               key={secret.id}
               data-pac-vault-item={secret.id}
+              data-pac-settings-row=""
               className="grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto] @min-[32rem]:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto] items-center gap-4 border-b border-foreground/6 py-2.5 text-sm"
             >
               <button
@@ -464,6 +465,7 @@ export default function SecretsPage({ rest }: PacSettingsPageProps) {
               <div
                 key={entry.id}
                 data-pac-vault-entry={entry.id}
+                data-pac-settings-row=""
                 className="grid min-h-[48px] grid-cols-[1.6fr_auto_1.4fr_40px] items-center gap-4 border-b border-foreground/6 text-sm"
               >
                 <span className="flex min-w-0 flex-col">

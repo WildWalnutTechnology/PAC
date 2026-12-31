@@ -45,6 +45,7 @@ import { useTurnItemDetail } from "~/state/queries";
 import { mcpAppEnvironment } from "~/state/mcpApps";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
+import { threadLinkOrigins } from "./MarkdownThreadLink"; // PAC: match links copied from ACO.
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 import type { MessageResolver } from "~/i18n/messages";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
@@ -279,7 +280,7 @@ export function McpAppFrame(props: {
       flushSync(() => setDisplayMode("inline"));
       const approved = await requestConfirmDialog(message);
       if (approved === undefined) {
-        throw new McpAppHostRefusal({ message: m(msg("Pac could not ask for approval here.")) });
+        throw new McpAppHostRefusal({ message: m(msg("PAC could not ask for approval here.")) });
       }
       return approved;
     };
@@ -347,7 +348,7 @@ export function McpAppFrame(props: {
           });
         }
         const { environmentId } = readLive().props;
-        const link = parseThreadLinkHref(url);
+        const link = parseThreadLinkHref(url, threadLinkOrigins(environmentId));
         if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
           const candidates = threadLinkCandidates(link, environmentId);
           const ref = candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;

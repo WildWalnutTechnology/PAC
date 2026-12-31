@@ -1,0 +1,40 @@
+# pac-node 云端角色：经 Cloudflare 账户网络（/api/net）入网，把私网来的 22 端口连接转给本机 sshd；
+# 回环上的 SOCKS 端口（1055）给云电脑上的 Agent 经 ssh 连本账户的设备用。
+# 安装：
+#   install -m 0755 pac-node-linux-amd64 /usr/local/bin/pac-node
+#   install -d -m 0700 /var/lib/pac-node /etc/pac-node
+#   echo "<一次性入网凭证>" > /etc/pac-node/authkey && chmod 600 /etc/pac-node/authkey
+#   编辑下面 Environment= 的三个值，然后：
+#   cp pac-node-cloud.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now pac-node-cloud
+# 入网成功后 /var/lib/pac-node/tsnet 里保存着节点密钥（pacnet.json），authkey 文件可以删掉。
+[Unit]
+Description=PAC node (cloud role): private network SSH ingress
+After=network-online.target sshd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PAC_CONTROL_URL=https://www.pac.computer/api/net
+Environment=PAC_HOSTNAME=pac-cc1
+Environment=PAC_SSH_TARGET=127.0.0.1:22
+ExecStart=/usr/local/bin/pac-node cloud \
+  --control-url ${PAC_CONTROL_URL} \
+  --hostname ${PAC_HOSTNAME} \
+  --authkey-file /etc/pac-node/authkey \
+  --state-dir /var/lib/pac-node/tsnet \
+  --ssh-target ${PAC_SSH_TARGET} \
+  --socks 127.0.0.1:1055 \
+  --status 127.0.0.1:1056
+Restart=always
+RestartSec=3
+# 用户态网络，不需要任何 capability。
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/pac-node
+PrivateTmp=yes
+StateDirectory=pac-node
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

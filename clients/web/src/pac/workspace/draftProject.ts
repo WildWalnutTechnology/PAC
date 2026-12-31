@@ -10,7 +10,7 @@ import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { isPacProduct } from "../product";
 import { readPacWorkspaceId } from "../workspaceScope";
 
-/** A repository can be checked out on several computers. Only T3 shares its draft across them. */
+/** A repository can be checked out on several computers. Only the upstream app shares a draft across them. */
 export function draftProjectKey(
   ref: ScopedProjectRef,
   project: EnvironmentProject | undefined,

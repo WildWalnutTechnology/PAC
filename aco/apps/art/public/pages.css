@@ -1,0 +1,211 @@
+#page-tabs,
+#page-tabs .art-tablist {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+#page-tabs {
+  flex: 1;
+  height: 100%;
+}
+#page-tabs .art-tablist {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--start, 0px),
+    black calc(100% - var(--end, 0px)),
+    transparent
+  );
+}
+#page-tabs .more-left {
+  --start: 12px;
+}
+#page-tabs .more-right {
+  --end: 12px;
+}
+#page-tabs button,
+#page-tabs .art-tab-name {
+  min-height: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#page-tabs [role="tab"],
+#page-tabs .art-tab-name {
+  flex: 0 0 96px;
+  width: 96px;
+  padding: 0 8px;
+  justify-content: flex-start;
+}
+#page-tabs [role="tab"][aria-selected="true"],
+#page-tabs .art-tab-name {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink));
+}
+#page-tabs :focus-visible {
+  outline-offset: -2px;
+}
+#page-tabs [data-page-action="new"] {
+  margin-left: 4px;
+}
+#page-pins {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+#page-pins .comment-pin {
+  position: absolute;
+  min-width: 30px;
+  min-height: 30px;
+  border: 2px solid var(--panel);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  border-radius: 50% 50% 50% 4px;
+  transform-origin: bottom left;
+  transform: translateY(-100%) scale(var(--inverse));
+}
+#page-pins .comment-pin[aria-pressed="true"],
+#page-pins .comment-pin:hover {
+  color: white;
+  background: var(--blue);
+  z-index: 1;
+}
+#page-comments,
+#comment-thread {
+  position: absolute;
+  z-index: 5;
+  color: var(--ink);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+#page-comments {
+  inset: 40px 0 0 auto;
+  width: min(280px, 100%);
+  padding: 8px;
+  border-left: 1px solid var(--line);
+}
+#page-comments header,
+#comment-thread header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#page-comments > header,
+#comment-thread > header {
+  padding: 0 0 0 8px;
+  min-height: 36px;
+  font-size: 14px;
+}
+#page-comments header button,
+#comment-thread button {
+  min-width: 26px;
+  min-height: 26px;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 3px;
+}
+#page-comments [data-page-action="filter"] {
+  padding: 0 5px;
+}
+.comment-rows,
+.comment-posts {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.comment-rows {
+  flex: 1;
+  margin-top: 6px;
+}
+.comment-rows > p {
+  color: var(--muted);
+  text-align: center;
+  margin-top: 52px;
+}
+.comment-rows button {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  gap: 6px;
+}
+.comment-rows button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.comment-rows button > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-rows small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.comment-rows small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.comment-rows time {
+  margin-left: auto;
+  flex: none;
+}
+#comment-thread {
+  padding: 6px;
+  width: min(294px, calc(100% - 16px));
+  max-height: calc(100% - 64px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: var(--float);
+  z-index: 6;
+}
+.comment-posts article {
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+.comment-posts time {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.comment-posts p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 3px 0;
+  user-select: text;
+}
+#comment-thread footer {
+  margin-top: 4px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  padding: 8px 8px 8px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+#comment-thread textarea {
+  user-select: text;
+  min-width: 0;
+  flex: 1;
+}
+#comment-thread [data-page-action="send"] {
+  color: var(--panel);
+  background: var(--ink);
+  border-radius: 50%;
+}

@@ -75,5 +75,22 @@ export default {
   "{0} 不是有效的时间：{1}": "Ogiltig tid i ”{0}”: {1}",
   "没有这个日程：{0}": "Händelsen hittades inte: {0}",
   "缺少 expectedVersion（上次读到的 version）": "expectedVersion saknas (den senast lästa versionen).",
-  "请求失败（{0}）": "Begäran misslyckades ({0})"
+  "请求失败（{0}）": "Begäran misslyckades ({0})",
+  "{0} 项日程": "Händelser: {0}",
+  "上一周": "Föregående vecka",
+  "下一周": "Nästa vecka",
+  "为{0}添加日程": "Lägg till händelse den {0}",
+  "单日": "Dag",
+  "搜索日程": "Sök händelser",
+  "搜索标题、地点或备注": "Sök i titel, plats eller anteckningar",
+  "无法读取日程": "Det gick inte att läsa in händelser",
+  "暂无日程": "Inga händelser",
+  "正在读取日程…": "Läser in händelser…",
+  "添加日程": "Lägg till händelse",
+  "清除搜索": "Rensa sökning",
+  "结束时间应在开始时间之后": "Sluttiden måste vara efter starttiden",
+  "请输入日程标题": "Ange händelsens titel",
+  "这个月暂无日程": "Inga händelser denna månad",
+  "这个月没有匹配的日程": "Inga matchande händelser denna månad",
+  "这条日程刚被改过。请先复制要保留的修改，再取消编辑查看最新日程。": "Händelsen har ändrats. Kopiera ändringarna du vill behålla och avbryt sedan redigeringen för att se den senaste versionen."
 };

@@ -117,7 +117,7 @@ export function GatewayControlRow({ node }: { readonly node: PacDeviceNode }) {
         <div className="flex min-h-11 items-center justify-between gap-4 border-b border-foreground/8 py-2">
           <div className="min-w-0">
             <label htmlFor={gatewayId} className="text-sm font-semibold leading-5.5">
-              <T>Allow control in relay-only mode</T>
+              <T>Allow control in PAC Channel mode</T>
             </label>
             <p id={gatewayId + "-hint"} className="mt-1 text-sm leading-5.5 text-muted-foreground">
               <T>An authorized Agent can run commands on this device and learn its public IP.</T>

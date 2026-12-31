@@ -38,6 +38,7 @@ import type { DraftId } from "~/composerDraftStore";
 
 import { FileListGlyph } from "./FileThemeIcon";
 import { PAC_NAVIGATION_REUSE_MS } from "../cache/pacCache";
+
 import { PacSkeletonRows } from "../cache/PacLoading";
 import { useApiGet } from "../desktop/useApiGet";
 import { usePacApiFor } from "../usePacApi";
@@ -127,6 +128,54 @@ function PacAttachSourceMenu(props: {
   readonly onChoose: (source: PacAttachSource) => void;
 }) {
   const gt = useGT();
+  const phone = window.__pacFormFactor === "phone";
+  const sources = (props.sources);
+  const local = (
+    <MenuGroup>
+      <MenuGroupLabel>
+        <T context="attach menu heading: which computer the file comes from">Upload from</T>
+      </MenuGroupLabel>
+      <MenuItem onClick={props.onOpenPicker}>
+        <MonitorSmartphoneIcon />
+        <T context="attach menu item, opens this device's file picker">This device…</T>
+      </MenuItem>
+      {props.onPickFolder ? (
+        <MenuItem onClick={props.onPickFolder}>
+          <FolderIcon />
+          <T context="attach menu item, opens a folder picker on this device">
+            Folder on this device…
+          </T>
+        </MenuItem>
+      ) : null}
+    </MenuGroup>
+  );
+  const devices = (
+    <MenuGroup>
+      {sources.map((source) => (
+        <MenuItem
+          key={source.kind === "cloud" ? "cloud" : source.slug}
+          onClick={() => props.onChoose(source)}
+          data-pac-attach-source={source.kind === "cloud" ? "cloud" : source.slug}
+        >
+          <PacPlaceIcon
+            kind={source.kind}
+            os={(source.kind === "device") ? source.os : null}
+            className="size-4"
+          />
+          <span className="min-w-0 flex-1 truncate">
+            {source.name || (source.kind === "cloud" ? gt`Cloud computer` : gt`Linked computer`)}
+          </span>
+          <span className="shrink-0 text-muted-foreground text-xs">
+            {source.kind === "cloud" ? (
+              <T context="attach menu: the PAC cloud computer">Cloud computer</T>
+            ) : (
+              <T context="attach menu: a computer linked to the cloud computer">Linked</T>
+            )}
+          </span>
+        </MenuItem>
+      ))}
+    </MenuGroup>
+  );
   return (
     <Menu>
       <SharedTooltipTrigger
@@ -152,50 +201,9 @@ function PacAttachSourceMenu(props: {
         <PlusIcon />
       </SharedTooltipTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
-        <MenuGroup>
-          <MenuGroupLabel>
-            <T context="attach menu heading: which computer the file comes from">Upload from</T>
-          </MenuGroupLabel>
-          <MenuItem onClick={props.onOpenPicker}>
-            <MonitorSmartphoneIcon />
-            <T context="attach menu item, opens this device's file picker">This device…</T>
-          </MenuItem>
-          {props.onPickFolder ? (
-            <MenuItem onClick={props.onPickFolder}>
-              <FolderIcon />
-              <T context="attach menu item, opens a folder picker on this device">
-                Folder on this device…
-              </T>
-            </MenuItem>
-          ) : null}
-        </MenuGroup>
+        {(local)}
         <MenuSeparator />
-        <MenuGroup>
-          {props.sources.map((source) => (
-            <MenuItem
-              key={source.kind === "cloud" ? "cloud" : source.slug}
-              onClick={() => props.onChoose(source)}
-              data-pac-attach-source={source.kind === "cloud" ? "cloud" : source.slug}
-            >
-              <PacPlaceIcon
-                kind={source.kind}
-                os={source.kind === "device" ? source.os : null}
-                className="size-4"
-              />
-              <span className="min-w-0 flex-1 truncate">
-                {source.name ||
-                  (source.kind === "cloud" ? gt`Cloud computer` : gt`Linked computer`)}
-              </span>
-              <span className="shrink-0 text-muted-foreground text-xs">
-                {source.kind === "cloud" ? (
-                  <T context="attach menu: the PAC cloud computer">Cloud computer</T>
-                ) : (
-                  <T context="attach menu: a computer linked to the cloud computer">Linked</T>
-                )}
-              </span>
-            </MenuItem>
-          ))}
-        </MenuGroup>
+        {(devices)}
       </MenuPopup>
     </Menu>
   );
@@ -211,6 +219,7 @@ function PacAttachFileDialog(props: {
   const api = props.api;
   const source = props.source;
   const name = source.name || gt`Cloud computer`;
+  const phone = window.__pacFormFactor === "phone";
   return (
     <Dialog
       open
@@ -234,11 +243,15 @@ function PacAttachFileDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div className="flex h-80 flex-col">
+          <div
+            className={("flex h-80 flex-col")}
+          >
             {api === null ? (
-              <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
-                <T>Not connected</T>
-              </p>
+              ((
+                <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
+                  <T>Not connected</T>
+                </p>
+              ))
             ) : source.kind === "cloud" ? (
               <PacCloudFileBrowser
                 api={api}
@@ -276,6 +289,7 @@ function PacCloudFileBrowser(props: {
 }) {
   const gt = useGT();
   const rootLabel = useRootLabel();
+  const phone = window.__pacFormFactor === "phone";
   const [folder, setFolder] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
   const goToFolder = (path: string) => {
@@ -283,11 +297,16 @@ function PacCloudFileBrowser(props: {
     setCursors([]);
   };
   const roots = useApiGet<{ roots: FileRoot[] }>(props.api, FILES.roots);
-  const listing = useApiGet<FileListResponse>(props.api, FILES.list, {
-    path: folder,
-    cursor: cursors.at(-1),
-    limit: 200,
-  });
+  const listing = useApiGet<FileListResponse>(
+    props.api,
+    FILES.list,
+    {
+      path: folder,
+      cursor: cursors.at(-1),
+      limit: 200,
+    },
+    { reportRefreshErrors: phone },
+  );
   const entries = pickerEntries(listing.data?.path === folder ? listing.data.entries : []);
   const loading = listing.data?.path !== folder && listing.error === null;
   const parent = cloudParent(folder);
@@ -346,18 +365,23 @@ function PacCloudFileBrowser(props: {
                 <span className="min-w-0 truncate">{entry.name}</span>
               </button>
             ))}
-        {loading ? <PacSkeletonRows /> : null}
-        {!loading && listing.error === null && entries.length === 0 ? (
-          <p className="px-2 py-1.5 text-muted-foreground text-sm">
-            <T>Nothing here.</T>
-          </p>
-        ) : null}
-        {listing.error ? (
-          <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
-            {listing.error.message}
-          </p>
-        ) : null}
+        {((
+          <>
+            {loading ? <PacSkeletonRows /> : null}
+            {!loading && listing.error === null && entries.length === 0 ? (
+              <p className="px-2 py-1.5 text-muted-foreground text-sm">
+                <T>Nothing here.</T>
+              </p>
+            ) : null}
+            {listing.error ? (
+              <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
+                {listing.error.message}
+              </p>
+            ) : null}
+          </>
+        ))}
       </div>
+
       {cursors.length > 0 || nextCursor ? (
         <div className="flex justify-end gap-2">
           <Button

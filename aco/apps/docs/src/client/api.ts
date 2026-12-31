@@ -314,6 +314,7 @@ export const api = {
   addTemplate: (name: string, content: unknown[]) => req<{ id: string }>("api/templates", json({ name, content })),
   removeTemplate: (id: string) => req(`api/templates/${id}`, { method: "DELETE" }),
   useTemplate: (id: string, parentId: string | null) => req<DocMeta>(`api/templates/${id}/use`, json({ parentId })),
+  dict: (q: string) => req<DictResult>(`api/dict?q=${encodeURIComponent(q)}`),
   unfurl: (link: string) => req<LinkInfo>(`api/unfurl?url=${encodeURIComponent(link)}`),
   clipPage: (link: string, parentId?: string | null) => req<DocMeta>("api/clip", json({ url: link, parentId })),
   listHistory: (docId: string) =>
@@ -399,6 +400,11 @@ export interface CustomTemplate {
   preview: string[];
   createdAt: string;
   createdBy: Visitor | null;
+}
+export interface DictResult {
+  query: string;
+  english: { word: string; phonetic: string; audio: string; meanings: { pos: string; defs: { text: string; example: string }[] }[] } | null;
+  wiki: { title: string; description: string; extract: string; url: string } | null;
 }
 export interface LinkInfo {
   url: string;

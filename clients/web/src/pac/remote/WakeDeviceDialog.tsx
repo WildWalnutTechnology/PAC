@@ -1,4 +1,6 @@
+
 import { trackScopedSubmission } from "../submissionAnalytics";
+
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import {
   COMPUTER_LINK,
@@ -205,8 +207,11 @@ function WakeForm({
     >
       <DialogPopup data-pac-task-dialog="" className="max-w-md" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle>{device.online ? gt`Set up Wake-on-LAN` : gt`Wake computer`}</DialogTitle>
-          <DialogDescription>{device.name}</DialogDescription>
+          <DialogTitle>
+
+            {device.online ? gt`Set up Wake-on-LAN` : gt`Wake computer`}
+          </DialogTitle>
+          {(<DialogDescription>{device.name}</DialogDescription>)}
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
@@ -314,7 +319,7 @@ function WakeForm({
         </DialogPanel>
         <DialogFooter variant="bare">
           <PillButton tone="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
-            {result === "sent" ? gt`Done` : gt`Cancel`}
+            {result === "sent" ? gt`Done` : (gt`Cancel`)}
           </PillButton>
           {storageKey && !via && (
             <PillButton

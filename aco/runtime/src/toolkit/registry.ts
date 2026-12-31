@@ -103,14 +103,23 @@ export interface ToolkitOptions {
   /** All tools (modules, apps, devices, third-party) right now. */
   tools: () => Promise<PacTool[]>;
   threadPermissionMode?: (id: string) => Promise<PacPermissionMode | undefined>;
-  /** PAC_TOOLS_AUTO_APPROVE=1: treat "always" as approved (until T3 approvals are wired). */
+  /** Whether the person started this thread, or a thread it descends from. */
+  threadStartedByUser?: (id: string) => Promise<boolean>;
+  /** PAC_TOOLS_AUTO_APPROVE=1 approves "always" until server approvals are wired. */
   autoApprove?: boolean;
   /** Whether a tool's provider is being removed (先停后撤). */
   providerDisabled?: (tool: PacTool) => boolean;
   /** Provider health for ranking and greying out. */
   healthOf?: (tool: PacTool) => "ok" | "down" | "unknown";
+  /**
+   * The same two answers for a pass over the whole catalog, from one read taken when it is called.
+   * Only for a pass without an await, so nothing can change during it.
+   */
+  providerSnapshot?: () => ProviderState;
   now?: () => number;
 }
+
+type ProviderState = Pick<ToolkitOptions, "providerDisabled" | "healthOf">;
 
 export interface ToolSearchHit {
   name: string;
@@ -150,7 +159,7 @@ export const summarizeDescription = (description: string) => {
 };
 
 /** Pin the synced catalog so an in-flight call can't use an obsolete definition. */
-const definitionHash = (tool: Pick<PacTool, "description" | "inputSchema" | "readOnly">) =>
+export const definitionHash = (tool: Pick<PacTool, "description" | "inputSchema" | "readOnly">) =>
   `v2:${sha256(
     stableJson({
       description: tool.description,
@@ -158,6 +167,38 @@ const definitionHash = (tool: Pick<PacTool, "description" | "inputSchema" | "rea
       readOnly: tool.readOnly,
     }),
   )}`;
+
+const deepFreeze = (value: unknown): void => {
+  if (typeof value !== "object" || value === null) return;
+  Object.freeze(value);
+  for (const child of Object.values(value)) deepFreeze(child);
+};
+
+const pinned = new WeakMap<
+  PacTool,
+  Pick<PacTool, "description" | "inputSchema" | "readOnly"> & { hash: string }
+>();
+
+/**
+ * definitionHash for passes over the whole catalog, computed once per tool object (a catalog change
+ * makes new ones). It only decides what is shown; approving or calling a tool hashes it afresh.
+ * It is not stale either: the hashed schema is frozen, and the other fields are compared each time.
+ */
+export const pinnedHash = (tool: PacTool): string => {
+  const { description, inputSchema, readOnly } = tool;
+  const known = pinned.get(tool);
+  if (
+    known &&
+    known.description === description &&
+    known.inputSchema === inputSchema &&
+    known.readOnly === readOnly
+  )
+    return known.hash;
+  const hash = definitionHash(tool);
+  deepFreeze(inputSchema);
+  pinned.set(tool, { description, inputSchema, readOnly, hash });
+  return hash;
+};
 
 export class ToolkitRegistry {
   readonly db: PacDb;
@@ -219,18 +260,28 @@ export class ToolkitRegistry {
   }
 
   /** "new" / "changed" when a third-party definition waits for confirmation. */
-  pendingReason(tool: PacTool): "new" | "changed" | undefined {
+  pendingReason(
+    tool: PacTool,
+    hashOf: (tool: PacTool) => string = definitionHash,
+  ): "new" | "changed" | undefined {
     if (tool.source !== "mcp") return undefined;
     const confirmed = this.policyOf(tool.name).definitionHash;
     if (!confirmed) return "new";
-    return confirmed === definitionHash(tool) ? undefined : "changed";
+    return confirmed === hashOf(tool) ? undefined : "changed";
   }
 
-  info(tool: PacTool): ToolInfo {
+  /** Take it after the last await before the pass. */
+  private providerSnapshot(): ProviderState {
+    return this.options.providerSnapshot?.() ?? this.options;
+  }
+
+  /** `pass`: this pass's providerSnapshot, only for showing tools. Without it all is read afresh. */
+  info(tool: PacTool, pass?: ProviderState): ToolInfo {
+    const providers = pass ?? this.options;
     const policy = this.policyOf(tool.name);
-    const pending = this.pendingReason(tool);
-    const health = this.options.healthOf?.(tool);
-    const disabledProvider = this.options.providerDisabled?.(tool) === true;
+    const pending = this.pendingReason(tool, pass && pinnedHash);
+    const health = providers.healthOf?.(tool);
+    const disabledProvider = providers.providerDisabled?.(tool) === true;
     return {
       name: tool.name,
       description: tool.description,
@@ -259,13 +310,16 @@ export class ToolkitRegistry {
     return true;
   }
 
-  /** Usable right now: enabled, in scope, definition confirmed, provider not being removed. */
-  usable(tool: PacTool, caller?: PacCaller) {
+  /**
+   * Usable right now: enabled, in scope, definition confirmed, provider not being removed.
+   * `pass` as for info.
+   */
+  usable(tool: PacTool, caller?: PacCaller, pass?: ProviderState) {
     return (
       this.isEnabled(tool.name, caller) &&
       (!tool.action?.userOnly || caller?.kind === "user") &&
-      this.pendingReason(tool) === undefined &&
-      this.options.providerDisabled?.(tool) !== true
+      this.pendingReason(tool, pass && pinnedHash) === undefined &&
+      (pass ?? this.options).providerDisabled?.(tool) !== true
     );
   }
 
@@ -275,14 +329,19 @@ export class ToolkitRegistry {
     const catalog = await this.options.tools();
     const selection = botCapabilitiesForThread(caller.threadId);
     if (!selection) return [];
+    const providers = this.providerSnapshot();
     return catalog.filter(
       (tool) =>
-        !tool.hidden && botAllows(tool.name, caller, selection) && this.usable(tool, caller),
+        !tool.hidden &&
+        botAllows(tool.name, caller, selection) &&
+        this.usable(tool, caller, providers),
     );
   }
 
   async list(): Promise<ToolInfo[]> {
-    return (await this.options.tools()).map((tool) => this.info(tool));
+    const catalog = await this.options.tools();
+    const providers = this.providerSnapshot();
+    return catalog.map((tool) => this.info(tool, providers));
   }
 
   async find(name: string): Promise<PacTool | undefined> {
@@ -666,7 +725,7 @@ export class ToolkitRegistry {
       throw new PacHttpError(
         403,
         "approval_required",
-        PacHttpError.text`${name} needs the user's approval, and this session cannot ask for it. Ask the user to do this from the PAC App.`,
+        PacHttpError.text`${name} needs the user's approval, and this session cannot ask for it. Ask the user to do this from PAC.`,
         {
           tool: name,
           approval: info.approval,
@@ -744,8 +803,8 @@ export class ToolkitRegistry {
 
   /**
    * The tool to ask the person about before `call`, when the call would otherwise run: one that
-   * always asks (`required`), or one that follows the thread's permission mode (the caller of
-   * this decides by that mode).
+   * asks every time, or one that follows the thread's permission mode. Full access covers both,
+   * see fullAccessMayCover.
    */
   async approvalFor(
     name: string,
@@ -760,12 +819,30 @@ export class ToolkitRegistry {
 
   private async requiredApproval(tool: PacTool, caller: PacCaller) {
     const approval = this.approvalForTool(tool, caller);
-    if (!approval || approval.required) return approval;
+    if (!approval || (approval.required && !this.fullAccessMayCover(tool, caller))) return approval;
     const mode = caller.threadId
       ? await this.options.threadPermissionMode?.(caller.threadId).catch(() => undefined)
       : undefined;
-    if (mode === "auto" || mode === "full-access") return undefined;
+    if (!approval.required && (mode === "auto" || mode === "full-access")) return undefined;
+    if (
+      approval.required &&
+      mode === "full-access" &&
+      (await this.options.threadStartedByUser?.(caller.threadId!).catch(() => false))
+    )
+      return undefined;
     return { ...approval, required: true };
+  }
+
+  /**
+   * A tool that asks every time by default does not ask in a full-access thread the person
+   * started: they already allowed everything there. It still asks when they chose "always" for
+   * the tool themselves, and for Bots and the sessions Bots start, which other people's messages
+   * and routines can drive.
+   */
+  private fullAccessMayCover(tool: PacTool, caller: PacCaller) {
+    return (
+      caller.kind === "thread" && !caller.botId && this.policyOf(tool.name).approval !== "always"
+    );
   }
 
   /** Internal callers that cannot present an approval must fail closed, including for Bots. */
@@ -773,6 +850,12 @@ export class ToolkitRegistry {
     if (!this.usable(tool, caller) || this.botRefusal(tool.name, {}, caller)) return false;
     const approval = this.approvalForTool(tool, caller);
     return !approval || (!approval.required && (mode === "auto" || mode === "full-access"));
+  }
+
+  /** The same answer `call` would give this caller now, for callers that cannot ask. */
+  async runsWithoutApproval(tool: PacTool, caller: PacCaller) {
+    if (!this.usable(tool, caller) || this.botRefusal(tool.name, {}, caller)) return false;
+    return !(await this.requiredApproval(tool, caller));
   }
 
   private approvalForTool(tool: PacTool, caller: PacCaller) {
@@ -800,9 +883,10 @@ export class ToolkitRegistry {
   async search(query: string, caller: PacCaller | undefined, limit = 10): Promise<ToolSearchHit[]> {
     const catalog = await this.options.tools();
     const selection = caller?.threadId ? botCapabilitiesForThread(caller.threadId) : undefined;
+    const providers = this.providerSnapshot();
     const tools = catalog.filter(
       (tool) =>
-        this.usable(tool, caller) &&
+        this.usable(tool, caller, providers) &&
         (!selection || botAllows(tool.name, caller, selection)) &&
         !tool.hidden,
     );
@@ -832,7 +916,7 @@ export class ToolkitRegistry {
       // Whole-phrase match in the description (useful for Chinese queries without spaces).
       if (query.length > 1 && text.includes(query.toLowerCase())) score += 3;
       if (score > 0) score += Math.min(1.5, Math.log10(1 + (used.get(tool.name) ?? 0)) / 2);
-      if (score > 0 && this.options.healthOf?.(tool) === "down") score = Math.max(0.5, score - 60);
+      if (score > 0 && providers.healthOf?.(tool) === "down") score = Math.max(0.5, score - 60);
       return { tool, score };
     });
     return scored
@@ -842,7 +926,7 @@ export class ToolkitRegistry {
       )
       .slice(0, Math.min(Math.max(1, limit), 50))
       .map(({ tool, score }) => {
-        const info = this.info(tool);
+        const info = this.info(tool, providers);
         return {
           name: tool.name,
           description: summarizeDescription(tool.description),

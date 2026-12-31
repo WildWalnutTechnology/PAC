@@ -18,6 +18,13 @@ export const HARNESS_SOURCE_NAMES: Record<PacHarnessSource | PacHarnessPlugin["s
   cursor: "Cursor",
   opencode: "OpenCode",
   agents: "~/.agents",
+  pi: "Pi",
+  qwen: "Qwen Code",
+  copilot: "Copilot",
+  goose: "Goose",
+  kimi: "Kimi",
+  kimiCode: "Kimi Code",
+  windsurf: "Windsurf",
 };
 
 interface WithOrigins {

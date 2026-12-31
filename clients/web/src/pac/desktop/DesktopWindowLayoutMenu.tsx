@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { Maximize2Icon, PanelsLeftRightIcon, ScanIcon, Undo2Icon } from "lucide-react";
+import { Maximize2Icon, ScanIcon, Undo2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import {
@@ -62,20 +62,7 @@ export function DesktopWindowLayoutMenu(props: {
         if (open && details.reason === "trigger-hover" && pressed.current) details.cancel();
       }}
     >
-      {touch && (
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              aria-label={gt`Window layout`}
-              data-pac-touch-layout=""
-              className={windowControlClass}
-            >
-              <PanelsLeftRightIcon size={16} />
-            </button>
-          }
-        />
-      )}
+
       <PopoverTrigger
         openOnHover={!touch}
         delay={300}
@@ -112,7 +99,7 @@ export function DesktopWindowLayoutMenu(props: {
         data-pac-window-layout=""
         align="start"
         padding="compact"
-        width={touch ? "md" : "sm"}
+        width={("sm")}
         touchBackdrop={touch}
         render={(attributes, state) => (
           <div {...attributes} inert={!state.open} aria-hidden={state.open ? undefined : true} />

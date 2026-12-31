@@ -211,7 +211,7 @@ export class X11Tools {
     );
   }
 
-  async browserOnly(session: SessionEnv, pid: number): Promise<boolean> {
+  async browserOnly(session: SessionEnv, pid: number | undefined): Promise<boolean> {
     // Unlike windows(), this must account for sticky windows and unparseable entries as well.
     const listed = await this.wmctrl(session, ["-lpGx"]);
     const windows = parseWmctrl(listed);
@@ -220,6 +220,7 @@ export class X11Tools {
       (window) =>
         window.desktop >= 0 || !/^(tint2\.tint2|pcmanfm\.Pcmanfm)$/i.test(window.wmClass ?? ""),
     );
+    if (pid === undefined) return apps.length === 0;
     return (
       apps.length === 1 && apps[0]?.pid === pid && /chrome|chromium/i.test(apps[0].wmClass ?? "")
     );
@@ -259,7 +260,17 @@ export class X11Tools {
 
   /** Raise the supervised Chrome window without activating a different tab. */
   async focusBrowser(session: SessionEnv, assertCurrent: () => void, pid?: number) {
-    const target = await this.browserWindow(session, pid);
+    const target = await this.browserWindow(session, pid).catch((error: unknown) => {
+      // On a cold desktop wmctrl can run before the window manager publishes its client list.
+      // Only browser focus can retry this as a missing window. Idle checks must still fail closed.
+      if (
+        error instanceof PacHttpError &&
+        error.code === "x11_failed" &&
+        error.message.includes("_NET_CLIENT_LIST")
+      )
+        return undefined;
+      throw error;
+    });
     if (!target) return false;
     assertCurrent();
     await this.wmctrl(session, ["-ia", target.id]);

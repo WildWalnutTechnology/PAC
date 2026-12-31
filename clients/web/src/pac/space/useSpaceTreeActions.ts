@@ -39,7 +39,7 @@ import {
   pacCacheKey,
   pacReadName,
 } from "../cache/pacCache";
-import { projectTeamBots } from "../bots/ProjectBotRows";
+import { projectTeamBots } from "../shell/workspaceTeam.logic";
 import { workspaceTreeId } from "../shell/useWorkspaceTrees";
 import { usePacWorkspaceSidebarStore } from "../shell/workspaceSidebarStore";
 import { useSpaceProjects } from "./projectSpace";
@@ -155,7 +155,7 @@ export function useSpaceTreeActions(
     updateBot,
     open,
     projects: projects.filter((p) => p.id !== projectId),
-    members: projectTeamBots(overview.bots, project.workspace, overview.team),
+    members: projectTeamBots(overview.bots, overview.team),
     // Overview summaries sample recent work. Older sessions need their own run list.
     async turns(n: SpaceNode) {
       const threadId = ref(n).threadId;

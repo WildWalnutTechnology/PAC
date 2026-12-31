@@ -1,7 +1,7 @@
 import { useGT } from "gt-react";
 import { type CSSProperties, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
-import { usePacCompact } from "../shell/pacPhone";
+
 
 export function RenameInput(props: {
   readonly name: string;
@@ -11,7 +11,7 @@ export function RenameInput(props: {
   readonly onDone: (name: string, keyboard: boolean) => void;
 }) {
   const gt = useGT();
-  const compact = usePacCompact();
+
   const [value, setValue] = useState(props.name);
   // Enter or Escape ends the edit; the blur that follows must not end it again.
   const done = useRef(false);
@@ -43,7 +43,7 @@ export function RenameInput(props: {
       onBlur={() => finish(value, false)}
       className={cn(
         "h-6 min-w-0 flex-1 rounded border border-info/70 bg-background px-1.5 text-sm text-foreground outline-none",
-        compact && "min-h-11 rounded-lg px-2 text-base",
+        false,
         props.className,
       )}
     />

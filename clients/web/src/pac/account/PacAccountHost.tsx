@@ -137,8 +137,8 @@ function DirectConnectionNotice({ computers }: { readonly computers: ReadonlyArr
             ) : null}
             {deviceNotice ?? (
               <T>
-                Auto tries a direct connection first and uses a relay if needed. This can reveal
-                your public IP to the cloud computer and agents with root access. Relay only skips
+                Auto tries a direct connection first and uses PAC Channel if needed. This can reveal
+                your public IP to the cloud computer and agents with root access. PAC Channel skips
                 direct connections and may be slower.
               </T>
             )}
@@ -154,7 +154,7 @@ function DirectConnectionNotice({ computers }: { readonly computers: ReadonlyArr
               if (computer) void enableGatewayThenConnect(computer.id);
             }}
           >
-            <T>Relay only</T>
+            <T>PAC Channel</T>
           </Button>
           <Button
             onClick={() => {

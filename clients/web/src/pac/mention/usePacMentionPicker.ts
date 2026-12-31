@@ -1,5 +1,16 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { type InstalledApp } from "@t3tools/pac-contracts";
+import type { EnvironmentId, ProjectId, ServerProvider, ThreadId } from "@t3tools/contracts";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { usePacCachedRead } from "../cache/pacCache";
+import { projectTeamBots } from "../shell/workspaceTeam.logic";
+import { useProjectBotList } from "../bots/ProjectBotRows";
+import {
+  SPACE,
+  type SpaceTeam,
+  parseBotMention,
+  PAC_HERE_MENTION_ID,
+  type InstalledApp,
+} from "@t3tools/pac-contracts";
 import { isPathSuggestionCurrent, type ComposerTrigger } from "~/composer-logic";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
@@ -11,6 +22,8 @@ import { useEnvironmentIdentities } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 
 import { reloadDesktopApps, useDesktopCache } from "../desktop/desktopStore";
+import { pacSlashItems, pacSlashQuery } from "./slashCapabilities";
+import { useSlashCatalog } from "./useSlashCatalog";
 import { usePacApiFor } from "../usePacApi";
 import { isPacProduct } from "../product";
 import { pacPlatformLabel } from "../workspace/computers.logic";
@@ -22,6 +35,7 @@ import {
   matchesPacMentionQuery,
   outputMentionItems,
   pacAppLastUsed,
+  pacAgentComputerMentionItem,
   pacAppMentionItems,
   pacComputerMentionItems,
   pacCreateAppMentionItem,
@@ -69,14 +83,16 @@ export interface PacMentionPicker {
 }
 
 /**
- * The PAC @ picker: 最近 · 应用 · 电脑 · 文件 · 会话 · 输出. Files and typed session search come
- * from the upstream suggestions; devices, a bare-@ session list, earlier replies and 最近 are
- * added here. Outside PAC it hands the upstream items through untouched.
+ * PAC adds devices, apps, recent sessions and outputs to @, and the thread computer's
+ * MCP servers, apps and skills to /. Outside PAC the upstream suggestions pass through.
  */
 export function usePacMentionPicker(input: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly upstreamItems: ComposerCommandItem[];
   readonly upstreamIsLoading: boolean;
+  readonly settings: UnifiedSettings;
+  readonly projectId: ProjectId | null;
+  readonly providerSkills: ServerProvider["skills"];
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly activeThreadId: ThreadId | null;
@@ -86,8 +102,9 @@ export function usePacMentionPicker(input: {
 }): PacMentionPicker {
   const gt = useGT();
   const trigger = input.composerTrigger;
-  const active =
-    isPacProduct() && trigger !== null && trigger.kind === "path" && !input.answeringQuestion;
+  const enabled = isPacProduct() && !input.answeringQuestion;
+  const active = enabled && trigger?.kind === "path";
+  const slash = enabled && trigger?.kind === "slash-command" ? pacSlashQuery(trigger.query) : null;
   const query = active ? trigger.query : "";
   const typed = query.trim().length > 0;
 
@@ -147,15 +164,46 @@ export function usePacMentionPicker(input: {
   const appsComputer = pacThreadAppComputer(computers, input.environmentId, usePacWorkspaceId());
   const appsEnvironmentId = appsComputer?.environmentId ?? null;
   const hasApps = appsEnvironmentId !== null;
-  const appsCache = useDesktopCache(active ? appsEnvironmentId : null);
+  const needsApps = active || (slash !== null && slash.kind !== "skill");
+  const appsCache = useDesktopCache(needsApps ? appsEnvironmentId : null);
   const installedApps = appsCache.apps;
-  // Each @ reloads the list once, so an app installed a moment ago is there.
-  const appsApi = usePacApiFor(active && hasApps ? appsEnvironmentId : null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the installed apps when an @ opens; the desktop cache holds them
+  const api = usePacApiFor(slash !== null || active ? input.environmentId : null);
+  const project = active ? input.projectId : null;
+  const { data: roster } = useProjectBotList(project ? input.environmentId : null);
+  const team = usePacCachedRead<SpaceTeam>({
+    api,
+    scope: input.environmentId,
+    path: project ? SPACE.collaboration(project) : null,
+    persist: false,
+    reportRefreshErrors: true,
+    reuseMs: 5000,
+  });
+  const botItems: ComposerCommandItem[] =
+    project && api && !team.error
+      ? projectTeamBots(roster?.bots, team.data).flatMap((bot) => {
+          const id = `pb_${project}_${bot.botId}`;
+          if (
+            bot.paused ||
+            !parseBotMention(id) ||
+            !matchesPacMentionQuery(query, bot.name, bot.role, "bot 机器人")
+          )
+            return [];
+          return [
+            {
+              type: "pac-bot" as const,
+              id,
+              label: bot.name,
+              description: bot.role || gt`Project bot`,
+            },
+          ];
+        })
+      : [];
+  const catalog = useSlashCatalog({ api, scope: input.environmentId, active: slash !== null });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes the installed apps on picker open, never for each keystroke
   useEffect(() => {
-    if (!active || appsApi === null || appsEnvironmentId === null) return;
-    void reloadDesktopApps(appsApi, appsEnvironmentId);
-  }, [active, appsApi, appsEnvironmentId]);
+    if (!needsApps || api === null || appsEnvironmentId === null) return;
+    void reloadDesktopApps(api, appsEnvironmentId);
+  }, [needsApps, api, appsEnvironmentId]);
   const describeApp = (app: InstalledApp) => {
     switch (app.id) {
       case "pac.create-app":
@@ -181,9 +229,15 @@ export function usePacMentionPicker(input: {
   };
   // Most recently @-ed first.
   const appLastUsed = pacAppLastUsed(recents);
+  // A cloud session's own VNC desktop, first among the apps. A Local Agent has none.
+  const agentComputer =
+    computerMatches?.here.id === PAC_HERE_MENTION_ID
+      ? pacAgentComputerMentionItem(query, gt`Agent computer`, gt`Agent computer · VNC`)
+      : null;
   const appItems: ComposerCommandItem[] = active
     ? pacAppMentionItems(installedApps, query, describeApp, appLastUsed)
     : [];
+  if (agentComputer) appItems.unshift(agentComputer);
   const createApp = active
     ? pacCreateAppMentionItem(
         query,
@@ -206,7 +260,7 @@ export function usePacMentionPicker(input: {
     });
   }
   const appLookup =
-    installedApps === undefined
+    !active || installedApps === undefined
       ? undefined
       : new Map(
           pacAppMentionItems(installedApps, "", describeApp).map(
@@ -274,15 +328,31 @@ export function usePacMentionPicker(input: {
     devices: computerMatches?.deviceLookup ?? new Map(),
     here: computerMatches?.here ?? null,
     createApp,
+    agentComputer,
     ...(appLookup === undefined ? {} : { apps: appLookup }),
   });
 
+  const commands = slash
+    ? pacSlashItems({
+        query: slash,
+        upstream: input.upstreamItems,
+        apps: needsApps
+          ? pacAppMentionItems(installedApps, slash.text, describeApp, appLastUsed)
+          : [],
+        capabilities: catalog.capabilities,
+        settings: resolveProjectSettings(input.settings, input.projectId).settings,
+        showSkills: input.settings.showSkillsInSlashMenu,
+        providerSkills: input.providerSkills,
+        cwd: input.gitCwd,
+      })
+    : input.upstreamItems;
   const { navigation, stepTab, items, sections } = usePickerCategories(
-    isPacProduct() && !input.answeringQuestion ? trigger : null,
-    input.upstreamItems,
+    enabled ? trigger : null,
+    commands,
     computerMatches
       ? {
           recent: recentItems,
+          bots: botItems,
           apps: appItems,
           devices: [...computerMatches.items, ...cloudComputerItems],
           files: fileItems,
@@ -303,11 +373,17 @@ export function usePacMentionPicker(input: {
         ? computerMatches.unavailable
         : [],
     isLoading:
-      active &&
+      (active || slash !== null) &&
       items.length === 0 &&
       (input.upstreamIsLoading ||
-        (link.loading && !computerMatches?.hasLinkedDevices) ||
-        (hasApps && installedApps === undefined && !appsCache.appsError)),
+        catalog.loading ||
+        (active && team.loading) ||
+        (active && link.loading && !computerMatches?.hasLinkedDevices) ||
+        (needsApps &&
+          api !== null &&
+          hasApps &&
+          installedApps === undefined &&
+          !appsCache.appsError)),
     noteUsed: (item) => {
       if (!active || pacMentionTabOf(item) === null) return;
       const next = withPacMentionUsed(recents, item, Date.now());

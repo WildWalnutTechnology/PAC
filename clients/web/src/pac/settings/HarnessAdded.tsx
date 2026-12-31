@@ -1,7 +1,7 @@
 /**
  * 用户自己加的能力: the MCP servers and skills added straight into a Harness (claude mcp add,
  * ~/.codex/config.toml, ~/.claude/skills, a Claude plugin, ...), listed under 连接器 and 技能 next
- * to what Pac installed. Read-only: each Harness keeps managing its own entries.
+ * to what Pac installed. User skill folders can be explicitly moved to AIOS.
  */
 import type { PacHarnessOrigin } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
@@ -9,6 +9,7 @@ import { ExtensionIcon } from "./ExtensionIcon";
 import { type ReactNode, useState } from "react";
 import { PacMorphIcon } from "~/pac/PacMorphIcon";
 
+import { usePacApi } from "../usePacApi";
 import { isPacApiError } from "../api";
 import {
   HARNESS_SOURCE_NAMES,
@@ -33,6 +34,8 @@ function HarnessRows(props: {
   readonly kind: "mcp" | "skill";
   readonly rows: ReadonlyArray<Row>;
   readonly error: unknown;
+  readonly renderAction?: (row: Row, origin: PacHarnessOrigin) => ReactNode;
+  readonly pending?: boolean;
   readonly emptyText: ReactNode;
   readonly loaded: boolean;
 }) {
@@ -51,15 +54,23 @@ function HarnessRows(props: {
   return (
     <SettingsBlock title={`${props.title} · ${props.rows.length}`}>
       <SettingsNote>
-        <T>
-          Added directly in an Agent's own settings (for example with claude mcp add or in a skills
-          folder), not through Pac. Agents can use them; change or remove them in that Agent.
-        </T>
+        {props.pending ? (
+          <T>
+            These local skills stay in their original folders until you review and share them with
+            AIOS.
+          </T>
+        ) : (
+          <T>
+            Added directly in an Agent's own settings (for example with claude mcp add or in a
+            skills folder), not through PAC. Agents can use them; change or remove them in that
+            Agent.
+          </T>
+        )}
       </SettingsNote>
       {shown.map((row) => {
         const off = harnessEntryOff(row);
         return (
-          <div key={row.key} className="border-b border-foreground/6">
+          <div key={row.key} data-pac-settings-row="" className="border-b border-foreground/6">
             <button
               type="button"
               aria-expanded={open === row.key}
@@ -96,6 +107,7 @@ function HarnessRows(props: {
                       {origin.disabled ? ` · ${gt`Off`}` : ""}
                     </span>
                     <span className="break-all font-mono">{origin.file}</span>
+                    {props.renderAction?.(row, origin)}
                   </li>
                 ))}
               </ul>
@@ -147,29 +159,151 @@ export function HarnessMcpServers(props: {
   );
 }
 
+function PublishSkill({
+  name,
+  origin,
+  done,
+}: {
+  name: string;
+  origin: PacHarnessOrigin;
+  done: () => void;
+}) {
+  const api = usePacApi();
+  const [review, setReview] = useState<{ revision: string; entries: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const identity = { source: origin.source, name, file: origin.file };
+  if (!review)
+    return (
+      <div>
+        <PillButton
+          disabled={busy || !api}
+          onClick={async () => {
+            if (!api) return;
+            setError(null);
+            setBusy(true);
+            try {
+              const result = await api.post<{ revision: string; entries: number }>(
+                "/pac/memory/skills/registry",
+                { action: "review", ...identity },
+              );
+              setReview(result);
+            } catch (cause) {
+              setError(cause);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <T>Share with AIOS</T>
+        </PillButton>
+        <InlineError error={error} />
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <p>
+        <T>
+          All Agents and Bots on this computer will have access to this folder, including scripts.
+          Check for private data first. AIOS will move the folder and leave a link here.
+        </T>
+      </p>
+      <div className="flex gap-2">
+        <PillButton
+          disabled={busy || !api}
+          onClick={async () => {
+            if (!api) return;
+            setBusy(true);
+            try {
+              await api.post("/pac/memory/skills/registry", {
+                action: "publish",
+                ...identity,
+                revision: review.revision,
+              });
+              done();
+            } catch (cause) {
+              setReview(null);
+              setError(cause);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <T>Move and share</T>
+        </PillButton>
+        <PillButton tone="ghost" disabled={busy} onClick={() => setReview(null)}>
+          <T>Cancel</T>
+        </PillButton>
+      </div>
+      <InlineError error={error} />
+    </div>
+  );
+}
+
 /** 技能: skills the Harnesses can load that were put there outside Pac. */
 export function HarnessSkills(props: {
   readonly pacNames: ReadonlySet<string>;
   readonly state: "all" | "enabled" | "disabled";
+  readonly onPublished?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const report = useHarnessEntries("skill");
-  const skills = harnessEntriesToShow(report.entries ?? [], props.pacNames, {
+  const all = harnessEntriesToShow(report.entries ?? [], props.pacNames, {
     state: props.state,
   });
+  const candidate = (origin: PacHarnessOrigin) =>
+    !!props.onPublished && origin.scope === "user" && !origin.disabled && !origin.project;
+  const pending = all.flatMap((skill) =>
+    skill.origins.filter(candidate).map((origin) => ({
+      key: JSON.stringify([origin.source, origin.file]),
+      name: skill.name,
+      origins: [origin],
+      detail: origin.file,
+    })),
+  );
+  const skills = all
+    .map((skill) => ({ ...skill, origins: skill.origins.filter((o) => !candidate(o)) }))
+    .filter((skill) => skill.origins.length);
   return (
-    <HarnessRows
-      title={gt({ context: "MCP servers or skills added outside Pac" })`Added in Agents`}
-      kind="skill"
-      loaded={report.entries !== undefined}
-      error={report.error}
-      emptyText={<T>No skills were added directly in an Agent on this computer.</T>}
-      rows={skills.map((skill) => ({
-        key: skill.name,
-        name: skill.name,
-        ...(skill.description ? { detail: skill.description } : {}),
-        origins: skill.origins,
-      }))}
-    />
+    <>
+      {props.onPublished && props.state !== "disabled" ? (
+        <HarnessRows
+          pending
+          title={gt`Local skills awaiting review`}
+          kind="skill"
+          rows={pending}
+          error={report.error}
+          loaded={report.entries !== undefined}
+          emptyText={<T>No local skills awaiting review.</T>}
+          renderAction={(row, origin) =>
+            candidate(origin) ? (
+              <PublishSkill
+                name={row.name}
+                origin={origin}
+                done={() => {
+                  report.reload();
+                  props.onPublished?.();
+                }}
+              />
+            ) : null
+          }
+        />
+      ) : null}
+      {skills.length || !props.onPublished ? (
+        <HarnessRows
+          title={gt({ context: "MCP servers or skills added outside Pac" })`Added in Agents`}
+          kind="skill"
+          loaded={report.entries !== undefined}
+          error={report.error}
+          emptyText={<T>No skills were added directly in an Agent on this computer.</T>}
+          rows={skills.map((skill) => ({
+            key: skill.name,
+            name: skill.name,
+            ...(skill.description ? { detail: skill.description } : {}),
+            origins: skill.origins,
+          }))}
+        />
+      ) : null}
+    </>
   );
 }

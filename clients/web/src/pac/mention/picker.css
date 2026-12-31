@@ -583,7 +583,7 @@ html:root[data-pac-compact] [data-pac-settings-model-popup] [data-model-picker-c
 
 /* Preserve space for both the effort list and the detailed price table. */
 @media (width >= 40rem) {
-  div:has(> [data-pac-pricing] + [data-model-picker-effort]) {
+  [data-model-picker-columns]:has(> [data-pac-pricing] + [data-model-picker-effort]) {
     height: min(28rem, calc(100dvh - 8rem));
   }
 }

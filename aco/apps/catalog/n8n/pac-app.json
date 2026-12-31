@@ -1,0 +1,11 @@
+{
+  "id": "catalog.n8n",
+  "version": "1",
+  "description": "工作流自动化：把网页服务、表格、消息串成自动跑的流程。自带 PostgreSQL 存流程和执行记录。",
+  "category": "data",
+  "tags": ["agent-toolbox", "self-hosted"],
+  "ui": { "title": "n8n", "icon": "workflow", "entry": "/" },
+  "runtime": { "compose": "docker-compose.yml", "service": "web", "port": 5678, "health": "/healthz" },
+  "data": { "volumes": [] },
+  "needs": { "memory_mb": 768, "network": "egress", "idle_stop": "2h" }
+}

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+nginx -c /opt/pac-window/nginx.conf
+exec xpra start-desktop "$DISPLAY" --daemon=no --bind-ws=127.0.0.1:14500 \
+  --html=on --xvfb="Xvfb -screen 0 4096x4096x24 -nolisten tcp -noreset +extension RANDR" \
+  --socket-dir="$XDG_RUNTIME_DIR" --socket-dirs="$XDG_RUNTIME_DIR" \
+  --start=/opt/pac-window/services \
+  --start-child=/usr/local/bin/pac-program --exit-with-children=yes \
+  --start-new-commands=no --mdns=no --printing=no --webcam=no --dbus-proxy=no \
+  --notifications=no --sharing=yes --pulseaudio="${PAC_AUDIO:-no}" \
+  --speaker="${PAC_AUDIO:-off}" --microphone=off

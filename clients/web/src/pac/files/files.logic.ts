@@ -2,7 +2,13 @@
  * The 文件 page without React: where the URL points, the breadcrumb, which column entry is
  * current, filters, kinds, selection, sources and the way times and sizes read.
  */
-import type { FileEntry, FileRoot, FileShare, FileSource } from "@t3tools/pac-contracts";
+import type {
+  FileEntry,
+  FileRoot,
+  FileShare,
+  FileSharesResponse,
+  FileSource,
+} from "@t3tools/pac-contracts";
 import type { PacConnection } from "../api";
 import { formatFixed } from "~/lib/formatBytes";
 import { fileNameCollator } from "./fileNameCollator";
@@ -36,6 +42,8 @@ export type FilesLocation =
 export const DEFAULT_FOLDER = "Documents";
 export const folderListingQuery = (path: string) => ({ path, limit: 1000 });
 export const RECENT_FILES_QUERY = { view: "recent", limit: 500 } as const;
+export const PHONE_RECENT_QUERY = { view: "recent", limit: 8 } as const;
+export const PHONE_RECENT_SIZE = 320;
 const HOME_SUBPATH = "~";
 
 export function parseFilesLocation(subpath: string): FilesLocation {
@@ -139,6 +147,19 @@ export function webShareOrigin(
     return undefined;
   }
   return origin;
+}
+
+/** A native client needs an active public entry. A verified web origin serves files directly. */
+export function canCreateDownloadLink(
+  status: Pick<FileSharesResponse, "ingress" | "publicMaxBytes"> | undefined,
+  origin: string | undefined,
+  size: number,
+): boolean {
+  if (!status) return false;
+  return (
+    !!origin ||
+    (status.ingress.configured && status.ingress.connected && size <= status.publicMaxBytes)
+  );
 }
 
 export function fileShareUrl(

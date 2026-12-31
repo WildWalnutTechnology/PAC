@@ -1,0 +1,174 @@
+#modal[data-panel="audio-studio"] {
+  width: min(536px, 94vw);
+  border-radius: 22px;
+}
+#modal[data-panel="audio-studio"] h2 {
+  font-size: 16px;
+}
+.audio-studio textarea {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  padding: 13px 15px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.audio-studio textarea:focus {
+  background: var(--panel);
+  border-color: var(--border);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.audio-studio textarea::placeholder {
+  color: var(--sub);
+}
+.sound-presets,
+.sound-local,
+.sound-meta,
+.sound-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sound-presets {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.sound-presets button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--text);
+}
+.sound-presets button:hover {
+  background: var(--hover);
+}
+.sound-presets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.sound-hint {
+  display: block;
+  margin-top: 8px;
+}
+.sound-settings {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.sound-setting {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  font-size: 13px;
+}
+.sound-setting input {
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  accent-color: var(--ink);
+}
+.sound-setting output,
+.sound-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted);
+}
+.sound-setting output {
+  background: var(--soft);
+  border-radius: 7px;
+  line-height: 27px;
+  padding-inline: 7px;
+}
+.sound-result {
+  margin-top: 16px;
+  padding: 8px 14px 12px;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.sound-meta {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.sound-meta button {
+  min-height: 28px;
+  padding: 0 6px;
+  margin-right: -6px;
+  font-size: 12px;
+  color: var(--text);
+}
+.sound-player {
+  gap: 14px;
+  margin-block: 6px 2px;
+}
+.sound-player button {
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 50%;
+}
+.sound-player button:hover {
+  opacity: 0.8;
+}
+.sound-player button svg {
+  fill: currentColor;
+}
+.sound-wave {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  border-radius: 4px;
+}
+.sound-wave:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sound-wave svg,
+.sound-wave input {
+  display: block;
+  width: 100%;
+  height: 46px;
+}
+.sound-wave input {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.sound-wave path {
+  stroke: var(--sub);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.sound-wave path + path {
+  stroke: var(--ink);
+  clip-path: inset(0 calc(100% - var(--played)) 0 0) view-box;
+}
+.sound-time {
+  min-width: 42px;
+}
+.sound-local {
+  margin-right: auto;
+}
+@media (max-width: 445px) {
+  #modal[data-panel="audio-studio"] > footer {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  #modal[data-panel="audio-studio"] > footer button {
+    padding: 0 10px;
+  }
+  .sound-setting {
+    gap: 7px;
+  }
+}

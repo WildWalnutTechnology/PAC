@@ -12,12 +12,12 @@ import { randomUUID } from "node:crypto";
 import {
   createMcpServer,
   createSseHub,
+  ProjectedStore,
   readEditRequest,
   readJsonBody,
   readVisitor,
   sendJson,
   VersionConflictError,
-  VersionedStore,
 } from "@t3tools/pac-app-sdk";
 
 import {
@@ -36,7 +36,7 @@ const DATA_DIR = process.env.PAC_DATA_DIR ?? "/data";
 const manifest = JSON.parse(await readFile(join(here, "..", "pac-app.json"), "utf8"));
 const VERSION = manifest.version;
 
-const store = await new VersionedStore(join(DATA_DIR, "events")).init();
+const store = await new ProjectedStore(join(DATA_DIR, "events"), publicEvent).init();
 const events = createSseHub();
 
 const who = (visitor) =>
@@ -62,9 +62,10 @@ function requireId(value) {
 
 async function listEvents(input) {
   const { from, to } = listRange(input);
-  const all = (await store.list()).map(publicEvent);
+  const all = await store.listProjected();
   const limit = Math.min(Math.max(Number(input?.limit) || 200, 1), 500);
-  return eventsBetween(all, from, to).slice(0, limit);
+  const visible = input?.calendar === "1" ? all.filter(item => !item.prUrl) : all;
+  return eventsBetween(visible, from, to).slice(0, limit);
 }
 
 async function getEvent(id) {
@@ -124,6 +125,9 @@ async function deleteEvent(id, expectedVersion) {
 // ---------------------------------------------------------------- MCP tools
 
 const fieldProps = {
+  assignee: { type: ["string", "null"], enum: ["me", "agent", null], description: "待办负责人 me（用户）或 agent。普通日程省略。start 是到期时间。" },
+  completedAt: { type: ["string", "null"], description: "待办实际完成的 ISO 时间，null 重新打开" },
+  prUrl: { type: ["string", "null"], description: "用户提交的 GitHub PR 链接，start 为创建时间。与待办互斥。" },
   title: { type: "string", description: "标题" },
   start: {
     type: "string",
@@ -248,6 +252,10 @@ const server = createServer(async (req, res) => {
     const probe = /^\/_pac\/edit\/([A-Za-z0-9_-]{1,64})$/.exec(path);
     if (probe) return await store.probeEdit(req, res, probe[1]);
     if (path === "/mcp") return await mcp.handle(req, res);
+    if (path === "/api/work" && req.method === "GET") {
+      const items = (await store.listProjected()).filter(item => item.assignee || item.prUrl);
+      return sendJson(res, 200, { items });
+    }
     if (path === "/api/stream") return events.handle(req, res, "*");
     if (path === "/api/events" && req.method === "GET") {
       const query = Object.fromEntries(url.searchParams);
@@ -280,7 +288,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, process.env.PAC_LISTEN_HOST ?? "127.0.0.1", () => console.log(`pac.calendar listening on :${server.address().port}, data in ${DATA_DIR}`));
+server.listen(PORT, process.env.PAC_LISTEN_HOST, () => console.log(`pac.calendar listening on :${server.address().port}, data in ${DATA_DIR}`));
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {

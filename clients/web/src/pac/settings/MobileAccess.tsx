@@ -20,6 +20,7 @@ import { isPacApiError, type PacApi } from "../api";
 import android from "../onboarding/devices/android.svg";
 import ipad from "../onboarding/devices/ipad.svg";
 import iphone from "../onboarding/devices/iphone.svg";
+import { clientDisplayLabel } from "../product";
 import { usePacAccount } from "../shell/accountBridge";
 import { isMobileConnection } from "../workspace/computerLink.logic";
 import type { BoardDevice } from "./ConnectionBoard";
@@ -174,9 +175,8 @@ function MobileActions({ device, manage }: { device: PacMobileDevice; manage: Ma
       setConfirm(null);
     } catch {
       setFailed(true);
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
   const choose = (action: PacMobileAction) => (
     <PillButton
@@ -209,7 +209,9 @@ function MobileActions({ device, manage }: { device: PacMobileDevice; manage: Ma
               setConfirm(null);
               setFailed(false);
             }}
-          >{gt`Cancel`}</PillButton>
+          >
+            {(gt`Cancel`)}
+          </PillButton>
           <PillButton
             tone={confirm === "disconnect" ? "primary" : "danger"}
             disabled={pending}
@@ -252,7 +254,7 @@ function MobileDetails({
       <SettingsLine title={gt`Status`} control={device.current ? gt`This device` : status} />
       <SettingsLine
         title={nicknameLabel}
-        description={nickname && device.name}
+        description={nickname && clientDisplayLabel(device.name)}
         control={
           <form
             className="flex max-w-full items-center gap-1"
@@ -267,7 +269,7 @@ function MobileDetails({
               className="min-w-0 flex-1"
               maxLength={40}
               value={draft ?? nickname}
-              placeholder={device.name ?? undefined}
+              placeholder={clientDisplayLabel(device.name) ?? undefined}
               onChange={(event) => setDraft(event.target.value)}
             />
             {draft !== null && draft.trim() !== nickname && (
@@ -361,7 +363,7 @@ export function useMobileBoard(input: {
   const manage: Manage | null =
     canManage && api
       ? async (action, device) => {
-          try {
+          const apply = async () => {
             await api.post(
               MOBILE_ACCESS.manage,
               {
@@ -375,9 +377,8 @@ export function useMobileBoard(input: {
               { signal: AbortSignal.timeout(15000) },
             );
             if (action === "forget" && nicknames[device.key]) rename(device.key, "");
-          } finally {
-            reload();
-          }
+          };
+          await apply().finally(() => reload());
         }
       : null;
   const cards: BoardDevice[] = [];
@@ -397,7 +398,7 @@ export function useMobileBoard(input: {
     device,
     label:
       nicknames[device.key] ||
-      device.name ||
+      clientDisplayLabel(device.name) ||
       (device.deviceId && account.get(device.deviceId)?.name) ||
       (device.kind === "tablet" ? gt`Tablet` : gt`Phone`),
   }));
@@ -416,6 +417,7 @@ export function useMobileBoard(input: {
           key={key}
           role="group"
           aria-label={name}
+          data-pac-settings-row=""
           className="border-b border-border py-3 last:border-0"
         >
           <SettingsLine

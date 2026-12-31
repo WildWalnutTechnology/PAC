@@ -1,3 +1,4 @@
+
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
 
@@ -20,10 +21,12 @@ export function BotFormPopup(props: {
   return (
     <DialogPopup
       data-pac-task-dialog=""
+      showCloseButton={true}
       variant="solid"
       className="overflow-hidden sm:max-w-[680px] [&>button]:end-4 [&>button]:top-4 [&>button]:z-20"
     >
       <form
+        aria-busy={props.busy}
         className="grid min-h-0 overflow-y-auto overscroll-contain sm:grid-cols-[248px_minmax(0,1fr)]"
         onSubmit={(event) => {
           event.preventDefault();
@@ -44,13 +47,18 @@ export function BotFormPopup(props: {
             ) : (
               props.hint
             )}
-            <div className="ms-auto flex gap-2 [&_button]:h-9 [&_button]:px-4">
+            <div
+              data-phone-dialog-actions=""
+              className="ms-auto flex gap-2 [&_button]:h-9 [&_button]:px-4"
+            >
               <Button
                 type="button"
                 variant="outline"
                 disabled={props.busy}
                 onClick={props.onCancel}
-              >{gt`Cancel`}</Button>
+              >
+                {(gt`Cancel`)}
+              </Button>
               <Button type="submit" disabled={props.busy || !props.ready}>
                 {props.submitLabel}
               </Button>

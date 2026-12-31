@@ -120,12 +120,20 @@ export function preserveReadingPosition(
     if (document.activeElement === scroller) capture();
   };
   if (scroller.isContentEditable) document.addEventListener("selectionchange", captureSelection);
+  // PAC: the drawer claims horizontal drags at document level, after this
+  // listener. A stationary transcript needs no layout read under a moving page.
+  const drawerDragging = () =>
+    document.documentElement.dataset.pacIos === "phone" &&
+    document.documentElement.hasAttribute("data-pac-drawer-dragging");
   const interrupt = () => {
+    if (drawerDragging()) return;
     if (frame !== null) cancelAnimationFrame(frame);
-    anchor = null;
+    // PAC: keep the anchor until the document has decided whether this is a drawer swipe.
+    if (document.documentElement.dataset.pacIos !== "phone") anchor = null;
     // Scrolling wins over a pending resize correction; the next frame captures the reader's new place.
     frame = requestAnimationFrame(() => {
       frame = null;
+      if (drawerDragging()) return;
       width = scroller.clientWidth;
       capture();
     });

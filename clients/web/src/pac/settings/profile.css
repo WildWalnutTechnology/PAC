@@ -1,0 +1,105 @@
+[data-pac-profile-body] {
+  width: min(100%, 820px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-bottom: 3rem;
+}
+[data-pac-profile-header] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+[data-pac-profile-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+[data-pac-profile-metrics] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1.4fr)) repeat(3, minmax(0, 1fr));
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 1rem;
+  padding: 0.8rem 0;
+}
+[data-pac-profile-metrics] div {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  align-content: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.35rem;
+}
+[data-pac-profile-metrics] div + div {
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+[data-pac-profile-metrics] strong {
+  font-size: 0.95rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+[data-pac-profile-metrics] span,
+[data-pac-featured-empty] span {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+[data-pac-featured-empty] {
+  min-height: 8rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: var(--muted);
+  border-radius: 1rem;
+}
+[data-pac-featured-stack] {
+  display: flex;
+  align-items: center;
+  padding: 0.7rem;
+  isolation: isolate;
+}
+[data-pac-featured-stack] svg {
+  width: 3.8rem;
+  height: 3.2rem;
+  padding: 0.8rem;
+  border-radius: 0.65rem;
+  background: var(--background);
+  box-shadow: 0 3px 14px #0002;
+  transform: rotate(-10deg);
+}
+[data-pac-featured-stack] svg + svg {
+  margin-left: -0.8rem;
+  transform: rotate(7deg);
+}
+[data-pac-profile-body] section > div:has(> h2) {
+  border: 0;
+  padding-bottom: 0.9rem;
+}
+[data-pac-profile-body] section:not([data-pac-profile-header]) h2 {
+  font-size: 1rem;
+}
+@container (max-width: 640px) {
+  [data-pac-profile-metrics] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 1rem;
+  }
+  [data-pac-profile-metrics] div {
+    grid-column: span 2;
+  }
+  [data-pac-profile-metrics] div:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  [data-pac-profile-metrics] div:nth-child(3) {
+    border: 0;
+  }
+  [data-pac-profile-actions] button {
+    padding-inline: 0.55rem;
+  }
+}

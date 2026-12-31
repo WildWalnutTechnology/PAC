@@ -1,0 +1,128 @@
+{
+  "id": "pac.art",
+  "version": "0.1.0",
+  "appApi": 1,
+  "minAcoVersion": "0.5.69",
+  "description": "PAC Art · 用自己的 Agent 策划画面，按 ACO 的图像和视频设置生成素材，在无限画布中排版、改图和导出作品。",
+  "category": "design",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "ui": {
+    "title": "PAC Art",
+    "icon": "image",
+    "entry": "/",
+    "singleWindow": true,
+    "aliases": [
+      "PAC Art",
+      "AI 创作",
+      "图像与视频",
+      "AI 画布",
+      "智能设计"
+    ]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/art:0.1.0",
+    "port": 8080,
+    "health": "/healthz",
+    "env": {
+      "PAC_DATA_DIR": "/data"
+    }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "projects.list",
+      "project.read",
+      "project.create",
+      "project.edit",
+      "place_image"
+    ]
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ],
+    "mounts": []
+  },
+  "needs": {
+    "memory_mb": 256,
+    "network": "none",
+    "idle_stop": "30m"
+  },
+  "permissions": {
+    "projects.list": {
+      "effect": "read",
+      "action": {
+        "object": "art-project",
+        "version": "none",
+        "preview": false,
+        "receipt": [
+          "projects"
+        ],
+        "undo": false
+      }
+    },
+    "project.read": {
+      "effect": "read",
+      "action": {
+        "object": "art-project",
+        "version": "none",
+        "preview": false,
+        "receipt": [
+          "id",
+          "version"
+        ],
+        "undo": false
+      }
+    },
+    "project.create": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {
+        "object": "art-project",
+        "version": "none",
+        "preview": false,
+        "receipt": [
+          "id",
+          "version"
+        ],
+        "undo": false
+      }
+    },
+    "project.edit": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {
+        "object": "art-project",
+        "version": "required",
+        "versionFields": [
+          "expectedVersion"
+        ],
+        "preview": false,
+        "receipt": [
+          "id",
+          "version"
+        ],
+        "undo": false
+      }
+    },
+    "place_image": {
+      "effect": "write",
+      "approval": "by-policy",
+      "action": {
+        "object": "art-project",
+        "version": "required",
+        "versionFields": [
+          "expectedVersion"
+        ],
+        "preview": false,
+        "receipt": [
+          "id",
+          "version"
+        ],
+        "undo": false
+      }
+    }
+  }
+}

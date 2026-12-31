@@ -152,12 +152,12 @@ const FONT_PACKAGES = ["fontconfig", "fonts-liberation"];
 
 const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe(
   Command.withDescription(
-    "Set up this Linux host for Pac's browser: allow Chrome's sandbox and install its libraries and fonts.",
+    "Set up this Linux host for PAC's browser: allow Chrome's sandbox and install its libraries and fonts.",
   ),
   Command.withHandler(({ baseDir }) =>
     Effect.gen(function* () {
       if ((yield* HostProcess.Platform) !== "linux") {
-        return yield* Console.log("Nothing to set up: Pac's browser runs as is on this system.");
+        return yield* Console.log("Nothing to set up: PAC's browser runs as is on this system.");
       }
       const fs = yield* FileSystem.FileSystem;
       const isRoot = (yield* HostProcess.UserId) === 0;
@@ -193,8 +193,8 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
         return yield* Console.log(
           rootWarning ??
             (Option.isSome(browser)
-              ? "This host is ready for Pac's browser."
-              : "Chrome's sandbox is allowed here. Pac's browser installs on first use; if it then reports missing libraries, run this again.") +
+              ? "This host is ready for PAC's browser."
+              : "Chrome's sandbox is allowed here. PAC's browser installs on first use; if it then reports missing libraries, run this again.") +
               reloadHint,
         );
       }
@@ -202,17 +202,17 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
       if (!isRoot) {
         if (needsProfile) {
           yield* Console.log(
-            `This host blocks the sandbox Pac's browser runs in. Setup installs an AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows it.`,
+            `This host blocks the sandbox PAC's browser runs in. Setup installs an AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows it.`,
           );
         }
         if (missing.length > 0) {
           yield* Console.log(
-            `Pac's browser is missing ${missing.join(", ")}; setup installs them.`,
+            `PAC's browser is missing ${missing.join(", ")}; setup installs them.`,
           );
         }
         if (needsFonts) {
           yield* Console.log(
-            "Pac's browser needs fontconfig and system fonts; setup installs them.",
+            "PAC's browser needs fontconfig and system fonts; setup installs them.",
           );
         }
         return yield* Console.log(`\nThis needs root. Run:\n\n  ${setupCommand}\n`);
@@ -245,20 +245,20 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
         ]);
         yield* Console.log(
           profileOnDisk
-            ? `Reloaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Pac's browser.`
-            : `Wrote and loaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for Pac's browser.`,
+            ? `Reloaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for PAC's browser.`
+            : `Wrote and loaded the AppArmor profile at ${PreviewBrowserHost.APPARMOR_PROFILE_PATH} that allows Chrome's sandbox for PAC's browser.`,
         );
       }
 
       if ((missing.length > 0 || needsFonts) && !hasApt) {
         if (missing.length > 0) {
           yield* Console.log(
-            `Pac's browser is missing ${missing.join(", ")}. Install them with your package manager, then run this again.`,
+            `PAC's browser is missing ${missing.join(", ")}. Install them with your package manager, then run this again.`,
           );
         }
         if (needsFonts) {
           yield* Console.log(
-            "Pac's browser needs fontconfig and system fonts. Install them with your package manager, then run this again.",
+            "PAC's browser needs fontconfig and system fonts. Install them with your package manager, then run this again.",
           );
         }
         return;
@@ -296,11 +296,11 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
           );
         }
         yield* Console.log(
-          "Installed the browser's fonts. Restart the Pac server if browser tabs were already open.",
+          "Installed the browser's fonts. Restart the PAC server if browser tabs were already open.",
         );
       }
 
-      yield* Console.log(rootWarning ?? "This host is ready for Pac's browser.");
+      yield* Console.log(rootWarning ?? "This host is ready for PAC's browser.");
     }),
   ),
 );
@@ -335,7 +335,7 @@ export const openBrowserUrl = Effect.fn("cli.browser.open")(function* <E1, R1, E
       : undefined;
   if (opened && Exit.isSuccess(opened) && opened.value === "app") {
     return yield* Console.error(
-      `Opened in Pac's browser. If the page does not load, use this URL: ${input.url}`,
+      `Opened in PAC's browser. If the page does not load, use this URL: ${input.url}`,
     );
   }
   if (local && (!opened || Exit.isFailure(opened))) {
@@ -409,6 +409,6 @@ const browserOpenCommand = Command.make("open", {
 );
 
 export const browserCommand = Command.make("browser").pipe(
-  Command.withDescription("Open pages in Pac's browser and set it up on this host."),
+  Command.withDescription("Open pages in PAC's browser and set it up on this host."),
   Command.withSubcommands([browserSetupCommand, browserOpenCommand]),
 );

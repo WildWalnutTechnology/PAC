@@ -1,3 +1,5 @@
+import { isPacProduct } from "~/pac/product";
+import { PAC_WORKFLOW_GUIDE_URL } from "~/pac/website";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -1083,7 +1085,7 @@ export function WorkflowInbox({
               </button>
               , or ask an agent to.{" "}
               <a
-                href={WORKFLOWS_GUIDE_URL}
+                href={isPacProduct() ? PAC_WORKFLOW_GUIDE_URL : WORKFLOWS_GUIDE_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="underline underline-offset-2 hover:text-foreground"

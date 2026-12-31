@@ -1,7 +1,8 @@
 // ExcelJS 不写透视缓存。从经过重算核对的单元格构建标准缓存、记录与表定义，
 // Excel 不能等价表达的 PAC 分组、指标和公式仅在可忽略的工作表扩展里保存。
+import { pivotLabels, pivotMetric } from "../shared/pivotLabels.js";
 import { formatRange, isError, refName } from "../shared/formula.js";
-import { AGGS, comparePivotLabels, computePivot, pivotChanged, pivotFields } from "../shared/pivot.js";
+import { comparePivotLabels, computePivot, pivotChanged, pivotFields } from "../shared/pivot.js";
 import { pivotHeaderRows, pivotOffsets } from "../shared/pivotLayout.js";
 import { isDateFormat, serialToDate } from "../shared/format.js";
 import { escapeXml as xml, XML } from "./chartXml.js";
@@ -55,7 +56,7 @@ function cacheField(name, items) {
     '" ' + flags + '>' + members.join("") + "</sharedItems></cacheField>";
 }
 
-function cacheData(src, source, values, allowance) {
+function cacheData(src, source, values, allowance, locale) {
   const b = pivotRange(source.range);
   const size = source.headers.length * (b.r1 - b.r0);
   if (!size || size > allowance.cells) return;
@@ -93,7 +94,7 @@ function cacheData(src, source, values, allowance) {
   }
   const fields = source.headers.map((name, i) => cacheField(name, items[i]));
   const labels = items.map((column) => Array.from(column.values(), ({ kind, value }) =>
-    kind === "m" ? "（空白）" : kind === "b" ? (value ? "TRUE" : "FALSE") :
+    kind === "m" ? pivotLabels(locale).blank : kind === "b" ? (value ? "TRUE" : "FALSE") :
       kind === "s" || kind === "n" ? String(value) : null));
   const numeric = items.map((column) => Uint8Array.from(column.values(), (item) => Number(item.kind === "n")));
   return { fields, records, labels, numeric };
@@ -163,7 +164,7 @@ function tableXml(index, cache, source, cfg, out, host) {
       const rank = new Map(field.importedOrder.map((label, i) => [label, i]));
       const number = (j) => cache.numeric[i][j] ? Number(labels[j]) : null;
       indices.sort((a, b) => (rank.get(labels[a]) ?? rank.size) - (rank.get(labels[b]) ?? rank.size) ||
-        comparePivotLabels(labels[a], labels[b], number(a), number(b)));
+        comparePivotLabels(labels[a], labels[b], number(a), number(b), pivotLabels(cfg.locale).blank));
     }
     const items = indices.map((j) => '<item x="' + j + '"' + (excluded.has(labels[j]) ? ' h="1"' : "") + "/>");
     return '<pivotField axis="' + (col === page ? "axisPage" : row ? "axisRow" : "axisCol") + '" defaultSubtotal="0" sortType="' + order + '"' +
@@ -173,7 +174,7 @@ function tableXml(index, cache, source, cfg, out, host) {
   const dataFields = values.map((v) => {
     const col = v.col - start;
     const agg = v.agg ?? "sum", show = v.show ?? "none";
-    const base = (v.name || AGGS[agg] + "项:" + source.headers[col]).slice(0, 240);
+    const base = (v.name || pivotMetric(cfg.locale, agg, source.headers[col])).slice(0, 240);
     let label = base;
     for (let n = 2; reserved.has(label.toLowerCase()); n++) label = base + " " + n;
     reserved.add(label.toLowerCase());
@@ -182,7 +183,7 @@ function tableXml(index, cache, source, cfg, out, host) {
       '" showDataAs="' + excelShow.get(show) + '" numFmtId="' + nf + '"/>';
   });
   return '<pivotTableDefinition xmlns="' + main + '" name="PivotTable' + index + '" cacheId="' + cache.id +
-    '" dataCaption="值" compact="0" compactData="0" outline="0" outlineData="0" createdVersion="3" updatedVersion="3"' +
+    '" dataCaption="' + xml(cfg.display?.valueLabel ?? pivotLabels(cfg.locale).value) + '" compact="0" compactData="0" outline="0" outlineData="0" createdVersion="3" updatedVersion="3"' +
     ' rowGrandTotals="' + Number(display.colTotal !== false) + '" colGrandTotals="' + Number(display.rowTotal !== false) +
     '" dataOnRows="' + Number(vertical) + '">' +
     '<location ref="' + out + '" firstHeaderRow="1" firstDataRow="' + pivotHeaderRows(cfg) + '" firstDataCol="' + first + '"' +
@@ -216,16 +217,16 @@ export async function writePivots(zip, wb, { sheets, names, values, spills }) {
         cfg = pivotConfig(pivot);
         if (pivotChanged(host, pivot, computePivot(pivot, src, vals))) continue;
       } catch { continue; }
-      const headers = pivotFields(pivot.source, src, vals).map((f) => f.name);
+      const headers = pivotFields(pivot.source, src, vals, cfg.locale).map((f) => f.name);
       const source = { sheet: names.get(src.id), range: formatRange(b), headers };
       const entry = { cfg, out: formatRange(area), source, dedicated: host.pivot === pivot };
       entries.push(entry);
       if (!canWriteNative(cfg, source)) continue;
-      const key = JSON.stringify([src.id, source.range]);
+      const key = JSON.stringify([src.id, source.range, cfg.locale ?? "zh"]);
       let cache = caches.get(key);
       let data;
       if (!caches.has(key)) {
-        data = cacheData(src, source, vals, allowance);
+        data = cacheData(src, source, vals, allowance, cfg.locale);
         if (!data) { caches.set(key, null); continue; }
         cache = { id: refs.length + 1, labels: data.labels, numeric: data.numeric };
       }

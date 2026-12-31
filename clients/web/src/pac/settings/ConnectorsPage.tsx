@@ -1,5 +1,5 @@
 import { trackDesktopSubmission, trackSubmission } from "../submissionAnalytics";
-import { serverIconId, availableServerName, matchesServer } from "./connectorStatus.logic";
+import { serverIconId, availableServerName } from "./connectorStatus.logic";
 import {
   CAPABILITY_PACKS,
   MCP_SERVER_PRESETS,
@@ -17,14 +17,7 @@ import {
   type ToolInfo,
 } from "@t3tools/pac-contracts";
 import { part, plural, msg, T, useGT, useLocale, useMessages } from "gt-react";
-import {
-  ChevronRightIcon,
-  ExternalLinkIcon,
-  KeyRoundIcon,
-  LockKeyholeIcon,
-  MessageSquareIcon,
-  PlusIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PacMorphIcon } from "~/pac/PacMorphIcon";
 
@@ -46,19 +39,12 @@ import { PacSearchInput } from "../PacSearchInput";
 import { isPacApiError } from "../api";
 import { pacBridge } from "../account/pacAccountStore";
 import { DiscoverButton } from "../memory/DiscoverButton";
+
 import { usePacCompact } from "../shell/pacPhone";
 import { PAC_NAVIGATION_REUSE_MS } from "../cache/pacCache";
 import { usePacApi, usePacComputer, usePacResource } from "../usePacApi";
 import { HarnessMcpServers } from "./HarnessAdded";
-import {
-  PhoneConnectorDetail,
-  PhoneConnectorDialog,
-  PhoneConnectorIdentity,
-  PhoneConnectorList,
-  PhoneConnectorReview,
-  PhoneConnectorToolbar,
-  PhoneMarketToolReview,
-} from "./PhoneConnectors";
+
 import {
   CatalogCard,
   CatalogChips,
@@ -265,20 +251,13 @@ export default function ConnectorsPage(_props: PacSettingsPageProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const list = (servers.data?.servers ?? []).map((server) => {
-    if (!phone || server.enabledToolCount !== undefined || !tools.data) return server;
-    // Older ACO versions only send the total. Do not infer a count from a partial response.
-    const members = toolsOfServer(tools.data.tools, server.name);
-    return members.length === server.toolCount
-      ? { ...server, enabledToolCount: members.filter((tool) => tool.enabled).length }
-      : server;
+    return server;
   });
   const localize = useLocalizedPreset();
   const localPresets = MCP_SERVER_PRESETS.map(localize);
   const allRows = connectorRows(list, localPresets).map((row, index): ConnectorRow => {
     // A healthy endpoint alone doesn't confirm that this computer permits any tools.
-    if (phone && row.state === "connected" && list[index]?.enabledToolCount === undefined) {
-      return { ...row, state: "checking", tone: "off" };
-    }
+
     return row;
   });
   const rows = allRows.filter((row) => matchesQuery(query, row.title, row.name, row.description));
@@ -316,7 +295,7 @@ export default function ConnectorsPage(_props: PacSettingsPageProps) {
   const stateLabel: Record<ConnectorRow["state"], string> = {
     connected: gt`Connected`,
     down: gt`Unreachable`,
-    pending: phone ? gt`Review required` : gt`Needs your review`,
+    pending: (gt`Needs your review`),
     removing: gt`Being removed`,
     checking: gt`Checking`,
     inactive: gt`Needs attention`,
@@ -399,64 +378,7 @@ export default function ConnectorsPage(_props: PacSettingsPageProps) {
         }}
       />
     ) : null;
-  if (phone) {
-    const row = allRows.find((item) => item.name === open);
-    const active = list.find((item) => item.name === open);
-    const signIn = (selected: ConnectorRow) => {
-      setOpen(null);
-      setAdding({ kind: "reauthorize", server: selected.name, title: selected.title });
-    };
-    const add = (preset?: McpServerPreset) => {
-      if (!preset) {
-        setAdding({ kind: "custom" });
-        return;
-      }
-      const id = availableServerName(preset.id, list);
-      setAdding(
-        preset.connect.transport === "http" && !preset.secret
-          ? { kind: "custom", publicServer: { name: id, url: preset.connect.url } }
-          : { kind: "preset", preset: { ...preset, id } },
-      );
-    };
-    return (
-      <>
-        <PhoneConnectorList
-          rows={allRows}
-          presets={localPresets}
-          labels={stateLabel}
-          loading={servers.loading && !servers.data}
-          error={servers.error}
-          retry={reload}
-          query={query}
-          search={setQuery}
-          manage={setOpen}
-          add={add}
-          signIn={signIn}
-        >
-          <HarnessMcpServers pacNames={new Set(list.map((server) => server.name))} query={query} />
-          <BuiltinTools tools={tools.data?.tools ?? []} onChanged={tools.reload} />
-        </PhoneConnectorList>
-        {row && active && (
-          <ServerDetail
-            key={row.name}
-            name={row.name}
-            tools={toolsOfServer(tools.data?.tools ?? [], row.name)}
-            onChanged={reload}
-            phone={{
-              row,
-              server: active,
-              status: stateLabel[row.state],
-              signIn: () => signIn(row),
-              close: () => setOpen(null),
-              loading: tools.loading && !tools.data,
-              error: tools.error,
-            }}
-          />
-        )}
-        {dialogs}
-      </>
-    );
-  }
+
   return (
     <SettingsPageBody
       title={gt`Connectors`}
@@ -489,7 +411,7 @@ export default function ConnectorsPage(_props: PacSettingsPageProps) {
       {showConnected && (list.length > 0 || filter === "connected") ? (
         <SettingsBlock title={`${gt`Configured`} · ${rows.length}`}>
           {rows.map((row) => (
-            <div key={row.name} className="border-b border-foreground/6">
+            <div key={row.name} data-pac-settings-row="" className="border-b border-foreground/6">
               <SettingsLine
                 className="border-b-0"
                 leading={
@@ -653,7 +575,7 @@ export function ConnectorToolsToolbar(props: {
   const gt = useGT();
   const phone = usePacCompact();
   if (props.total === 0) return null;
-  if (phone) return <PhoneConnectorToolbar {...props} />;
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Segmented
@@ -697,16 +619,17 @@ export function ConnectorToolsList(props: {
   const localized = useConnectorToolName(props.presetId);
   return (
     <div
-      className={phone ? undefined : "divide-y divide-foreground/8"}
-      data-connector-tools={phone ? "" : undefined}
+      className={("divide-y divide-foreground/8")}
+      data-connector-tools={(undefined)}
+      data-phone-inline-controls={(undefined)}
     >
       {props.tools.map((tool) => (
         <ToolRow
           key={tool.name}
           tool={tool}
           onChanged={props.onChanged}
-          phoneLabel={phone ? localized(mcpToolDisplay(tool)) : undefined}
-          phoneIcon={phone ? props.presetId : undefined}
+          phoneLabel={(undefined)}
+          phoneIcon={(undefined)}
         />
       ))}
       {!props.tools.length && (
@@ -826,9 +749,9 @@ function ToolRow(props: {
             onClick={() => setExpanded(!expanded)}
           >
             <strong>{props.phoneLabel}</strong>
-            <code>{shortName}</code>
+            {shortName !== props.phoneLabel && <code>{shortName}</code>}
+            {!expanded && <small>{tool.readOnly ? gt`Read only` : gt`Can write`}</small>}
           </button>
-          {!expanded && <small>{tool.readOnly ? gt`Read only` : gt`Can write`}</small>}
           {toggle}
         </div>
       ) : (
@@ -840,7 +763,11 @@ function ToolRow(props: {
             aria-label={shortName}
             onClick={() => setExpanded(!expanded)}
           >
-            <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground group-aria-expanded:rotate-90" />
+            <PacMorphIcon
+              name={expanded ? "down" : "right"}
+              size={14}
+              className="shrink-0 text-muted-foreground group-hover:text-foreground"
+            />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold first-letter:uppercase">
                 {label}
@@ -963,20 +890,7 @@ function ServerDetail(props: {
       )}
     </>
   );
-  if (props.phone)
-    return (
-      <PhoneConnectorDetail
-        {...props.phone}
-        busy={busy}
-        error={error ?? props.phone.error}
-        disabled={!api}
-        sync={() => void run("sync")}
-        disconnect={() => void run("remove")}
-        warning={warning}
-      >
-        {toolList}
-      </PhoneConnectorDetail>
-    );
+
   return (
     <div className="flex min-w-0 flex-col gap-2 pb-3 sm:pl-12">
       {toolList}
@@ -1016,24 +930,10 @@ function BuiltinTools(props: {
     device: gt`From devices`,
   } as const;
   if (count === 0) return null;
-  if (phone) {
-    return groups.map((group) => (
-      <section key={group.source}>
-        <div data-connector-heading="">
-          <h2>{label[group.source]}</h2>
-          <span>{group.tools.length}</span>
-        </div>
-        <ConnectorToolsList
-          tools={group.tools}
-          total={group.tools.length}
-          onChanged={props.onChanged}
-        />
-      </section>
-    ));
-  }
+
   return (
     <SettingsBlock
-      title={gt`Pac tools · ${{ count }}`}
+      title={gt`PAC tools · ${{ count }}`}
       action={
         <PillButton tone="ghost" onClick={() => setOpen(!open)}>
           {open ? <T>Hide</T> : <T>Show</T>}
@@ -1042,7 +942,11 @@ function BuiltinTools(props: {
     >
       {open
         ? groups.map((group) => (
-            <div key={group.source} className="flex flex-col border-b border-foreground/6 py-2">
+            <div
+              key={group.source}
+              data-pac-settings-row=""
+              className="flex flex-col border-b border-foreground/6 py-2"
+            >
               <span className="pb-1 text-xs font-medium text-muted-foreground">
                 {label[group.source]}
               </span>
@@ -1188,12 +1092,7 @@ export function AddServerDialog(props: {
         ? props.serviceTitle
         : URL.parse(custom.url)?.host));
   const knownPublic =
-    phone && !preset
-      ? MCP_SERVER_PRESETS.find(
-          ({ connect, secret }) =>
-            !secret && connect.transport === "http" && connect.url === custom.url.trim(),
-        )
-      : undefined;
+    (undefined);
   const signInFirst =
     !!props.onSignIn &&
     !preset &&
@@ -1261,7 +1160,7 @@ export function AddServerDialog(props: {
           {[preset.connect.command, ...preset.connect.args].join(" ")}
         </code>
       ) : null}
-      {preset?.connect.transport === "http" && (phone || preset.id.startsWith("market-")) ? (
+      {preset?.connect.transport === "http" && ((preset.id.startsWith("market-"))) ? (
         <code className="text-sm wrap-anywhere">{preset.connect.url}</code>
       ) : null}
       {setup && (
@@ -1389,19 +1288,12 @@ export function AddServerDialog(props: {
               }}
               className="min-h-8 cursor-pointer content-center rounded-lg text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              {phone ? (
-                <>
-                  <KeyRoundIcon size={20} />
-                  {gt`MCP access token`}
-                  <span>{gt`Optional`}</span>
-                  <ChevronRightIcon size={16} />
-                </>
-              ) : (
+              {((
                 <T>Token (optional)</T>
-              )}
+              ))}
             </summary>
             {manualToken ? (
-              <div data-connector-token={phone ? "" : undefined}>
+              <div data-connector-token={(undefined)}>
                 <Input
                   type="password"
                   aria-label={gt`Token`}
@@ -1414,12 +1306,7 @@ export function AddServerDialog(props: {
                     setError(null);
                   }}
                 />
-                {phone && (
-                  <>
-                    <LockKeyholeIcon size={18} />
-                    <p data-connector-caption="">{gt`Its token stays on this computer and never reaches a session or the call log.`}</p>
-                  </>
-                )}
+
               </div>
             ) : null}
           </details>
@@ -1431,94 +1318,7 @@ export function AddServerDialog(props: {
     signInFirst
       ? props.onSignIn?.({ name: custom.name.trim(), url: custom.url.trim() })
       : void step("validate");
-  if (phone) {
-    const service = preset ?? (knownPublic ? localize(knownPublic) : undefined);
-    const marketReview =
-      title && props.initialServer && review?.request.transport === "http"
-        ? {
-            url: review.request.url,
-            title,
-            id: service?.id ?? serverIconId(review.request.name),
-            preview: review.preview,
-          }
-        : null;
-    const testing = preset?.connect.transport === "stdio";
-    const explanation = testing
-      ? gt`Testing downloads and runs this command on ${{ name: computer?.label ?? "" }}. Review the source first.`
-      : manualToken || preset?.secret
-        ? gt`Connect using an access token. PAC only saves the connection after you test and confirm it.`
-        : knownPublic || (preset && !preset.id.startsWith("market-"))
-          ? gt`This service is public. No sign-in is needed. PAC will test it once and list the available tools.`
-          : gt`Pac tries it once and lists its tools. Nothing is saved until you confirm.`;
-    return (
-      <PhoneConnectorDialog
-        market={!!marketReview}
-        title={title ? gt`Connect ${{ name: title }}` : gt`Add custom MCP`}
-        busy={busy}
-        close={props.onClose}
-        footer={
-          <>
-            {!marketReview && (
-              <button type="button" disabled={busy} onClick={props.onClose}>{gt`Cancel`}</button>
-            )}
-            <button
-              type="button"
-              data-strong=""
-              disabled={busy || !api || !ready}
-              onClick={() => (preview?.valid ? void step("register") : tryConnection())}
-            >
-              {busy && <Spinner size="sm" />}
-              {preview?.valid
-                ? gt`Connect`
-                : testing
-                  ? gt`Run and preview tools`
-                  : signInFirst
-                    ? gt`Sign in`
-                    : gt`Test connection`}
-            </button>
-          </>
-        }
-      >
-        {marketReview ? (
-          <PhoneConnectorIdentity
-            title={marketReview.title}
-            id={marketReview.id}
-            description={gt`MCP · Nothing is saved until you confirm`}
-          />
-        ) : (
-          service && (
-            <PhoneConnectorIdentity
-              id={service.id}
-              title={service.title}
-              description={
-                service.id === "deepwiki"
-                  ? gt`Public GitHub repository documentation`
-                  : service.description
-              }
-            />
-          )
-        )}
-        {marketReview ? (
-          <PhoneMarketToolReview preview={marketReview.preview} endpoint={marketReview.url} />
-        ) : review ? (
-          <PhoneConnectorReview
-            preview={review.preview}
-            endpoint={
-              review.request.transport === "http"
-                ? review.request.url
-                : [review.request.command, ...(review.request.args ?? [])].join(" ")
-            }
-          />
-        ) : (
-          <>
-            <p data-connector-caption="">{explanation}</p>
-            <div data-connector-fields="">{connectionFields}</div>
-          </>
-        )}
-        <InlineError error={error} />
-      </PhoneConnectorDialog>
-    );
-  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
       <DialogPopup data-pac-task-dialog="" className="max-w-md">
@@ -1530,9 +1330,9 @@ export function AddServerDialog(props: {
             {preset?.connect.transport === "stdio" ? (
               gt`Testing downloads and runs this command on ${{ name: computer?.label ?? "" }}. Review the source first.`
             ) : preset && !preset.secret && !preset.id.startsWith("market-") ? (
-              <T>This service is public: no sign-in. Pac tries it once and lists its tools.</T>
+              <T>This service is public: no sign-in. PAC tries it once and lists its tools.</T>
             ) : (
-              <T>Pac tries it once and lists its tools. Nothing is saved until you confirm.</T>
+              <T>PAC tries it once and lists its tools. Nothing is saved until you confirm.</T>
             )}
           </DialogDescription>
         </DialogHeader>
@@ -1597,7 +1397,7 @@ function RegistrationFields(props: {
       <label className="flex flex-col gap-1">
         {gt`Client ID`}
         <Input
-          placeholder={phone ? gt`Client ID` : undefined}
+          placeholder={(undefined)}
           autoComplete="off"
           disabled={props.busy}
           value={props.registration.clientId}
@@ -1608,7 +1408,7 @@ function RegistrationFields(props: {
         {gt`Client secret (optional)`}
         <Input
           type="password"
-          placeholder={phone ? gt`Client secret` : undefined}
+          placeholder={(undefined)}
           autoComplete="off"
           disabled={props.busy}
           value={props.registration.clientSecret}
@@ -1678,7 +1478,18 @@ export function OAuthDialog(props: {
           }
         },
         (cause: unknown) => {
-          if (live.current?.id === waitingId && live.current.status === "waiting") setError(cause);
+          const current = live.current;
+          if (current?.id !== waitingId || current.status !== "waiting") return;
+          if (isPacApiError(cause) && cause.code === "unknown_session") {
+            const failed = { ...current, status: "failed" as const };
+            live.current = failed;
+            setSession(failed);
+            if (current.callback === "loopback")
+              void pacBridge()
+                ?.cancelOAuthRedirect()
+                .catch(() => undefined);
+          }
+          setError(cause);
         },
       );
     }, 1500);
@@ -1705,7 +1516,7 @@ export function OAuthDialog(props: {
       if (bridge === null) {
         setError(
           new Error(
-            gt`This service only returns to your own device, so connect it from the Pac App, not a web browser.`,
+            gt`This service only returns to your own device, so connect it from PAC, not a web browser.`,
           ),
         );
         return;
@@ -1776,6 +1587,12 @@ export function OAuthDialog(props: {
       track({ ...session, status: "registered" });
       props.onAdded();
     } catch (cause) {
+      if (
+        live.current?.id === session.id &&
+        isPacApiError(cause) &&
+        cause.code === "unknown_session"
+      )
+        track({ ...session, status: "failed" });
       setError(cause);
     }
     setBusy(false);
@@ -1838,100 +1655,11 @@ export function OAuthDialog(props: {
     (!!regions && !serviceUrl) ||
     (client !== undefined && !client.clientId.trim());
   const signIn = () => {
+
     track(null);
     void begin();
   };
-  if (phone) {
-    const ready = status === "authorized";
-    const registration = !!client && (status === "idle" || status === "failed");
-    const preview = session?.preview;
-    const canFinish = ready && preview?.valid && preview.tools.length > 0;
-    const endpoint = session?.url ?? serviceUrl ?? props.server?.endpoint;
-    const known =
-      props.preset ??
-      MCP_SERVER_PRESETS.find(({ connect }) =>
-        props.server
-          ? matchesServer(props.server, connect)
-          : connect.transport !== "stdio" && connect.url === endpoint,
-      );
-    return (
-      <PhoneConnectorDialog
-        market={registration}
-        title={heading}
-        busy={busy}
-        close={props.onClose}
-        footer={
-          <>
-            {!registration && (
-              <button type="button" disabled={busy} onClick={props.onClose}>{gt`Cancel`}</button>
-            )}
-            {status !== "waiting" && (
-              <button
-                type="button"
-                data-strong=""
-                disabled={ready ? busy || !api || !canFinish : cannotSignIn}
-                onClick={ready ? () => void finish() : signIn}
-              >
-                {busy && <Spinner size="sm" />}
-                {ready
-                  ? props.reauthorize
-                    ? gt`Done`
-                    : gt`Connect`
-                  : status === "failed"
-                    ? gt`Try again`
-                    : gt`Sign in`}
-              </button>
-            )}
-          </>
-        }
-      >
-        <PhoneConnectorIdentity
-          title={props.title}
-          id={serverIconId(props.title, known?.id)}
-          description={
-            registration
-              ? undefined
-              : endpoint
-                ? gt`MCP · ${{ type: URL.parse(endpoint)?.host ?? endpoint }}`
-                : "MCP"
-          }
-        />
-        {status === "waiting" && session ? (
-          <>
-            <div data-connector-card="waiting">
-              <span>
-                <Spinner />
-              </span>
-              <strong>{gt`Waiting for you to sign in to ${{ name: props.title }}`}</strong>
-              <p>{gt`Continue on the sign-in page, then return here to review tool access.`}</p>
-            </div>
-            <button type="button" data-connector-reopen="" onClick={() => openSignIn(session)}>
-              <ExternalLinkIcon size={16} />
-              {gt`Open the sign-in page again`}
-            </button>
-          </>
-        ) : ready ? (
-          canFinish && preview ? (
-            <PhoneConnectorReview signedIn preview={preview} />
-          ) : (
-            <p
-              data-connector-caption=""
-              role="alert"
-            >{gt`No tools available. Check your account permissions and try again.`}</p>
-          )
-        ) : (
-          <>
-            {!registration && (
-              <p data-connector-caption="">{gt`Sign in on the service’s website. You’ll review its tools here before connecting.`}</p>
-            )}
-            <div data-connector-fields="">{accountFields}</div>
-          </>
-        )}
-        {status === "failed" && session?.error && <InlineError error={new Error(session.error)} />}
-        <InlineError error={error} />
-      </PhoneConnectorDialog>
-    );
-  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
       <DialogPopup data-pac-task-dialog="" className="max-w-md">
@@ -1939,10 +1667,10 @@ export function OAuthDialog(props: {
           <DialogTitle>{heading}</DialogTitle>
           <DialogDescription>
             {status === "authorized" ? (
-              <T>Signed in. Check what Pac can use; nothing is saved until you connect.</T>
+              <T>Signed in. Check what PAC can use; nothing is saved until you connect.</T>
             ) : (
               <T>
-                Pac opens the service's sign-in page in your browser. Sign in there and allow
+                PAC opens the service's sign-in page in your browser. Sign in there and allow
                 access; this window continues by itself. The token stays on this computer.
               </T>
             )}

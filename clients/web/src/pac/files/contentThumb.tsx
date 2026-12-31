@@ -12,29 +12,9 @@ import { currentPacApi } from "../cache/pacCache";
 import type { PacApi } from "../api";
 import { contentPath } from "./fileActions";
 import { splitFrontMatter } from "./filePreview.logic";
-import { fileKind } from "./files.logic";
+import { contentThumbKey, readTextStart, type ContentThumbKind } from "./previewReads";
 import { cachedThumbnail, watchThumbnail } from "./thumbnailReads";
 import "./filePreview.css";
-
-/** Larger files keep the drawn stand-in: a thumbnail is not worth reading them whole. */
-const PDF_THUMB_LIMIT = 20 * 1024 * 1024;
-const TEXT_THUMB_LIMIT = 512 * 1024;
-/** Enough of the text to fill a card. */
-const TEXT_THUMB_CHARS = 2400;
-// At most three UTF-8 bytes per UTF-16 code unit plus an optional byte order mark.
-const TEXT_THUMB_BYTES = TEXT_THUMB_CHARS * 3 + 3;
-
-export type ContentThumbKind = "pdf" | "markdown" | "text";
-
-export function contentThumbKind(entry: FileEntry): ContentThumbKind | null {
-  if (entry.type === "dir") return null;
-  const kind = fileKind(entry);
-  if (kind === "pdf") return entry.size > 0 && entry.size <= PDF_THUMB_LIMIT ? "pdf" : null;
-  if (entry.size === 0 || entry.size > TEXT_THUMB_LIMIT) return null;
-  if (/\.(md|markdown|mdx)$/i.test(entry.name)) return "markdown";
-  if (kind === "code" || /\.(txt|log|csv|tsv)$/i.test(entry.name)) return "text";
-  return null;
-}
 
 /** One read at a time per kind of work, so a folder of PDFs does not stall the page. */
 function limiter(max: number) {
@@ -89,16 +69,6 @@ async function renderPdfFirstPage(api: PacApi, path: string, width: number, sign
   }
 }
 
-async function readTextStart(api: PacApi, path: string, signal: AbortSignal): Promise<string> {
-  const response = await api.request("GET", contentPath(path), {
-    headers: { Range: `bytes=0-${TEXT_THUMB_BYTES - 1}` },
-    signal,
-  });
-  signal.throwIfAborted();
-  const text = await response.text();
-  return text.slice(0, TEXT_THUMB_CHARS);
-}
-
 // A tile can leave the screen while earlier thumbnails are still reading. Only
 // start queued work if someone on this connection still needs the result.
 function watchThumb(
@@ -134,7 +104,7 @@ function useContentThumb(
   width: number,
 ) {
   const path = entry.path;
-  const key = JSON.stringify([kind, width, path, entry.mtime]);
+  const key = contentThumbKey(entry, kind, width);
   return useSyncExternalStore(
     (notify) => {
       if (!api) return () => {};

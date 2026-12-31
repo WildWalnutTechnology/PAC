@@ -29,6 +29,7 @@ export interface PacMemoryPolicy {
       threads(project: string, peer: string): Promise<readonly string[]>;
     },
     signal: AbortSignal,
+    manual?: boolean,
   ): Promise<void>;
   userName?(): string;
   hasPeer?(peer: string): boolean;

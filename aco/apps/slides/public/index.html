@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      (function () {
+        var supported = ["en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"];
+        var chosen = new URLSearchParams(location.search).get("pac_lang") || "";
+        function match(tag) {
+          tag = String(tag || "").trim().replace(/_/g, "-");
+          if (!tag || tag === "*" || /^zh-(hant|tw|hk|mo)\b/i.test(tag)) return "";
+          var lower = tag.toLowerCase();
+          var base = lower.split(/-[0-9a-z](?=-|$)/)[0];
+          var i;
+          for (i = 0; i < supported.length; i++) {
+            var candidate = supported[i].toLowerCase();
+            if (candidate === lower || candidate === base) return supported[i];
+          }
+          var language = lower.split("-")[0];
+          if (language === "pt") return "pt-BR";
+          for (i = 0; i < supported.length; i++) if (supported[i].toLowerCase() === language) return supported[i];
+          return "";
+        }
+        var locale = match(chosen);
+        var list = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+        for (var n = 0; n < list.length && !locale; n++) locale = match(list[n]);
+        if (!locale) locale = "en";
+        document.documentElement.lang = locale === "zh" ? "zh-Hans" : locale;
+        if (locale !== "zh") document.documentElement.dataset.translating = "";
+      })();
+    </script>
+
+    <meta charset="utf-8" />
+    <style>html[data-translating] [data-pac-i18n] { visibility: hidden; }</style>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>PAC PPT</title>
+    <link rel="icon" type="image/webp" href="__PAC_ASSETS__/slides.webp" />
+    <link rel="stylesheet" href="__PAC_ASSETS__/styles.css" />
+    <link rel="stylesheet" href="__PAC_ASSETS__/phone.css" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/icons.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/phone.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/editor.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/binary.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/drafts.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/i18n.js" />
+    <link rel="modulepreload" href="__PAC_ASSETS__/pac-locale.js" />
+    <script src="__PAC_ASSETS__/app.js" type="module"></script>
+  </head>
+  <body>
+    <main id="library">
+      <aside>
+        <div class="brand">
+          <img class="brand-icon" src="__PAC_ASSETS__/slides.webp" alt="" />
+          <strong>PAC PPT</strong>
+        </div>
+        <nav data-pac-i18n aria-label="文稿导航">
+          <button data-pac-i18n data-view="all" aria-current="page">
+            <i data-icon="files"></i>全部文稿
+          </button>
+          <button data-pac-i18n data-view="stars"><i data-icon="star"></i>已收藏</button>
+          <button data-pac-i18n data-view="trash"><i data-icon="trash"></i>回收站</button>
+        </nav>
+        <div data-pac-i18n class="aside-foot"><i data-icon="cloud"></i>我的云电脑</div>
+      </aside>
+      <section class="workspace">
+        <header>
+          <h1 data-pac-i18n id="heading">全部文稿</h1>
+          <button data-pac-i18n id="import" class="primary">
+            <i data-icon="open"></i>打开文件
+          </button>
+        </header>
+        <div id="library-status" class="library-status" role="status" hidden>
+          <span></span
+          ><button data-pac-i18n
+            type="button"
+            id="reload-library"
+            onclick="location.reload()"
+          >
+            重新加载
+          </button>
+        </div>
+        <input
+          type="file"
+          id="upload"
+          accept=".pptx,.potx,.ppsx,.pptm,.potm,.ppsm,.ppt,.pps,.pot,.odp,.otp,.deckcraft"
+          hidden
+        />
+        <section id="new">
+          <h2 data-pac-i18n>新建</h2>
+          <div class="templates">
+            <button data-pac-i18n class="template" data-template="blank">
+              <span class="cover blank" aria-hidden="true"><b>＋</b></span
+              >空白演示文稿
+            </button>
+            <button data-pac-i18n class="template" data-template="proposal">
+              <span class="cover proposal" aria-hidden="true"
+                ><b data-pac-i18n>设计提案</b><em></em></span
+              >设计提案
+            </button>
+            <button data-pac-i18n class="template" data-template="progress">
+              <span class="cover progress" aria-hidden="true"
+                ><b data-pac-i18n>项目进展</b><em></em></span
+              >项目进展
+            </button>
+            <button data-pac-i18n class="template" data-template="research">
+              <span class="cover research" aria-hidden="true"
+                ><b data-pac-i18n>研究简报</b><em></em></span
+              >研究简报
+            </button>
+          </div>
+        </section>
+        <section class="documents">
+          <div class="section-head">
+            <h2 data-pac-i18n id="files-title">文稿</h2>
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input data-pac-i18n
+                type="search"
+                id="search"
+                placeholder="搜索"
+                aria-label="搜索文稿"
+            /></label>
+          </div>
+          <div id="rows" aria-live="polite"></div>
+        </section>
+      </section>
+    </main>
+    <section data-pac-i18n id="editor" hidden aria-label="演示文稿编辑器">
+      <header class="editor-bar">
+        <button data-pac-i18n
+          class="quiet home"
+          id="back"
+          title="返回文稿库"
+          aria-label="返回文稿库"
+        >
+          <i data-icon="back"></i><span data-pac-i18n>文稿库</span></button
+        ><span class="divider"></span> <strong id="doc-name"></strong
+        ><span id="state" role="status"></span><span class="spacer"></span>
+        <button data-pac-i18n class="quiet" id="quick" aria-label="常用命令" aria-haspopup="dialog">
+          <i data-icon="commands"></i><span data-pac-i18n>常用命令</span>
+        </button>
+        <button data-pac-i18n
+          class="quiet"
+          id="download"
+          title="下载文稿"
+          aria-label="下载文稿"
+        >
+          <i data-icon="download"></i>
+        </button>
+        <button data-pac-i18n class="save" id="save"><i data-icon="save"></i>保存</button>
+      </header>
+      <div data-pac-i18n id="canvas-nav" role="group" aria-label="画布视图" hidden>
+        <button data-pac-i18n type="button" id="canvas-tools" aria-pressed="false">工具与缩略图</button>
+        <button data-pac-i18n type="button" id="canvas-focus" aria-pressed="true">画布</button>
+        <span class="spacer"></span>
+        <button data-pac-i18n type="button" id="canvas-prev" aria-label="上一页"><i data-icon="back"></i></button>
+        <button data-pac-i18n type="button" id="canvas-next" aria-label="下一页"><i data-icon="back"></i></button>
+      </div>
+      <div id="surface">
+        <div id="loading" role="status">
+          <strong data-pac-i18n id="load-label">正在打开文稿…</strong>
+          <div class="load-actions">
+            <button data-pac-i18n type="button" id="load-light">使用轻量编辑</button
+            ><button data-pac-i18n type="button" id="load-retry" hidden>重试</button
+            ><button data-pac-i18n type="button" id="load-exit">返回文稿库</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <dialog id="dialog">
+      <form method="dialog" id="dialog-form">
+        <header>
+          <h2 id="dialog-title"></h2>
+          <button data-pac-i18n type="button" id="close" class="quiet" aria-label="关闭">
+            <i data-icon="close"></i>
+          </button>
+        </header>
+        <div id="dialog-body"></div>
+        <p id="dialog-error" role="alert" hidden></p>
+        <footer id="dialog-actions"></footer>
+      </form>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+    <script>
+      setTimeout(() => {
+        if (document.documentElement.dataset.started) return;
+        const status = document.getElementById("library-status");
+        // This fallback runs even if the JavaScript bundle or its locale file is offline.
+        const errors = {
+          en: "Couldn’t load the library. Please reconnect.",
+          de: "Bibliothek konnte nicht geladen werden. Bitte erneut verbinden.",
+          es: "No se pudo cargar la biblioteca. Vuelve a conectarte.",
+          fr: "Impossible de charger la bibliothèque. Veuillez vous reconnecter.",
+          ja: "ライブラリを読み込めませんでした。再接続してください。",
+          ko: "보관함을 불러올 수 없습니다. 다시 연결하세요.",
+          pl: "Nie udało się wczytać biblioteki. Połącz się ponownie.",
+          "pt-BR": "Não foi possível carregar a biblioteca. Reconecte-se.",
+          ru: "Не удалось загрузить библиотеку. Подключитесь снова.",
+          sv: "Det gick inte att läsa in biblioteket. Anslut igen.",
+          "zh-Hans": "文稿库未能加载，请重新连接。",
+        };
+        status.firstElementChild.textContent = errors[document.documentElement.lang] || errors.en;
+        status.firstElementChild.style.visibility = "visible";
+        status.hidden = false;
+      }, 8000);
+    </script>
+  </body>
+</html>

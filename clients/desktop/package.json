@@ -1,7 +1,7 @@
 {
   "name": "pac-community-desktop",
   "productName": "PAC Community",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Connect to your own ACO servers over a local SSH tunnel.",
   "private": true,
   "license": "SEE LICENSE IN ../../LICENSE",

@@ -1,0 +1,962 @@
+/* Colors come from the app theme. --fac-tone is the color of the agent that owns a card. */
+:is(.fac, .fac-switch, .fac-preview) {
+  --fg: var(--color-pac-fg);
+  --sub: var(--color-pac-muted);
+  --dim: var(--color-pac-dim);
+  --bg: var(--color-pac-card);
+  --paper: var(--color-pac-card);
+  --edge: color-mix(in srgb, var(--fg) 10%, transparent);
+  --rim: transparent;
+  --lane: color-mix(in srgb, var(--fg) 6%, transparent);
+  --soft: color-mix(in srgb, var(--fg) 6%, transparent);
+  --hover: color-mix(in srgb, var(--fg) 10%, transparent);
+  --shade: 0 1px 2px rgb(18 18 20 / 5%), 0 4px 12px rgb(18 18 20 / 4%);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 20px;
+}
+.dark :is(.fac, .fac-switch, .fac-preview) {
+  --paper: #1c1c20;
+  --rim: color-mix(in srgb, var(--fg) 6%, transparent);
+  --lane: color-mix(in srgb, var(--fg) 4%, transparent);
+  --shade: 0 1px 2px rgb(0 0 0 / 40%);
+}
+:is(.fac, .fac-switch, .fac-preview) * {
+  box-sizing: border-box;
+}
+:is(.fac, .fac-switch, .fac-preview) :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+/* Icons only. Logos and Bots come in their own size. */
+:is(.fac, .fac-switch, .fac-preview)
+  svg:not(:where(:is(.fac-face, .fac-avatar) > span *, .pac-portrait)) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+:is(.fac, .fac-switch, .fac-preview) button,
+.fac .fac-tools label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--soft);
+  backdrop-filter: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+:is(.fac, .fac-switch, .fac-preview) button:not(:disabled):hover {
+  background: var(--hover);
+}
+:is(.fac, .fac-switch, .fac-preview) button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:is(.fac, .fac-switch) :is(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--color-pac-focus);
+  outline-offset: 2px;
+}
+/* A scrolling area cuts off a ring around its content, so these wear it inside. */
+.fac :is(.fac-card, .fac-mate, .fac-options > button):focus-visible {
+  outline-offset: -2px;
+}
+.fac button.fac-primary {
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+  font-weight: 600;
+}
+.fac button.fac-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-pac-action) 86%, var(--color-pac-ink));
+}
+.fac small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.fac-grow {
+  flex: 1;
+}
+
+.fac-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fac-switch button {
+  height: 32px;
+  padding: 0 12px 0 10px;
+  background: transparent;
+  color: var(--sub);
+}
+.fac-switch button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.fac {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+.fac > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 68px;
+  padding: 0 20px 0 24px;
+  color: var(--dim);
+}
+.fac > header > strong {
+  flex: none;
+  color: var(--fg);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.fac > header > strong + span {
+  font-size: 15px;
+}
+.fac > header > small {
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fac summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.fac summary::-webkit-details-marker {
+  display: none;
+}
+.fac label.fac-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+}
+.fac .fac-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+}
+.fac > header > .fac-search {
+  flex: 0 1 200px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+.fac > header > .fac-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--dim);
+}
+.fac .fac-filter > summary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+.fac .fac-filter:is([open], :hover) > summary {
+  background: var(--hover);
+}
+.fac .fac-filter > summary b {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.fac-crew {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fac button.fac-mate {
+  flex: none;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px 0 4px;
+  border-radius: 22px;
+  background: transparent;
+}
+.fac button.fac-mate:is([aria-pressed="true"], :hover) {
+  background: var(--soft);
+}
+.fac .fac-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+.fac .fac-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fac .fac-name small {
+  color: var(--dim);
+  line-height: 16px;
+}
+.fac .fac-mate .fac-name > span {
+  font-weight: 600;
+  line-height: 18px;
+}
+.fac .fac-mate[data-state="waiting"] small {
+  color: var(--color-pac-warn-text);
+}
+
+:is(.fac-card, .fac-mate) {
+  --tone: var(--fac-tone, var(--color-pac-running-blue));
+}
+.dark :is(.fac-card, .fac-mate) {
+  --tone: color-mix(in oklab, var(--fac-tone, var(--color-pac-running-blue)) 82%, white);
+}
+.fac-face {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--fg);
+}
+.fac .fac-face:not([data-kind="bot"]) > svg {
+  width: 21px;
+  height: 21px;
+  color: var(--sub);
+}
+.fac-face[data-kind="bot"] {
+  right: 8px;
+  bottom: 7px;
+  width: 34px;
+  height: 34px;
+}
+.fac .fac-mate .fac-face {
+  position: static;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.fac .fac-mate .fac-face:not([data-kind="bot"]) > * {
+  scale: 0.75;
+}
+.fac .fac-mate .fac-face:not([data-kind="bot"]) > svg {
+  width: 24px;
+  height: 24px;
+}
+.fac .fac-mate[data-state="running"] .fac-face {
+  border: 2px solid var(--tone);
+}
+.fac .fac-mate[data-state="waiting"] .fac-face {
+  border: 2px solid var(--color-pac-warn);
+}
+
+.fac-columns {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(4, minmax(216px, 1fr));
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 20px 20px;
+  overflow: auto hidden;
+}
+.fac-columns > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 18px;
+  background: var(--lane);
+}
+.fac-columns > section[data-over] {
+  box-shadow: inset 0 0 0 2px var(--color-pac-running-blue);
+}
+.fac h3 {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  margin: 0;
+  padding: 0 11px 0 17px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fac h3 small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.fac h3 button {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.fac h3 button:not(.fac-primary) {
+  width: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.fac h3 button:not(.fac-primary, :disabled):hover {
+  background: var(--soft);
+}
+.fac-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fac-s0 {
+  color: light-dark(#8e8e95, #6b6b72);
+}
+.fac-s1 {
+  color: var(--color-pac-running-blue);
+}
+.fac-s2,
+.fac-p0 {
+  color: var(--color-pac-warn);
+}
+.fac-s3 {
+  color: var(--color-pac-ok);
+}
+.fac-p1 {
+  color: var(--color-pac-running-blue);
+}
+.fac-p2 {
+  color: var(--dim);
+}
+.fac-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 2px calc(9px - var(--pac-scrollbar-width, 0px)) 14px 9px;
+  border-radius: 0 0 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.fac button.fac-card {
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  padding: 11px 13px 12px;
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  color: var(--sub);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: border-color 120ms;
+}
+.fac button.fac-card:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
+  background: var(--paper);
+}
+.fac button.fac-card[data-held] {
+  opacity: 0.4;
+}
+.fac-card > span:not(.fac-face, .sr-only) {
+  display: flex;
+  align-items: center;
+}
+.fac-card-head {
+  gap: 5px;
+  height: 18px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.fac-card-head .fac-p0 {
+  margin-left: -3px;
+}
+.fac-topic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.fac-topic > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fac-topic::before {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hue, var(--dim));
+  content: "";
+}
+.fac-topic[data-hue="0"] {
+  --hue: light-dark(#4f5dff, #7c88ff);
+}
+.fac-topic[data-hue="1"] {
+  --hue: light-dark(#b32d72, #ee6aa7);
+}
+.fac-topic[data-hue="2"] {
+  --hue: light-dark(#c08a10, #f0c03e);
+}
+.fac-topic[data-hue="3"] {
+  --hue: light-dark(#17916a, #36d39a);
+}
+.fac-topic[data-hue="4"] {
+  --hue: light-dark(#c5384c, #ff7384);
+}
+.fac-topic[data-hue="5"] {
+  --hue: light-dark(#0b8db0, #4cc9ec);
+}
+.fac-card b {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.fac-card-state {
+  gap: 6px;
+  height: 22px;
+  padding-right: 36px;
+  white-space: nowrap;
+}
+.fac-card-state > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fac-card-state[data-tone="warn"] {
+  color: var(--color-pac-warn-text);
+}
+.fac-card-state[data-tone="bad"] {
+  color: var(--color-pac-bad-text);
+}
+.fac .fac-card .fac-card-state[data-tone="ok"] svg {
+  color: var(--color-pac-ok);
+  stroke-width: 2.4;
+}
+.fac-card-state[data-tone="done"] svg {
+  color: var(--paper);
+  fill: var(--color-pac-ok);
+}
+.fac-flow {
+  height: 4px;
+  margin: 1px 45px 2px 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  overflow: hidden;
+}
+.fac-flow::before {
+  width: 54%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--tone) 70%);
+  content: "";
+  animation: fac-flow 2s linear infinite;
+}
+@keyframes fac-flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+
+/* A card in motion takes the color of its agent, or green once it is approved. */
+.fac-sky {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fac button.fac-flying {
+  position: absolute;
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, var(--paper));
+  box-shadow:
+    0 28px 56px -12px color-mix(in srgb, var(--tone) 42%, transparent),
+    0 6px 16px color-mix(in srgb, var(--tone) 16%, transparent);
+  will-change: transform;
+}
+.dark .fac button.fac-flying {
+  background: color-mix(in srgb, var(--fac-tone, var(--color-pac-running-blue)) 17%, #0d0d0f);
+  box-shadow:
+    0 0 44px color-mix(in srgb, var(--tone) 36%, transparent),
+    0 24px 48px -12px rgb(0 0 0 / 60%);
+}
+.fac-flying [data-text]::before {
+  content: attr(data-text);
+}
+.fac-lifted {
+  position: absolute;
+  top: 0;
+  left: -2000px;
+  padding: 40px;
+}
+.fac .fac-lifted > .fac-flying {
+  position: static;
+  transform: rotate(4.5deg);
+}
+
+.fac-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.fac .fac-avatar > svg {
+  width: 18px;
+  height: 18px;
+}
+.fac details {
+  position: relative;
+}
+.fac .fac-popup {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max(100%, 260px);
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  outline: none;
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+  color: var(--fg);
+}
+.fac .fac-up > .fac-popup {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.fac .fac-filter > .fac-popup {
+  right: 0;
+  left: auto;
+  width: 288px;
+  max-height: min(560px, 74vh);
+  overflow-y: auto;
+}
+.fac .fac-popup > .fac-search {
+  margin-bottom: 4px;
+  padding: 6px 8px 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.fac .fac-options {
+  max-height: min(212px, 32vh);
+  mask-image: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.fac .fac-options > button {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: transparent;
+}
+.fac .fac-options > button[aria-pressed="true"] {
+  background: var(--soft);
+  font-weight: 600;
+}
+.fac .fac-options > button:not(:disabled):hover {
+  background: var(--soft);
+}
+.fac .fac-options small {
+  color: var(--dim);
+}
+.fac .fac-empty {
+  display: block;
+  padding: 14px 10px;
+  text-align: center;
+}
+.fac .fac-popup [role="group"] + [role="group"] {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--edge);
+}
+.fac .fac-popup h4 {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+.fac .fac-ranks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 6px 6px;
+}
+.fac .fac-ranks button {
+  height: 32px;
+  padding: 0;
+}
+.fac .fac-ranks button[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--fg);
+  font-weight: 600;
+}
+.fac .fac-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--dim);
+  border-radius: 5px;
+}
+.fac .fac-popup .fac-check svg.lucide {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+  opacity: 0;
+}
+.fac [aria-checked="true"] > .fac-check {
+  border-color: transparent;
+  background: var(--color-pac-action);
+  color: var(--color-pac-ink);
+}
+.fac .fac-popup [aria-checked="true"] > .fac-check svg.lucide {
+  opacity: 1;
+}
+.fac .fac-live {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--color-pac-running-blue);
+  vertical-align: 1px;
+}
+
+.fac-filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 0 24px;
+  color: var(--dim);
+}
+.fac .fac-filters button {
+  height: 28px;
+  padding: 0 10px;
+}
+.fac .fac-filters button > svg {
+  width: 14px;
+  height: 14px;
+}
+.fac .fac-filters button > svg:last-child {
+  color: var(--dim);
+}
+.fac .fac-filters .fac-avatar {
+  width: 16px;
+  height: 16px;
+}
+.fac .fac-filters .fac-clear {
+  background: transparent;
+  color: var(--sub);
+}
+.fac [role="alert"] {
+  margin: 0;
+  padding: 0 24px;
+  color: var(--color-pac-bad-text);
+}
+.fac .fac-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.fac dialog {
+  position: fixed;
+  inset: 0;
+  width: min(672px, 96vw);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 24%);
+  color: var(--fg);
+  overflow: auto;
+}
+.fac dialog::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+.fac dialog.fac-detail {
+  width: min(510px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border-radius: 16px 0 0 16px;
+}
+.fac form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.fac dialog :is(header, footer),
+.fac-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fac dialog header {
+  min-height: 60px;
+  padding: 0 16px 0 24px;
+  color: var(--dim);
+}
+.fac dialog header b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.fac dialog header button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.fac fieldset {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 24px 24px;
+  border: 0;
+}
+.fac textarea,
+.fac .fac-title {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+}
+/* These two have no box, so the caret alone shows the focus. */
+.fac :is(.fac-title, fieldset > textarea):focus-visible {
+  outline: none;
+}
+.fac .fac-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.fac textarea {
+  min-height: 76px;
+  font-size: 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+.fac dialog label {
+  color: var(--sub);
+}
+.fac-tools {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.fac .fac-tools :is(label, button),
+.fac .fac-session > summary {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--sub);
+}
+.fac .fac-tools label:hover,
+.fac .fac-session:is([open], :hover) > summary {
+  background: var(--hover);
+}
+.fac .fac-tools button {
+  width: 32px;
+  padding: 0;
+}
+.fac .fac-session > .fac-popup {
+  width: 340px;
+}
+.fac-tools a {
+  color: var(--color-pac-running-blue);
+  overflow-wrap: anywhere;
+}
+.fac .fac-linked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.fac .fac-linked button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--dim);
+}
+.fac-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+  color: var(--sub);
+}
+.fac .fac-fields > * {
+  min-width: 0;
+}
+.fac fieldset.fac-owner {
+  padding: 0;
+}
+.fac fieldset > label {
+  display: block;
+  margin-top: 16px;
+}
+.fac .fac-fields p {
+  margin: 6px 0 0;
+  color: var(--fg);
+  line-height: 40px;
+}
+.fac-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin-top: 6px;
+  color: var(--fg);
+}
+.fac-select > svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.fac-select > svg:last-child {
+  right: 12px;
+  left: auto;
+}
+.fac select,
+.fac-assignee summary,
+.fac fieldset > label textarea {
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: transparent;
+}
+.fac select {
+  height: 100%;
+  padding: 0 36px;
+  appearance: none;
+}
+.fac-assignee summary {
+  height: 40px;
+  margin-top: 6px;
+  padding: 0 12px;
+}
+.fac fieldset > label textarea {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+}
+.fac dialog footer {
+  flex-wrap: wrap;
+  padding: 12px 24px 20px;
+}
+.fac dialog [role="alert"] {
+  overflow-wrap: anywhere;
+}
+.fac dialog footer [role="alert"] {
+  padding: 0;
+}
+/* The confirm button and the count still fit in the narrowest column. */
+@container (width < 1040px) {
+  .fac h3 {
+    gap: 5px;
+    padding: 0 8px 0 14px;
+  }
+  .fac h3 button.fac-primary {
+    padding: 0 9px;
+  }
+}
+@container (width < 760px) {
+  .fac > header {
+    padding: 0 12px;
+  }
+  .fac > header > small {
+    display: none;
+  }
+  .fac-columns {
+    padding-inline: 12px;
+  }
+  .fac-crew {
+    padding: 0 8px;
+  }
+}
+@media (width < 600px) {
+  .fac-fields {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fac-flow::before {
+    transform: translateX(26%);
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@ import { appUsage } from "../analytics";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { ArrowUpRightIcon, ExternalLinkIcon, TerminalIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -26,7 +26,12 @@ import { HARNESS_SOURCE_NAMES } from "../settings/harnessCapabilities.logic";
 import { CopyPillButton, Segmented } from "../settings/ui";
 import { usePacCompact } from "../shell/pacPhone";
 import { usePacComputer } from "../usePacApi";
-import { connectionState, detected, type CuratedExtension } from "./extensionCatalog.logic";
+import {
+  connectionState,
+  detected,
+  type CuratedExtension,
+  type Repository,
+} from "./extensionCatalog.logic";
 import {
   installedPlugin,
   installedTarget,
@@ -52,6 +57,7 @@ export function NativePluginDialog(props: {
   readonly preferredHost: PluginTarget["host"] | undefined;
   readonly inventory: AiosInventory;
   readonly onConnect: (service: Service) => void;
+  readonly onBrowse: (repo: Repository) => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -75,13 +81,20 @@ export function NativePluginDialog(props: {
         : status === "connected"
           ? gt`Connected`
           : gt`Configured`;
+  const skills = service || plugin.server ? undefined : plugin.skills;
+  // Many packages come from the Cursor directory and only Grok can load them as
+  // a whole. Don't send people there unless they asked for it or have no other choice.
   const [destination, select] = useState<Destination>(
-    plugin.targets.find((entry) => entry.host === props.preferredHost)?.host ??
+    (props.preferredHost === "grok" && plugin.grokPage ? "grok" : undefined) ??
+      plugin.targets.find((entry) => entry.host === props.preferredHost)?.host ??
       (props.preferService && (service || (plugin.server && (!existing || configured)))
         ? "pac"
         : (existing?.source ??
+          (skills ? "pac" : undefined) ??
+          plugin.targets.find((entry) => entry.host !== "grok")?.host ??
+          (service || plugin.server ? "pac" : undefined) ??
           plugin.targets[0]?.host ??
-          (service || plugin.server ? "pac" : "cursor"))),
+          (plugin.cursorPage ? "cursor" : "grok"))),
   );
   const [setup, setSetup] = useState<Server>();
   const target = plugin.targets.find((entry) => entry.host === destination);
@@ -106,33 +119,39 @@ export function NativePluginDialog(props: {
     value: host,
     label: HARNESS_SOURCE_NAMES[host],
   }));
-  if (service || plugin.server) choices.unshift({ value: "pac", label: "PAC" });
+  if (plugin.grokPage && !plugin.targets.some(({ host }) => host === "grok"))
+    choices.push({ value: "grok", label: HARNESS_SOURCE_NAMES.grok });
+  if (service || plugin.server || skills) choices.unshift({ value: "pac", label: "PAC" });
   if (plugin.cursorPage) choices.push({ value: "cursor", label: "Cursor" });
   const external = destination === "cursor";
   const url =
     external && plugin.cursorPage
       ? plugin.cursorPage
-      : (target?.url ?? service?.url ?? plugin.server?.docs ?? plugin.url);
+      : (target?.url ??
+        (destination === "grok" ? plugin.grokPage : undefined) ??
+        service?.url ??
+        plugin.server?.docs ??
+        (skills && "https://github.com/" + skills.title) ??
+        plugin.url);
   const source = new URL(url);
-  const typeLabel = target || external ? "Plugin" : "MCP";
+  const typeLabel = destination !== "pac" ? "Plugin" : skills ? "Skill" : "MCP";
   const grokCli = "Grok CLI";
   const description = service?.description ?? pluginDescription(plugin, m);
-  const addToGrok = plugin.grokPage &&
-    (target?.host === "grok" || !plugin.targets.some((entry) => entry.host === "grok")) && (
-      <a
-        data-aios-grok=""
-        href={plugin.grokPage}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 rounded-full bg-foreground px-3.5 py-2 text-pac-sm font-medium text-background hover:bg-foreground/90"
-      >
-        {gt`Add to Grok Bot`}
-        <ExternalLinkIcon className="size-3" />
-      </a>
-    );
+  const addToGrok = plugin.grokPage && destination === "grok" && (
+    <a
+      data-aios-grok=""
+      href={plugin.grokPage}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 rounded-full bg-foreground px-3.5 py-2 text-pac-sm font-medium text-background hover:bg-foreground/90"
+    >
+      {gt`Add to Grok Bot`}
+      <ExternalLinkIcon className="size-3" />
+    </a>
+  );
   const instructions = (
     <>
-      {compact && <p data-aios-caption="">{gt`Source`}</p>}
+
       <a
         data-aios-origin=""
         href={url}
@@ -140,22 +159,18 @@ export function NativePluginDialog(props: {
         rel="noreferrer"
         className="inline-flex items-center gap-1 text-pac-sm text-muted-foreground wrap-anywhere hover:text-foreground"
       >
-        {compact && source.hostname === "github.com" && (
-          <ExtensionIcon kind="repo" id="github" size="sm" />
-        )}
+
         <span className="min-w-0 wrap-anywhere">
           {target && target.directory + " · "}
           {source.hostname === "github.com"
             ? source.pathname.split("/").slice(1, 3).join("/")
             : source.hostname}
         </span>
-        {compact ? (
-          <ArrowUpRightIcon size={18} />
-        ) : (
+        {((
           <ExternalLinkIcon className="size-3 shrink-0" />
-        )}
+        ))}
       </a>
-      {compact && addToGrok}
+
       {target && computer && (
         <PluginInstall
           key={target.host}
@@ -168,23 +183,20 @@ export function NativePluginDialog(props: {
   );
   return (
     <Dialog open onOpenChange={(value) => !value && onClose()}>
-      <DialogPopup data-pac-task-dialog="" className="max-w-lg">
+      <DialogPopup
+        data-pac-task-dialog=""
+        data-aios-task={(undefined)}
+        className="max-w-lg"
+      >
         <DialogHeader>
-          {compact && (
-            <DialogTitle>{destination === "pac" ? title : gt`Install plugin`}</DialogTitle>
-          )}
           <div data-aios-repository="" className="flex min-w-0 items-center gap-3 pr-6">
             <ExtensionIcon
-              kind={target || external ? "plugin" : "mcp"}
+              kind={destination === "pac" && !skills ? "mcp" : "plugin"}
               id={plugin.name}
               size="lg"
             />
             <div className="min-w-0">
-              {compact ? (
-                <h2 className="wrap-anywhere">{title}</h2>
-              ) : (
-                <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
-              )}
+              <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
               <DialogDescription>
                 {typeLabel} · {description}
               </DialogDescription>
@@ -194,7 +206,7 @@ export function NativePluginDialog(props: {
         <DialogPanel>
           <div data-aios-targets="" className="flex flex-col items-start gap-3">
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              {compact && choices.length > 1 && <p data-aios-caption="">{gt`Install in`}</p>}
+
               {choices.length > 1 && (
                 <Segmented
                   label={gt`Install in`}
@@ -203,7 +215,7 @@ export function NativePluginDialog(props: {
                   onChange={select}
                 />
               )}
-              {!compact && addToGrok}
+              {(addToGrok)}
             </div>
             {external ? (
               <a
@@ -215,7 +227,7 @@ export function NativePluginDialog(props: {
                 {gt`Open in Cursor`}
                 <ExternalLinkIcon className="size-3.5" />
               </a>
-            ) : !compact && target && target.host === "grok" && plugin.grokPage ? (
+            ) : (target) && target.host === "grok" && plugin.grokPage ? (
               <details key={target.host} className="w-full">
                 <summary className="cursor-pointer text-pac-sm text-muted-foreground hover:text-foreground">
                   {grokCli}
@@ -230,6 +242,8 @@ export function NativePluginDialog(props: {
                 <p className="text-sm">
                   {configured ? stateLabel : gt`Review the tools before connecting.`}
                 </p>
+              ) : skills ? (
+                <p className="text-sm">{gt`Browse skills in the repository and choose the folder you need.`}</p>
               ) : (
                 <div className="text-sm wrap-anywhere">
                   {configured && <span className="block">{stateLabel}</span>}
@@ -247,7 +261,9 @@ export function NativePluginDialog(props: {
         </DialogPanel>
         {destination === "pac" && (
           <DialogFooter>
-            {configured ? (
+            {skills ? (
+              <Button onClick={() => props.onBrowse(skills)}>{gt`Browse skills`}</Button>
+            ) : configured ? (
               <Button onClick={() => open("connectors")}>{gt`Manage`}</Button>
             ) : (
               <Button
@@ -346,11 +362,11 @@ function PluginInstall({
   );
   return (
     <>
-      {!compact && guidance}
+      {(guidance)}
       {target.host === "codex" &&
         (target.apiCommand ? (
           <>
-            {compact && <p data-aios-caption="">{gt`Sign-in method`}</p>}
+
             <Segmented
               label={gt`Sign in`}
               value={marketplace}
@@ -364,7 +380,7 @@ function PluginInstall({
         ) : (
           <span className="text-pac-sm text-muted-foreground">{gt`Sign in with ChatGPT`}</span>
         ))}
-      {compact && guidance}
+
       {target.host === "grok" && (
         <label data-aios-trust="" className="flex items-start gap-2 text-sm">
           <Checkbox checked={trusted} onCheckedChange={(value) => setTrusted(value === true)} />
@@ -388,7 +404,7 @@ function PluginInstall({
                   setTerminal(true);
                 }}
               >
-                {compact && <TerminalIcon />}
+
                 {gt`Open terminal`}
               </Button>
             )}

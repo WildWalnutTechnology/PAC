@@ -1,0 +1,297 @@
+{
+  "app/commands.rs": [
+    ["format!(\"File › {} needs an open presentation\", page.label())", "crate::pac_format(\"File › {0} needs an open presentation\", [page.label().to_string()])", 1]
+  ],
+  "app/files.rs": [
+    ["format!(\"Exported {path}\")", "crate::pac_format(\"Exported {0}\", [format!(\"{path}\")])", 1],
+    ["format!(\"Inserted {} slides\", picked.len())", "crate::pac_format(\"Inserted {0} slides\", [format!(\"{}\", picked.len())])", 1],
+    ["format!(\"Saved {path}\")", "crate::pac_format(\"Saved {0}\", [format!(\"{path}\")])", 1],
+    ["format!(\"Couldn't save {name}: {e}\")", "crate::pac_format(\"Couldn't save {0}: {1}\", [format!(\"{name}\"), format!(\"{e}\")])", 1],
+    ["format!(\"Saved {name}\")", "crate::pac_format(\"Saved {0}\", [format!(\"{name}\")])", 1],
+    ["format!(\"DeckCraft can't export “{other}”\")", "crate::pac_format(\"DeckCraft can't export “{0}”\", [other.to_string()])", 1],
+    ["format!(\"{name}: DeckCraft can't open this kind of file\")", "crate::pac_format(\"{0}: DeckCraft can't open this kind of file\", [name.to_string()])", 1],
+    ["format!(\"Couldn't create a private print preview: {e}\")", "crate::pac_format(\"Couldn't create a private print preview: {0}\", [e.to_string()])", 1],
+    ["format!(\"{name} was not applied: the presentation it was chosen for is closed\")", "crate::pac_format(\"{0} was not applied: the presentation it was chosen for is closed\", [name.to_string()])", 1],
+    ["format!(\"{name} was not applied: {e}\")", "crate::pac_format(\"{0} was not applied: {1}\", [name.to_string(), e.to_string()])", 1]
+  ],
+  "app/frame.rs": [
+    ["format!(\"Couldn't save AutoRecover information: {e}\")", "crate::pac_format(\"Couldn't save AutoRecover information: {0}\", [e.to_string()])", 1]
+  ],
+  "app/keys.rs": [
+    ["format!(\"the pasted image is {w}×{h} pixels; the limit is 16 megapixels\")", "crate::pac_format(\"The pasted image is {0} × {1} pixels. The limit is 16 megapixels.\", [w.to_string(), h.to_string()])", 1]
+  ],
+  "backstage/files.rs": [
+    ["format!(\"No recent presentations match “{}”.\", query.trim())", "crate::pac_format(\"No recent presentations match “{0}”.\", [format!(\"{}\", query.trim())])", 1],
+    ["format!(\"{path} — this file can't be found\")", "crate::pac_format(\"{0} — this file can't be found\", [format!(\"{path}\")])", 1],
+    ["format!(\"No themes or templates match “{}”.\", q.trim())", "crate::pac_format(\"No themes or templates match “{0}”.\", [format!(\"{}\", q.trim())])", 1],
+    ["tile(ui, starter.name, theme.as_ref(), false).on_hover_text(starter.summary)", "tile(ui, crate::pac_label(starter.name), theme.as_ref(), false).on_hover_text(crate::pac_label(starter.summary))", 1]
+  ],
+  "backstage/info.rs": [
+    ["format!(\"{b} bytes\")", "crate::pac_format(\"{0} bytes\", [format!(\"{b}\")])", 1],
+    ["*label", "crate::pac_label(*label)", 1],
+    ["*hint", "crate::pac_label(*hint)", 1],
+    ["selected_text(current)", "selected_text(crate::pac_label(current))", 1],
+    ["bs.file_type == id, label)", "bs.file_type == id, crate::pac_label(label))", 1],
+    ["dim(ui, detail)", "dim(ui, crate::pac_label(detail))", 1]
+  ],
+  "backstage/print.rs": [
+    ["format!(\"{} of {}\", bs.preview_page + 1, pages.len())", "crate::pac_format(\"{0} of {1}\", [format!(\"{}\", bs.preview_page + 1), format!(\"{}\", pages.len())])", 1],
+    ["format!(\"{} slides per page\", bs.handouts_per_page)", "crate::pac_format(\"{0} slides per page\", [format!(\"{}\", bs.handouts_per_page)])", 1],
+    ["format!(\"{n} slides per page\")", "crate::pac_format(\"{0} slides per page\", [format!(\"{n}\")])", 1],
+    ["selected_text(layout)", "selected_text(crate::pac_label(layout))", 1],
+    ["bs.print_layout == id, label)", "bs.print_layout == id, crate::pac_label(label))", 1],
+    ["*label", "crate::pac_label(*label)", 2],
+    ["*detail", "crate::pac_label(*detail)", 1],
+    [".selected_text(paper)", ".selected_text(crate::pac_label(paper))", 1],
+    ["ui.selectable_label(bs.print_paper == id, label)", "ui.selectable_label(bs.print_paper == id, crate::pac_label(label))", 1]
+  ],
+  "canvas/rulers.rs": [
+    ["format!(\"{kind_label} (click to change)\")", "crate::pac_format(\"{0} (click to change)\", [format!(\"{kind_label}\")])", 1],
+    ["let (kind_align, kind_label) = KINDS[kind % KINDS.len()];", "let (kind_align, kind_label) = KINDS[kind % KINDS.len()];\n    let kind_label = crate::pac_label(kind_label);", 1]
+  ],
+  "dialogs/about.rs": [
+    ["format!(\"Version {}\", crate::flavor::version())", "crate::pac_format(\"Version {0}\", [format!(\"{}\", crate::flavor::version())])", 1]
+  ],
+  "dialogs/body.rs": [
+    ["format!(\"“{}” is not available yet.\", d.id)", "crate::pac_format(\"“{0}” is not available yet.\", [format!(\"{}\", d.id)])", 1],
+    ["format!(\"Width ({abbr}):\")", "crate::pac_format(\"Width ({0}):\", [format!(\"{abbr}\")])", 1],
+    ["format!(\"Height ({abbr}):\")", "crate::pac_format(\"Height ({0}):\", [format!(\"{abbr}\")])", 1],
+    ["format!(\"{} presentations\", names.len())", "crate::pac_format(\"{0} presentations\", [format!(\"{}\", names.len())])", 1],
+    ["format!(\"Do you want to save the changes you made to {what}?\")", "crate::pac_format(\"Do you want to save the changes you made to {0}?\", [format!(\"{what}\")])", 1],
+    ["format!(\"Do you want to save the changes you made to “{name}”?\")", "crate::pac_format(\"Do you want to save the changes you made to “{0}”?\", [format!(\"{name}\")])", 1],
+    ["format!(\"Insert slides from {name} after the current slide:\")", "crate::pac_format(\"Insert slides from {0} after the current slide:\", [format!(\"{name}\")])", 1],
+    ["format!(\"{}  (no title)\", i + 1)", "crate::pac_format(\"{0} (no title)\", [format!(\"{}\", i + 1)])", 1],
+    ["format!(\"“{from}” isn't used explicitly.\")", "crate::pac_format(\"“{0}” isn't used explicitly.\", [format!(\"{from}\")])", 1],
+    ["format!(\"Replaced “{from}” with “{}”.\", to.trim())", "crate::pac_format(\"Replaced “{0}” with “{1}”.\", [format!(\"{from}\"), format!(\"{}\", to.trim())])", 1],
+    ["format!(\"Dictionary: {}\", f.rsplit(['/', '\\\\']).next().unwrap_or(f))", "crate::pac_format(\"Dictionary: {0}\", [format!(\"{}\", f.rsplit(['/', '\\\\']).next().unwrap_or(f))])", 1],
+    ["format!(\"Dictionary: {}\", info.get(\"lang\").and_then(Value::as_str).unwrap_or(\"\"))", "crate::pac_format(\"Dictionary: {0}\", [format!(\"{}\", info.get(\"lang\").and_then(Value::as_str).unwrap_or(\"\"))])", 1],
+    ["format!(\"Slide {}: “{w}”\", slide.as_u64().unwrap_or(0) + 1)", "crate::pac_format(\"Slide {0}: “{1}”\", [format!(\"{}\", slide.as_u64().unwrap_or(0) + 1), format!(\"{w}\")])", 1],
+    ["format!(\"{name}  (dictionary)\")", "crate::pac_format(\"{0} (dictionary)\", [format!(\"{name}\")])", 1],
+    ["format!(\"{} ({} slides)\", s.name, s.slides.len())", "crate::pac_format(\"{0} ({1} slides)\", [format!(\"{}\", s.name), format!(\"{}\", s.slides.len())])", 1],
+    ["id.to_string(), label));", "id.to_string(), crate::pac_label(label)));", 1],
+    ["} else { &preset }).show_ui(ui, |ui| {", "} else { crate::pac_label(&preset) }).show_ui(ui, |ui| {", 1],
+    ["ui.selectable_label(preset == *label, *label)", "ui.selectable_label(preset == *label, crate::pac_label(label))", 1]
+  ],
+  "dialogs/credits.rs": [
+    ["format!(\"{} contributors · {} commits\", list.len(), group(TOTAL_COMMITS))", "crate::pac_format(\"{0} contributors · {1} commits\", [format!(\"{}\", list.len()), format!(\"{}\", group(TOTAL_COMMITS))])", 1],
+    ["v.key.label().0", "crate::pac_label(v.key.label().0)", 1],
+    ["k.label().0", "crate::pac_label(k.label().0)", 2],
+    ["k.label().1", "crate::pac_label(k.label().1)", 1]
+  ],
+  "dialogs/date_time.rs": [
+    [".selected_text(lang_label)", ".selected_text(crate::pac_label(lang_label))", 1],
+    ["lang == *k, *l)", "lang == *k, crate::pac_label(l))", 1],
+    ["let shown = lang_label.to_string();", "let shown = crate::pac_label(lang_label).to_string();", 1]
+  ],
+  "dialogs/export.rs": [
+    ["format!(\"Width: enter {MIN_WIDTH} to {MAX_WIDTH} pixels\")", "crate::pac_format(\"Width: enter {0} to {1} pixels\", [format!(\"{MIN_WIDTH}\"), format!(\"{MAX_WIDTH}\")])", 1],
+    ["format!(\"Seconds per slide: enter {MIN_SECONDS} to {MAX_SECONDS}\")", "crate::pac_format(\"Seconds per slide: enter {0} to {1}\", [format!(\"{MIN_SECONDS}\"), format!(\"{MAX_SECONDS}\")])", 1],
+    ["format!(\"Slides: choose a range from 1 to {n}\")", "crate::pac_format(\"Slides: choose a range from 1 to {0}\", [format!(\"{n}\")])", 1]
+  ],
+  "dialogs/find.rs": [
+    ["format!(\"Replaced {} occurrence(s).\", v.get(\"replaced\").and_then(Value::as_u64).unwrap_or(0))", "crate::pac_format(\"Replaced {0} occurrence(s).\", [format!(\"{}\", v.get(\"replaced\").and_then(Value::as_u64).unwrap_or(0))])", 1],
+    ["format!(\"DeckCraft can't find “{text}”.\")", "crate::pac_format(\"DeckCraft can't find “{0}”.\", [format!(\"{text}\")])", 2],
+    ["format!(\"Match {} of {} on slide {}{where_}.\", n + 1, list.len(), m.get(\"slide\").and_then(Value::as_u64).unwrap_or(0) + 1)", "crate::pac_format(\"Match {0} of {1} on slide {2}{3}.\", [format!(\"{}\", n + 1), format!(\"{}\", list.len()), format!(\"{}\", m.get(\"slide\").and_then(Value::as_u64).unwrap_or(0) + 1), format!(\"{where_}\")])", 1]
+  ],
+  "dialogs/paragraph.rs": [
+    ["selected_text(line_preset_label(&kind, &value))", "selected_text(crate::pac_label(line_preset_label(&kind, &value)))", 1],
+    ["line_preset_label(&kind, &value) == label, label)", "line_preset_label(&kind, &value) == label, crate::pac_label(label))", 1]
+  ],
+  "dialogs/photo_album.rs": [
+    ["format!(\"Text: {text}\")", "crate::pac_format(\"Text: {0}\", [format!(\"{text}\")])", 1],
+    ["format!(\"Rotation {rot:.0}°, brightness {brightness:.1}, contrast {contrast:.1}\")", "crate::pac_format(\"Rotation {0}°, brightness {1}, contrast {2}\", [format!(\"{rot:.0}\"), format!(\"{brightness:.1}\"), format!(\"{contrast:.1}\")])", 1]
+  ],
+  "dialogs/size_position.rs": [
+    ["format!(\"{label} must be a number\")", "crate::pac_format(\"{0} must be a number\", [format!(\"{label}\")])", 4]
+  ],
+  "dialogs/tabs.rs": [
+    ["TAB_KINDS.iter().find(|k| k.0 == align).map(|k| k.1).unwrap_or(\"Left\")", "crate::pac_label(TAB_KINDS.iter().find(|k| k.0 == align).map(|k| k.1).unwrap_or(\"Left\"))", 1],
+    ["ui.radio(cur == k, label)", "ui.radio(cur == k, crate::pac_label(label))", 1]
+  ],
+  "dialogs/theme_colors.rs": [
+    ["format!(\"{} hex\", slot.label())", "crate::pac_format(\"{0} hex\", [format!(\"{}\", slot.label())])", 1],
+    ["format!(\"{} needs a colour like #RRGGBB.\", slot.label())", "crate::pac_format(\"{0} needs a colour like #RRGGBB.\", [format!(\"{}\", slot.label())])", 1],
+    ["slot.label()", "crate::pac_label(slot.label())", 3]
+  ],
+  "dialogs/theme_fonts.rs": [
+    ["format!(\"Heading sample  {major}\")", "crate::pac_format(\"Heading sample {0}\", [format!(\"{major}\")])", 1],
+    ["format!(\"Body sample  {minor}\")", "crate::pac_format(\"Body sample {0}\", [format!(\"{minor}\")])", 1]
+  ],
+  "doc_window.rs": [
+    ["format!(\"Slide {} of {n}\", slide + 1)", "crate::pac_format(\"Slide {0} of {1}\", [format!(\"{}\", slide + 1), format!(\"{n}\")])", 1]
+  ],
+  "media.rs": [
+    ["format!(\"No sound: {err}\")", "crate::pac_format(\"No sound: {0}\", [format!(\"{err}\")])", 1]
+  ],
+  "menus.rs": [
+    ["q.is_empty() || label.to_lowercase().contains(q) || id.to_lowercase().contains(q))", "q.is_empty() || label.to_lowercase().contains(q) || id.to_lowercase().contains(q) || crate::pac_label(label).to_lowercase().contains(q))\n        .map(|(id, label, shortcut)| (id, crate::pac_label(&label).to_string(), shortcut))", 1]
+  ],
+  "opening.rs": [
+    ["format!(\"Still opening {name}\")", "crate::pac_format(\"Still opening {0}\", [name.to_string()])", 1],
+    ["format!(\"Stopped opening {}\", o.name())", "crate::pac_format(\"Stopped opening {0}\", [o.name().to_string()])", 1],
+    ["format!(\"{}: reading the file stopped unexpectedly\", o.path)", "crate::pac_format(\"{0}: reading the file stopped unexpectedly\", [o.path.to_string()])", 1],
+    ["format!(\"Opening {name}…\")", "crate::pac_format(\"Opening {0}…\", [name.to_string()])", 1],
+    ["format!(\"Reading the file: {secs:.0} s\")", "crate::pac_format(\"Reading the file: {0} s\", [format!(\"{secs:.0}\")])", 1]
+  ],
+  "panels/animation.rs": [
+    ["format!(\"Shape {}\", a.shape)", "crate::pac_format(\"Shape {0}\", [format!(\"{}\", a.shape)])", 1],
+    ["format!(\"Timing bar {}\", i + 1)", "crate::pac_format(\"Timing bar {0}\", [format!(\"{}\", i + 1)])", 1],
+    ["format!(\"Duration handle {}\", i + 1)", "crate::pac_format(\"Duration handle {0}\", [format!(\"{}\", i + 1)])", 1]
+  ],
+  "panels/animtimeline.rs": [
+    ["format!(\"Start: {:.2}s, End: {:.2}s\", bar.start, bar.start + bar.span)", "crate::pac_format(\"Start: {0}s, End: {1}s\", [format!(\"{:.2}\", bar.start), format!(\"{:.2}\", bar.start + bar.span)])", 1]
+  ],
+  "panels/comments.rs": [
+    ["format!(\"Slide {}\", si + 1)", "crate::pac_format(\"Slide {0}\", [format!(\"{}\", si + 1)])", 1],
+    ["format!(\"Compared with {}\", v[\"name\"].as_str().unwrap_or(\"?\"))", "crate::pac_format(\"Compared with {0}\", [format!(\"{}\", v[\"name\"].as_str().unwrap_or(\"?\"))])", 1],
+    ["format!(\"Accept All ({})\", changes.len())", "crate::pac_format(\"Accept All ({0})\", [format!(\"{}\", changes.len())])", 1],
+    ["format!(\"Reject All ({})\", changes.len())", "crate::pac_format(\"Reject All ({0})\", [format!(\"{}\", changes.len())])", 1],
+    ["format!(\"Slide inserted after {slide}\")", "crate::pac_format(\"Slide inserted after {0}\", [format!(\"{slide}\")])", 1],
+    ["format!(\"Slide {} deleted\", slide.saturating_add(1))", "crate::pac_format(\"Slide {0} deleted\", [format!(\"{}\", slide.saturating_add(1))])", 1],
+    ["format!(\"Slide {} changed\", slide.saturating_add(1))", "crate::pac_format(\"Slide {0} changed\", [format!(\"{}\", slide.saturating_add(1))])", 1],
+    ["format!(\"{when} · Resolved\")", "crate::pac_format(\"{0} · Resolved\", [format!(\"{when}\")])", 1]
+  ],
+  "panels/effect_presets.rs": [
+    ["format!(\"{r} pt glow\")", "crate::pac_format(\"{0} pt glow\", [format!(\"{r}\")])", 1],
+    ["format!(\"{r} pt soft edges\")", "crate::pac_format(\"{0} pt soft edges\", [format!(\"{r}\")])", 1],
+    ["tile(ui, label, id == current", "tile(ui, crate::pac_label(label), id == current", 1]
+  ],
+  "panels/fillui.rs": [
+    ["format!(\"Gradient stop {}\", i + 1)", "crate::pac_format(\"Gradient stop {0}\", [format!(\"{}\", i + 1)])", 1],
+    ["format!(\"{label} color\")", "crate::pac_format(\"{0} color\", [format!(\"{label}\")])", 1],
+    ["selected_text(kind)", "selected_text(crate::pac_label(kind))", 1],
+    ["selectable_label(kind == k, k)", "selectable_label(kind == k, crate::pac_label(k))", 1],
+    ["l.trim_start_matches(\"From \")).on_hover_text(l)", "crate::pac_label(l).trim_start_matches(\"From \")).on_hover_text(crate::pac_label(l))", 1],
+    ["pattern_label(name);", "crate::pac_label(pattern_label(name));", 1]
+  ],
+  "panels/thesaurus.rs": [
+    ["format!(\"No synonyms for \\\"{}\\\".\", q.trim())", "crate::pac_format(\"No synonyms for “{0}”.\", [q.trim().to_owned()])", 1]
+  ],
+  "panels/thumbs.rs": [
+    ["format!(\"Slide {}\", i + 1)", "crate::pac_format(\"Slide {0}\", [format!(\"{}\", i + 1)])", 1],
+    ["format!(\"{} Slide Master\", m.name)", "crate::pac_format(\"{0} Slide Master\", [format!(\"{}\", m.name)])", 1]
+  ],
+  "presenter.rs": [
+    ["format!(\"Slide {} of {}\", snapshot.slide.saturating_add(1), snapshot.total)", "crate::pac_format(\"Slide {0} of {1}\", [format!(\"{}\", snapshot.slide.saturating_add(1)), format!(\"{}\", snapshot.total)])", 1],
+    ["format!(\"First {} slides\", crate::show::GRID_CAP)", "crate::pac_format(\"First {0} slides\", [format!(\"{}\", crate::show::GRID_CAP)])", 1],
+    ["if ui.button(label).clicked() {", "if ui.button(crate::pac_label(label)).clicked() {", 2]
+  ],
+  "ribbon.rs": [
+    ["let label = tab_label(name);", "let label = crate::pac_label(tab_label(name));", 1],
+    ["let resp = ui.interact(r, ui.scope_id().with((\"tab\", name)), Sense::click());", "if r.width() <= ui.clip_rect().width() && (r.left() < ui.clip_rect().left() - 0.5 || r.right() > ui.clip_rect().right() + 0.5) {\n                x += w + 2.0;\n                continue;\n            }\n            let resp = ui.interact(r, ui.scope_id().with((\"tab\", name)), Sense::click());", 1],
+    ["mod animations;", "mod pac;\nmod animations;", 1],
+    ["for (name, contextual) in all {", "let tab_clip = ui.clip_rect();\n        let row = Rect::from_min_max(pos2(x, y), pos2(rect.right() - 4.0, y + 24.0));\n        x = pac::tabs(ui, row, &all, &app.ui.tab, &t);\n        for (name, contextual) in all {", 1],
+    ["        if app.ui.ribbon_collapsed {\n            return;", "        ui.set_clip_rect(tab_clip);\n        if app.ui.ribbon_collapsed {\n            return;", 1]
+  ],
+  "ribbon/animations.rs": [
+    ["format!(\"On Click of {name}\")", "crate::pac_format(\"On Click of {0}\", [format!(\"{name}\")])", 1],
+    ["a.1.to_string()", "crate::pac_label(a.1).to_string()", 1],
+    ["\"{} — {}\",\n                            a.1,\n                            match a.2 {", "\"{} — {}\",\n                            crate::pac_label(a.1),\n                            match a.2 {", 1],
+    ["=> \"Entrance\",", "=> crate::pac_label(\"Entrance\"),", 1],
+    ["=> \"Emphasis\",", "=> crate::pac_label(\"Emphasis\"),", 1],
+    ["=> \"Exit\",", "=> crate::pac_label(\"Exit\"),", 1],
+    ["=> \"Motion\",", "=> crate::pac_label(\"Motion\"),", 1],
+    ["on, animation_option_label(effect, o))", "on, crate::pac_label(&animation_option_label(effect, o)))", 1],
+    ["    Align2, ", "    ", 1],
+    ["p.text(pos2(r.center().x, r.max.y - 8.0), Align2::CENTER_CENTER, label, theme::font(10.0), if enabled { t.text } else { t.text_faint });", "super::pac::caption(p, r, label, 8.0, if enabled { t.text } else { t.text_faint });", 1],
+    ["paint_anim_tile(ui.painter(), r.shrink(2.0), a.1, a.2, true);", "paint_anim_tile(ui.painter(), r.shrink(2.0), a.1, a.2, true);\n                        let resp = resp.on_hover_text(crate::pac_label(a.1));", 1]
+  ],
+  "ribbon/chart.rs": [
+    ["ui.button(k.label())", "ui.button(crate::pac_label(k.label()))", 1]
+  ],
+  "ribbon/design.rs": [
+    ["format!(\"Style {i}\")", "crate::pac_format(\"Style {0}\", [format!(\"{i}\")])", 1]
+  ],
+  "ribbon/galleries.rs": [
+    ["format!(\"{r} pt glow\")", "crate::pac_format(\"{0} pt glow\", [format!(\"{r}\")])", 1],
+    ["*label", "crate::pac_label(*label)", 3],
+    ["cat.label()", "crate::pac_label(cat.label())", 1],
+    ["p.label", "crate::pac_label(p.label)", 1],
+    ["resp.on_hover_text(label)", "resp.on_hover_text(crate::pac_label(label))", 1]
+  ],
+  "ribbon/home.rs": [
+    ["format!(\"{f} (Headings)\")", "crate::pac_format(\"{0} (Headings)\", [format!(\"{f}\")])", 1],
+    ["format!(\"{f} (Body)\")", "crate::pac_format(\"{0} (Body)\", [format!(\"{f}\")])", 1],
+    ["format!(\"{ch}  Bullet\")", "crate::pac_format(\"{0} Bullet\", [format!(\"{ch}\")])", 1],
+    ["format!(\"{n} Column{}\", if n > 1 { \"s\" } else { \"\" })", "if n == 1 { crate::pac_label(\"1 Column\").to_string() } else { crate::pac_format(\"{0} columns\", [n.to_string()]) }", 1]
+  ],
+  "ribbon/insert.rs": [
+    ["format!(\"Action Button: {k}\")", "crate::pac_format(\"Action Button: {0}\", [format!(\"{k}\")])", 1],
+    ["format!(\"Decorative Text style {}\", i + 1)", "crate::pac_format(\"Decorative Text style {0}\", [format!(\"{}\", i + 1)])", 1],
+    ["format!(\"{}x{} Table\", hover.1, hover.0)", "crate::pac_format(\"{0}x{1} Table\", [format!(\"{}\", hover.1), format!(\"{}\", hover.0)])", 1],
+    ["ui.button(k.label())", "ui.button(crate::pac_label(k.label()))", 1],
+    ["RichText::new(cat)", "RichText::new(crate::pac_label(cat))", 1],
+    ["icon.label.to_lowercase().contains(q)", "icon.label.to_lowercase().contains(q) || crate::pac_label(icon.label).to_lowercase().contains(q)", 1],
+    ["on_hover_text(icon.label)", "on_hover_text(crate::pac_label(icon.label))", 1],
+    ["crate::pac_format(\"Action Button: {0}\", [format!(\"{k}\")])", "crate::pac_format(\"Action Button: {0}\", [super::pac::action(k)])", 1]
+  ],
+  "ribbon/masters.rs": [
+    ["format!(\"Slides Per\\nPage: {}\", app.ui.handout_per_page)", "crate::pac_format(\"Slides Per Page: {0}\", [format!(\"{}\", app.ui.handout_per_page)])", 1],
+    ["format!(\"{n} Slide{}\", if n == 1 { \"\" } else { \"s\" })", "if n == 1 { crate::pac_label(\"1 Slide\").to_string() } else { crate::pac_format(\"{0} slides\", [n.to_string()]) }", 1]
+  ],
+  "ribbon/picture_format.rs": [
+    ["format!(\"Brightness {:+}%\", (b * 100.0) as i32)", "crate::pac_format(\"Brightness {0}%\", [format!(\"{:+}\", (b * 100.0) as i32)])", 1],
+    ["format!(\"Contrast {:+}%\", (c * 100.0) as i32)", "crate::pac_format(\"Contrast {0}%\", [format!(\"{:+}\", (c * 100.0) as i32)])", 1],
+    ["format!(\"Saturation {}%\", (s * 100.0) as i32)", "crate::pac_format(\"Saturation {0}%\", [format!(\"{}\", (s * 100.0) as i32)])", 1],
+    ["format!(\"Compressed {n} picture(s): {} KB → {} KB\", kb(&r[\"before\"]), kb(&r[\"after\"]))", "crate::pac_format(\"Compressed {0} picture(s): {1} KB → {2} KB\", [format!(\"{n}\"), format!(\"{}\", kb(&r[\"before\"])), format!(\"{}\", kb(&r[\"after\"]))])", 1],
+    ["ui.button(*l)", "ui.button(crate::pac_label(*l))", 1],
+    ["STYLES.iter().map(|(_, l)| l.to_string())", "STYLES.iter().map(|(_, l)| crate::pac_label(l).to_string())", 1]
+  ],
+  "ribbon/qat.rs": [
+    ["ui.checkbox(&mut on, &c.label)", "ui.checkbox(&mut on, crate::pac_label(&c.label))", 1],
+    ["ui.checkbox(&mut on, &q.label)", "ui.checkbox(&mut on, crate::pac_label(&q.label))", 1],
+    ["\", q.label,", "\", crate::pac_label(&q.label),", 3],
+    ["(None, None) => q.label.clone()", "(None, None) => crate::pac_label(&q.label).to_owned()", 1]
+  ],
+  "ribbon/shape_format.rs": [
+    ["ui.button(label)", "ui.button(crate::pac_label(label))", 1],
+    ["p.label", "crate::pac_label(p.label)", 2]
+  ],
+  "ribbon/smartart.rs": [
+    ["selectable_label(on, label)", "selectable_label(on, crate::pac_label(label))", 2]
+  ],
+  "ribbon/table.rs": [
+    ["format!(\"Align text to the {l} of the cell\")", "crate::pac_format(\"Align text to the {0} of the cell\", [format!(\"{l}\")])", 1]
+  ],
+  "ribbon/transitions.rs": [
+    ["on, deckcraft_model::anim::transition_option_label(&kind, o))", "on, crate::pac_label(&deckcraft_model::anim::transition_option_label(&kind, o)))", 1],
+    ["x.1.to_string()", "crate::pac_label(x.1).to_string()", 1],
+    ["RichText::new(cat)", "RichText::new(crate::pac_label(cat))", 1],
+    ["ui.button(label)", "ui.button(crate::pac_label(label))", 1],
+    ["    Align2, ", "    ", 1],
+    ["p.text(pos2(r.center().x, r.max.y - 7.0), Align2::CENTER_CENTER, label, theme::font(10.0), t.text);", "super::pac::caption(p, r, label, 7.0, t.text);", 1],
+    ["paint_transition_tile(ui.painter(), r.shrink(3.0), (x.0, x.1));", "paint_transition_tile(ui.painter(), r.shrink(3.0), (x.0, x.1));\n                        let resp = resp.on_hover_text(crate::pac_label(x.1));", 1]
+  ],
+  "show/presenter.rs": [
+    ["format!(\"Slide {} of {}\", cur + 1, doc.slides.len())", "crate::pac_format(\"Slide {0} of {1}\", [(cur + 1).to_string(), doc.slides.len().to_string()])", 1]
+  ],
+  "show/ui.rs": [
+    ["format!(\"Slide {} of {}\", show.state.slide + 1, doc.slides.len())", "crate::pac_format(\"Slide {0} of {1}\", [format!(\"{}\", show.state.slide + 1), format!(\"{}\", doc.slides.len())])", 1],
+    ["format!(\"Go to slide {}\", show.goto)", "crate::pac_format(\"Go to slide {0}\", [format!(\"{}\", show.goto)])", 1],
+    ["format!(\"Slide {:02}:{:04.1}   Total {:02}:{:02}\", (t / 60.0) as u32, t % 60.0, (total / 60.0) as u32, (total % 60.0) as u32)", "crate::pac_format(\"Slide {0} · Total {1}\", [format!(\"{:02}:{:04.1}\", (t / 60.0) as u32, t % 60.0), format!(\"{:02}:{:02}\", (total / 60.0) as u32, (total % 60.0) as u32)])", 1],
+    ["vec2(220.0, 30.0)", "vec2(280.0_f32.min(full.width() - 24.0).max(0.0), 30.0)", 1]
+  ],
+  "show/zoom.rs": [
+    ["format!(\"First {GRID_CAP} slides\")", "crate::pac_format(\"First {0} slides\", [format!(\"{GRID_CAP}\")])", 1],
+    ["format!(\"{}  Hidden\", i + 1)", "crate::pac_format(\"{0} Hidden\", [format!(\"{}\", i + 1)])", 1]
+  ],
+  "sorter.rs": [
+    ["format!(\"Slide {}\", i + 1)", "crate::pac_format(\"Slide {0}\", [format!(\"{}\", i + 1)])", 1]
+  ],
+  "status.rs": [
+    ["format!(\"Slide {} of {}\", (st.selection.slide + 1).min(n.max(1)), n)", "crate::pac_format(\"Slide {0} of {1}\", [format!(\"{}\", (st.selection.slide + 1).min(n.max(1))), format!(\"{}\", n)])", 1],
+    ["let name = crate::squiggles::display_lang_name(ui.ctx(), &lang) +", "let name = crate::pac_label(&crate::squiggles::display_lang_name(ui.ctx(), &lang)).to_owned() +", 1]
+  ],
+  "toast.rs": [
+    ["    let names = match fonts {", "    if !fonts.is_empty() && deckcraft_render::pac_ui::LABELS.get().is_some() {\n        let first = fonts.len().min(3);\n        let names = fonts[..first].join(\", \");\n        let shown = if first == fonts.len() {\n            names\n        } else {\n            crate::pac_format(\"{0} (+{1})\", [names, (fonts.len() - first).to_string()])\n        };\n        return Some(crate::pac_format(\"Missing fonts: {0}. Similar fonts are used for display.\", [shown]));\n    }\n    let names = match fonts {", 1]
+  ],
+  "widgets.rs": [
+    ["format!(\"{spoken} options\")", "crate::pac_format(\"{0} options\", [format!(\"{spoken}\")])", 1],
+    ["format!(\"{name} options\")", "crate::pac_format(\"{0} options\", [format!(\"{name}\")])", 1],
+    ["format!(\"{tip} options\")", "crate::pac_format(\"{0} options\", [format!(\"{tip}\")])", 1],
+    ["format!(\"{label} value\")", "crate::pac_format(\"{0} value\", [format!(\"{label}\")])", 1],
+    ["format!(\"Increase {label}\")", "crate::pac_format(\"Increase {0}\", [format!(\"{label}\")])", 1],
+    ["format!(\"Decrease {label}\")", "crate::pac_format(\"Decrease {0}\", [format!(\"{label}\")])", 1],
+    ["resp.on_hover_text(tip).clicked()", "resp.on_hover_text(crate::pac_label(tip)).clicked()", 1]
+  ]
+}

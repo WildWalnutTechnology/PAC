@@ -4,6 +4,7 @@
 // Value model (outputs): number | string | boolean | null; errors are the
 // strings in ERRORS. Dates are Excel serial numbers (see format.js).
 
+import { pivotColumnName, pivotLabels, pivotSubtotal } from "./pivotLabels.js";
 import { formatCell, formatValue, parseInput, dateToSerial, serialToDate, serialFromParts, isDateFormat } from "./format.js";
 import { colorLookup } from "./condition.js";
 import { filterEntries, matchesCriteria } from "./filter.js";
@@ -1317,7 +1318,8 @@ function localSerial(now, offsetMinutes) {
 // 条件格式基于一次计算的结果按需取值。保留真实工作表和当前格坐标，既不写入格子，
 // 也不让滚动或打印新发起网络请求。现有单元格（包括跨表引用）的计算结果仍然可读。
 function ruleEvaluator(workbook) {
-  const snapshot = { ...workbook, netFetch: null, importRange: null };
+  // 读取器在计算结束后仍会使用，届时格子可能已被改写，因此不沿用条件索引。
+  const snapshot = { ...workbook, netFetch: null, importRange: null, criteria: null };
   return (sheet, formula, c, r) => {
     const si = snapshot.byName.get(sheet.toLowerCase());
     if (si === undefined) return false;
@@ -1647,6 +1649,107 @@ function criterion(c) {
   };
 }
 
+// 区域内的公式，以及可能展开到区域内的数组全部算完后，本轮再读这些格子不会得到别的值。
+function settled(ref, size) {
+  const { si, c0, r0, c1, r1 } = ref;
+  const sh = WB.sheets[si];
+  if (sh.anchorsPending && sh.anchors.some((x) => x.state !== 2 && x.c <= c1 && x.r <= r1)) return false;
+  if (sh.recList.length <= size) return !sh.recList.some((x) => x.state !== 2 && x.r >= r0 && x.r <= r1 && x.c >= c0 && x.c <= c1);
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++) {
+      const rec = sh.recs.get(colName(c) + (r + 1));
+      if (rec && rec.state !== 2) return false;
+    }
+  return true;
+}
+
+// 首次使用某个区域时返回 null 并照常扫描，再次使用且区域已算完时才返回可存放索引的记录。
+function criteriaSlot(ref, size) {
+  const cache = WB.criteria ??= { ranges: new Map(), cells: 0, chars: 0 };
+  const key = [ref.si, ref.c0, ref.r0, ref.c1, ref.r1].join("/");
+  const slot = cache.ranges.get(key);
+  if (!slot) {
+    if (cache.ranges.size < 1024) cache.ranges.set(key, { ready: false, tries: 0 });
+    return null;
+  }
+  // 循环引用中的区域可能一直算不完，限制核对次数。
+  if (!slot.ready && slot.tries < 8 && !(slot.ready = settled(ref, size))) slot.tries++;
+  return slot.ready ? slot : null;
+}
+
+/** Map: key -> 按行优先的位置（只有一处时直接存数字）。超出本轮的内存上限时返回 false。 */
+function criteriaIndex(ref, size, numeric) {
+  const cache = WB.criteria;
+  if (cache.cells + size > 2 * MAX_ROWS) return false;
+  cache.cells += size;
+  const values = new Map(), texts = new Map();
+  const add = (map, k, i) => {
+    const at = map.get(k);
+    if (at === undefined) map.set(k, i);
+    else if (typeof at === "number") map.set(k, [at, i]);
+    else at.push(i);
+    return at === undefined;
+  };
+  for (let r = ref.r0, i = 0; r <= ref.r1; r++)
+    for (let c = ref.c0; c <= ref.c1; c++, i++) {
+      const v = readCell(ref.si, c, r);
+      if (typeof v === "string") {
+        const k = numeric ? textToNumber(v) : v.toLowerCase();
+        if (k !== null && add(texts, k, i) && !numeric && (cache.chars += k.length) > 4 * 1024 * 1024) return false;
+      } else if (numeric && typeof v === "number") add(values, Number(v.toPrecision(15)), i);
+    }
+  return { values, texts };
+}
+
+/**
+ * 「等于某个数字或文本」的条件：返回 { ref, w, at: [位置, 位置] }，结果须与 criterion 逐格判断相同。
+ * 其他条件（比较符、通配符、空白、逻辑值、错误）和无法确定的情况返回 null，由调用方扫描。
+ */
+function criteriaHits(range, crit, target) {
+  if (WB.criteria === null || !(range instanceof Ref) || (target !== undefined && !(target instanceof Ref))) return null;
+  const ref = clipRef(range);
+  const w = ref.c1 - ref.c0 + 1, h = ref.r1 - ref.r0 + 1, size = w * h;
+  if (size < 64 || size > MAX_ROWS) return null;
+  const slot = criteriaSlot(ref, size);
+  if (!slot) return null;
+  // 扫描会读完整个求和区域，并可能触发其中的计算。只有已算完时才能只读命中的格子。
+  const from = target ? new Ref(target.si, target.c0, target.r0, target.c0 + w - 1, target.r0 + h - 1) : ref;
+  if (target && !criteriaSlot(from, size)) return null;
+  let c = scal(crit);
+  let n = typeof c === "number" ? c : null;
+  if (typeof c === "string") {
+    if (c[0] === "<" || c[0] === ">") return null;
+    if (c[0] === "=") c = c.slice(1);
+    if (c === "") return null;
+    n = textToNumber(c);
+    if (n === null && (hasWild(c) || /^(true|false)$/i.test(c))) return null;
+  } else if (n === null) return null;
+  if (Number.isNaN(n)) return null;
+  const kind = n === null ? "text" : "number";
+  const index = slot[kind] ??= criteriaIndex(ref, size, n !== null);
+  if (!index) return null;
+  // 数字按 15 位有效数字比较，数字文本则须与条件完全相等，两者分开存放（见 criterion）。
+  const at = n === null ? [index.texts.get(c.toLowerCase())] : [index.values.get(Number(n.toPrecision(15))), index.texts.get(n)];
+  return { ref: from, w, at: at.map((x) => x === undefined ? [] : typeof x === "number" ? [x] : x) };
+}
+
+/** SUMIF / AVERAGEIF 命中的数值，按行优先排列，遇到错误值时抛出。 */
+function ifNumbers(range, crit, target) {
+  const hits = criteriaHits(range, crit, target);
+  if (hits) {
+    const { ref, w, at: [a, b = []] } = hits;
+    const at = b.length ? [...a, ...b].sort((x, y) => x - y) : a;
+    return numsOnly(at.map((i) => readCell(ref.si, ref.c0 + (i % w), ref.r0 + Math.floor(i / w))));
+  }
+  const m = toMatrix(range);
+  const pred = criterion(scal(crit));
+  const s = target === undefined ? m : alignRange(target, m.length, m[0].length);
+  const out = [];
+  for (let i = 0; i < m.length; i++)
+    for (let j = 0; j < m[0].length; j++) if (pred(m[i][j])) out.push(s[i]?.[j]);
+  return numsOnly(out);
+}
+
 /** Resize a sum/avg range to the shape of the criteria range (Excel semantics). */
 function alignRange(a, h, w) {
   if (a instanceof Ref) return readRange(new Ref(a.si, a.c0, a.r0, a.c0 + w - 1, a.r0 + h - 1));
@@ -1805,17 +1908,8 @@ def("ODD", 1, 1, ([x]) => {
   return n < 0 ? -r : r;
 }, L);
 def("SUMIF", 2, 3, ([range, crit, sumRange]) => {
-  const m = toMatrix(range);
-  const pred = criterion(scal(crit));
-  const s = sumRange === undefined ? m : alignRange(sumRange, m.length, m[0].length);
   let total = 0;
-  for (let i = 0; i < m.length; i++)
-    for (let j = 0; j < m[0].length; j++)
-      if (pred(m[i][j])) {
-        const v = s[i]?.[j];
-        if (v instanceof FErr) throw v;
-        if (typeof v === "number") total += v;
-      }
+  for (const v of ifNumbers(range, crit, sumRange)) total += v;
   return total;
 });
 def("SUMIFS", 3, INF, ([target, ...pairs]) => {
@@ -1948,6 +2042,8 @@ def("COUNTA", 1, INF, (a) => {
 });
 def("COUNTBLANK", 1, 1, ([r]) => flat(r).filter((v) => v === null || v === "").length);
 def("COUNTIF", 2, 2, ([range, crit]) => {
+  const hits = criteriaHits(range, crit);
+  if (hits) return hits.at.reduce((n, x) => n + x.length, 0);
   const pred = criterion(scal(crit));
   let n = 0;
   for (const v of flat(range)) if (pred(v)) n++;
@@ -1958,20 +2054,7 @@ def("COUNTIFS", 2, INF, (pairs) => {
   const { mask } = ifsMask(pairs);
   return mask.filter(Boolean).length;
 });
-def("AVERAGEIF", 2, 3, ([range, crit, avgRange]) => {
-  const m = toMatrix(range);
-  const pred = criterion(scal(crit));
-  const s = avgRange === undefined ? m : alignRange(avgRange, m.length, m[0].length);
-  const xs = [];
-  for (let i = 0; i < m.length; i++)
-    for (let j = 0; j < m[0].length; j++)
-      if (pred(m[i][j])) {
-        const v = s[i]?.[j];
-        if (v instanceof FErr) throw v;
-        if (typeof v === "number") xs.push(v);
-      }
-  return avg(xs);
-});
+def("AVERAGEIF", 2, 3, ([range, crit, avgRange]) => avg(ifNumbers(range, crit, avgRange)));
 def("AVERAGEIFS", 3, INF, ([target, ...pairs]) => {
   if (pairs.length % 2) throw NA;
   return avg(numsOnly(ifsValues(target, pairs)));
@@ -6754,7 +6837,7 @@ function sheetPivots(sh) {
   }
   return out;
 }
-/** Field name of a source column (header text, 列N when blank, calc:name for calculated fields). */
+/** Field name of a source column (header text, localized column number when blank, calc:name for calculated fields). */
 function pivotFieldName(cfg, col) {
   if (col < 0 && cfg.fieldOpts?.[col]?.name) return cfg.fieldOpts[col].name;
   if (typeof col === "string" && col.startsWith("calc:")) return col.slice(5);
@@ -6762,14 +6845,14 @@ function pivotFieldName(cfg, col) {
   try {
     b = parseRange(cfg.source.range);
   } catch {
-    return `列${Number(col) + 1}`;
+    return pivotColumnName(cfg.locale, Number(col) + 1);
   }
   const key = cfg.source?.sheet;
   let si = WB.sheets.findIndex((x) => x.src?.id !== undefined && x.src.id === key);
   if (si < 0) si = sheetIndex(String(key ?? ""));
-  if (si < 0) return `列${Number(col) - b.c0 + 1}`;
+  if (si < 0) return pivotColumnName(cfg.locale, Number(col) - b.c0 + 1);
   const v = readCell(si, Number(col), b.r0);
-  return v === null || v === undefined || v === "" ? `列${Number(col) - b.c0 + 1}` : str(v);
+  return v === null || v === undefined || v === "" ? pivotColumnName(cfg.locale, Number(col) - b.c0 + 1) : str(v);
 }
 def("GETPIVOTDATA", 2, INF, ([name, anchor, ...pairs]) => {
   if (!(anchor instanceof Ref)) throw REF;
@@ -6799,7 +6882,7 @@ def("GETPIVOTDATA", 2, INF, ([name, anchor, ...pairs]) => {
   const colNames = colsF.map((c) => cellText(pivotFieldName(cfg, c)));
   const rowWant = new Array(rowsF.length).fill(undefined);
   const colWant = new Array(colsF.length).fill(undefined);
-  const itemText = (v) => (v === null || v === "" ? "（空白）" : cellText(v));
+  const itemText = (v) => cellText(v === null || v === "" ? cfg.display?.emptyLabel ?? pivotLabels(cfg.locale).blank : v);
   for (let k = 0; k < pairs.length; k += 2) {
     const field = cellText(sv(pairs[k]));
     const item = itemText(sv(pairs[k + 1]));
@@ -6830,7 +6913,7 @@ def("GETPIVOTDATA", 2, INF, ([name, anchor, ...pairs]) => {
   });
   if (!block) throw REF;
   const col = block.c + (vertical ? 0 : vi);
-  // rows: fill the blank (non-repeated) row labels down; recognise "X 汇总" and 总计 rows
+  // rows: fill the blank (non-repeated) row labels down; recognise subtotal and grand total rows
   let row = -1;
   let prev = [];
   for (let r = headerRows; r < H && row < 0; r += rowStep) {
@@ -6846,7 +6929,8 @@ def("GETPIVOTDATA", 2, INF, ([name, anchor, ...pairs]) => {
       if (rLen === 0) row = r;
       continue;
     }
-    const sub = firstSet >= 0 && firstSet < rowsF.length - 1 && texts.slice(firstSet + 1).every((t) => t === null) && texts[firstSet] === `${prev[firstSet] ?? ""} 汇总`;
+    const sub = firstSet >= 0 && firstSet < rowsF.length - 1 && texts.slice(firstSet + 1).every((t) => t === null) &&
+      texts[firstSet] === cellText(pivotSubtotal(cfg.locale, prev[firstSet] ?? ""));
     if (sub) {
       if (rLen === firstSet + 1 && rowWant.slice(0, rLen).every((x, i) => x === prev[i])) row = r;
       continue;

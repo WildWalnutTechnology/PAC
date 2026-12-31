@@ -25,7 +25,7 @@ import { createMindmapData, createMindnoteData, createWhiteboardData } from "./b
 import { pref } from "./prefs.js";
 import { cachedPins, savePins, cachedDocs, cachedTarget, saveDocs, saveTarget } from "./cache.js";
 import { useDocsLayout } from "./touch.js";
-import { PhoneCards, PhoneLibrary } from "./PhoneLibrary.js";
+import { PhoneCards, PhoneLibrary, PhoneListStatus, type PhoneOrder } from "./PhoneLibrary.js";
 
 // opening 保留原始目标，确认前只读展示上次缓存的文档。
 type View = { kind: "home" | "library" | "starred" | "trash" } | { kind: "doc"; id: string }
@@ -119,6 +119,11 @@ export function App() {
   // 有服务端确认的目标就先同步正文，完整目录在后台刷新。
   const [docs, setDocs] = useState<DocMeta[]>(() => openingDoc ? [openingDoc] : cachedDocs());
   const [loaded, setLoaded] = useState(false);
+  const [listFailed, setListFailed] = useState(false);
+  const [visitorState, setVisitorState] = useState<"loading" | "failed" | "ready">("loading");
+  const phonePositions = useRef(new Map<string, number>());
+  const [phoneList, setPhoneList] = useState(true);
+  const [phoneOrder, setPhoneOrder] = useState<PhoneOrder>("default");
   const [view, setView] = useState<View>(() => initialView(docs));
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -193,10 +198,15 @@ export function App() {
   const latestList = useRef({ request: 0, docs });
   const refresh = useCallback(async () => {
     const request = ++listRequest.current;
-    const list = await readList();
+    setListFailed(false);
+    const list = await readList().catch((error) => {
+      if (request === listRequest.current) setListFailed(true);
+      throw error;
+    });
     if (request < latestList.current.request) return latestList.current.docs;
     latestList.current = { request, docs: list };
     setDocs(list);
+    setListFailed(false);
     setLoaded(true);
     saveDocs(list);
     return list;
@@ -249,7 +259,7 @@ export function App() {
   }, []);
   // 从文档库、主页、收藏、搜索打开：按「文档打开方式」在当前页或新标签页打开
   const openDoc = useCallback((id: string, blockId?: string | null) => {
-    if (openMode() === "new") {
+    if (!phone && openMode() === "new") {
       const u = new URL(window.location.href);
       u.search = "";
       u.hash = anchorHash(blockId);
@@ -257,7 +267,7 @@ export function App() {
       if (window.open(u.toString(), "_blank")) return;
     }
     go({ kind: "doc", id }, true, blockId);
-  }, [go]);
+  }, [go, phone]);
   // 打开文件页 / Agent 给的目标。不是已知文档 id 时，路径解析和文档列表一起请求，省一个来回。
   const openFileTarget = useCallback(async (fileTarget: string, push: boolean, blockId: string | null = null) => {
     setDrawer(false);
@@ -321,12 +331,21 @@ export function App() {
     return () => { targetSeq.current++; window.removeEventListener("popstate", pop); };
   }, [openFileTarget]);
 
-  // 启动：文件页传进来的 pac_target 可能是文档 id，也可能是镜像里的 .md 路径
-  useEffect(() => {
-    readVisitor().then((me) => {
+  const loadVisitor = useCallback(() => {
+    setVisitorState("loading");
+    void readVisitor().then((me) => {
       setVisitor(me.visitor);
       setCanShare(me.canShare === true && me.visitor.kind === "user");
-    }).catch(() => setCanShare(false));
+      setVisitorState("ready");
+    }).catch(() => {
+      setCanShare(false);
+      setVisitorState("failed");
+    });
+  }, []);
+
+  // 启动：文件页传进来的 pac_target 可能是文档 id，也可能是镜像里的 .md 路径
+  useEffect(() => {
+    loadVisitor();
     const fileTarget = openTarget();
     if (openingDoc || !fileTarget) {
       if (openingDoc && fileTarget && fileTarget !== openingDoc.id) saveTarget(fileTarget, openingDoc.id);
@@ -358,8 +377,16 @@ export function App() {
     if (!phone || window.parent === window) return;
     const announce = (active: boolean) =>
       window.parent.postMessage({ type: "pac.app.phoneNavigation", appId: "pac.docs", active }, "*");
-    announce(true);
-    return () => announce(false);
+    const enter = () => announce(true);
+    const leave = () => announce(false);
+    enter();
+    window.addEventListener("pageshow", enter);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pageshow", enter);
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
   }, [phone]);
 
   // 文档上下文统一由 useDocAgent 核对权限和版本后上报。列表页不读取浏览器选区。
@@ -465,7 +492,7 @@ export function App() {
   };
 
   // 飞书「新建 › 文档应用」：画板 / 思维导图——新建一篇正文就是一块大画板的文档
-  const createBoardDoc = async (type: "whiteboard" | "mindmap" | "mindnote" | "flow") => {
+  const createBoardDoc = async (type: "whiteboard" | "mindmap" | "mindnote" | "flow", parentId: string | null = null) => {
     const mode = type === "mindnote" ? "mindmap" : type;
     try {
       // 流程图：用画板模板库里的「流程图」做初始内容
@@ -473,7 +500,7 @@ export function App() {
       const payload = { mode: mode === "flow" ? "whiteboard" : mode, height: 640, data };
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
       const title = type === "mindnote" ? ui("未命名思维笔记") : mode === "mindmap" ? ui("未命名思维导图") : mode === "flow" ? ui("未命名流程图") : ui("未命名画板");
-      const meta = await api.createDoc({ title, parentId: null, markdown: `:::board\n${b64}\n:::\n` } as any);
+      const meta = await api.createDoc({ title, parentId, markdown: `:::board\n${b64}\n:::\n` } as any);
       await refresh();
       go({ kind: "doc", id: meta.id });
     } catch (e) {
@@ -986,31 +1013,52 @@ export function App() {
           <Missing id={currentId} onHome={() => {}} onUnlocked={() => void refresh()} />
         ) : phone && !GUEST && (folder || (view.kind !== "doc" && view.kind !== "opening")) ? (
           <PhoneLibrary
+            positions={phonePositions.current}
+            loaded={loaded}
+            failed={listFailed}
+            visitorState={visitorState}
+            retry={() => {
+              if (visitorState === "failed") loadVisitor();
+              if (listFailed) void refresh().catch(() => undefined);
+            }}
+            list={phoneList}
+            onListChange={setPhoneList}
+            order={phoneOrder}
+            onOrderChange={setPhoneOrder}
             tab={view.kind === "doc" || view.kind === "opening" ? "library" : view.kind}
             folder={folder}
             onTab={(kind) => go({ kind })}
             onBack={backFromLibrary}
-            onTemplates={() => setModal("templates")}
+            createItems={[
+              { label: ui("空白文档"), icon: <I.docBlue />, onClick: () => void createDoc(folder?.id ?? null) },
+              { label: ui("从模板新建"), icon: <I.template />, onClick: () => setModal("templates") },
+              { label: ui("导入 Word / Markdown"), icon: <I.upload />, onClick: () => chooseImport(".md,.markdown,.docx,.txt", folder?.id ?? null) },
+              { label: ui("新建文件夹"), icon: <I.folder />, onClick: () => void createFolder(folder?.id ?? null) },
+              "-",
+              { label: ui("画板"), icon: <I.board />, onClick: () => void createBoardDoc("whiteboard", folder?.id) },
+              { label: ui("思维导图"), icon: <I.mindmap />, onClick: () => void createBoardDoc("mindmap", folder?.id) },
+              { label: ui("思维笔记"), icon: <I.bullet />, onClick: () => void createBoardDoc("mindnote", folder?.id) },
+              { label: ui("导入思维导图"), icon: <I.mindmap />, onClick: () => chooseImport(mapFileTypes, folder?.id ?? null) },
+              { label: ui("流程图"), icon: <I.flow />, onClick: () => void createBoardDoc("flow", folder?.id) },
+            ]}
             onSearch={actions.search}
             notices={<NoticeBell circle onOpen={actions.open} />}
             menu={[
               { label: ui("文档导航"), icon: <I.sidebar />, onClick: () => setDrawer(true) },
               { label: ui("我的任务"), icon: <I.task />, onClick: () => setModal("my-tasks") },
-              { label: ui("新建文件夹"), icon: <I.folder />, onClick: () => void createFolder(folder?.id ?? null) },
-              { label: ui("新建更多"), icon: <I.plus />, submenu: newItems },
               { label: ui("高级搜索"), icon: <I.find />, onClick: () => { setSearchQ(""); setSearchAdv(true); setModal("search"); } },
             ]}
           >
-            {(list) => folder || view.kind === "library" ? (
+            {(list, trashQuery) => folder || view.kind === "library" ? (
               <FolderView key={folder?.id ?? "library"} folder={folder} docs={docs} actions={actions}
                 onRoot={() => go({ kind: "library" })} onCreate={() => createDoc(folder?.id ?? null)}
-                onNewFolder={() => createFolder(folder?.id ?? null)} collapsed onExpand={() => setDrawer(true)} phoneList={list} />
+                onNewFolder={() => createFolder(folder?.id ?? null)} collapsed onExpand={() => setDrawer(true)} phoneList={list} phoneOrder={phoneOrder} />
             ) : view.kind === "trash" ? (
-              <TrashView collapsed onExpand={() => setDrawer(true)} onChanged={refresh} phone />
+              <TrashView collapsed onExpand={() => setDrawer(true)} onChanged={refresh} phone query={trashQuery} />
             ) : (
-              <PhoneCards list={list} recent={view.kind === "home"} docs={view.kind === "starred" ? starred : phoneRecent}
-                open={actions.open} menu={(doc) => <DocRowMenu doc={doc} actions={actions} />}
-                empty={!loaded ? ui("正在加载…") : view.kind === "starred" ? ui("收藏的文档会显示在这里") : ui("暂无最近文档")} />
+              <PhoneCards list={list} order={phoneOrder} create={view.kind === "home" ? () => void createDoc(null) : undefined} recent={view.kind === "home"} docs={view.kind === "starred" ? starred : phoneRecent}
+                open={actions.open} menu={(doc) => <DocRowMenu doc={doc} actions={actions} phone />}
+                empty={view.kind === "starred" ? ui("收藏的文档会显示在这里") : ui("暂无最近文档")} />
             )}
           </PhoneLibrary>
         ) : folder || view.kind === "library" ? (
@@ -1050,6 +1098,9 @@ export function App() {
             <DocPreview key={opening.target} id={opening.id ?? undefined} title={opening.target} home={actions.home}
               status={previewStatus} retry={retryTarget}
               expandSidebar={collapsed ? () => setCollapsed(false) : undefined} />
+          ) : phone && !loaded && listFailed ? (
+            <DocPreview title={ui("文档加载失败")} status={ui("请检查网络后重试")} home={actions.home}
+              retry={() => void refresh().catch(() => undefined)} />
           ) : loaded ? (
             <Missing id={view.kind === "doc" ? view.id : null} onHome={() => go({ kind: "home" })} onUnlocked={() => void refresh()} />
           ) : (
@@ -1233,7 +1284,8 @@ function PageHead({ title, path, collapsed, onExpand, children }: {
   );
 }
 
-function FolderView({ folder, docs, actions, onRoot, onCreate, onNewFolder, collapsed, onExpand, phoneList }: {
+function FolderView({ folder, docs, actions, onRoot, onCreate, onNewFolder, collapsed, onExpand, phoneList, phoneOrder }: {
+  phoneOrder?: PhoneOrder;
   phoneList?: boolean;
   folder: DocMeta | null;
   docs: DocMeta[];
@@ -1302,10 +1354,10 @@ function FolderView({ folder, docs, actions, onRoot, onCreate, onNewFolder, coll
       </> : <>
         {folder && <div className="pd-folder-tools">
           <button className="pd-button" onClick={() => { setQuery(""); setSelected(null); setPicking(true); }}><I.move />{ui("移入文档")}</button>
-          <DocRowMenu doc={folder} actions={actions} />
+          <DocRowMenu doc={folder} actions={actions} phone />
         </div>}
-        <PhoneCards list={phoneList} docs={children} open={actions.open}
-          menu={(doc) => <DocRowMenu doc={doc} actions={actions} />} empty={folder ? ui("文件夹为空") : ui("文档库为空")} />
+        <PhoneCards list={phoneList} order={phoneOrder} create={onCreate} docs={children} open={actions.open}
+          menu={(doc) => <DocRowMenu doc={doc} actions={actions} phone />} empty={folder ? ui("文件夹为空") : ui("文档库为空")} />
       </>}
       {picking && folder && (
         <Modal
@@ -1342,7 +1394,7 @@ function FolderView({ folder, docs, actions, onRoot, onCreate, onNewFolder, coll
   );
 }
 
-function DocRowMenu({ doc, actions }: { doc: DocMeta; actions: DocActions }) {
+function DocRowMenu({ doc, actions, phone }: { doc: DocMeta; actions: DocActions; phone?: boolean }) {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
   useEffect(() => {
@@ -1373,6 +1425,8 @@ function DocRowMenu({ doc, actions }: { doc: DocMeta; actions: DocActions }) {
           anchor={el}
           placement="bottom-end"
           onClose={() => setEl(null)}
+          phoneTitle={phone ? doc.title || ui("未命名文档") : undefined}
+          phoneDetail={phone ? [doc.createdBy && whoName(doc.createdBy), ui("修改于 {0}", fullTime(doc.updatedAt))].filter(Boolean).join(" · ") : undefined}
           // 飞书主页行菜单：复制链接 / 创建副本 / 添加快捷方式到 / 添加到“置顶” / 收藏 / 关注文档更新 / 删除
           items={[
             { label: ui("复制链接"), icon: <I.link />, onClick: () => void copyDocumentLink(doc.id, doc.title) },
@@ -1868,17 +1922,22 @@ function ListView({
 
 // ---------- 回收站 ----------
 
-function TrashView({ collapsed, onExpand, onChanged, phone }: { collapsed: boolean; onExpand: () => void; onChanged: () => void; phone?: boolean }) {
+function TrashView({ collapsed, onExpand, onChanged, phone, query = "" }: { collapsed: boolean; onExpand: () => void; onChanged: () => void; phone?: boolean; query?: string }) {
   // 和飞书一样：名称 / 操作者 / 剩余时间，右上角列表/卡片切换，行尾 ⋯（恢复、彻底删除），勾选后底部批量操作
   const [list, setList] = useState<DocMeta[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [grid, setGrid] = useState(false);
   const [menu, setMenu] = useState<{ el: HTMLElement; doc: DocMeta } | null>(null);
-  const load = () =>
-    api.listTrash().then((l) => {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setSel(new Set()); }, [query]);
+  const [failed, setFailed] = useState(false);
+  const load = () => {
+    setFailed(false);
+    return api.listTrash().then((l) => {
       setList(l);
       setSel((s) => new Set([...s].filter((id) => l.some((d) => d.id === id))));
-    });
+    }, () => setFailed(true));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -1890,8 +1949,13 @@ function TrashView({ collapsed, onExpand, onChanged, phone }: { collapsed: boole
     return ui("{0} 天", Math.ceil(ms / 86400_000));
   };
   const restore = async (ds: DocMeta[]) => {
-    for (const d of ds) await api.restoreDoc(d.id).catch(() => undefined);
-    toast(ds.length === 1 ? ui("已恢复「{0}」", ds[0].title || ui("未命名文档")) : ui("已恢复 {0} 个项目", ds.length));
+    if (busy) return;
+    setBusy(true);
+    let errors = 0;
+    for (const d of ds) await api.restoreDoc(d.id).catch(() => errors++);
+    setBusy(false);
+    if (phone && errors) toast(ui("{0} 个项目恢复失败，请重试", errors));
+    else toast(ds.length === 1 ? ui("已恢复「{0}」", ds[0].title || ui("未命名文档")) : ui("已恢复 {0} 个项目", ds.length));
     load();
     onChanged();
   };
@@ -1899,13 +1963,18 @@ function TrashView({ collapsed, onExpand, onChanged, phone }: { collapsed: boole
     const one = ds.length === 1;
     const ok = await confirmDialog({
       title: one ? ui("是否彻底删除这个项目?") : ui("是否彻底删除这 {0} 个项目?", ds.length),
-      body: one ? ui("彻底删除该项目后，将无法恢复。") : ui("彻底删除这些项目后，将无法恢复。"),
+      body: phone && one
+        ? ui("「{0}」删除后无法恢复。", ds[0].title || ui("未命名文档"))
+        : one ? ui("彻底删除该项目后，将无法恢复。") : ui("彻底删除这些项目后，将无法恢复。"),
       ok: ui("删除"),
       danger: true,
     });
-    if (!ok) return;
-    for (const d of ds) await api.deleteDoc(d.id).catch(() => undefined);
-    toast(ui("已彻底删除"));
+    if (!ok || busy) return;
+    setBusy(true);
+    let errors = 0;
+    for (const d of ds) await api.deleteDoc(d.id).catch(() => errors++);
+    setBusy(false);
+    toast(phone && errors ? ui("{0} 个项目删除失败，请重试", errors) : ui("已彻底删除"));
     load();
   };
   const toggle = (id: string) =>
@@ -1914,8 +1983,58 @@ function TrashView({ collapsed, onExpand, onChanged, phone }: { collapsed: boole
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-  const picked = (list ?? []).filter((d) => sel.has(d.id));
-  const all = !!list?.length && picked.length === list.length;
+  const visible = phone && query.trim() ? list?.filter((d) =>
+    (d.title || ui("未命名文档")).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : list;
+  const picked = (visible ?? []).filter((d) => sel.has(d.id));
+  const all = !!visible?.length && picked.length === visible.length;
+  if (phone) {
+    if (!visible || failed) return <PhoneListStatus failed={failed} retry={load} />;
+    if (!visible.length) return <div className="pd-empty" role="status">
+      <I.trash size={32} />{query.trim() ? ui("没有匹配的项目") : ui("回收站是空的")}
+    </div>;
+    const detail = (d: DocMeta) =>
+      [d.trashedBy && whoName(d.trashedBy), left(d) === ui("即将删除") ? left(d) : ui("剩余 {0}", left(d)), d.descendants && ui("含 {0} 篇子文档", d.descendants)]
+        .filter(Boolean).join(" · ");
+    return <>
+      <div className="pd-trash-tools">
+        <button className="pd-button" onClick={() => setSel(all ? new Set() : new Set(visible.map((d) => d.id)))}>
+          {all ? ui("取消全选") : ui("全选")}
+        </button>
+        {picked.length ? <>
+          <span>{ui("已选 {0} 项", picked.length)}</span>
+          <button className="pd-button" disabled={busy} onClick={() => restore(picked)}>{ui("恢复")}</button>
+          <button className="pd-button danger" disabled={busy} onClick={() => purge(picked)}>{ui("彻底删除")}</button>
+        </> : <button className="pd-button" aria-label={grid ? ui("列表视图") : ui("卡片视图")} onClick={() => setGrid(!grid)}>
+          {grid ? <I.bullet /> : <I.grid />}
+        </button>}
+      </div>
+      <div className={grid ? "pd-files" : "pd-files list"}>
+        {visible.map((d) => (
+          <article key={d.id} className="pd-card">
+            <label className="pd-open">
+              <input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(d.id)} />
+              {grid && <span className="pd-cover" style={coverStyle(d.cover, d.coverY, "thumbnail") ?? undefined}>
+                {!d.cover && <DocIcon doc={d} size={32} />}
+              </span>}
+              <span className="pd-file-info">
+                <b>{d.title || ui("未命名文档")}</b>
+                <span className="pd-meta">{detail(d)}</span>
+              </span>
+            </label>
+            <button className="icon-btn row-more" aria-label={ui("更多操作，{0}", d.title || ui("未命名文档"))}
+              disabled={busy} onClick={(event) => setMenu({ el: event.currentTarget, doc: d })}>
+              <I.more />
+            </button>
+          </article>
+        ))}
+      </div>
+      {menu && <Menu anchor={menu.el} phoneTitle={menu.doc.title || ui("未命名文档")} phoneDetail={detail(menu.doc)}
+        onClose={() => setMenu(null)} items={[
+          { label: ui("恢复"), icon: <I.restore />, onClick: () => restore([menu.doc]) },
+          { label: ui("彻底删除"), danger: true, icon: <I.trash />, onClick: () => purge([menu.doc]) },
+        ]} />}
+    </>;
+  }
   return (
     <div className="page">
       {!phone && <PageHead title={ui("回收站")} collapsed={collapsed} onExpand={onExpand} />}

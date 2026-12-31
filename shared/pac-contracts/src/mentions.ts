@@ -91,7 +91,7 @@ export const PAC_THEME_MENTION_KIND = "pac-theme";
 export const PAC_THEME_MENTION_ID = "pac-theme_create";
 
 const CREATE_THEME_INSTRUCTIONS = [
-  "Create a self-contained PAC App theme in this personal Work project. Ask about style if it is unspecified. Only write a new <id>.pactheme.xml inside this project. Never change source, install a theme, or touch another workspace. Return a link to the file for the user to import.",
+  "Create a self-contained PAC theme in this personal Work project. Ask about style if it is unspecified. Only write a new <id>.pactheme.xml inside this project. Never change source, install a theme, or touch another workspace. Return a link to the file for the user to import.",
   'Use UTF-8 XML, under 20 MiB. Start with <theme xmlns="https://pac.computer/ns/theme/1" format="1" id="my-ocean" base="pac-default"><name>Ocean</name> ... </theme>. Choose a unique lowercase slug (1–64 letters/digits/hyphens, start/end alphanumeric). Base pac-default or pac-3d supplies omitted fields.',
   'Optional elements: <accent>blue</accent> (mono/blue/purple/pink/red/orange/yellow/green), <widgets style="ceramic"/> (solid/glass/ceramic), <logo>SVG</logo>, <icons><icon for="rail.files" mode="mask">SVG</icon></icons>. Use mode image for color. SVG means an actual <svg xmlns="http://www.w3.org/2000/svg" viewBox="..."> element. Embed artwork locally. No scripts, arbitrary CSS, external URLs or wallpaper.',
   "Targets: rail.computers/chats/work/files/create/space/desktop (prefix each with rail.), app.<appId> for desktop and app center, dock.<appId>, file.folder/sheet/doc/pdf/image/slides/code/archive/audio/video/file. Use app.*, dock.*, file.* for fallbacks.",
@@ -101,14 +101,22 @@ const CREATE_THEME_INSTRUCTIONS = [
 ].join("\n");
 
 /** What the Agent reads for a PAC mention kind that carries no record; null for other kinds. */
+export const PAC_BOT_MENTION_KIND = "pac-bot";
+export function parseBotMention(id: string) {
+  const match = /^pb_([a-z0-9_-]+)_(bot_[a-z0-9-]+)$/u.exec(id);
+  return match && id.length <= 128 ? { projectId: match[1]!, botId: match[2]! } : null;
+}
+
 export function pacMentionForAgent(kind: string, contextId: string, label: string): string | null {
+  if (kind === PAC_BOT_MENTION_KIND && parseBotMention(contextId))
+    return `@${label} (project Bot invited separately by PAC. Do not impersonate it or dispatch again.)`;
   if (kind === PAC_THEME_MENTION_KIND && contextId === PAC_THEME_MENTION_ID)
     return CREATE_THEME_INSTRUCTIONS;
   if (kind === PAC_DEVICE_MENTION_KIND) return pacDeviceMentionForAgent(contextId, label);
   if (kind === PAC_HERE_MENTION_KIND && contextId === PAC_LOCAL_MENTION_ID) {
     return [
       `computer: ${label}`,
-      'This is the PAC App running your Local Agent. For its GUI call pac_link_screen_snapshot({device:"@local"}), then pac_link_screen_input({device:"@local",actions:[...],snapshot:true}). Use pac_call for deferred tools. If unavailable stop and tell the user. Never redirect to SSH, another machine or the VNC desktop.',
+      'This is PAC running your Local Agent. For its GUI call pac_link_screen_snapshot({device:"@local"}), then pac_link_screen_input({device:"@local",actions:[...],snapshot:true}). Use pac_call for deferred tools. If unavailable stop and tell the user. Never redirect to SSH, another machine or the VNC desktop.',
     ].join("\n");
   }
   if (kind === PAC_HERE_MENTION_KIND && contextId === PAC_HERE_MENTION_ID) {

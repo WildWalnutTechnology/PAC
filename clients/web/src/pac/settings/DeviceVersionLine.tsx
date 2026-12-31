@@ -109,7 +109,7 @@ export function DeviceVersionLine(props: {
   const deviceServiceLabel = gt`device service`;
   const knownErrorText: Record<DeviceUpdateErrorCode, string> = {
     desktop_app_required: gt`Download PAC on that computer`,
-    node_follows_app: gt`This device runs the PAC App and updates with the App.`,
+    node_follows_app: gt`This device runs PAC and updates with it.`,
     node_management_unknown: gt`Could not confirm how PAC is installed on this device yet. Try again later.`,
     node_release_unknown: gt`This cloud computer has not received the latest device service release yet. Try again later.`,
     device_unreachable: gt`Could not reach the device service on this device. Make sure it is online and allows cloud control.`,
@@ -174,8 +174,8 @@ export function DeviceVersionLine(props: {
           ? gt`The version shows once the cloud computer can reach this device.`
           : view.kind === "app"
             ? node
-              ? gt`${{ version: node.version }} · ${{ platform: platformLabel(node.platform) }} · updates with the PAC App`
-              : gt`Updates with the PAC App`
+              ? gt`${{ version: node.version }} · ${{ platform: platformLabel(node.platform) }} · updates with PAC`
+              : gt`Updates with PAC`
             : node
               ? `${node.version} · ${platformLabel(node.platform)}`
               : gt`This device did not say which version it runs.`);

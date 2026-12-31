@@ -1,6 +1,7 @@
 import { PAC_COMPACT_QUERY } from "../shell/pacPhone";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
+  DEFAULT_COMPUTER_DESKTOP_ID,
   DESKTOP,
   SYSTEM,
   type DesktopAgenda,
@@ -21,11 +22,14 @@ import {
 } from "react";
 import { createStore } from "zustand";
 
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { formatBytes } from "~/lib/formatBytes";
 import { observeResize } from "~/lib/observeResize";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { environmentPresentations } from "~/state/presentation";
 import { useAtomValue } from "@effect/atom-react";
 
+import { useActivity } from "../activity/activityFeed";
 import type { PacApi } from "../api";
 import { RenameInput } from "../files/RenameInput";
 import {
@@ -62,6 +66,7 @@ import { useLiveSystemInfo } from "./useLiveSystemInfo";
 import {
   clockParts,
   compareDesktopEntries,
+  PAC_APP_IDS,
   homeShortcuts,
   middleEllipsisName,
   systemMeters,
@@ -700,6 +705,7 @@ export function DesktopHome(props: {
                   }
                 >
                   <DesktopIconButton
+                    api={props.api}
                     title={title}
                     entry={entry}
                     selected={selected.has(entry.id)}
@@ -859,9 +865,33 @@ function DesktopWidget(props: {
   );
 }
 
+/** Read the rail's last sample without starting a poll, a desktop, or a screen stream. */
+function ComputerIconPreview({ api, title }: { api: PacApi | null; title: string }) {
+  const gt = useGT();
+  const { report, failed } = useActivity(api, "items", false);
+  const item = report?.items.find(
+    (entry) => entry.kind === "desktop" && entry.target === DEFAULT_COMPUTER_DESKTOP_ID,
+  );
+  return (
+    <span className="flex items-center gap-2">
+      <DesktopGlyph kind="computer" appId={PAC_APP_IDS.computer} size={24} />
+      <span className="min-w-0">
+        <bdi className="block truncate font-medium">{title}</bdi>
+        {report && !failed && (
+          <span className="block tabular-nums opacity-80">
+            {item?.starting ? gt`Starting…` : item ? gt`Running` : gt`Stopped`}
+            {item?.memoryBytes !== undefined && ` · ${formatBytes(item.memoryBytes)}`}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 const WARM_INTENT_MS = 90;
 
 function DesktopIconButton(props: {
+  readonly api: PacApi | null;
   readonly entry: DesktopEntry;
   readonly title: string;
   readonly selected: boolean;
@@ -905,6 +935,98 @@ function DesktopIconButton(props: {
   );
 
   const displayLabel = props.selected ? title : middleEllipsisName(title, horizontal ? 20 : 24);
+  const button = (
+    <button
+      type="button"
+      aria-pressed={props.selected}
+      data-pac-desktop-icon={props.entry.id}
+      aria-label={title}
+      className={cn(
+        "group flex w-fit max-w-full items-center gap-1.5 pt-1 outline-none",
+        horizontal ? "flex-row text-left" : "mx-auto flex-col text-center",
+        props.editing && "m-0 w-fit shrink-0 pt-0",
+      )}
+      onClick={(event) => {
+        if (!props.onOpen || props.editing || event.shiftKey || event.metaKey || event.ctrlKey)
+          return;
+        if (!props.onlySelected) props.onSelect();
+        // Authentic macOS Desktop: single-click always selects, double-click opens.
+        // A phone opens on a single tap, like its home screen.
+        const tapOpens = window.matchMedia(PAC_COMPACT_QUERY).matches;
+        if (tapOpens || event.detail === 0 || event.detail >= 2) {
+          cancelRename();
+          props.onOpen(entry);
+        } else if (wasSole.current && event.detail === 1 && props.onBeginRename) {
+          const button = event.currentTarget;
+          renameTimer.current = window.setTimeout(() => {
+            if (
+              document.activeElement === button &&
+              button.getAttribute("aria-pressed") === "true"
+            ) {
+              props.onBeginRename?.(entry);
+            }
+          }, 550);
+        }
+      }}
+      onKeyDown={(event) => {
+        cancelRename();
+        if (!["Meta", "Control", "Shift", "Alt"].includes(event.key))
+          delete event.currentTarget.dataset.pointerFocus;
+      }}
+      onPointerEnter={() => {
+        cancelWarm();
+        warmTimer.current = window.setTimeout(warm, WARM_INTENT_MS);
+      }}
+      onPointerLeave={cancelWarm}
+      onBlur={(event) => {
+        cancelRename();
+        delete event.currentTarget.dataset.pointerFocus;
+      }}
+      onContextMenu={cancelRename}
+      onPointerDown={(event) => {
+        cancelRename();
+        if (!props.onOpen || event.button !== 0 || !event.isPrimary) return;
+        if (event.ctrlKey && isMacPlatform(navigator.platform)) return;
+        event.currentTarget.dataset.pointerFocus = "";
+        event.currentTarget.focus({ preventScroll: true });
+        wasSole.current = props.onlySelected;
+        if (event.shiftKey || event.metaKey || event.ctrlKey) {
+          props.onSelect({ toggle: event.metaKey || event.ctrlKey, range: event.shiftKey });
+        } else if (!props.selected) props.onSelect();
+        warm();
+      }}
+      onFocus={warm}
+    >
+      <span
+        data-pac-desktop-launcher=""
+        className={cn("flex shrink-0 items-center justify-center border text-pac-fg", layout.tile)}
+      >
+        <DesktopGlyph
+          kind={entry.kind}
+          appId={entry.id}
+          icon={entry.icon}
+          size={layout.glyph}
+          artworkSize={layout.artwork}
+        />
+      </span>
+      {props.showLabel && !props.editing ? (
+        <span
+          className={cn(
+            "flex min-w-0 max-w-full flex-col",
+            horizontal ? "items-start" : "items-center",
+          )}
+        >
+          <span
+            data-pac-label-tone={props.labelTone ?? "auto"}
+            style={{ fontSize: `${props.textSize}px` } as CSSProperties}
+            className="inline-flex max-w-full shrink-0 items-center gap-1 font-medium text-pac-fg"
+          >
+            <span data-pac-desktop-name="">{displayLabel}</span>
+          </span>
+        </span>
+      ) : null}
+    </button>
+  );
 
   return (
     <div
@@ -917,99 +1039,14 @@ function DesktopIconButton(props: {
         if (!props.onlySelected && event.target instanceof HTMLInputElement) props.onSelect();
       }}
     >
-      <button
-        type="button"
-        aria-pressed={props.selected}
-        data-pac-desktop-icon={props.entry.id}
-        aria-label={title}
-        className={cn(
-          "group flex w-fit max-w-full items-center gap-1.5 pt-1 outline-none",
-          horizontal ? "flex-row text-left" : "mx-auto flex-col text-center",
-          props.editing && "m-0 w-fit shrink-0 pt-0",
-        )}
-        onClick={(event) => {
-          if (!props.onOpen || props.editing || event.shiftKey || event.metaKey || event.ctrlKey)
-            return;
-          if (!props.onlySelected) props.onSelect();
-          // Authentic macOS Desktop: single-click always selects, double-click opens.
-          // A phone opens on a single tap, like its home screen.
-          const tapOpens = window.matchMedia(PAC_COMPACT_QUERY).matches;
-          if (tapOpens || event.detail === 0 || event.detail >= 2) {
-            cancelRename();
-            props.onOpen(entry);
-          } else if (wasSole.current && event.detail === 1 && props.onBeginRename) {
-            const button = event.currentTarget;
-            renameTimer.current = window.setTimeout(() => {
-              if (
-                document.activeElement === button &&
-                button.getAttribute("aria-pressed") === "true"
-              ) {
-                props.onBeginRename?.(entry);
-              }
-            }, 550);
-          }
-        }}
-        onKeyDown={(event) => {
-          cancelRename();
-          if (!["Meta", "Control", "Shift", "Alt"].includes(event.key))
-            delete event.currentTarget.dataset.pointerFocus;
-        }}
-        onPointerEnter={() => {
-          cancelWarm();
-          warmTimer.current = window.setTimeout(warm, WARM_INTENT_MS);
-        }}
-        onPointerLeave={cancelWarm}
-        onBlur={(event) => {
-          cancelRename();
-          delete event.currentTarget.dataset.pointerFocus;
-        }}
-        onContextMenu={cancelRename}
-        onPointerDown={(event) => {
-          cancelRename();
-          if (!props.onOpen || event.button !== 0 || !event.isPrimary) return;
-          if (event.ctrlKey && isMacPlatform(navigator.platform)) return;
-          event.currentTarget.dataset.pointerFocus = "";
-          event.currentTarget.focus({ preventScroll: true });
-          wasSole.current = props.onlySelected;
-          if (event.shiftKey || event.metaKey || event.ctrlKey) {
-            props.onSelect({ toggle: event.metaKey || event.ctrlKey, range: event.shiftKey });
-          } else if (!props.selected) props.onSelect();
-          warm();
-        }}
-        onFocus={warm}
-      >
-        <span
-          data-pac-desktop-launcher=""
-          className={cn(
-            "flex shrink-0 items-center justify-center border text-pac-fg",
-            layout.tile,
-          )}
-        >
-          <DesktopGlyph
-            kind={entry.kind}
-            appId={entry.id}
-            icon={entry.icon}
-            size={layout.glyph}
-            artworkSize={layout.artwork}
-          />
-        </span>
-        {props.showLabel && !props.editing ? (
-          <span
-            className={cn(
-              "flex min-w-0 max-w-full flex-col",
-              horizontal ? "items-start" : "items-center",
-            )}
-          >
-            <span
-              data-pac-label-tone={props.labelTone ?? "auto"}
-              style={{ fontSize: `${props.textSize}px` } as CSSProperties}
-              className="inline-flex max-w-full shrink-0 items-center gap-1 font-medium text-pac-fg"
-            >
-              <span data-pac-desktop-name="">{displayLabel}</span>
-            </span>
-          </span>
-        ) : null}
-      </button>
+      {entry.kind === "computer" && props.onWarm ? (
+        <SharedTooltipTrigger
+          render={button}
+          label={<ComputerIconPreview api={props.api} title={title} />}
+        />
+      ) : (
+        button
+      )}
       {props.editing && (
         <RenameInput
           name={title}

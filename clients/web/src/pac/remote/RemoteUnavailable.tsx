@@ -7,15 +7,11 @@ import { EyeIcon, MonitorOffIcon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 
 import { Button } from "~/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogFooter,
-  DialogPopup,
-  DialogTitle,
-} from "~/components/ui/dialog";
+import { Dialog, DialogClose, DialogFooter, DialogPopup, DialogTitle } from "~/components/ui/dialog";
 
 import { remoteScreenBridge, type RemoteScreenBlocker } from "../connection/remoteScreenAccess";
+
+
 import { PillButton } from "../settings/ui";
 
 /** Why a device's screen cannot open, or that the cloud computer is not there to reach it. */
@@ -56,16 +52,11 @@ export function RemoteComputerUnavailable(props: {
   );
 }
 
-/** What is missing and where to turn it on, in place of a greyed-out button. */
-export function RemoteUnavailable(props: {
-  readonly device: string;
-  readonly reason: RemoteUnavailableReason;
-  /** Optional extra detail from the device or cloud computer (e.g. Wayland reason). */
-  readonly detail?: string | null;
-  readonly action?: ReactNode;
-}) {
-  const gt = useGT();
-  const { device } = props;
+export function remoteUnavailableText(
+  gt: ReturnType<typeof useGT>,
+  device: string,
+  reason: RemoteUnavailableReason,
+) {
   const text: Record<RemoteUnavailableReason, { title: string; detail: string }> = {
     "this-device": {
       title: gt`This is the device you are using`,
@@ -93,7 +84,7 @@ export function RemoteUnavailable(props: {
     },
     "desktop-unavailable": {
       title: gt`Remote control is not available on ${{ device }}`,
-      detail: gt`Sign in to Windows, unlock the desktop and open PAC App.`,
+      detail: gt`Sign in to Windows, unlock the desktop and open PAC.`,
     },
     permissions: {
       title: gt`Remote control is not available on ${{ device }}`,
@@ -112,7 +103,19 @@ export function RemoteUnavailable(props: {
       detail: gt`Sign in to PAC on ${{ device }} with this account and turn on cloud control there. It shows up here a minute later.`,
     },
   };
-  const { title, detail } = text[props.reason];
+  return text[reason];
+}
+
+/** What is missing and where to turn it on, in place of a greyed-out button. */
+export function RemoteUnavailable(props: {
+  readonly device: string;
+  readonly reason: RemoteUnavailableReason;
+  /** Optional extra detail from the device or cloud computer (e.g. Wayland reason). */
+  readonly detail?: string | null;
+  readonly action?: ReactNode;
+}) {
+  const { title, detail } = remoteUnavailableText(useGT(), props.device, props.reason);
+
   const Icon = props.reason === "view-only" ? EyeIcon : MonitorOffIcon;
   return (
     <div
@@ -138,6 +141,7 @@ export function RemoteUnavailableDialog(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const heading = gt`Remote control of ${{ device: props.target?.device ?? "" }}`;
   return (
     <Dialog
       open={props.target !== null}
@@ -146,9 +150,9 @@ export function RemoteUnavailableDialog(props: {
       }}
     >
       <DialogPopup className="max-w-md">
-        <DialogTitle className="sr-only">
-          {gt`Remote control of ${{ device: props.target?.device ?? "" }}`}
-        </DialogTitle>
+        {((
+          <DialogTitle className="sr-only">{heading}</DialogTitle>
+        ))}
         {props.target ? (
           <RemoteUnavailable device={props.target.device} reason={props.target.reason} />
         ) : null}

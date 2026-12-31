@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { PinIcon, PinOffIcon } from "lucide-react";
-import type { KeyboardEvent, PointerEvent, MouseEvent } from "react";
+import type { ReactNode, KeyboardEvent, PointerEvent, MouseEvent } from "react";
 import { useBotDrag, useTileMotion } from "./useBotDrag";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "~/components/ui/tooltip";
@@ -11,27 +11,38 @@ import type { BotRosterItem } from "./botRoster";
 const stageSchema = Schema.Array(Schema.String);
 const empty: readonly string[] = [];
 
+export interface StageDefaults {
+  pins: readonly string[];
+  onTouchLift?: () => void;
+  changed: (id: string, pinned: boolean) => void;
+}
+
 export function useBotStage(
   items: readonly BotRosterItem[],
   onUnpin: (id: string) => void,
   sectionFor: (id: string, section: string) => boolean,
   assign: (id: string, section: string | null) => void,
+  pair: (source: string, other: string) => void,
+  defaults?: StageDefaults,
 ) {
   const [order, save] = useLocalStorage("pac.bots.stage.v1", empty, stageSchema);
   const byId = new Map(items.map((item) => [item.id, item]));
-  const ids = [...new Set(order)].filter((id) => byId.has(id));
+  const ids = [...new Set([...order, ...(defaults?.pins ?? [])])].filter((id) => byId.has(id));
   const pinned = new Set(ids);
   // A menu, reconnect or layout change can temporarily omit rows. Keep their
   // positions until the embedded app reports them again.
-  function move(id: string, index: number | null) {
+  function move(id: string, index: number | null, expand = true) {
     const others = ids.filter((key) => key !== id);
     const before = index === null ? undefined : others[index];
     save((previous) => {
-      const next = previous.filter((key) => key !== id);
+      const next = [...new Set([...previous, ...(defaults?.pins ?? [])])].filter(
+        (key) => key !== id,
+      );
       if (index !== null) next.splice(before ? next.indexOf(before) : next.length, 0, id);
       return next;
     });
-    if (index === null) onUnpin(id);
+    defaults?.changed(id, index !== null);
+    if (index === null && expand) onUnpin(id);
   }
   const { root, card, press, drag, suppressClick } = useBotDrag(
     (id, section) =>
@@ -39,12 +50,17 @@ export function useBotStage(
     (id, target) => {
       if (!byId.has(id)) return;
       if (typeof target === "number") move(id, target);
-      else if (target === "list") move(id, null);
+      else if (typeof target === "object") {
+        if (!byId.has(target.pair) || pinned.has(target.pair)) return;
+        if (pinned.has(id)) move(id, null, false);
+        pair(id, target.pair);
+      } else if (target === "list") move(id, null);
       else {
-        if (pinned.has(id)) save((previous) => previous.filter((key) => key !== id));
+        if (pinned.has(id)) move(id, null, false);
         assign(id, target.startsWith("custom:") ? target : null);
       }
     },
+    defaults?.onTouchLift,
   );
   const floating = drag && byId.get(drag.id);
   const preview = ids.slice();
@@ -56,7 +72,7 @@ export function useBotStage(
   function reveal(id: string) {
     requestAnimationFrame(() => {
       const button = root.current?.querySelector<HTMLButtonElement>(
-        `[data-pac-bot-row="${CSS.escape(id)}"] > button`,
+        `[data-pac-bot-row="${CSS.escape(id)}"] > button, [data-pac-touch-bot="${CSS.escape(id)}"]`,
       );
       button?.focus({ preventScroll: true });
       button?.scrollIntoView({ block: "nearest" });
@@ -79,7 +95,10 @@ export function useBotStage(
             event.stopPropagation();
           }
         },
-        onPointerDown: (event: PointerEvent<HTMLButtonElement>) => press(id, event),
+        onPointerDown: (event: PointerEvent<HTMLButtonElement>, canDrag = true) => {
+          if (canDrag) press(id, event);
+          else suppressClick.current = false;
+        },
         "aria-keyshortcuts": tile ? "Alt+ArrowLeft Alt+ArrowRight" : undefined,
         onKeyDown(event: KeyboardEvent) {
           if (!tile || !event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight"))
@@ -97,6 +116,7 @@ export function useBotStage(
   }
   return {
     root,
+    move,
     reveal,
     row,
     grid,
@@ -108,6 +128,47 @@ export function useBotStage(
     tiles: preview.map((id) => (pinned.has(id) ? byId.get(id)! : null)),
     hasList: items.length > ids.length,
   };
+}
+
+export function BotStageGrid({
+  stage,
+  renderRow,
+}: {
+  stage: ReturnType<typeof useBotStage>;
+  renderRow: (item: BotRosterItem) => ReactNode;
+}) {
+  const { drag, grid, panel, pinned } = stage;
+  const overStage = typeof drag?.target === "number";
+  return (
+    <div
+      data-pac-bot-stage=""
+      ref={panel}
+      style={{ height: drag?.height }}
+      className={cn(
+        "mx-2 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl",
+        stage.hasList ? "max-h-[55%]" : "max-h-[calc(100%-7rem)]",
+        overStage && "bg-sidebar-row-active",
+      )}
+    >
+      {pinned.size > 0 && (
+        <ul
+          ref={grid}
+          className="relative grid grid-cols-3 gap-x-1 gap-y-2 py-2 @[340px]:grid-cols-4"
+        >
+          {stage.tiles.map((tile) =>
+            tile ? (
+              renderRow(tile)
+            ) : (
+              <li key="gap" aria-hidden className="flex flex-col items-center gap-0.5 py-1">
+                <span className="aspect-square w-full max-w-[68px]" />
+                <span className="h-4" />
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 export type StageRow = ReturnType<ReturnType<typeof useBotStage>["row"]>;

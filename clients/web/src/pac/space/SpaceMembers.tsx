@@ -1,3 +1,8 @@
+
+import { trackSubmission } from "../submissionAnalytics";
+import { useRouter } from "@tanstack/react-router";
+import { pacPagePath } from "../pages.logic";
+import { toastManager } from "~/components/ui/toast";
 import {
   SPACE,
   type SpaceDetail,
@@ -6,13 +11,16 @@ import {
   type SpaceRole,
 } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
-import { EllipsisIcon, UserPlusIcon } from "lucide-react";
+import { UsersRoundIcon, UserPlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
   DialogPopup,
   DialogTitle,
   DialogTrigger,
@@ -39,6 +47,7 @@ export function SpaceMembers(props: {
   readonly space: SpaceDetail | undefined;
   readonly touch?: boolean;
   readonly phone?: boolean;
+  readonly hideTrigger?: boolean;
   readonly emptyProject: boolean;
   readonly isShared?: boolean | undefined;
   readonly ensureSpace: () => Promise<SpaceDetail>;
@@ -104,35 +113,37 @@ export function SpaceMembers(props: {
         }
       }}
     >
-      <DialogTrigger
-        render={
-          <button
-            type="button"
-            data-pac-phone-circle={props.phone ? "" : undefined}
-            aria-label={gt`Space members`}
-            className={
-              props.touch
-                ? "grid size-11 place-items-center rounded-full"
-                : "inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border bg-card pr-3 pl-1.5 text-xs text-foreground outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
-            }
-          />
-        }
-      >
-        {!props.touch && (
-          <SpaceAvatarStack
-            members={space?.members}
-            selfMemberId={selfMemberId}
-            isShared={props.isShared}
-            size="md"
-            maxVisible={3}
-          />
-        )}
-        {props.phone ? (
-          <EllipsisIcon size={22} />
-        ) : (
-          <UserPlusIcon size={16} aria-hidden className="text-muted-foreground" />
-        )}
-      </DialogTrigger>
+      {!props.hideTrigger && (
+        <DialogTrigger
+          render={
+            <button
+              type="button"
+              data-pac-phone-circle={props.phone ? "" : undefined}
+              aria-label={gt`Space members`}
+              className={
+                props.touch
+                  ? "grid size-11 place-items-center rounded-full"
+                  : "inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border bg-card pr-3 pl-1.5 text-xs text-foreground outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
+              }
+            />
+          }
+        >
+          {!props.touch && (
+            <SpaceAvatarStack
+              members={space?.members}
+              selfMemberId={selfMemberId}
+              isShared={props.isShared}
+              size="md"
+              maxVisible={3}
+            />
+          )}
+          {props.phone ? (
+            <UsersRoundIcon size={22} />
+          ) : (
+            <UserPlusIcon size={16} aria-hidden className="text-muted-foreground" />
+          )}
+        </DialogTrigger>
+      )}
       <DialogPopup
         data-pac-task-dialog=""
         variant="solid"
@@ -277,7 +288,9 @@ export function SpaceMembers(props: {
                               variant="ghost"
                               disabled={busy}
                               onClick={() => setRemoving(null)}
-                            >{gt`Cancel`}</Button>
+                            >
+                              {(gt`Cancel`)}
+                            </Button>
                           )}
                           <Button
                             size="xs"
@@ -301,6 +314,96 @@ export function SpaceMembers(props: {
             )}
           </div>
         </div>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+export function JoinSpaceDialog({
+  api,
+  ownerName,
+  onJoined,
+  onClose,
+}: {
+  api: PacApi;
+  ownerName: string;
+  onJoined: () => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const router = useRouter();
+  const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const mounted = useRef(false);
+  const handleJoin = async () => {
+    const value = inviteCodeInput.trim();
+    if (!value || submitting) return;
+    const location = router.state.location;
+    setSubmitting(true);
+    try {
+      const joined = await trackSubmission(api, "space_join", () =>
+        api.post<SpaceDetail>(SPACE.join, {
+          code: value,
+          memberName: ownerName,
+        }),
+      );
+      if (mounted.current && router.state.location === location) {
+        onJoined();
+        void router.navigate({ to: pacPagePath("space", joined.id), search: {} });
+      }
+    } catch (error) {
+      if (!mounted.current) return;
+      toastManager.add({
+        type: "error",
+        title: gt`Could not join Space`,
+        description: error instanceof Error ? error.message : String(error),
+      });
+    }
+    setSubmitting(false);
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogPopup data-pac-join="" className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{gt`Join Space`}</DialogTitle>
+          <DialogDescription>
+            {gt`Enter the invitation code shared by the space owner.`}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel
+          ref={(node) => {
+            mounted.current = !!node;
+          }}
+        >
+          <Input
+            value={inviteCodeInput}
+            onChange={(e) => setInviteCodeInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void handleJoin();
+              }
+            }}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label={gt`Invite code`}
+            placeholder={gt`Invite code`}
+          />
+        </DialogPanel>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {(gt`Cancel`)}
+          </Button>
+          <Button
+            type="button"
+            disabled={submitting || !inviteCodeInput.trim()}
+            onClick={() => void handleJoin()}
+          >
+            {gt`Join`}
+          </Button>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

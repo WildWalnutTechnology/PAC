@@ -75,5 +75,22 @@ export default {
   "{0} 不是有效的时间：{1}": "Nieprawidłowy czas w polu „{0}”: {1}",
   "没有这个日程：{0}": "Nie znaleziono wydarzenia: {0}",
   "缺少 expectedVersion（上次读到的 version）": "Brakuje expectedVersion (ostatnio odczytanej wersji).",
-  "请求失败（{0}）": "Błąd żądania ({0})"
+  "请求失败（{0}）": "Błąd żądania ({0})",
+  "{0} 项日程": "Wydarzenia: {0}",
+  "上一周": "Poprzedni tydzień",
+  "下一周": "Następny tydzień",
+  "为{0}添加日程": "Dodaj wydarzenie na {0}",
+  "单日": "Dzień",
+  "搜索日程": "Szukaj wydarzeń",
+  "搜索标题、地点或备注": "Szukaj w tytułach, miejscach lub notatkach",
+  "无法读取日程": "Nie udało się wczytać wydarzeń",
+  "暂无日程": "Brak wydarzeń",
+  "正在读取日程…": "Wczytywanie wydarzeń…",
+  "添加日程": "Dodaj wydarzenie",
+  "清除搜索": "Wyczyść wyszukiwanie",
+  "结束时间应在开始时间之后": "Koniec musi przypadać po rozpoczęciu",
+  "请输入日程标题": "Wpisz tytuł wydarzenia",
+  "这个月暂无日程": "Brak wydarzeń w tym miesiącu",
+  "这个月没有匹配的日程": "Brak pasujących wydarzeń w tym miesiącu",
+  "这条日程刚被改过。请先复制要保留的修改，再取消编辑查看最新日程。": "Wydarzenie uległo zmianie. Skopiuj zmiany, które chcesz zachować, i anuluj edycję, aby zobaczyć najnowszą wersję."
 };

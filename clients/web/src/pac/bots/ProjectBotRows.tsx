@@ -1,8 +1,8 @@
 import { BotAvatar, buddyStateOf } from "@pac/mascot";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { BOTS, type Bot, type SpaceTeam } from "@t3tools/pac-contracts";
+import { BOTS, type Bot } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useLiveBotRoster } from "./botRoster";
 import { buddyStatusOf } from "./botsPage.logic";
@@ -57,10 +57,15 @@ function watchProjectBots(api: PacApi, environmentId: EnvironmentId) {
   };
 }
 
-export function useProjectBotList(environmentId: EnvironmentId | null, watch = false) {
-  const api = usePacApiFor(environmentId);
+export function useProjectBotList(
+  environmentId: EnvironmentId | null,
+  watch = false,
+  cacheOnly = false,
+) {
+  const api = usePacApiFor(cacheOnly ? null : environmentId);
   const key =
     environmentId === null ? null : pacCacheKey(environmentId, pacReadName(BOTS.list, undefined));
+  const [failedApi, setFailedApi] = useState<PacApi>();
   const cached = usePacCached<{ bots: Bot[] }>(key);
   const roster = useLiveBotRoster(api?.connection?.baseUrl ?? null);
   const live = new Map(roster.filter((row) => row.kind === "bot").map((row) => [row.id, row]));
@@ -88,9 +93,17 @@ export function useProjectBotList(environmentId: EnvironmentId | null, watch = f
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deduplicates GET /pac/bots across all project cards on the same computer.
   useEffect(() => {
     if (!api || !environmentId) return;
-    void preloadProjectBots(api, environmentId);
-    if (watch) return watchProjectBots(api, environmentId);
-  }, [api, environmentId, watch]);
+    let active = true;
+    void preloadProjectBots(api, environmentId).then(() => {
+      if (active && key && currentPacApi(api) === api && !pacCache.read(key)?.data)
+        setFailedApi(api);
+    });
+    const stop = watch ? watchProjectBots(api, environmentId) : undefined;
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }, [api, environmentId, key, watch]);
 
   const reload = () => {
     if (!api || !environmentId || !key) return;
@@ -100,6 +113,7 @@ export function useProjectBotList(environmentId: EnvironmentId | null, watch = f
 
   return {
     data: bots ? { bots } : cached?.data,
+    failed: !!api && failedApi === api && !bots,
     fresh: cached !== undefined && cached.at >= performance.timeOrigin,
     reload,
     addCreated(bot: Bot) {
@@ -110,35 +124,6 @@ export function useProjectBotList(environmentId: EnvironmentId | null, watch = f
       void reload();
     },
   };
-}
-
-function projectPathKey(path: string): string {
-  return path.replaceAll("\\", "/").replace(/\/+$/u, "");
-}
-
-export function botsForProject(bots: readonly Bot[] | undefined, workspaceRoot: string): Bot[] {
-  if (!bots?.length) return [];
-  const root = projectPathKey(workspaceRoot);
-  return bots.filter(
-    (bot) => bot.defaultProjectPath && projectPathKey(bot.defaultProjectPath) === root,
-  );
-}
-
-// A saved team, including an empty one, supersedes legacy folder membership.
-export function projectTeamBots(
-  bots: readonly Bot[] | undefined,
-  root: string,
-  team: SpaceTeam | undefined,
-  order: readonly string[] = [],
-) {
-  const members = Array.isArray(team?.members) ? new Set(team.members) : null;
-  const rows = members
-    ? (bots ?? []).filter((bot) => members.has(bot.botId))
-    : botsForProject(bots, root);
-  const rank = new Map(order.map((key, i) => [key, i]));
-  return rows.sort(
-    (a, b) => (rank.get("bot:" + a.botId) ?? rank.size) - (rank.get("bot:" + b.botId) ?? rank.size),
-  );
 }
 
 export function projectBotState(bot: Bot, offline = false) {

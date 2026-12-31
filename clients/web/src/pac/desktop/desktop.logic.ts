@@ -85,7 +85,9 @@ export const PAC_APP_IDS = {
   appCenter: "pac.app-center",
   network: "pac.network",
   memory: "pac.memory",
+  mail: "pac.mail",
   system: "pac.system",
+  activity: "pac.activity",
 } as const;
 
 export const CREATE_APP_ICON_ID = PAC_CREATE_APP_ID;
@@ -100,7 +102,9 @@ export type DesktopEntryKind =
   | "create-app"
   | "network"
   | "memory"
+  | "mail"
   | "system"
+  | "activity"
   | "app";
 
 export interface DesktopEntry {
@@ -186,7 +190,9 @@ const BUILTIN_KINDS: Readonly<Record<string, DesktopEntryKind>> = {
   [PAC_APP_IDS.appCenter]: "app-center",
   [PAC_APP_IDS.network]: "network",
   [PAC_APP_IDS.memory]: "memory",
+  [PAC_APP_IDS.mail]: "mail",
   [PAC_APP_IDS.system]: "system",
+  [PAC_APP_IDS.activity]: "activity",
   [CREATE_APP_ICON_ID]: "create-app",
 };
 
@@ -206,8 +212,8 @@ export const EMBEDDED_CAPABILITY_APP_IDS: ReadonlySet<string> = new Set([
 export const isEmbeddedCapabilityApp = (appId: string): boolean =>
   EMBEDDED_CAPABILITY_APP_IDS.has(appId);
 
-/** First-party editors with the scoped iOS frame script. */
-export const IOS_EDITOR_APP_IDS: ReadonlySet<string> = new Set([
+/** First-party editors that can request a download or print. */
+export const EDITOR_APP_IDS: ReadonlySet<string> = new Set([
   "pac.board",
   "pac.docs",
   "pac.sheets",
@@ -235,11 +241,21 @@ const LEADING_BUILTINS = [PAC_APP_IDS.files] as const;
 const TRAILING_BUILTINS = [
   PAC_APP_IDS.browser,
   PAC_APP_IDS.devBrowser,
+  PAC_APP_IDS.computer,
   PAC_APP_IDS.appCenter,
   PAC_APP_IDS.terminal,
   PAC_APP_IDS.memory,
+  PAC_APP_IDS.mail,
   CREATE_APP_ICON_ID,
+  PAC_APP_IDS.network,
+  PAC_APP_IDS.activity,
 ] as const;
+// Only show these system apps when the connected ACO advertises them.
+const LISTED_BUILTINS: ReadonlySet<string> = new Set([
+  PAC_APP_IDS.devBrowser,
+  PAC_APP_IDS.activity,
+  PAC_APP_IDS.mail,
+]);
 
 export function homeShortcuts(
   entries: readonly DesktopEntry[],
@@ -275,8 +291,7 @@ export function buildDesktopIcons(input: {
   const push = (appId: string) => {
     const id = canonicalDesktopAppId(appId);
     if (isRemoteApp(id) || seen.has(id) || id === PAC_APP_IDS.system) return;
-    // An older ACO would open these tabs in the Agent computer's Chrome.
-    if (id === PAC_APP_IDS.devBrowser && !input.apps?.some((app) => app.id === id)) return;
+    if (LISTED_BUILTINS.has(id) && !input.apps?.some((app) => app.id === id)) return;
     const kind = entryKindOf(id);
     if (kind !== "app") {
       seen.add(id);
@@ -338,8 +353,7 @@ export function buildDesktopTabs(
   const seen = new Set<string>();
   function add(window: DesktopWindow, local: boolean) {
     const appId = canonicalDesktopAppId(window.appId);
-    if (isRemoteApp(appId) || appId === PAC_APP_IDS.appCenter || isEmbeddedCapabilityApp(appId))
-      return;
+    if (isRemoteApp(appId) || appId === PAC_APP_IDS.appCenter || isEmbeddedCapabilityApp(appId)) return;
     const key = `${window.spaceId ?? DEFAULT_DESKTOP_SPACE_ID}\u0000${appId}\u0000${window.target ?? ""}`;
     if ((local || appId === PAC_APP_IDS.network) && seen.has(key)) return;
     seen.add(key);
@@ -662,18 +676,16 @@ export function selectAppFrameUrl(
   options: { readonly subdomains?: boolean } = {},
 ): string {
   if (response.external) return response.url || response.pathUrl || "";
-  if (response.url) {
-    if (
-      !isAppSubdomainUrl(response.url) ||
+  const address =
+    response.url &&
+    (!isAppSubdomainUrl(response.url) ||
       !response.pathUrl ||
       (options.subdomains !== false &&
-        canReachAppSubdomain(baseUrl, response.pathUrl, fallbackOrigin))
-    ) {
-      return response.url;
-    }
-    return response.pathUrl;
-  }
-  return response.pathUrl || "";
+        canReachAppSubdomain(baseUrl, response.pathUrl, fallbackOrigin)))
+      ? response.url
+      : response.pathUrl || "";
+
+  return address;
 }
 
 export function hasAppTicket(url: string): boolean {

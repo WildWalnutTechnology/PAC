@@ -1,22 +1,20 @@
+import chatgptLogo from "./logos/chatgpt.png";
+import claudeLogo from "./logos/claude.png";
+import geminiLogo from "./logos/gemini.png";
+import grokBotLogo from "./logos/grokbot.png";
+import hermesLogo from "./logos/hermes.png";
+import instinctLogo from "./logos/instinct.png";
+import museLogo from "./logos/muse.png";
+import openClawLogo from "./logos/openclaw.png";
+import pokeLogo from "./logos/poke.png";
 import { mSource, msg, type Msg } from "gt-react";
 
-import {
-  chatgptLogo,
-  claudeLogo,
-  geminiLogo,
-  grokBotLogo,
-  hermesLogo,
-  instinctLogo,
-  museLogo,
-  openClawLogo,
-  pokeLogo,
-} from "./appMonograms";
 import { APP_BASE_NAME } from "~/branding";
 import type { MessageResolver } from "~/i18n/messages";
 
-/** How the Connect step hands T3 Code's MCP URL to an app. Every `link` is https. */
+/** How the Connect step hands the server's MCP URL to an app. Every `link` is https. */
 export type McpAppHandoff =
-  /** Opens the app's add form with T3 Code filled in. */
+  /** Opens the app's add form with the product name filled in. */
   | { readonly kind: "open"; readonly link: (mcpUrl: string) => string }
   /** Copies the URL, then opens the page it goes on. */
   | { readonly kind: "copy-url"; readonly link: string }
@@ -117,7 +115,7 @@ export const MCP_APPS: readonly McpApp[] = [
       msg("Choose Custom apps, then Add, and paste the URL."),
     ],
     docs: "https://support.google.com/gemini/answer/17209137",
-    // Gemini's sign-in and its tool schema checks do not work with T3 Code yet.
+    // Gemini's sign-in and its tool schema checks do not work with this server yet.
     hidden: true,
   },
   {

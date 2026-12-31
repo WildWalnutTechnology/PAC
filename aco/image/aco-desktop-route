@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -I
+"""Route only sockets of the chosen ACO process groups. Never change default routes."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+BASE = "user.slice/user-1000.slice/user@1000.service/app.slice"
+ROOT = Path("/sys/fs/cgroup") / BASE
+REQUEST = Path("/home/pac/.local/share/pac-split/enabled")
+CHOICE = REQUEST.with_name("targets")
+AGENTS = "app-t3code.slice/app-t3code-agents.slice/"
+# What a user can send through the proxy: the parent below BASE and the names inside it.
+# Agent CLIs share one slice per server (aco/server/src/process/agentScope.ts).
+TARGETS = {
+    "desktops": ("", re.compile(r"aco-desktop-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.scope")),
+    "agents": (AGENTS, re.compile(r"app-t3code-agents-[0-9a-f]{12}\.slice")),
+    "terminals": (AGENTS, re.compile(r"t3code-terminal-[0-9a-f]{8}\.scope")),
+}
+TABLE = "inet pac_desktop_v1"
+PRIVATE = ("ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, "
+           "169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 } return")
+
+
+def chosen(path=CHOICE):
+    # Computers set up before the choice existed only routed their desktops.
+    try:
+        names = path.read_text().split()
+    except FileNotFoundError:
+        return ["desktops"]
+    return [name for name in TARGETS if name in names]
+
+
+def scopes(root=ROOT, targets=("desktops",)):
+    # A recreated scope with the same name has a new kernel cgroup ID.
+    found = []
+    for target in targets:
+        parent, name = TARGETS[target]
+        folder = root / parent
+        if folder.is_dir():
+            found += [(parent + p.name, p.stat().st_ino) for p in folder.iterdir()
+                      if name.fullmatch(p.name) and p.is_dir() and not p.is_symlink()]
+    return sorted(found)
+
+
+def allowed(scope):
+    return any(scope.startswith(parent) and name.fullmatch(scope[len(parent):])
+               for parent, name in TARGETS.values())
+
+
+def rules(groups):
+    # One nft transaction replaces only this component's table.
+    lines = ["add table " + TABLE, "delete table " + TABLE]
+    if groups:
+        lines += ["table " + TABLE + " {", "chain targets {",
+                  "ct direction reply return",
+                  "ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 redirect to :17892",
+                  PRIVATE, "fib daddr type local return",
+                  "meta nfproto ipv4 meta l4proto tcp counter redirect to :17891", "}",
+                  "chain guard {", "ct direction reply return", "fib daddr type local return",
+                  PRIVATE, "ip6 daddr { ::1, fe80::/10, fc00::/7, ff00::/8 } return",
+                  "meta l4proto { tcp, udp } counter reject", "}"]
+        for kind, priority, target in [("nat", "dstnat", "targets"), ("filter", "filter", "guard")]:
+            lines += [f"chain out_{kind} {{", f"type {kind} hook output priority {priority}; policy accept;"]
+            for scope, _ in groups:
+                if not allowed(scope):
+                    raise ValueError("Invalid proxy scope")
+                path = f"{BASE}/{scope}"
+                level = path.count("/") + 1
+                lines.append(f'meta skuid 1000 socket cgroupv2 level {level} "{path}" goto {target}')
+            lines.append("}")
+        lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def apply(groups):
+    subprocess.run(["/usr/sbin/nft", "-f", "-"], input=rules(groups), text=True, check=True, timeout=5)
+
+
+RECEIPT = Path("/run/pac-desktop-route/status")
+
+
+def publish(targets, ok, path=RECEIPT):
+    # systemd removes this directory when the watcher stops.
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps({"targets": targets, "ok": ok, "at": time.monotonic()}))
+    os.replace(temp, path)
+
+
+def watch():
+    previous = None
+    refresh = 0
+    while REQUEST.is_file():
+        targets = []
+        try:
+            targets = chosen()
+            groups = scopes(targets=targets)
+            if (targets, groups) != previous:
+                apply(groups)
+                previous = (targets, groups)
+                refresh = 0
+                print("Routed groups:", len(groups), flush=True)
+            if time.monotonic() >= refresh:
+                publish(targets, True)
+                refresh = time.monotonic() + 3
+        except (OSError, subprocess.SubprocessError) as error:
+            previous = None
+            publish(targets, False)
+            print("Proxy routing failed:", error, file=sys.stderr)
+            time.sleep(2)
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["clear"]:
+        apply([])
+    elif sys.argv[1:] == ["test"]:
+        print(rules(scopes(targets=chosen())))
+    else:
+        watch()

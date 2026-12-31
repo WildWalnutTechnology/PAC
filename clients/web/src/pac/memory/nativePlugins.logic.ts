@@ -4,7 +4,7 @@ import {
   type PacHarnessPlugin,
 } from "@t3tools/pac-contracts";
 import { msg } from "gt-react";
-import type { Listing } from "./extensionCatalog.logic";
+import { directRepository, type Listing, type Repository } from "./extensionCatalog.logic";
 import catalog from "./nativePlugins.json";
 
 // The remote discovery feed has no access to these recipes. Only a reviewed,
@@ -25,6 +25,7 @@ interface RecordFromIndex {
   grokPage?: string;
   claude?: string;
   endpoint?: string;
+  skills?: string;
 }
 
 export interface PluginTarget {
@@ -51,6 +52,8 @@ export interface NativePlugin extends Listing {
   readonly grokPage?: string;
   readonly cursorPage?: string;
   readonly server?: PluginServer;
+  /** Standard skills PAC can install itself, from the default branch of the publisher's repository. */
+  readonly skills?: Repository;
 }
 
 const slug = /^[a-z0-9][a-z0-9._-]{0,127}$/iu;
@@ -357,6 +360,15 @@ function setupServer(entry: RecordFromIndex): NativePlugin["server"] {
   return { name: entry.name, url: entry.endpoint };
 }
 
+function skillSource(entry: RecordFromIndex): Repository | undefined {
+  const [title = "", path] = entry.skills?.split("#") ?? [];
+  if (directRepository(title)?.title !== title) return;
+  if (!path) return { title };
+  return path.split("/").every((s) => s === ".github" || slug.test(s))
+    ? { title, folder: { path } }
+    : undefined;
+}
+
 function readNative(entry: RecordFromIndex, alias?: RecordFromIndex): NativePlugin {
   const name = entry.name;
   const targets = [...targetsFor(entry), ...(alias ? targetsFor(alias) : [])];
@@ -374,6 +386,7 @@ function readNative(entry: RecordFromIndex, alias?: RecordFromIndex): NativePlug
       ? "https://cursor.com/marketplace/" + entry.cursorPage
       : undefined;
   const server = setupServer(entry) ?? (alias && setupServer(alias));
+  const skills = skillSource(entry) ?? (alias && skillSource(alias));
   const url = targets[0]?.url ?? cursorPage ?? server?.docs ?? server?.url;
   if (!url) throw new Error("Missing plugin source for " + name);
   const updatedAt = entry.updatedAt ?? alias?.updatedAt;
@@ -389,13 +402,16 @@ function readNative(entry: RecordFromIndex, alias?: RecordFromIndex): NativePlug
     topic: entry.topic ?? "other",
     targets,
     ...(server ? { server } : {}),
+    ...(skills ? { skills } : {}),
     ...(updatedAt ? { updatedAt } : {}),
     ...(grokPage ? { grokPage } : {}),
     ...(cursorPage ? { cursorPage } : {}),
     url,
-    description: [...(server ? ["PAC"] : []), ...hosts, ...(cursorPage ? ["Cursor"] : [])].join(
-      " / ",
-    ),
+    description: [
+      ...(server || skills ? ["PAC"] : []),
+      ...hosts,
+      ...(cursorPage ? ["Cursor"] : []),
+    ].join(" / "),
   };
 }
 
@@ -424,6 +440,16 @@ const grouped = new Set([...aliases].filter(([name]) => byName.has(name)).map(([
 export const nativePlugins = catalog.plugins
   .filter((entry) => !grouped.has(entry.name))
   .map((entry) => readNative(entry, byName.get(aliases.get(entry.name) ?? "")));
+
+/** Nothing PAC, Codex, Claude Code or Cursor can use. The marketplace leaves these out. */
+export function grokOnly(item: NativePlugin) {
+  return (
+    !item.server &&
+    !item.skills &&
+    !item.cursorPage &&
+    item.targets.every((target) => target.host === "grok")
+  );
+}
 
 export function pluginDescription(item: NativePlugin, translate: (message: string) => string) {
   const text = Object.hasOwn(descriptions, item.name) && descriptions[item.name];

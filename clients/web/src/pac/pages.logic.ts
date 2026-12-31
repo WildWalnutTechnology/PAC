@@ -1,3 +1,4 @@
+import { isCommunity } from "./community.ts";
 /** Which PAC page a URL is, without React: used by the route, the rail and the shell. */
 
 import type { RegisteredRouter } from "@tanstack/react-router";
@@ -65,13 +66,10 @@ export function pacPagePath(id: PacPageId, subpath = ""): string {
 
 /** The splat to redirect to when a page needs a subpath and the URL has none; else null. */
 export function pacPageRedirect(location: PacPageLocation): string | null {
-  if (
-    location.id === "computers" ||
-    location.id === "remote" ||
-    location.id === "onboarding" ||
+  if (isCommunity && (
+    location.id === "computers" || location.id === "remote" || location.id === "onboarding" ||
     (location.id === "desktop" && location.subpath === "devices")
-  )
-    return "desktop";
+  )) return "desktop";
   const fallback = PAC_PAGE_DEFAULT_SUBPATH[location.id];
   return location.subpath === "" && fallback !== undefined ? `${location.id}/${fallback}` : null;
 }

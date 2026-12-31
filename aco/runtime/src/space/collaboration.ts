@@ -4,6 +4,10 @@ import type { PacProject, PacRuntimeContext } from "../module.ts";
 import type { PacDb } from "../store/sqlite.ts";
 import { PacHttpError, sha256 } from "../util.ts";
 
+export function deliveryKey(projectId: string, requestId: string, supervisor?: string) {
+  return sha256(JSON.stringify([projectId, supervisor, requestId]));
+}
+
 function invalid(): never {
   throw new PacHttpError(400, "invalid_argument", "Invalid Space team or task.");
 }
@@ -12,6 +16,11 @@ function conflict(): never {
 }
 function unavailable(): never {
   throw new PacHttpError(503, "unavailable", "Bot service unavailable.");
+}
+
+export function projectHasThread(ctx: PacRuntimeContext, project: string, thread: string) {
+  if (ctx.t3?.projectHasThread) return ctx.t3.projectHasThread(project, thread);
+  return ctx.t3?.projectThreadFacts?.(project).some((t) => t.threadId === thread) ?? false;
 }
 
 export class Collaboration {
@@ -131,6 +140,16 @@ export class Collaboration {
     )?.task;
   }
 
+  forgetSupervisorThread(projectId: string, botId: string, thread: string) {
+    if (this.saved(projectId)?.leadId !== botId) return;
+    this.db.run(
+      "DELETE FROM conversations WHERE project=? AND bot=? AND task=?",
+      projectId,
+      botId,
+      thread,
+    );
+  }
+
   async openSupervisor(project: PacProject, botId: string) {
     if (this.team(project).leadId !== botId || !project.path) invalid();
     const service = this.bots().spaceTasks ?? unavailable();
@@ -151,6 +170,16 @@ export class Collaboration {
       if (this.team(project).leadId !== botId) conflict();
       if (!taskId)
         this.db.run("INSERT INTO conversations VALUES(?,?,?)", project.id, botId, opened.thread);
+      else if (taskId !== opened.thread) {
+        this.db.run(
+          "UPDATE conversations SET task=? WHERE project=? AND bot=? AND task=?",
+          opened.thread,
+          project.id,
+          botId,
+          taskId,
+        );
+        if (this.task(project, botId) !== opened.thread) conflict();
+      }
       return opened;
     } finally {
       active.delete(lock);
@@ -179,6 +208,11 @@ export class Collaboration {
     data: Record<string, unknown>,
     supervisor?: string,
   ): Promise<SpaceConversation> {
+    const botId = await this.deliver(project, data, supervisor);
+    return this.read(project, botId);
+  }
+
+  async deliver(project: PacProject, data: Record<string, unknown>, supervisor?: string) {
     const { botId, requestId, text, threadId } = data;
     const team = this.team(project);
     if (
@@ -191,8 +225,7 @@ export class Collaboration {
       text.length > 16000 ||
       !project.path ||
       (threadId !== undefined &&
-        (typeof threadId !== "string" ||
-          !this.ctx.t3?.projectThreadFacts?.(project.id).some((t) => t.threadId === threadId)))
+        (typeof threadId !== "string" || !projectHasThread(this.ctx, project.id, threadId)))
     )
       invalid();
     if (supervisor && (team.leadId !== supervisor || botId === supervisor)) invalid();
@@ -200,7 +233,7 @@ export class Collaboration {
     const bot = bots.store.getBot(botId);
     if (!bot || bot.paused) invalid();
     const service = bots.spaceTasks ?? unavailable();
-    const key = sha256(JSON.stringify([project.id, supervisor, requestId]));
+    const key = deliveryKey(project.id, requestId, supervisor);
     const digest = sha256(JSON.stringify([botId, text, threadId]));
     const prior = this.db.get<{ digest: string }>(
       "SELECT digest FROM deliveries WHERE project=? AND request=?",
@@ -209,7 +242,7 @@ export class Collaboration {
     );
     if (prior) {
       if (prior.digest !== digest) conflict();
-      return this.read(project, botId);
+      return botId;
     }
     if (threadId && data.revision !== undefined && team.revision !== data.revision) conflict();
     const active = this.busy.get(project.id) ?? new Set<string>();
@@ -249,6 +282,6 @@ export class Collaboration {
       for (const lock of locks) active.delete(lock);
       if (!active.size) this.busy.delete(project.id);
     }
-    return this.read(project, botId);
+    return botId;
   }
 }

@@ -1,0 +1,30 @@
+{
+  "name": "@t3tools/pac-connection",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./deviceNode": {
+      "types": "./src/deviceNode.ts",
+      "import": "./src/deviceNode.ts"
+    },
+    "./pacNode": {
+      "types": "./src/pacNode.ts",
+      "import": "./src/pacNode.ts"
+    },
+    "./routeFiles": {
+      "types": "./src/routeFiles.ts",
+      "import": "./src/routeFiles.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../../vite.config.ts --dir ."
+  },
+  "dependencies": {
+    "@t3tools/pac-account": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

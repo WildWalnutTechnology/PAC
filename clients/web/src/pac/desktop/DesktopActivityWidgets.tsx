@@ -114,10 +114,10 @@ export function DesktopBotsWidget(props: WidgetProps & { api: PacApi | null; sna
   const result = usePacCachedRead<{ bots: { botId: string; name: string }[] }>({
     api: props.snapshot ? null : props.api,
     scope: props.environmentId,
-    path: null,
+    path: props.environmentId ? "/pac/omb/bots" : null,
   });
   const bots = result.data?.bots;
-  const profiles = useBotProfiles(null, props.environmentId);
+  const profiles = useBotProfiles(props.snapshot ? null : props.api, props.environmentId);
   const open = (id?: string) => {
     if (!props.environmentId) return;
     selectPacComputer(props.environmentId);

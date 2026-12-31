@@ -1,14 +1,23 @@
-// oxlint-disable effecttsgo/global-date, effecttsgo/node-builtin-import -- Read only SSH entries available to the current user.
+// oxlint-disable effecttsgo/global-date, effecttsgo/node-builtin-import -- Reads the sshd journal and looks up regions outside Effect.
+/**
+ * Today's ssh sign-ins to this computer (设置 · 设备协同 · 网络连接).
+ *
+ * The runtime user cannot read the system journal, so bootstrap adds a sudo rule for exactly
+ * `JOURNAL_ARGS` (platform/image/bootstrap.sh, /etc/sudoers.d/81-pac-logins). Without it the plain call
+ * is tried too, which works where the user is in systemd-journal.
+ */
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 
 import {
+  resolvePacUiLocale,
   type PacLoginAddress,
   type PacLoginSource,
   type PacTodayLogins,
 } from "@t3tools/pac-contracts";
 
-/** The runtime filters journal entries to the selected day. */
+/** Fixed, so the sudo rule can name the whole command; the runtime filters to `since` itself. */
 export const JOURNAL_ARGS = [
   "-u",
   "ssh.service",
@@ -168,13 +177,96 @@ function runJournal(
   });
 }
 
+/** sudo rule first (exact command), then the plain call. null when neither can run journalctl. */
 export const readSshJournal: JournalReader = async () => {
+  const viaSudo = await runJournal("sudo", ["-n", "journalctl", ...JOURNAL_ARGS]);
+  if (viaSudo.code === 0) return { text: viaSudo.out, permission: true };
   const plain = await runJournal("journalctl", JOURNAL_ARGS);
   if (plain.code === null) return null;
   // Without systemd-journal membership journalctl prints a hint on stderr and only the user's own entries.
   const permission = !/systemd-journal|adm/.test(plain.err) || plain.out.trim().length > 0;
   return { text: plain.out, permission };
 };
+
+export function readGatewayIp(): string | null {
+  try {
+    const value = NodeFS.readFileSync("/etc/pac/ssh-allow-from", "utf8").trim();
+    return value.length > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export type RegionLookup = (ip: string, lang: string) => Promise<string | null>;
+
+const LANGS = new Set(["zh-CN", "en", "ja", "de", "es", "fr", "ru", "pt-BR"]);
+
+/** The App's locale to one ipwho.is supports; English otherwise. */
+export function lookupLang(locale: string | null): string {
+  const language = resolvePacUiLocale("system", locale ? [locale] : []);
+  if (language === "zh") return "zh-CN";
+  return LANGS.has(language) ? language : "en";
+}
+
+/** "美国 · 加利福尼亚州 · 洛杉矶" from ipwho.is; repeated parts (city-states) collapse. */
+export function regionText(body: {
+  country?: string;
+  region?: string;
+  city?: string;
+}): string | null {
+  const parts: string[] = [];
+  for (const part of [body.country, body.region, body.city]) {
+    const value = part?.trim();
+    if (value && !parts.includes(value)) parts.push(value);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Lookups made by this computer, cached a day per address and language. */
+export function createRegionLookup(fetcher: typeof fetch = fetch): RegionLookup {
+  const cache = new Map<string, { value: string | null; at: number }>();
+  return async (ip, lang) => {
+    const key = `${lang}:${ip}`;
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < 24 * 3600_000) return hit.value;
+    let value: string | null = null;
+    try {
+      const response = await fetcher(
+        `https://ipwho.is/${encodeURIComponent(ip)}?lang=${encodeURIComponent(lang)}&fields=success,country,region,city`,
+        { signal: AbortSignal.timeout(5_000) },
+      );
+      const body = (await response.json()) as {
+        success?: boolean;
+        country?: string;
+        region?: string;
+        city?: string;
+      };
+      value = body.success === false ? null : regionText(body);
+    } catch {
+      // Offline or rate limited: show the address without a region, ask again next time.
+      return null;
+    }
+    cache.set(key, { value, at: Date.now() });
+    return value;
+  };
+}
+
+/** Fills `region` for public addresses (and the gateway hop), at most 30 lookups per call. */
+export async function withRegions(
+  list: PacLoginAddress[],
+  lang: string,
+  lookup: RegionLookup,
+): Promise<PacLoginAddress[]> {
+  let budget = 30;
+  return Promise.all(
+    list.map(async (entry) => {
+      if (entry.source !== "public" && entry.source !== "gateway") return entry;
+      if (budget <= 0) return entry;
+      budget -= 1;
+      return { ...entry, region: await lookup(entry.ip, lang) };
+    }),
+  );
+}
 
 /** Start of the viewer's day from `?since=`; the computer's own midnight when missing or bad. */
 export function parseSince(value: string | null, now = new Date()): number {
@@ -188,7 +280,10 @@ export function parseSince(value: string | null, now = new Date()): number {
 
 export async function todayLogins(options: {
   since: number;
+  lang: string;
   read: JournalReader;
+  lookup: RegionLookup;
+  gatewayIp: string | null;
 }): Promise<PacTodayLogins> {
   const since = new Date(options.since).toISOString();
   const journal = await options.read();
@@ -216,6 +311,10 @@ export async function todayLogins(options: {
       failedTotal: 0,
     };
   }
-  const { logins, failed, failedTotal } = summarizeLogins(events, options.since, null);
-  return { since, available: true, logins, failed, failedTotal };
+  const summary = summarizeLogins(events, options.since, options.gatewayIp);
+  const [logins, failed] = await Promise.all([
+    withRegions(summary.logins, options.lang, options.lookup),
+    withRegions(summary.failed, options.lang, options.lookup),
+  ]);
+  return { since, available: true, logins, failed, failedTotal: summary.failedTotal };
 }

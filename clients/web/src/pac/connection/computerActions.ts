@@ -3,7 +3,7 @@ import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtim
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
-import type { PacComputer, PacConnectionMode, PacSnapshot } from "@t3tools/pac-bridge";
+import type { PacComputer, PacSnapshot } from "@t3tools/pac-bridge";
 import { msg } from "gt-react";
 import { create } from "zustand";
 
@@ -16,11 +16,12 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { pacBridge, readPacSnapshot } from "../account/pacAccountStore";
 import { closeOnboarding, openOnboarding } from "../onboarding/onboardingStore";
 import { enterPacComputer } from "../usePacApi";
-import { switchToLocalComputer } from "../workspaceScope";
+import { leavePacComputer, switchToLocalComputer, useSelectedComputer } from "../workspaceScope";
 import type { PacComputer as WorkspaceComputer } from "../workspace/computers.logic";
 import {
   canConnectUnasked,
   mainProcessErrorText,
+  type PacConnectionChoice,
   planEnvironmentRefreshes,
   planSavedRetries,
   pollForConnectionMode,
@@ -136,6 +137,7 @@ function scopeOf(snapshot: PacSnapshot, computer: PacComputer): string {
     computer.connectionRevision,
     computer.connectionState,
     computer.directConfirmationRequired === true,
+    computer.directOnly === true,
   ]);
 }
 
@@ -146,15 +148,25 @@ function cancelRegistration(id: string): void {
   if (usePacConnection.getState().attempts[id]) setAttempt(id, null);
 }
 
-export function cancelConnectionChoice(): void {
-  const id = usePacConnection.getState().choice?.id;
+/** A restored workspace may have no pending picker choice. Cancel its wait too. */
+export function returnToPhoneComputers(): void {
+  const entered = useSelectedComputer.getState().enteredId;
+  const restored = entered
+    ? readPacSnapshot()?.computers.find((item) => savedByAlias.get(item.target.alias) === entered)
+    : undefined;
+  cancelConnectionChoice(restored?.id);
+  leavePacComputer();
+}
+
+export function cancelConnectionChoice(restoredId?: string): void {
+  const id = usePacConnection.getState().choice?.id ?? restoredId;
   const snapshot = readPacSnapshot();
   const computer = snapshot?.computers.find((entry) => entry.id === id);
-  if (id && snapshot && computer) {
+  if (id) {
     confirming.get(id)?.abort();
     confirming.delete(id);
     cancelRegistration(id);
-    settled.set(id, scopeOf(snapshot, computer));
+    if (snapshot && computer) settled.set(id, scopeOf(snapshot, computer));
   }
   clearConnectionChoice();
 }
@@ -356,7 +368,7 @@ export async function connectComputer(
   const computer = snapshot?.computers.find((entry) => entry.id === computerId);
   if (!bridge || snapshot?.account.status !== "signed-in" || !snapshot.computersLoaded || !computer)
     return;
-  if (options.choose) selectConnection(computerId, options.guideFrom);
+  const selection = options.choose ? selectConnection(computerId, options.guideFrom) : null;
   if (
     confirming.has(computerId) ||
     !canConnectUnasked(computer, usePacConnection.getState().acknowledged)
@@ -366,10 +378,13 @@ export async function connectComputer(
   const savedId = savedByAlias.get(computer.target.alias);
   if (savedId) {
     if (!options.choose) return;
+    const cancelled = () =>
+      false;
     if (computer.connectionMode === "direct") {
       try {
         await bridge.acknowledgeDirect(computerId);
       } catch (cause) {
+        if (cancelled()) return;
         setAttempt(computerId, {
           status: "failed",
           stage: "route",
@@ -379,7 +394,7 @@ export async function connectComputer(
         return;
       }
     }
-    if (!currentScope(computerId, scope)) return;
+    if (cancelled() || !currentScope(computerId, scope)) return;
     setAttempt(computerId, null);
     enterChoice(computerId, savedId);
     const entry = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.get(savedId);
@@ -531,10 +546,16 @@ export async function connectDirect(computerId: string): Promise<void> {
     usePacConnection.getState().noticeFor !== computerId
   )
     return;
+  // The prompt may also have been opened by a restored phone workspace.
+  const phoneChoice =
+    (null);
+  const cancelled = () =>
+    phoneChoice !== null && usePacConnection.getState().choice !== phoneChoice;
   usePacConnection.setState({ noticeFor: null });
   try {
     await bridge.acknowledgeDirect(computerId, true);
   } catch (cause) {
+    if (cancelled()) return;
     setAttempt(computerId, {
       status: "failed",
       stage: "route",
@@ -543,6 +564,7 @@ export async function connectDirect(computerId: string): Promise<void> {
     });
     return;
   }
+  if (cancelled()) return;
   const latest = readPacSnapshot();
   if (
     latest?.account.status !== "signed-in" ||
@@ -554,10 +576,15 @@ export async function connectDirect(computerId: string): Promise<void> {
   await connectComputer(computerId, { choose: true });
 }
 
-/** Both the account menu and Settings require explicit confirmation before calling with direct. */
-export async function changeConnectionMode(computerId: string, mode: PacConnectionMode) {
+/**
+ * Both the account menu and Settings require explicit confirmation before leaving PAC Channel.
+ * Direct only is stored on this device before Auto is enabled, so no relay is tried in between.
+ */
+export async function changeConnectionMode(computerId: string, choice: PacConnectionChoice) {
   const bridge = pacBridge();
-  if (!bridge) return;
+  const directOnly = choice === "direct-only";
+  if (!bridge || (directOnly && !bridge.setDirectOnly)) return;
+  const mode = directOnly ? "direct" : choice;
   const snapshot = readPacSnapshot();
   const previous = snapshot?.computers.find((entry) => entry.id === computerId);
   const previousSettled = settled.get(computerId);
@@ -571,8 +598,12 @@ export async function changeConnectionMode(computerId: string, mode: PacConnecti
   try {
     if (mode === "direct") {
       await bridge.acknowledgeDirect(computerId);
+      await bridge.setDirectOnly?.(computerId, directOnly);
     }
-    await bridge.setConnectionMode(computerId, mode);
+    // Keep the choice if this fails: PAC Channel ignores it, and if only the reply was lost
+    // the account is on Auto now, where clearing it would let this device use a relay.
+    if (mode !== previous?.connectionMode || previous.directConfirmationRequired)
+      await bridge.setConnectionMode(computerId, mode);
     finish("success");
     if (mode === "direct") {
       rememberConsent(computerId, true);
@@ -613,7 +644,7 @@ export async function enableGatewayThenConnect(computerId: string): Promise<void
         stage: "gateway",
         count: 1,
         error: m(
-          msg("The cloud computer did not confirm relay-only mode. No connection was made."),
+          msg("The cloud computer did not confirm PAC Channel mode. No connection was made."),
         ),
       });
       return;

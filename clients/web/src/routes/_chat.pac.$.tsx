@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { isPacScreenOpenId } from "@t3tools/pac-contracts";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { PacPage, preloadPacPage } from "../pac/pages";
+import { PacPage } from "../pac/pages";
 import { pacPageRedirect, resolvePacPage } from "../pac/pages.logic";
 import { isPacProduct } from "../pac/product";
 import { PAC_COMPACT_QUERY } from "../pac/shell/pacPhone";
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/_chat/pac/$")({
     checkout?: string | undefined;
     instanceId?: string | undefined;
     spaceProject?: string;
-    spaceView?: "changes" | "issues" | "review";
+    projectOrigin?: "work";
+    spaceView?: "overview" | "changes" | "issues" | "review";
     spaceCollection?: "all" | "shared" | "mine";
     spaceSearch?: boolean;
     spaceInvite?: boolean | undefined;
@@ -35,17 +36,23 @@ export const Route = createFileRoute("/_chat/pac/$")({
   } => ({
     ...validateSettingsScopeSearch(raw),
     ...(typeof raw.instanceId === "string" ? { instanceId: raw.instanceId } : {}),
-    ...(raw.spaceView === "changes" || raw.spaceView === "issues" || raw.spaceView === "review"
+    ...(raw.spaceView === "overview" ||
+    raw.spaceView === "changes" ||
+    raw.spaceView === "issues" ||
+    raw.spaceView === "review"
       ? { spaceView: raw.spaceView }
       : {}),
     ...(typeof raw.spaceProject === "string" ? { spaceProject: raw.spaceProject } : {}),
-    ...(raw.spaceCollection === "all" ||
-    raw.spaceCollection === "shared" ||
-    raw.spaceCollection === "mine"
+    ...(({})),
+    ...(((raw.spaceCollection === "all" ||
+      raw.spaceCollection === "shared" ||
+      raw.spaceCollection === "mine"))
       ? { spaceCollection: raw.spaceCollection }
       : {}),
     ...(raw.spaceSearch === true ? { spaceSearch: true } : {}),
-    ...(raw.spaceInvite === true || raw.spaceInvite === "true" ? { spaceInvite: true } : {}),
+    ...(((raw.spaceInvite === true || raw.spaceInvite === "true"))
+      ? { spaceInvite: true }
+      : {}),
     ...(typeof raw.environmentId === "string" && raw.environmentId
       ? { environmentId: EnvironmentId.make(raw.environmentId) }
       : {}),
@@ -69,7 +76,7 @@ export const Route = createFileRoute("/_chat/pac/$")({
       location.id === "settings" &&
       !location.subpath &&
       typeof window !== "undefined" &&
-      (window.__pacFormFactor === "phone" || window.matchMedia(PAC_COMPACT_QUERY).matches)
+      ((window.matchMedia(PAC_COMPACT_QUERY).matches))
     )
       return;
     const target = pacPageRedirect(location);
@@ -78,13 +85,7 @@ export const Route = createFileRoute("/_chat/pac/$")({
     }
     // PAC: let the phone's home module load alongside the route. This only
     // prepares the view. The account gate still owns access to the computer.
-    if (
-      location.id === "desktop" &&
-      typeof window !== "undefined" &&
-      window.__pacFormFactor === "phone"
-    ) {
-      void preloadPacPage("desktop");
-    }
+
   },
   component: PacPageRoute,
 });

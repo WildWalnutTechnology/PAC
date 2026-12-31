@@ -15,7 +15,7 @@ import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Switch } from "~/components/ui/switch";
 import { appAnalytics, hasAppAnalytics } from "../analytics";
@@ -40,6 +40,8 @@ import { ensureLocalApi } from "~/localApi";
 import { readEnvironmentThreadRefs, readThreadShell } from "~/state/entities";
 
 import type { PacComputer } from "../workspace/computers.logic";
+import { PAC_WEBSITE_URL } from "../website";
+
 import { pacPagePath } from "../pages.logic";
 import { usePacApi, usePacComputer, usePacResource } from "../usePacApi";
 import { telemetryState } from "./data.logic";
@@ -60,8 +62,36 @@ import {
 const NO_ENVIRONMENTS: never[] = [];
 
 /** 隐私与安全: how long sessions are kept, exporting or deleting them, and signed-in devices. */
-export default function PrivacyPage(_props: PacSettingsPageProps) {
+export default function PrivacyPage({ rest }: PacSettingsPageProps) {
   const gt = useGT();
+
+  const phone = false;
+
+  return <ComputerPrivacy phoneOnly={phone} />;
+}
+
+function PrivacyPolicy() {
+  const gt = useGT();
+  return (
+    <SettingsLine
+      id="privacy-policy"
+      title={gt`Privacy policy`}
+      control={
+        <PillButton
+          tone="ghost"
+          onClick={() => void ensureLocalApi().shell.openExternal(`${PAC_WEBSITE_URL}/privacy`)}
+        >
+          <ExternalLinkIcon />
+          <T>View</T>
+        </PillButton>
+      }
+    />
+  );
+}
+
+function ComputerPrivacy({ phoneOnly }: { readonly phoneOnly: boolean }) {
+  const gt = useGT();
+  const navigate = useNavigate();
   const api = usePacApi();
   const { computer } = usePacComputer();
   const { environment } = useSettingsScope();
@@ -207,7 +237,7 @@ export default function PrivacyPage(_props: PacSettingsPageProps) {
           }
         />
         {showArchived ? (
-          <div className="border-b border-foreground/6 py-2">
+          <div data-pac-settings-row="" className="border-b border-foreground/6 py-2">
             <ArchivedThreadsPanel />
           </div>
         ) : null}
@@ -225,7 +255,20 @@ export default function PrivacyPage(_props: PacSettingsPageProps) {
         <InlineError error={error ?? retention.error} />
       </SettingsBlock>
 
-      <SettingsBlock id="authorised-devices" title={gt`Devices signed in to this computer`}>
+      <SettingsBlock
+        id="authorised-devices"
+        title={gt`Devices signed in to this computer`}
+        action={
+          <PillButton
+            tone="ghost"
+            className="min-h-8 px-2.5 text-xs"
+            onClick={() => void navigate({ to: pacPagePath("settings", "hardware") })}
+          >
+            {gt`Devices and remote control`}
+            <ChevronRightIcon />
+          </PillButton>
+        }
+      >
         {computer ? (
           <PacAuthorizedDevices environmentId={computer.environmentId} />
         ) : (
@@ -261,7 +304,7 @@ export default function PrivacyPage(_props: PacSettingsPageProps) {
             ) : (
               <details>
                 <summary className="cursor-pointer">
-                  <T>PAC App cannot read the current setting. How to check</T>
+                  <T>PAC cannot read the current setting. How to check</T>
                 </summary>
                 <p className="pt-1">
                   <T>
@@ -279,23 +322,7 @@ export default function PrivacyPage(_props: PacSettingsPageProps) {
           }
         />
         {hasAppAnalytics() && <AnalyticsPreference permitted={telemetry === "unlocked"} />}
-        <SettingsLine
-          id="privacy-policy"
-          title={gt`Privacy policy`}
-          control={
-            <PillButton
-              tone="ghost"
-              onClick={() =>
-                void ensureLocalApi().shell.openExternal(
-                  "https://github.com/WildWalnutTechnology/PAC/blob/main/shared/pac-analytics/README.md",
-                )
-              }
-            >
-              <ExternalLinkIcon />
-              <T>View</T>
-            </PillButton>
-          }
-        />
+        {!phoneOnly && <PrivacyPolicy />}
       </SettingsBlock>
 
       <SessionDeletion
@@ -326,7 +353,7 @@ function AnalyticsPreference({ permitted }: { permitted: boolean }) {
       title={label}
       description={
         <>
-          {gt`On by default for new browsers. PAC sends page categories, actions, outcomes, timing, version and a random ID to PostHog in the US. No chat or file content, URLs or session replay. Turning this off deletes the local ID and stops future events.`}
+          {gt`Optional. Send page categories, actions, results, timing, version and a random ID to PostHog in the US. No chat or file content, URLs or replay. Turn off here at any time. See the privacy policy for retention.`}
           {appAnalytics.restricted() ? (
             <p>{gt`Your browser privacy settings block analytics.`}</p>
           ) : !permitted ? (

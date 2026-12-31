@@ -7,6 +7,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Slice } from "@tiptap/pm/model";
 import { cleanClipboard, clipboardText, prefersFiles, readClipboard } from "../shared/clipboard.js";
+import { exportMarkdown } from "../shared/markdown.js";
 import { appLink } from "../shared/links.js";
 import { api, url } from "./api.js";
 import { browserLink } from "./documentLinks.js";
@@ -60,6 +61,7 @@ function payload(editor: Editor, slice: Slice, cut: boolean) {
 
 type Guard = {
   allowed: () => boolean;
+  markdownTitle: string | null;
   deny: () => void;
   allowMapTransfer: (action: "copy" | "export") => boolean;
 };
@@ -138,13 +140,19 @@ export function attachClipboard(editor: Editor, guard: Guard) {
     const slice = live ? (selection.empty ? null : selection.content()) : range && view.state.doc.slice(range.from, range.to, true);
     if (!slice?.size) return;
     const cut = event.type === "cut" && live;
+    const selected = live ? selection : range;
+    // 全选复制与「复制全文（Markdown）」一致，保留 HTML 供富文本粘贴。
+    const markdown = event.type === "copy" && guard.markdownTitle != null &&
+      !(live && "node" in selection) && selected?.from === 0 && selected.to === view.state.doc.content.size
+      ? exportMarkdown(editor.getJSON(), guard.markdownTitle) : null;
     const { html, text, image } = payload(editor, slice, cut);
     event.preventDefault();
     event.stopImmediatePropagation();
     event.clipboardData.setData("text/html", html);
-    event.clipboardData.setData("text/plain", text);
+    event.clipboardData.setData("text/plain", markdown ?? text);
+    if (markdown != null) event.clipboardData.setData("text/markdown", markdown);
     if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView().setMeta("uiEvent", "cut"));
-    else if (image) void copyPng(image, html);
+    else if (image && markdown == null) void copyPng(image, html);
   };
 
   // 只读时正文不能获得输入焦点，浏览器的全选会把侧栏和菜单一起选上。

@@ -15,6 +15,7 @@ import type {
   ServerHealth,
 } from "@t3tools/pac-contracts";
 import { MCP_SERVER_NAME } from "@t3tools/pac-contracts";
+import { isPublicFaviconHost } from "@t3tools/shared/hostClassification";
 
 import type { PacLogger, PacTool } from "../module.ts";
 import type { PacDb } from "../store/sqlite.ts";
@@ -103,6 +104,7 @@ export class McpServerRegistry {
   private readonly options: McpServerRegistryOptions;
   private readonly sessions = new Map<string, CachedSession>();
   private readonly syncAttempts = new Map<string, number>();
+  private readonly probedAt = new Map<string, number>();
   /** Every call looks a tool up in this list; it is rebuilt only after the store changed. */
   private listed: { revision: number; tools: PacTool[] } | undefined;
 
@@ -247,6 +249,21 @@ export class McpServerRegistry {
 
   isDisabled(server: string): boolean {
     return this.state(server)?.disabled === 1;
+  }
+
+  /** isDisabled and healthOf for every server as of now, from one read. */
+  stateSnapshot(): Pick<McpServerRegistry, "isDisabled" | "healthOf"> {
+    const rows = new Map(
+      this.db
+        .all<Pick<ServerStateRow, "server" | "disabled" | "health">>(
+          "SELECT server, disabled, health FROM server_state",
+        )
+        .map((row) => [row.server, row]),
+    );
+    return {
+      isDisabled: (server) => rows.get(server)?.disabled === 1,
+      healthOf: (server) => (rows.get(server)?.health as ServerHealth | null) ?? "unknown",
+    };
   }
 
   /** The launch spec of a command-line server; env values come from the credential store. */
@@ -781,11 +798,32 @@ export class McpServerRegistry {
     return (this.state(server)?.health as ServerHealth | null) ?? "unknown";
   }
 
-  /** Probes every server with one `initialize` handshake. */
-  async probe(): Promise<void> {
+  /** On the internet, unlike a command on this computer or a server on its networks. */
+  private isRemote(server: string): boolean {
+    const target = this.resolveTransport(server);
+    if (!target || target.kind === "stdio") return false;
+    const url = URL.parse(target.url);
+    return url !== null && isPublicFaviconHost(url.hostname);
+  }
+
+  /**
+   * Probes every server with one `initialize` handshake. With `healthyRemoteMs`, leaves out healthy
+   * remote servers probed less than that long ago; a failed call marks those down by itself.
+   */
+  async probe(healthyRemoteMs = 0): Promise<void> {
+    const now = this.now();
     for (const row of this.stateRows()) {
       // Only an actual call or a catalog sync should restart a reclaimed stdio child.
       if (row.disabled || this.options.bridges.isSleeping(row.server)) continue;
+      const last = this.probedAt.get(row.server);
+      if (
+        row.health === "ok" &&
+        last !== undefined &&
+        now - last < healthyRemoteMs &&
+        this.isRemote(row.server)
+      )
+        continue;
+      this.probedAt.set(row.server, now);
       if (!this.isBridge(row.server) && !this.options.oauth?.()?.isOAuth(row.server)) {
         const missing = this.store.missingHeaders(row.server);
         if (missing.length > 0) {

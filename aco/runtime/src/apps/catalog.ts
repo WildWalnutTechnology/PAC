@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 
 import {
   APP_CATEGORIES,
+  DEFAULT_APP_DISCOVER_IDS,
   appDisplayDescription,
   appDisplayTitle,
   isAppListed,
@@ -47,6 +48,7 @@ export function defaultCatalogDir(): string {
 }
 
 const SKIP = new Set(["catalog", "tools", "node_modules"]);
+export const DEFAULT_APP_CATALOG_URL = "https://www.pac.computer/app-center/catalog.json";
 
 function describe(
   raw: Record<string, unknown>,
@@ -114,8 +116,12 @@ function readCatalogPresentation(root: string, log?: PacLogger): Record<string, 
   }
 }
 
-export function loadCatalogPresentation(root = defaultCatalogDir(), log?: PacLogger) {
+export function loadCatalogPresentation(root = defaultCatalogDir(), log?: PacLogger, url?: string) {
   const { collections, discover } = readCatalogPresentation(root, log);
+  // Official snapshots can predate discover, including the last good snapshot kept offline.
+  if (!Array.isArray(discover) && url === DEFAULT_APP_CATALOG_URL) {
+    return { discover: DEFAULT_APP_DISCOVER_IDS, collections: [] };
+  }
   return {
     discover: Array.isArray(discover)
       ? discover.filter((id): id is string => typeof id === "string" && !isRetiredCatalogApp(id))
@@ -185,6 +191,12 @@ export function loadCatalog(
     if (SKIP.has(NodePath.basename(dir))) continue;
     add(fromDir(dir, "pac", log));
   }
+  // The SSH profile offers only the applications with a local build recipe.
+  if (process.env.PAC_COMMUNITY === "1")
+    return entries.filter(({ manifest, dir }) =>
+      manifest.runtime?.image?.startsWith("localhost/pac-community/") &&
+      NodeFS.existsSync(NodePath.join(dir, "Dockerfile")),
+    );
   for (const dir of subdirs(NodePath.join(root, "tools"))) add(fromDir(dir, "pac", log));
 
   const catalogDir = NodePath.join(root, "catalog");

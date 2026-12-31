@@ -33,6 +33,11 @@ export function refreshAccountDetails(): void {
   if (refreshing !== "update") void loadAccountDetails("background");
 }
 
+/** The same read, awaited: a changed setting shows its saved value once this resolves. */
+export async function readAccountDetailsAgain(): Promise<void> {
+  await loadAccountDetails("background");
+}
+
 async function loadAccountDetails(
   mode: "background" | "update",
 ): Promise<PacAccountDetails | null> {

@@ -1,0 +1,128 @@
+{
+  "en": {
+    "shared": "Credentials saved in the local vault are encrypted and shared by all sessions and bots on this computer.",
+    "ref": "This request gives the bot a one-use reference. The value stays out of chat.",
+    "file": "This request creates a private file that the bot’s commands can read for 24 hours. The file is then deleted. The value stays out of chat.",
+    "login": "After you save this login, agents with vault access can read the password for {site} and sign in without asking you again."
+  },
+  "sv": {
+    "shared": "Inloggningsuppgifter i det lokala valvet krypteras och delas av alla sessioner och botar på den här datorn.",
+    "ref": "Den här begäran ger boten en engångsreferens. Värdet visas inte i chatten.",
+    "file": "Den här begäran skapar en privat fil som botens kommandon kan läsa i 24 timmar. Filen raderas sedan. Värdet visas inte i chatten.",
+    "login": "När du har sparat inloggningsuppgifterna kan agenter med åtkomst till valvet läsa lösenordet för {site} och logga in utan att fråga dig igen."
+  },
+  "zh": {
+    "shared": "凭据加密保存在本机密码箱，供这台电脑上的所有会话和 Bot 共用。",
+    "ref": "本次请求只向 Bot 提供一次性引用，密钥原文不会进入对话。",
+    "file": "本次请求会生成一份临时文件，供 Bot 的命令读取。文件将在 24 小时后删除，密钥原文不会进入对话。",
+    "login": "保存后，有密码箱读取权限的 Agent 可以读取 {site} 的密码并直接登录，无需再次询问你。"
+  },
+  "zh-tw": {
+    "shared": "憑證會加密儲存在本機密碼庫，供這台電腦上的所有工作階段和 Bot 共用。",
+    "ref": "本次要求只會提供一次性參照給 Bot，金鑰原文不會出現在對話中。",
+    "file": "本次要求會建立一份暫存檔，供 Bot 的命令讀取。檔案將於 24 小時後刪除，金鑰原文不會出現在對話中。",
+    "login": "儲存後，有權讀取密碼庫的 Agent 可讀取 {site} 的密碼並直接登入，無需再次詢問你。"
+  },
+  "de": {
+    "shared": "Im lokalen Tresor gespeicherte Zugangsdaten sind verschlüsselt und für alle Sitzungen und Bots auf diesem Computer verfügbar.",
+    "ref": "Für diese Anfrage erhält der Bot nur eine einmalige Referenz. Der Wert erscheint nicht im Chat.",
+    "file": "Für diese Anfrage wird eine private Datei angelegt, die die Befehle des Bots 24 Stunden lang lesen können. Danach wird die Datei gelöscht. Der Wert erscheint nicht im Chat.",
+    "login": "Nach dem Speichern können Agenten mit Zugriff auf den Tresor das Passwort für {site} lesen und sich anmelden, ohne dich erneut zu fragen."
+  },
+  "es": {
+    "shared": "Las credenciales guardadas en la bóveda local se cifran y se comparten con todas las sesiones y bots de este equipo.",
+    "ref": "En esta solicitud, el bot solo recibe una referencia de un solo uso. El valor no aparece en el chat.",
+    "file": "Esta solicitud crea un archivo privado que los comandos del bot pueden leer durante 24 horas. Después se borra el archivo. El valor no aparece en el chat.",
+    "login": "Al guardar estos datos, los agentes con acceso a la bóveda podrán leer la contraseña de {site} e iniciar sesión sin volver a preguntarte."
+  },
+  "fa": {
+    "shared": "اطلاعات ورود در خزانهٔ محلی به‌صورت رمزگذاری‌شده ذخیره می‌شود و همهٔ نشست‌ها و ربات‌های این رایانه به آن دسترسی دارند.",
+    "ref": "برای این درخواست، ربات فقط یک ارجاع یک‌بارمصرف دریافت می‌کند. مقدار در گفتگو نمایش داده نمی‌شود.",
+    "file": "برای این درخواست، یک فایل خصوصی ایجاد می‌شود که فرمان‌های ربات تا ۲۴ ساعت می‌توانند آن را بخوانند. سپس فایل حذف می‌شود. مقدار در گفتگو نمایش داده نمی‌شود.",
+    "login": "پس از ذخیره، عامل‌هایی که به خزانه دسترسی دارند می‌توانند گذرواژهٔ {site} را بخوانند و بدون پرسش دوباره از شما وارد شوند."
+  },
+  "fr": {
+    "shared": "Les identifiants enregistrés dans le coffre local sont chiffrés et partagés entre toutes les sessions et tous les bots de cet ordinateur.",
+    "ref": "Pour cette demande, le bot reçoit uniquement une référence à usage unique. La valeur reste hors de la conversation.",
+    "file": "Cette demande crée un fichier privé que les commandes du bot peuvent lire pendant 24 heures. Le fichier est ensuite supprimé. La valeur reste hors de la conversation.",
+    "login": "Une fois ces identifiants enregistrés, les agents ayant accès au coffre peuvent lire le mot de passe de {site} et se connecter sans vous le redemander."
+  },
+  "hi": {
+    "shared": "स्थानीय वॉल्ट में सेव की गई लॉगिन जानकारी एन्क्रिप्ट होती है और इस कंप्यूटर के सभी सेशन और बॉट इसका इस्तेमाल कर सकते हैं।",
+    "ref": "इस अनुरोध के लिए बॉट को सिर्फ़ एक बार इस्तेमाल होने वाला संदर्भ मिलता है। मान चैट में नहीं आता।",
+    "file": "इस अनुरोध के लिए एक निजी फ़ाइल बनती है जिसे बॉट के कमांड 24 घंटे तक पढ़ सकते हैं। इसके बाद फ़ाइल हट जाती है। मान चैट में नहीं आता।",
+    "login": "सेव करने के बाद, वॉल्ट का ऐक्सेस रखने वाले एजेंट {site} का पासवर्ड पढ़ सकते हैं और आपसे दोबारा पूछे बिना साइन इन कर सकते हैं।"
+  },
+  "id": {
+    "shared": "Kredensial yang disimpan di brankas lokal dienkripsi dan dapat digunakan oleh semua sesi dan bot di komputer ini.",
+    "ref": "Untuk permintaan ini, bot hanya menerima referensi sekali pakai. Nilainya tidak masuk ke percakapan.",
+    "file": "Permintaan ini membuat berkas pribadi yang dapat dibaca perintah bot selama 24 jam. Setelah itu berkas dihapus. Nilainya tidak masuk ke percakapan.",
+    "login": "Setelah disimpan, agen yang memiliki akses ke brankas dapat membaca kata sandi {site} dan masuk tanpa bertanya lagi kepada Anda."
+  },
+  "it": {
+    "shared": "Le credenziali salvate nella cassaforte locale sono crittografate e condivise con tutte le sessioni e i bot di questo computer.",
+    "ref": "Per questa richiesta il bot riceve solo un riferimento monouso. Il valore non appare in chat.",
+    "file": "Questa richiesta crea un file privato che i comandi del bot possono leggere per 24 ore. Il file viene poi eliminato. Il valore non appare in chat.",
+    "login": "Dopo il salvataggio, gli agenti con accesso alla cassaforte potranno leggere la password di {site} e accedere senza chiedertelo di nuovo."
+  },
+  "ja": {
+    "shared": "ローカル保管庫に保存した認証情報は暗号化され、このコンピューターのすべてのセッションとボットで共有されます。",
+    "ref": "今回のリクエストで Bot に渡すのは使い切りの参照のみです。値はチャットに表示されません。",
+    "file": "今回のリクエストでは、Bot のコマンドが読み取れる非公開ファイルを作成します。ファイルは 24 時間後に削除されます。値はチャットに表示されません。",
+    "login": "保存すると、保管庫へのアクセス権があるエージェントは {site} のパスワードを読み取り、再確認せずにログインできます。"
+  },
+  "ko": {
+    "shared": "로컬 보관함에 저장한 인증 정보는 암호화되며 이 컴퓨터의 모든 세션과 봇이 함께 사용할 수 있습니다.",
+    "ref": "이번 요청에서 봇은 일회용 참조만 받습니다. 값은 채팅에 표시되지 않습니다.",
+    "file": "이번 요청에서 봇의 명령이 읽을 수 있는 비공개 파일을 만듭니다. 파일은 24시간 후 삭제됩니다. 값은 채팅에 표시되지 않습니다.",
+    "login": "저장하면 보관함에 접근할 권한이 있는 에이전트가 {site}의 비밀번호를 읽고 다시 묻지 않고 로그인할 수 있습니다."
+  },
+  "pl": {
+    "shared": "Dane logowania zapisane w lokalnym sejfie są szyfrowane i udostępniane wszystkim sesjom i botom na tym komputerze.",
+    "ref": "Na potrzeby tego żądania bot otrzyma tylko jednorazowe odwołanie. Wartość nie trafi do czatu.",
+    "file": "Na potrzeby tego żądania powstanie prywatny plik, który polecenia bota mogą odczytywać przez 24 godziny. Potem plik zostanie usunięty. Wartość nie trafi do czatu.",
+    "login": "Po zapisaniu danych agenci z dostępem do sejfu mogą odczytać hasło do witryny {site} i zalogować się bez ponownego pytania."
+  },
+  "pt-br": {
+    "shared": "As credenciais salvas no cofre local são criptografadas e compartilhadas com todas as sessões e bots deste computador.",
+    "ref": "Nesta solicitação, o bot recebe apenas uma referência de uso único. O valor não aparece na conversa.",
+    "file": "Esta solicitação cria um arquivo privado que os comandos do bot podem ler por 24 horas. Depois disso, o arquivo é excluído. O valor não aparece na conversa.",
+    "login": "Depois que você salvar os dados, os agentes com acesso ao cofre poderão ler a senha de {site} e entrar sem perguntar de novo."
+  },
+  "ru": {
+    "shared": "Учётные данные в локальном хранилище зашифрованы и доступны всем сеансам и ботам на этом компьютере.",
+    "ref": "Для этого запроса бот получит только одноразовую ссылку. Значение не появится в чате.",
+    "file": "Для этого запроса создаётся закрытый файл, который команды бота могут читать в течение 24 часов. Затем файл удаляется. Значение не появится в чате.",
+    "login": "После сохранения агенты с доступом к хранилищу смогут прочитать пароль для {site} и войти без повторного запроса."
+  },
+  "th": {
+    "shared": "ข้อมูลรับรองที่บันทึกในคลังในเครื่องจะได้รับการเข้ารหัสและใช้ร่วมกันได้ในทุกเซสชันและทุกบอตบนคอมพิวเตอร์เครื่องนี้",
+    "ref": "ในคำขอนี้ บอตจะได้รับเพียงข้อมูลอ้างอิงแบบใช้ครั้งเดียว ค่าจะไม่ปรากฏในแชต",
+    "file": "คำขอนี้จะสร้างไฟล์ส่วนตัวที่คำสั่งของบอตอ่านได้เป็นเวลา 24 ชั่วโมง จากนั้นไฟล์จะถูกลบ ค่าจะไม่ปรากฏในแชต",
+    "login": "เมื่อบันทึกแล้ว เอเจนต์ที่มีสิทธิ์เข้าถึงคลังสามารถอ่านรหัสผ่านของ {site} และเข้าสู่ระบบได้โดยไม่ต้องถามคุณอีก"
+  },
+  "tr": {
+    "shared": "Yerel kasaya kaydedilen kimlik bilgileri şifrelenir ve bu bilgisayardaki tüm oturumlar ve botlarla paylaşılır.",
+    "ref": "Bu istek için bot yalnızca tek kullanımlık bir referans alır. Değer sohbette görünmez.",
+    "file": "Bu istek, bot komutlarının 24 saat boyunca okuyabileceği özel bir dosya oluşturur. Ardından dosya silinir. Değer sohbette görünmez.",
+    "login": "Kaydettikten sonra kasaya erişimi olan aracılar {site} parolasını okuyabilir ve size tekrar sormadan oturum açabilir."
+  },
+  "uk": {
+    "shared": "Облікові дані в локальному сховищі зашифровані й доступні всім сеансам і ботам на цьому комп’ютері.",
+    "ref": "Для цього запиту бот отримує лише одноразове посилання. Значення не з’явиться в чаті.",
+    "file": "Для цього запиту створюється приватний файл, який команди бота можуть читати протягом 24 годин. Потім файл видаляється. Значення не з’явиться в чаті.",
+    "login": "Після збереження агенти з доступом до сховища зможуть прочитати пароль для {site} і ввійти без повторного запиту."
+  },
+  "vi": {
+    "shared": "Thông tin xác thực lưu trong kho cục bộ được mã hóa và dùng chung cho tất cả phiên và bot trên máy tính này.",
+    "ref": "Với yêu cầu này, bot chỉ nhận một tham chiếu dùng một lần. Giá trị không xuất hiện trong cuộc trò chuyện.",
+    "file": "Yêu cầu này tạo một tệp riêng tư mà các lệnh của bot có thể đọc trong 24 giờ. Sau đó tệp sẽ bị xóa. Giá trị không xuất hiện trong cuộc trò chuyện.",
+    "login": "Sau khi bạn lưu, các tác nhân có quyền truy cập kho có thể đọc mật khẩu của {site} và đăng nhập mà không cần hỏi lại bạn."
+  },
+  "nl": {
+    "shared": "Inloggegevens in de lokale kluis worden versleuteld en gedeeld met alle sessies en bots op deze computer.",
+    "ref": "Met dit verzoek krijgt de bot een verwijzing die maar één keer werkt. De waarde verschijnt niet in de chat.",
+    "file": "Dit verzoek maakt een privébestand aan dat de opdrachten van de bot 24 uur lang kunnen lezen. Daarna wordt het bestand verwijderd. De waarde verschijnt niet in de chat.",
+    "login": "Als je deze inloggegevens opslaat, kunnen agents met toegang tot de kluis het wachtwoord voor {site} lezen en inloggen zonder het je opnieuw te vragen."
+  }
+}

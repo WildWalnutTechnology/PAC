@@ -8,7 +8,7 @@ export const installedAppsRevision = (apps: readonly InstalledApp[]): string =>
 
 /**
  * Apps that are not containers: native App UI (文件, 设置, 远程浏览器, 终端, 网络管理, AIOS,
- * 应用中心) and the Agent 电脑 (VNC).
+ * 邮箱, 应用中心) and the Agent 电脑 (VNC).
  */
 export const BUILTIN_APPS: InstalledApp[] = [
   {
@@ -84,6 +84,15 @@ export const BUILTIN_APPS: InstalledApp[] = [
     source: "pac",
   },
   {
+    id: "pac.mail",
+    title: "PAC 邮箱",
+    icon: "mail",
+    version: "builtin",
+    kind: "native",
+    state: "running",
+    source: "pac",
+  },
+  {
     id: "pac.app-center",
     title: "应用中心",
     icon: "app-center",
@@ -105,6 +114,15 @@ export const BUILTIN_APPS: InstalledApp[] = [
     id: "pac.system",
     title: "工作电脑",
     icon: "system",
+    version: "builtin",
+    kind: "native",
+    state: "running",
+    source: "pac",
+  },
+  {
+    id: "pac.activity",
+    title: "活动管理器",
+    icon: "activity",
     version: "builtin",
     kind: "native",
     state: "running",

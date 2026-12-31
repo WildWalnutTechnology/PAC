@@ -12,8 +12,8 @@ import {
 import { BoardSidebar, SidebarCollapsedButton, loadCollapsed, saveCollapsed } from "./BoardSidebar";
 import { enableBoardTouch, fitPhoneBoard, useBoardLayout, useBoardViewport } from "./boardTouch";
 import { boardTheme, createBoardDraft } from "./boardDraft.js";
-import { PhoneBoardLibrary } from "./PhoneBoardLibrary";
-import { PhoneBoardEditor } from "./PhoneBoardEditor";
+import { PhoneBoardLibrary, type BoardStart } from "./PhoneBoardLibrary";
+import { PhoneBoardEditor, initialPointer } from "./PhoneBoardEditor";
 import { createMindmapData, getRoot, type Topic } from "@t3tools/pac-mindmap/model";
 import type { RecoveredText } from "@t3tools/pac-mindmap/merge";
 import { LibraryImport, outlineFileTypes } from "@t3tools/pac-mindmap/library";
@@ -31,6 +31,8 @@ import type { BoardMeta } from "./BoardSidebar";
 
 const FONT_SIZE = 14;
 const TEXT_PAD = 4 * 2 + 8; // ShapeDefaultSpace.rectangleAndText*2 + stroke slack
+const iPhoneHost = /iPhone|iPod/i.test(navigator.userAgent)
+  || new URLSearchParams(window.location.search).get("pac_layout") === "phone";
 
 function currentTarget() {
   const params = new URLSearchParams(window.location.search);
@@ -100,8 +102,12 @@ export function App() {
     item.boardId === doc?.id && item.rootId === activeMap?.id), [recovery, doc?.id, activeMap?.id]);
   const [commentsRev, setCommentsRev] = useState(0);
   const [justCreated, setJustCreated] = useState(false);
+  const [start, setStart] = useState<BoardStart>();
   const { touch, phone, compact, compactTools, narrow } = useBoardLayout();
   const [listReady, setListReady] = useState(false);
+  const [phoneReady, setPhoneReady] = useState(false);
+  const [failedTarget, setFailedTarget] = useState<string>();
+  const library = useRef({ query: null as string | null, grid: true, scroll: 0, beforeSearch: 0 });
   // The phone list is a transient overlay. Never persist opening it as a desktop preference.
   const [listOpen, setListOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => ({
@@ -130,14 +136,22 @@ export function App() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const sseRef = useRef<EventSource | null>(null);
+  const refreshSequence = useRef(0);
+  const [listStale, setListStale] = useState(false);
 
   docRef.current = doc;
 
   const refreshList = useCallback(async () => {
+    const sequence = ++refreshSequence.current;
     try {
-      setBoards(await listBoards());
+      const fresh = await listBoards();
+      if (sequence !== refreshSequence.current) return;
+      setBoards(fresh);
       setListReady(true);
-    } catch { /* keep the last available list */ }
+      setListStale(false);
+    } catch {
+      if (sequence === refreshSequence.current) setListStale(true);
+    }
   }, []);
 
   const flushDraft = useCallback(async () => {
@@ -159,7 +173,9 @@ export function App() {
     draftRef.current?.dispose();
     setSaveFailed(false);
     setLoadFailed(false);
+    setFailedTarget(undefined);
     const draft = createBoardDraft(remote, {
+      previewAutosize: phone && iPhoneHost,
       save: saveBoard,
       load: getBoard,
       onConflict: (items: RecoveredText[]) => {
@@ -186,15 +202,17 @@ export function App() {
     applyingRef.current = true;
     try {
       const incoming = remote.children ?? [];
-      const children = boardRef.current ? fixAutosize(boardRef.current, incoming) : incoming;
+      const board = boardRef.current;
+      const children = board
+        ? draft.autosize(incoming, remote.theme, (items: PlaitElement[]) => fixAutosize(board, items))
+        : incoming;
       setValue(children);
       setTheme(boardTheme(remote.theme));
       setDoc({ ...remote, children });
-      if (children !== incoming) draft.update(children, remote.theme);
     } finally {
       setTimeout(() => { applyingRef.current = false; }, 0);
     }
-  }, []);
+  }, [phone]);
 
   const openBoard = useCallback(async (id: string) => {
     const visit = ++navigation.current;
@@ -231,6 +249,7 @@ export function App() {
     setTheme(undefined);
     setSaveFailed(false);
     setLoadFailed(false);
+    setFailedTarget(undefined);
     setJustCreated(false);
     void refreshList();
   }, [flushDraft, refreshList]);
@@ -248,7 +267,8 @@ export function App() {
       create={(title, root) => newBoard(true, { title, root })} />}
   </>;
 
-  async function newBoard(mind = false, imported?: { title: string; root: Topic }) {
+  async function newBoard(kind: boolean | BoardStart = false, imported?: { title: string; root: Topic }) {
+    const mind = kind === true;
     const visit = ++navigation.current;
     if (!(await flushDraft()) || visit !== navigation.current) {
       if (imported) throw new Error(ui("当前画板尚未保存，请稍后再导入"));
@@ -260,6 +280,7 @@ export function App() {
     if (visit !== navigation.current) return;
     if (!(await flushDraft()) || visit !== navigation.current) return;
     if (narrow && !phone) toggleSidebar(true);
+    setStart(typeof kind === "string" ? kind : undefined);
     setJustCreated(!imported);
     applyRemote(created);
     void refreshList();
@@ -285,9 +306,14 @@ export function App() {
       const list: BoardMeta[] = await listBoards();
       if (visit !== navigation.current) return;
       setBoards(list);
+      setListStale(false);
       setListReady(true);
       const target = currentTarget().id;
-      if (phone && !list.some(item => item.id === target)) return;
+      if (phone && !list.some(item => item.id === target)) {
+        if (target) setLoadFailed(true);
+        setPhoneReady(true);
+        return;
+      }
       const pick = (target && list.find((b) => b.id === target)) || list[0];
       if (pick) {
         await openBoard(pick.id);
@@ -299,7 +325,10 @@ export function App() {
         await refreshList();
       }
     } catch {
-      if (!docRef.current) setLoadFailed(true);
+      if (!docRef.current) {
+        setLoadFailed(true);
+        if (phone) setPhoneReady(true);
+      }
     }
   }, [applyRemote, openBoard, refreshList, phone]);
 
@@ -307,22 +336,43 @@ export function App() {
 
   // ------------------------------------------------------------- PAC host bridge
 
+  const navigateBoard = useCallback((target: string) => {
+    const { id, rootId, topic } = splitTarget(target);
+    if (!id) return;
+    const select = () => {
+      if (rootId) setChoice((prev) => ({ id, rootId, topic, rev: (prev?.rev ?? 0) + 1 }));
+    };
+    setFailedTarget(undefined);
+    if (id === docRef.current?.id) return select();
+    const pending = openBoard(id).then((opened) => { if (opened) select(); });
+    const visit = navigation.current;
+    void pending.catch(() => {
+      if (visit !== navigation.current) return;
+      if (phone) setFailedTarget(target);
+      else if (!docRef.current) setLoadFailed(true);
+    });
+  }, [openBoard, phone]);
+
   useEffect(() => {
-    if (!phone || window.parent === window) return;
+    if (!phone || (!phoneReady && !activeMap) || window.parent === window) return;
     const notify = (active: boolean) => window.parent.postMessage({
       type: "pac.app.phoneNavigation", appId: "pac.board", active,
     }, "*");
-    const show = () => notify(true);
+    const show = () => {
+      notify(true);
+      window.parent.postMessage({ type: "pac.app.ready", appId: "pac.board", navigate: true }, "*");
+    };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) show(); };
     const hide = () => notify(false);
     show();
-    window.addEventListener("pageshow", show);
+    window.addEventListener("pageshow", restore);
     window.addEventListener("pagehide", hide);
     return () => {
-      window.removeEventListener("pageshow", show);
+      window.removeEventListener("pageshow", restore);
       window.removeEventListener("pagehide", hide);
       hide();
     };
-  }, [phone]);
+  }, [phone, phoneReady, !!activeMap]);
 
   useEffect(() => {
     if (window.parent === window) return;
@@ -330,21 +380,23 @@ export function App() {
       if (event.source !== window.parent) return;
       const data = event.data as { type?: unknown; target?: unknown } | null;
       if (data?.type !== "pac.app.navigate") return;
-      if (typeof data.target !== "string" || !data.target) return;
-      const { id, rootId, topic } = splitTarget(data.target);
-      if (!id) return;
-      const select = () => {
-        if (rootId) setChoice((prev) => ({ id, rootId, topic, rev: (prev?.rev ?? 0) + 1 }));
-      };
-      if (id === docRef.current?.id) select();
-      else void openBoard(id).then((opened) => { if (opened) select(); }).catch(() => {
-        if (!docRef.current) setLoadFailed(true);
-      });
+      if (phone && data.target == null) {
+        void leaveBoard();
+        return;
+      }
+      if (typeof data.target === "string" && data.target) {
+        navigateBoard(data.target);
+      }
     };
     window.addEventListener("message", onMessage);
-    window.parent.postMessage({ type: "pac.app.ready", appId: "pac.board", navigate: true }, "*");
+    if (!phone) window.parent.postMessage({ type: "pac.app.ready", appId: "pac.board", navigate: true }, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, [openBoard]);
+  }, [navigateBoard, leaveBoard, phone]);
+
+  useEffect(() => {
+    if (!phone || doc || window.parent === window) return;
+    window.parent.postMessage({ type: "pac.app.context", appId: "pac.board", title: "PAC Board" }, "*");
+  }, [phone, doc?.id]);
 
   useEffect(() => {
     if (window.parent === window || !doc) return;
@@ -494,7 +546,9 @@ export function App() {
   if (phone && !doc) return (
     <div className="pac-board-app" data-touch="" data-phone="">
       {importMap}
-      <PhoneBoardLibrary importMap={chooseMap} boards={boards} ready={listReady} failed={loadFailed} retry={bootstrap}
+      <PhoneBoardLibrary importMap={chooseMap} boards={boards} ready={listReady} failed={loadFailed || !!failedTarget}
+        stale={listStale} refresh={refreshList}
+        retry={failedTarget ? () => navigateBoard(failedTarget) : bootstrap} library={library.current}
         create={newBoard} open={openFromLibrary} actions={actions} />
     </div>
   );
@@ -508,10 +562,11 @@ export function App() {
   const onChange = ({ children, operations, theme: nextTheme }: BoardChangeData) => {
     if (applyingRef.current || draftRef.current?.id !== doc.id) return;
     // Imported files replace children directly. Skip viewport-only updates only for the same value.
-    if (children === value && operations.every((op) => op.type === "set_viewport" || op.type === "set_selection")) return;
+    const viewportOnly = operations.every((op) => op.type === "set_viewport" || op.type === "set_selection");
+    if (children === value && viewportOnly) return;
     setValue(children);
     setTheme(nextTheme);
-    draftRef.current?.update(children, nextTheme);
+    draftRef.current?.update(children, nextTheme, viewportOnly);
   };
 
   const onViewportChange = (viewport: any) => {
@@ -540,6 +595,13 @@ export function App() {
           <button onClick={() => { void flushDraft(); }}>{ui("重试")}</button>
         </div>
       )}
+      {phone && failedTarget && !saveFailed && (
+        <div className="board-save-error" role="alert">
+          {ui("无法打开指定画板")}
+          <button onClick={() => navigateBoard(failedTarget)}>{ui("重试")}</button>
+          <button onClick={() => setFailedTarget(undefined)}>{ui("关闭")}</button>
+        </div>
+      )}
       {!phone && compact && !sidebarCollapsed && (
         <button className="board-backdrop" aria-label={ui("关闭画板列表")} onClick={() => toggleSidebar(true)} />
       )}
@@ -559,7 +621,7 @@ export function App() {
       <div className="board-area" inert={compact && !sidebarCollapsed}>
         {!phone && sidebarCollapsed && <SidebarCollapsedButton title={doc.title} onToggle={toggleSidebar} />}
         {activeMap ? (
-          <BoardMindEditor key={doc.id + ":" + activeMap.id} root={activeMap} boardId={doc.id} channel={channel!}
+          <BoardMindEditor phone={phone} key={doc.id + ":" + activeMap.id} root={activeMap} boardId={doc.id} channel={channel!}
             recovered={recovered} acknowledge={() => setRecovery((pending) => {
               const used = new Set(recovered);
               return pending.filter((item) => !used.has(item));
@@ -577,7 +639,7 @@ export function App() {
         key={doc.id}
         compactTools={compactTools}
         controls={phone ? <PhoneBoardEditor record={doc} actions={actions} back={() => void leaveBoard()} /> : undefined}
-        initialToolState={touch ? { pointer: PlaitPointerType.selection } : undefined}
+        initialToolState={touch ? { pointer: phone && justCreated ? initialPointer(start) : PlaitPointerType.selection } : undefined}
         value={value}
         viewport={initialViewport ?? undefined}
         theme={theme}
@@ -586,28 +648,31 @@ export function App() {
         onViewportChange={onViewportChange}
         tutorial={!phone && justCreated && value.length === 0}
         afterInit={(b) => {
-          if (draftRef.current?.id !== doc.id) return;
+          const draft = draftRef.current;
+          if (!draft || draft.id !== doc.id) return;
           boardRef.current = b;
           enableBoardTouch(b);
           const viewport = PlaitBoard.getViewportContainer(b);
           viewport.tabIndex = 0;
           viewport.setAttribute("role", "region");
           viewport.setAttribute("aria-label", ui("画板画布"));
-          if (phone && !initialViewport) {
+          if (phone) {
             requestAnimationFrame(() => {
-              if (boardRef.current === b) fitPhoneBoard(b);
+              if (boardRef.current !== b) return;
+              if (!initialViewport) fitPhoneBoard(b);
+              setPhoneReady(true);
             });
           }
           // measure pacAutosize elements that were in the initial document
           const d = docRef.current;
-          if (d) {
-            const fixed = fixAutosize(b, d.children ?? []);
-            if (fixed !== (d.children ?? [])) {
+          if (d?.id === doc.id) {
+            const incoming = d.children ?? [];
+            const fixed = draft.autosize(incoming, d.theme, (items: PlaitElement[]) => fixAutosize(b, items));
+            if (fixed !== incoming) {
               applyingRef.current = true;
               try {
                 setValue(fixed);
                 setDoc({ ...d, children: fixed });
-                draftRef.current?.update(fixed, d.theme);
               } finally {
                 setTimeout(() => { applyingRef.current = false; }, 0);
               }

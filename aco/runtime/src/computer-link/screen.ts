@@ -125,15 +125,12 @@ export function screenActions(value: unknown): Record<string, unknown>[] {
   });
 }
 
-const WHERE = "那台设备的 PAC App「设置 · 这台设备」";
+const WHERE = "那台设备的 PAC「设置 · 这台设备」";
 
 /** What the Agent is told when the device refuses: what is missing and who can change it. */
-const refusal = (
-  slug: string,
-  code: string,
-  message: string,
-  releaseIncomplete: boolean,
-): PacHttpError => {
+const refusal = (slug: string, reply: Record<string, unknown>): PacHttpError => {
+  const code = String(reply.error);
+  const message = typeof reply.message === "string" ? reply.message : "";
   switch (code) {
     case "screen_control_off":
       return new PacHttpError(
@@ -163,7 +160,7 @@ const refusal = (
       return new PacHttpError(
         409,
         code,
-        `设备 ${slug} 的桌面不可用。请用户在已登录且解锁的桌面运行 PAC App。`,
+        `设备 ${slug} 的桌面不可用。先用 pac_link_screen_info 核对锁屏状态和权限，不要重放输入。`,
       );
     case "snapshot_required":
       return new PacHttpError(
@@ -171,17 +168,30 @@ const refusal = (
         code,
         `设备 ${slug} 的显示器或分辨率已改变，输入未执行。请重新截取整屏。`,
       );
-    case "partial_input":
+    case "partial_input": {
+      const { completedActions: done, releaseIncomplete } = reply;
+      const progress =
+        typeof done === "number"
+          ? `${done > 0 ? `前 ${done} 步已完成，` : ""}第 ${done + 1} 步可能只做了一部分，后面的没有执行。`
+          : "已执行部分操作，后面的没有执行。";
+      if (reply.reason === "user_active" && releaseIncomplete !== true) {
+        return new PacHttpError(
+          409,
+          code,
+          `有人动了设备 ${slug} 的键盘或鼠标，输入已停下。${progress}过一会儿重新截图核对，只做剩下的步骤，不要重复整组操作。再次遇到时问用户要不要继续。`,
+        );
+      }
       return new PacHttpError(
         409,
         code,
-        `设备 ${slug} 已执行部分操作，后续输入中断。` +
-          (releaseIncomplete
+        `设备 ${slug} 的输入中断。${progress}` +
+          (releaseIncomplete === true
             ? "有按键或鼠标按钮可能仍处于按下状态，请用户在原设备上确认已松开。"
             : "") +
           "停止操作，等用户确认后重新截图核对，不要重复整组操作。",
-        releaseIncomplete ? { releaseIncomplete: true } : undefined,
+        releaseIncomplete === true ? { releaseIncomplete: true } : undefined,
       );
+    }
     case "screen_busy":
       return new PacHttpError(
         409,
@@ -291,12 +301,7 @@ export function parseScreenReply(
     return bytes ? withScreenImage(slug, rest, bytes) : rest;
   }
   if (reply && typeof reply.error === "string") {
-    throw refusal(
-      slug,
-      reply.error,
-      typeof reply.message === "string" ? reply.message : "",
-      reply.releaseIncomplete === true,
-    );
+    throw refusal(slug, reply);
   }
   const diagnostic = bytes ? "" : tail(result.stderr);
   if (result.timedOut || result.code === null || result.code === 255) {
@@ -304,7 +309,7 @@ export function parseScreenReply(
       throw new PacHttpError(
         502,
         "device_unreachable",
-        "本机屏幕服务无响应，请确认 PAC App 正在运行。",
+        "本机屏幕服务无响应，请确认 PAC 正在运行。",
       );
     }
     throw new PacHttpError(
@@ -347,13 +352,27 @@ export function screenAdvice(
   slug: string,
   screen: PacLinkedDeviceScreen,
   platform?: unknown,
+  desktopState?: unknown,
 ): string {
   if (!screen.supported) {
     return `设备 ${slug} 不支持屏幕与键鼠（这个系统上还没有，或者设备上的 PAC 太旧，要更新）。`;
   }
   if (!screen.enabled) return `设备 ${slug} 已关闭远程屏幕访问。用户可在${WHERE}里打开。`;
-  if (screen.canSnapshot && screen.canInput) return "可以截屏和操作键鼠。";
-  if (platform === "windows") return "请在 Windows 上解锁桌面，并在已登录的会话运行 PAC App。";
+  if (screen.canSnapshot && screen.canInput) {
+    if (platform === "darwin") {
+      if (desktopState === "unavailable") return "请在这台 Mac 上登录原用户的桌面。";
+      if (desktopState === "asleep" || desktopState === "locked") {
+        const status = desktopState === "locked" ? "已锁屏" : "已熄屏";
+        if (slug === PAC_LOCAL_SCREEN_DEVICE) return `这台 Mac ${status}。请用户在本机解锁。`;
+        if (!screen.direct || screen.canShare === false)
+          return `Mac ${status}，当前无法直连。请用户自行解锁，不要重试或索取密码。`;
+        return `Mac ${status}。用户要求解锁或已授权本对话自动解锁时，调用 pac_link_screen_show 并设置 requestUnlock:true。直连控制端自动使用本对话的有效授权，无需再次询问。首次授权由用户在远控窗口完成，禁止在聊天或工具参数中接收密码。随后用 pac_link_screen_info 的 waitForUnlock 等待，确认 unlocked 后重新截取整屏。`;
+      }
+      if (desktopState === "unlocked") return "Mac 桌面已解锁。请重新截取整屏后操作。";
+    }
+    return "可以截屏和操作键鼠。";
+  }
+  if (platform === "windows") return "请在 Windows 上解锁桌面，并在已登录的会话运行 PAC。";
   const status = [
     screen.canSnapshot ? "可以截屏。" : "后台截屏缺少屏幕录制许可。",
     screen.canInput ? "可以操作键鼠。" : "键鼠操作缺少辅助功能许可。",

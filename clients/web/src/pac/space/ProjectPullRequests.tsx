@@ -14,7 +14,7 @@ import { resolvePullRequestState } from "~/components/pullRequest/pullRequestPre
 import type { SpaceOverviewInput } from "./spaceOverview.types";
 import { currentPullRequest } from "./projectGit";
 import { useProjectRemote, type HistoryStatus } from "./useProjectRemote";
-import { PhoneGitEmpty, PhoneProjectGit } from "../touch/PhoneProjectGit";
+
 
 export { githubRepository } from "./projectGit";
 
@@ -126,16 +126,7 @@ export function ProjectPullRequests({
         </div>
       )}
       {loading || !git?.isRepo ? (
-        phoneProject ? (
-          <PhoneGitEmpty
-            title={phoneProject.name}
-            computer={phoneProject.computerName}
-            project={project}
-            loading={loading}
-            failed={!!error}
-            refresh={refresh}
-          />
-        ) : (
+        ((
           <div
             role="status"
             className="flex flex-col items-center gap-3 px-4 py-12 text-center text-sm text-pac-muted"
@@ -149,7 +140,7 @@ export function ProjectPullRequests({
               </Button>
             )}
           </div>
-        )
+        ))
       ) : (
         <ProjectGitSummary
           key={cwd}
@@ -253,26 +244,7 @@ function RepositorySummary({
     enabled: remote && !history,
   });
   const current = history ? undefined : currentPullRequest(git, selected, tasks.branchPr);
-  if (phoneProject) {
-    return (
-      <PhoneProjectGit
-        active={phoneProject.active}
-        git={git}
-        tasks={tasks}
-        total={total}
-        current={current}
-        history={history}
-        branchError={branchError}
-        name={repository ?? folderName ?? phoneProject.name}
-        github={!!repository && host === "github.com"}
-        fork={fork && origin && upstream ? { origin, upstream, setUpstream } : undefined}
-        refresh={() => {
-          refresh();
-          tasks.refresh();
-        }}
-      />
-    );
-  }
+
   const steps = [
     { icon: GitBranchIcon, label: gt`Local branches`, value: git.refName ?? "HEAD", count: total },
     {

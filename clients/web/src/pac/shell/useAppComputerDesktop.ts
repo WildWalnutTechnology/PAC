@@ -68,6 +68,11 @@ export function useAppComputerDesktop() {
     panelThread,
     open,
     openPage,
+    openPerformance: (id: EnvironmentId) => {
+      if (workspaceId !== null && id !== workspaceId) return;
+      selectPacComputer(id);
+      return router.navigate({ to: pacPagePath("settings", "performance") });
+    },
     collapsePanel,
     visible: page === "desktop" || panelVisible,
   };

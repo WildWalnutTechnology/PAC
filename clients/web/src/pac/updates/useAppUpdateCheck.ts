@@ -65,10 +65,9 @@ export function useAppUpdateCheck(
         minimum,
         message: message || (manual ? gt`Unable to open link.` : gt`Update check failed.`),
       });
-    } finally {
-      active.current = false;
-      setPending(false);
     }
+    active.current = false;
+    setPending(false);
   };
   return { manual, checking, pending, failure, noOffer, onClick };
 }

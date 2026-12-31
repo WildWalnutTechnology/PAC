@@ -1,6 +1,6 @@
 {
   "id": "pac.docs",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "appApi": 1,
   "opens": [".doc", ".docx", ".md", ".markdown", ".txt", ".rtf", ".odt"],
   "description": "在 PAC Docs 中共同撰写文档、讨论和跟进任务。支持块编辑、斜杠插入、表格、公式、附件、分栏、目录、查找替换、评论、修订、历史版本和 Word、Markdown 导入导出。选中文字即可询问 PAC Agent，逐条接受或拒绝修改建议。",
@@ -17,7 +17,7 @@
     "aliases": ["文档", "文章", "报告", "Markdown", "云文档"]
   },
   "runtime": {
-    "image": "localhost/pac-community/docs:0.4.2",
+    "image": "localhost/pac-community/docs:0.4.3",
     "port": 8080,
     "health": "/healthz",
     "env": {
@@ -57,7 +57,9 @@
     "volumes": [
       "/data"
     ],
-    "mounts": []
+    "mounts": [
+      "~/文档:/mirror"
+    ]
   },
   "needs": {
     "memory_mb": 384,

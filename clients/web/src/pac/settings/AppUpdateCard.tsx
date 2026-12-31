@@ -136,7 +136,7 @@ export function AppUpdateCard({
       >
         {compact ? (
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-sm font-semibold leading-5 text-foreground">{gt`PAC App`}</span>
+            <span className="text-sm font-semibold leading-5 text-foreground">{gt`PAC`}</span>
             <span className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">
               {pacAppVersionLabel(updateState)}
             </span>

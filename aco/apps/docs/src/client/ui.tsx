@@ -216,7 +216,7 @@ export function Popover({
     >
       <NestedPopovers.Provider value={register}>{children}</NestedPopovers.Provider>
     </div>,
-    document.body,
+    anchor instanceof HTMLElement ? anchor.closest("dialog.pd-file-menu") ?? document.body : document.body,
   );
 }
 
@@ -235,13 +235,14 @@ export type MenuEntry =
   | "-"
   | { group: string };
 
-export function MenuList({ items, onClose, focusOnOpen, onBack, className = "", label }: {
+export function MenuList({ items, onClose, focusOnOpen, onBack, className = "", label, drillDown }: {
   items: MenuEntry[];
   onClose: () => void;
   focusOnOpen?: boolean;
   onBack?: () => void;
   className?: string;
   label?: string;
+  drillDown?: (title: string, items: MenuEntry[]) => void;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<{ label: string; el: HTMLElement; focus?: boolean } | null>(null);
@@ -326,7 +327,7 @@ export function MenuList({ items, onClose, focusOnOpen, onBack, className = "", 
             tabIndex={focusOnOpen ? -1 : undefined}
             className={`menu-row ${it.danger ? "danger" : ""} ${sub?.label === it.label ? "hover" : ""}`}
             disabled={it.disabled}
-            onMouseMove={(e) => {
+            onMouseMove={drillDown ? undefined : (e) => {
               if (it.submenu && !it.disabled) {
                 const el = e.currentTarget;
                 if (sub?.el === el || hoverTimer.current !== undefined) return;
@@ -340,6 +341,7 @@ export function MenuList({ items, onClose, focusOnOpen, onBack, className = "", 
             onClick={(e) => {
               cancelHover();
               if (it.submenu) {
+                if (drillDown) return drillDown(it.label, it.submenu);
                 setSub({ label: it.label, el: e.currentTarget, focus: e.detail === 0 });
                 return;
               }
@@ -373,7 +375,50 @@ export function MenuList({ items, onClose, focusOnOpen, onBack, className = "", 
   );
 }
 
+function PhoneFileMenu({ title, detail, items, onClose }: {
+  title: string;
+  detail?: string;
+  items: MenuEntry[];
+  onClose: () => void;
+}) {
+  const [stack, setStack] = useState<{ title: string; items: MenuEntry[] }[]>([]);
+  const current = stack.at(-1);
+  const back = () => setStack((path) => path.slice(0, -1));
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return createPortal(
+    <dialog ref={dialog} className="pd-file-menu" aria-label={current?.title ?? title}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (current) back();
+        else onClose();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) onClose();
+      }}>
+      <header>
+        {current && <button className="icon-btn" aria-label={ui("返回")} onClick={back}><I.chevronLeft size={24} /></button>}
+        <div className="pd-menu-title">
+          <strong>{current?.title ?? title}</strong>
+          {!current && detail && <small>{detail}</small>}
+        </div>
+        <button className="icon-btn" aria-label={ui("关闭")} onClick={onClose}><I.close size={24} /></button>
+      </header>
+      <MenuList key={stack.length} items={current?.items ?? items} onClose={onClose}
+        drillDown={(title, items) => setStack((path) => [...path, { title, items }])} />
+    </dialog>,
+    document.body,
+  );
+}
+
 export function Menu({
+  phoneTitle,
+  phoneDetail,
   anchor,
   items,
   onClose,
@@ -385,6 +430,8 @@ export function Menu({
   items: MenuEntry[];
   onClose: () => void;
   placement?: "bottom-start" | "bottom-end" | "right-start" | "top-start" | "left-start";
+  phoneTitle?: string;
+  phoneDetail?: string;
   className?: string;
   label?: string;
 }) {
@@ -400,6 +447,7 @@ export function Menu({
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     onClose();
   };
+  if (phoneTitle) return <PhoneFileMenu title={phoneTitle} detail={phoneDetail} items={items} onClose={onClose} />;
   return (
     <Popover anchor={anchor} onClose={onClose} placement={placement}>
       <MenuList items={items} onClose={close} focusOnOpen={!!trigger} className={className}
@@ -511,6 +559,7 @@ export function confirmDialog(opts: {
   /** 另一个选择（代替「取消」），如飞书删除确认里的「仅移除访问记录」：点它执行 onAlt，结果为 false */
   alt?: { label: string; onAlt: () => void };
 }): Promise<boolean> {
+  const phoneDanger = opts.danger && document.documentElement.hasAttribute("data-docs-phone");
   return new Promise((resolve) => {
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -524,11 +573,12 @@ export function confirmDialog(opts: {
       root.render(
         <Modal
           title={opts.title}
+          className={phoneDanger ? "pd-confirm" : undefined}
           onClose={() => done(false)}
           width={420}
           footer={
             <>
-              {opts.alt ? (
+              {opts.alt && (
                 <button
                   className="btn"
                   onClick={() => {
@@ -538,12 +588,12 @@ export function confirmDialog(opts: {
                 >
                   {opts.alt.label}
                 </button>
-              ) : (
-                <button className="btn" onClick={() => done(false)}>
+              )}
+              {(!opts.alt || phoneDanger) && (
+                <button className="btn" autoFocus={phoneDanger} onClick={() => done(false)}>
                   {ui("取消")}
                 </button>
               )}
-              {/* 从菜单按回车进入确认框时，连续回车不应直接执行删除。 */}
               <button className={`btn ${opts.danger ? "danger" : "primary"}`} autoFocus={!opts.danger} onClick={() => done(true)}>
                 {opts.ok ?? ui("确定")}
               </button>

@@ -4,18 +4,10 @@ import {
   useSettingsSearchTargetId,
 } from "~/components/settings/settingsLayout";
 import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts";
-import {
-  MAINTENANCE,
-  SYSTEM,
-  type PacCleanupPreview,
-  type PacExportInfo,
-  type PacRestartResult,
-  type PacSystemInfo,
-  type PacVersions,
-} from "@t3tools/pac-contracts";
+import { MAINTENANCE, SYSTEM, type PacCleanupPreview, type PacExportInfo, type PacRestartResult, type PacSystemInfo } from "@t3tools/pac-contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import { CloudIcon, DownloadIcon, PencilIcon, PlusIcon, PowerIcon } from "lucide-react";
+import { DownloadIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -66,13 +58,10 @@ import {
   StatusText,
 } from "./ui";
 import { useBridgeComputer } from "./useBridgeComputer";
-import { SettingsGroup, SettingsLink, SettingsTile } from "./PhoneSettingsRows";
-import { DesktopGlyph } from "../desktop/glyphs";
-import { usePacCompact } from "../shell/pacPhone";
 
 export default function MyPacPage({ rest, embedded }: PacSettingsPageProps) {
   const gt = useGT();
-  const phone = usePacCompact();
+
   const target = useSettingsSearchTargetId();
   const navigate = useNavigate();
   const { computer } = usePacComputer();
@@ -95,16 +84,6 @@ export default function MyPacPage({ rest, embedded }: PacSettingsPageProps) {
   const spec = info ? systemSpec(info) : null;
   const backupsTarget = useSettingsSearchTarget<HTMLDivElement>("backups");
   const storage = info ? storageUse(info.disk) : null;
-
-  if (phone && !embedded && !rest && (!target || target === "switch-computer")) {
-    return (
-      <PhoneCloudOverview
-        info={info ?? null}
-        region={accountComputer?.regionName}
-        canTransfer={terminal && canOperate}
-      />
-    );
-  }
 
   return (
     <SettingsPageBody
@@ -159,7 +138,10 @@ export default function MyPacPage({ rest, embedded }: PacSettingsPageProps) {
 
       <SettingsBlock id="storage" title={gt`Storage`}>
         {storage ? (
-          <div className="flex flex-col gap-2.5 border-b border-foreground/6 py-3.5">
+          <div
+            data-pac-settings-row=""
+            className="flex flex-col gap-2.5 border-b border-foreground/6 py-3.5"
+          >
             <div className="flex items-center justify-between text-sm font-medium text-foreground">
               <span>
                 {gt`${{ used: formatBytes(storage.usedBytes) }} used of ${{ total: formatBytes(storage.totalBytes) }}`}
@@ -250,120 +232,6 @@ export default function MyPacPage({ rest, embedded }: PacSettingsPageProps) {
           }
         />
       </SettingsBlock>
-    </SettingsPageBody>
-  );
-}
-
-function PhoneCloudOverview({
-  info,
-  canTransfer,
-  region,
-}: {
-  readonly info: PacSystemInfo | null;
-  readonly canTransfer: boolean;
-  readonly region?: string | null | undefined;
-}) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const { computer } = usePacComputer();
-  const versions = usePacResource<PacVersions>(MAINTENANCE.versions);
-  const version = versions.data?.runtime ?? versions.data?.t3;
-  const spec = info ? systemSpec(info) : null;
-  const storage = info ? storageUse(info.disk) : null;
-  const open = (path: string, hash = "") =>
-    void navigate({ to: pacPagePath("settings", path), hash, hashScrollIntoView: false });
-  return (
-    <SettingsPageBody title={gt`My cloud computer`}>
-      {computer && (
-        <SettingsGroup>
-          <button
-            type="button"
-            className="flex w-full flex-col gap-4 p-4.25 text-start"
-            onClick={() => open("my-pac/manage")}
-          >
-            <span className="flex w-full items-center gap-3">
-              <DesktopGlyph appId="pac.agent" kind="app" size={54} />
-              <span className="min-w-0 flex-1">
-                <strong className="block truncate text-xl leading-7 font-semibold">
-                  {computer.label}
-                </strong>
-                <span className="mt-1.5 block truncate text-sm text-muted-foreground">
-                  {[info?.os.name ?? computer.platform, region].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <span
-                className="self-start rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-muted-foreground data-[online=true]:bg-pac-ok/10 data-[online=true]:text-pac-ok"
-                data-online={computer.status === "online"}
-              >
-                {computer.status === "online"
-                  ? gt`Online`
-                  : computer.status === "connecting"
-                    ? gt`Connecting`
-                    : gt`Offline`}
-              </span>
-            </span>
-            {spec && (
-              <span className="flex w-full flex-wrap gap-x-5 gap-y-1 border-t border-foreground/8 pt-3.5 text-sm text-muted-foreground">
-                <span>{gt`${{ cores: spec.cores }} cores`} CPU</span>
-                <span>
-                  {formatBytes(spec.memoryBytes)} {gt`memory`}
-                </span>
-                {spec.diskBytes !== null && (
-                  <span>
-                    {formatBytes(spec.diskBytes)} {gt`storage`}
-                  </span>
-                )}
-              </span>
-            )}
-          </button>
-        </SettingsGroup>
-      )}
-      <SettingsGroup title={gt`System & connection`}>
-        <SettingsLink
-          label={gt`System version`}
-          icon={<SettingsTile icon={CloudIcon} tone="cloud" />}
-          value={version ? "ACO " + version : null}
-          onClick={() => open("updates")}
-        />
-      </SettingsGroup>
-      {storage && (
-        <SettingsGroup>
-          <button
-            type="button"
-            className="grid w-full gap-4 p-4.25 text-start"
-            onClick={() => open("my-pac/manage", "storage")}
-          >
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-base font-semibold">{gt`Storage`}</strong>
-              <span className="text-sm text-muted-foreground">
-                {formatBytes(storage.usedBytes)} / {formatBytes(storage.totalBytes)}
-              </span>
-            </span>
-            <span className="h-3.5 overflow-clip rounded-md bg-foreground/5">
-              <span
-                className="block h-full rounded-md bg-pac-running-blue"
-                style={{ width: storage.percent + "%" }}
-              />
-            </span>
-          </button>
-        </SettingsGroup>
-      )}
-      <SettingsGroup>
-        {computer && !computer.isLocal && canTransfer && (
-          <SettingsLink
-            icon={<SettingsTile icon={DownloadIcon} tone="blue" />}
-            label={gt`Data export and migration`}
-            onClick={() => open("my-pac/manage", "portability")}
-          />
-        )}
-        {computer && (
-          <SettingsLink
-            label={gt`Power options`}
-            icon={<PowerIcon size={22} className="mx-1 text-destructive" />}
-            onClick={() => open("my-pac/manage", "restart-service")}
-          />
-        )}
-      </SettingsGroup>
     </SettingsPageBody>
   );
 }

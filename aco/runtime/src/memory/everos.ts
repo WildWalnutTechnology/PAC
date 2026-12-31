@@ -12,10 +12,18 @@ import type {
   MemoryQuota,
   MemoryRecord,
   MemorySearchMethod,
+  PacUiLocale,
 } from "@t3tools/pac-contracts";
 
 import type { NativePersonal } from "./personal.ts";
+import { inferenceEndpoint, type Endpoint } from "../ingress/inferenceEndpoint.ts";
 import { isRecord, PacHttpError } from "../util.ts";
+
+// Stripe Checkout runs on its own host or on PAC's custom domain set in the Stripe dashboard.
+const STRIPE_CHECKOUT_ORIGINS = new Set([
+  "https://checkout.stripe.com",
+  "https://pay.pac.computer",
+]);
 
 // oxlint-disable-next-line effecttsgo/global-date -- The child process compares IPC deadlines with the host Unix clock.
 const hostTimeMs = () => Date.now();
@@ -43,6 +51,7 @@ export interface EverOSLike extends Partial<NativePersonal> {
   health(): Promise<{ healthy: boolean; version?: string }>;
   searchReady(): boolean;
   quota(): Promise<MemoryQuota>;
+  checkout?(locale?: PacUiLocale): Promise<string>;
   add(
     input: {
       peer: string;
@@ -144,6 +153,45 @@ function isProfile(value: unknown): value is MemoryProfile {
   );
 }
 
+export function memoryEndpoint(env?: NodeJS.ProcessEnv): Endpoint | undefined {
+  return inferenceEndpoint("memory", env);
+}
+
+export async function readMemoryQuota(
+  endpoint: Endpoint | undefined,
+  request = fetch,
+): Promise<MemoryQuota> {
+  if (!endpoint) return { state: "ineligible", limitUsd: 0, spentUsd: 0, remainingUsd: 0 };
+  try {
+    const response = await request(endpoint.base + "/quota", {
+      headers: { Authorization: "Bearer " + endpoint.token },
+      signal: AbortSignal.timeout(8000),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!response.ok) return { state: "unavailable" };
+    const data: unknown = await response.json();
+    if (!isRecord(data)) return { state: "unavailable" };
+    const { state, limitUsd, spentUsd, remainingUsd } = data;
+    if (
+      (state === "active" || state === "ineligible" || state === "exhausted") &&
+      typeof limitUsd === "number" &&
+      typeof spentUsd === "number" &&
+      typeof remainingUsd === "number" &&
+      [limitUsd, spentUsd, remainingUsd].every((n) => Number.isFinite(n) && n >= 0) &&
+      Math.abs(remainingUsd - Math.max(0, limitUsd - spentUsd)) < 1e-8 &&
+      (state === "ineligible"
+        ? limitUsd === 0 && spentUsd === 0
+        : limitUsd > 0 && (state === "active") === remainingUsd > 0)
+    ) {
+      return { state, limitUsd, spentUsd, remainingUsd };
+    }
+  } catch {
+    /* Keep transport errors and credentials private. */
+  }
+  return { state: "unavailable" };
+}
+
 type Process = NodeChildProcess.ChildProcessByStdio<
   import("node:stream").Writable,
   import("node:stream").Readable,
@@ -184,8 +232,11 @@ export class EverOSClient implements EverOSLike {
   private worker: Process | undefined;
   private ready: Promise<unknown> | undefined;
   private generation: string | undefined;
+  private localOnly = false;
   private draining: Promise<void> | undefined;
   private retryAt = 0;
+  private eligibility: { active: boolean; until: number } | undefined;
+  private checking: Promise<MemoryQuota> | undefined;
   private seq = 0;
   private closed = false;
   private readonly pending = new Map<number, Pending>();
@@ -199,18 +250,94 @@ export class EverOSClient implements EverOSLike {
     homeDir: string;
     dataDir: string;
     directory?: string;
+    endpoint?: () => Endpoint | undefined;
+    enabled?: () => boolean;
+    request?: typeof fetch;
+    /** Called when shared API credit becomes available again, such as after a top-up. */
+    onActive?: () => void;
   };
 
   constructor(options: EverOSClient["options"]) {
     this.options = options;
   }
 
-  async quota(): Promise<MemoryQuota> {
-    return { state: "ineligible", limitUsd: 0, spentUsd: 0, remainingUsd: 0 };
+  private endpoint() {
+    return (this.options.endpoint ?? memoryEndpoint)();
+  }
+
+  quota() {
+    // Collapse concurrent cold-start requests, including a quota panel opening
+    // during reindex. Only the control plane and LiteLLM authorize real spend.
+    if (!this.checking) {
+      this.checking = readMemoryQuota(this.endpoint(), this.options.request)
+        .then((quota) => {
+          const resumed = this.eligibility?.active === false && quota.state === "active";
+          this.eligibility = {
+            active: quota.state === "active",
+            until: hostTimeMs() + (quota.state === "unavailable" ? 15_000 : 60_000),
+          };
+          if (resumed) {
+            try {
+              this.options.onActive?.();
+            } catch {
+              /* A listener must not fail the quota read. */
+            }
+          }
+          return quota;
+        })
+        .finally(() => {
+          this.checking = undefined;
+        });
+    }
+    return this.checking;
+  }
+
+  async checkout(locale?: PacUiLocale) {
+    const endpoint = this.endpoint();
+    if (!endpoint) throw offline();
+    const response = await (this.options.request ?? fetch)(endpoint.base + "/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + endpoint.token,
+        ...(locale && { "Accept-Language": locale }),
+      },
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+    });
+    if (!response.ok) throw offline();
+    const data: unknown = await response.json();
+    if (
+      !isRecord(data) ||
+      typeof data.url !== "string" ||
+      !STRIPE_CHECKOUT_ORIGINS.has(new URL(data.url).origin)
+    )
+      throw offline();
+    return data.url;
+  }
+
+  private enabled() {
+    return !this.closed && this.options.enabled?.() !== false;
   }
 
   searchReady() {
-    return false;
+    return (
+      this.enabled() &&
+      hostTimeMs() >= this.retryAt &&
+      (!this.eligibility || this.eligibility.active || this.eligibility.until <= hostTimeMs())
+    );
+  }
+
+  private async allowInference() {
+    if (!this.searchReady()) throw unavailable();
+    if (!this.eligibility) await this.quota();
+    else if (this.eligibility.until <= hostTimeMs()) {
+      // Refresh an active computer off the request path: a turn should not wait for the control
+      // plane. The gateway still enforces the budget of every call.
+      if (this.eligibility.active) void this.quota().catch(() => undefined);
+      else await this.quota();
+    }
+    // Recheck after the await. The user could have disabled memory.
+    if (!this.enabled() || !this.eligibility?.active) throw unavailable();
   }
 
   recallToken(peers: readonly string[]) {
@@ -279,8 +406,11 @@ export class EverOSClient implements EverOSLike {
   private start(): Promise<unknown> {
     if (this.closed || hostTimeMs() < this.retryAt) throw unavailable();
     if (this.draining) return this.draining.then(() => this.start());
-    // Local-only operations can inspect and remove existing data without a model.
-    const endpoint = { base: "http://127.0.0.1:1/v1", token: "offline" };
+    const registered = this.endpoint();
+    const localOnly = !this.enabled() || !registered;
+    // Do not let scheduled reflection or an embedding probe contact a provider
+    // while the computer is opted out or has no enrollment.
+    const endpoint = localOnly ? { base: "http://127.0.0.1:1/v1", token: "offline" } : registered;
     const link =
       this.options.directory ??
       process.env.PAC_EVEROS_DIR ??
@@ -297,7 +427,12 @@ export class EverOSClient implements EverOSLike {
     if (this.ready) {
       // Keep in-flight work pinned to its installation. Once idle, drain the
       // previous writer before a signed update (or rollback) opens the index.
-      if (this.generation === dir || this.pending.size || !this.worker) return this.ready;
+      if (
+        (this.generation === dir && this.localOnly === localOnly) ||
+        this.pending.size ||
+        !this.worker
+      )
+        return this.ready;
       if (
         !NodeFS.existsSync(NodePath.join(dir, "bridge.py")) ||
         !NodeFS.existsSync(NodePath.join(dir, ".venv/bin/python"))
@@ -313,7 +448,7 @@ export class EverOSClient implements EverOSLike {
     }
     const script = NodePath.join(dir, "bridge.py");
     const python = NodePath.join(dir, ".venv/bin/python");
-    if (!NodeFS.existsSync(script) || !NodeFS.existsSync(python)) {
+    if (!endpoint || !NodeFS.existsSync(script) || !NodeFS.existsSync(python)) {
       this.retryAt = hostTimeMs() + 30_000;
       throw unavailable();
     }
@@ -340,6 +475,7 @@ export class EverOSClient implements EverOSLike {
     });
     this.worker = child;
     this.generation = dir;
+    this.localOnly = localOnly;
     const failed = () => this.failed(child);
     child.on("error", failed).once("exit", failed);
     child.stdin.on("error", failed);
@@ -415,7 +551,7 @@ export class EverOSClient implements EverOSLike {
     // A local deletion must work even after credit runs out.
     const local =
       LOCAL.has(op) || (op === "recall" && "method" in payload && payload.method === "keyword");
-    if (!local) throw unavailable();
+    if (!local) await this.allowInference();
     if (cancelled()) throw offline();
     const ready = this.start();
     // Request 0 is the shared startup handshake. Warm the bridge without
@@ -434,6 +570,7 @@ export class EverOSClient implements EverOSLike {
     )
       return null;
     if (deadlineMs !== undefined && hostTimeMs() >= deadlineMs) throw unavailable();
+    if (!local && (!this.enabled() || this.localOnly)) throw unavailable();
     if (cancelled()) throw offline();
     if (!this.worker || this.closed || this.pending.size >= 48) throw unavailable();
     const result = await this.send(this.worker, ++this.seq, { ...payload, op }, timeout);

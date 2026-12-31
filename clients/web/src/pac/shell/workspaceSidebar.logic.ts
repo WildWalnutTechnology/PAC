@@ -92,6 +92,21 @@ export function pacThreadAttention(status: PacThreadStatus, todo: boolean): PacA
   }
 }
 
+/**
+ * Attention a session contributes to navigation badges, the task overview and collapsed sidebar marks.
+ * Subagent branches never count separately (blocking requests bubble to the parent session),
+ * and a runtime failure without a failed run cannot be marked read so it never counts.
+ */
+export function resolvePacThreadAttention(
+  thread: PacThreadStatusInput & Partial<Pick<SidebarThreadSummary, "lineage">>,
+  todo: boolean,
+): PacAttention | null {
+  if (thread.lineage?.relationshipToParent === "subagent") return null;
+  const status = resolvePacThreadStatus(thread);
+  const settled = (status === "failed" || status === "limited") && !hasUnseenRunFailure(thread);
+  return pacThreadAttention(settled ? "idle" : status, todo);
+}
+
 const ATTENTION_ORDER: readonly PacAttention[] = [
   "decision",
   "plan",
@@ -306,12 +321,24 @@ export interface PacThreadBranchGroup<T extends PacSidebarThread> {
   readonly parentByThread?: ReadonlyMap<string, string>;
 }
 
-function isSidebarBranch(thread: PacSidebarThread): boolean {
+export function isPacBranchThread(thread: Pick<PacSidebarThread, "lineage">): boolean {
   const relation = thread.lineage?.relationshipToParent;
+  return relation === "fork" || relation === "subagent";
+}
+
+export function canForkPacThread(thread: Pick<PacSidebarThread, "lineage" | "latestRun">): boolean {
+  return (
+    thread.lineage?.sideChat !== true &&
+    !isPacBranchThread(thread) &&
+    Boolean(thread.latestRun?.runId)
+  );
+}
+
+function isSidebarBranch(thread: PacSidebarThread): boolean {
   return (
     thread.lineage?.sideChat !== true &&
     Boolean(thread.lineage?.parentThreadId) &&
-    (relation === "fork" || relation === "subagent")
+    isPacBranchThread(thread)
   );
 }
 
@@ -604,9 +631,106 @@ export interface PacChatModel<T extends PacSidebarThread> {
   readonly orderedThreadKeys: readonly string[];
 }
 
+interface PacThreadOrderEntry {
+  readonly key: string;
+  /** Raw host time at the last drag. Pins and unloaded legacy rows have no baseline. */
+  readonly activityMs?: number | undefined;
+}
+
+export type PacThreadOrder = readonly string[] | readonly PacThreadOrderEntry[];
+
+/** Raw activity is persisted so a later server clock correction cannot release a manual order. */
 export function pacThreadActivityMs(thread: PacSidebarThread): number {
   const at = activityMs(thread);
   return Number.isFinite(at) ? at : 0;
+}
+
+function orderEntry(entry: string | PacThreadOrderEntry): PacThreadOrderEntry {
+  return typeof entry === "string" ? { key: entry } : entry;
+}
+
+function threadOrderRanks(order: PacThreadOrder | undefined) {
+  return new Map(
+    order?.map((entry, rank) => {
+      const { key, activityMs } = orderEntry(entry);
+      return [key, { rank, activityMs }] as const;
+    }),
+  );
+}
+
+/** Reorder the occupied slots. Unseen history and newly active sessions retain their natural slots. */
+function applyThreadOrder<T extends PacSidebarThread>(
+  threads: readonly T[],
+  ranks: ReturnType<typeof threadOrderRanks>,
+  pinned = false,
+): readonly T[] {
+  if (ranks.size === 0 || threads.length < 2) return threads;
+  const slots: number[] = [];
+  const ranked: Array<{ thread: T; rank: number }> = [];
+  for (const [index, thread] of threads.entries()) {
+    const entry = ranks.get(pacThreadKey(thread));
+    if (!entry) continue;
+    if (!pinned && entry.activityMs !== undefined && pacThreadActivityMs(thread) > entry.activityMs)
+      continue;
+    slots.push(index);
+    ranked.push({ thread, rank: entry.rank });
+  }
+  ranked.sort((a, b) => a.rank - b.rank);
+  const result = threads.slice();
+  for (const [index, slot] of slots.entries()) result[slot] = ranked[index]!.thread;
+  return result;
+}
+
+export function orderPhoneThreads<T extends PacSidebarThread>(
+  rows: readonly T[],
+  order: PacThreadOrder | undefined,
+  pinned: boolean,
+) {
+  return applyThreadOrder(rows, threadOrderRanks(order), pinned);
+}
+
+/** Record an actual drop against the complete ordered sibling list, before the destination shell changes. */
+export function planPacThreadOrder(input: {
+  readonly threads: readonly PacSidebarThread[];
+  readonly order?: PacThreadOrder | undefined;
+  readonly sourceKey: string;
+  readonly targetKey?: string | null | undefined;
+  readonly after?: boolean | undefined;
+  readonly incoming?: boolean | undefined;
+  readonly sourceActivityMs?: number | undefined;
+  readonly pinned?: boolean | undefined;
+}): PacThreadOrder | null {
+  const { sourceKey, targetKey } = input;
+  const rows = new Map(input.threads.map((thread) => [pacThreadKey(thread), thread]));
+  if (!input.incoming && (!rows.has(sourceKey) || !targetKey || !rows.has(targetKey))) return null;
+  if (sourceKey === targetKey) return null;
+  const keys = [...rows.keys()].filter((key) => key !== sourceKey);
+  const anchor = targetKey ? keys.indexOf(targetKey) : -1;
+  const dest = anchor < 0 ? 0 : anchor + Number(input.after === true);
+  keys.splice(dest, 0, sourceKey);
+  if (!input.incoming && keys.every((key, index) => key === pacThreadKey(input.threads[index]!))) {
+    return null;
+  }
+  const entries = keys.map((key): PacThreadOrderEntry => {
+    if (input.pinned) return { key };
+    const row = rows.get(key);
+    if (key === sourceKey && input.sourceActivityMs !== undefined)
+      return { key, activityMs: input.sourceActivityMs };
+    return row ? { key, activityMs: pacThreadActivityMs(row) } : { key };
+  });
+  // An offline environment or a different branch can have saved rows outside this drop's scope.
+  const scope = new Set(keys);
+  const oldEntries = (input.order ?? []).map(orderEntry);
+  const lastSlot = oldEntries.findLastIndex((entry) => scope.has(entry.key));
+  if (lastSlot < 0) return [...oldEntries, ...entries];
+  const result: PacThreadOrderEntry[] = [];
+  let next = 0;
+  for (const [index, entry] of oldEntries.entries()) {
+    if (!scope.has(entry.key)) result.push(entry);
+    else if (index === lastSlot) result.push(...entries.slice(next));
+    else if (next < entries.length) result.push(entries[next++]!);
+  }
+  return result;
 }
 
 /**
@@ -616,9 +740,13 @@ export function pacThreadActivityMs(thread: PacSidebarThread): number {
 export function buildPacChatModel<T extends PacSidebarThread>(input: {
   readonly threads: readonly T[];
   readonly visibleCount: number;
+  readonly order?: PacThreadOrder | undefined;
   readonly activeThreadKey: string | null;
 }): PacChatModel<T> {
-  const sorted = sortPacThreadsByActivity(input.threads);
+  const sorted = applyThreadOrder(
+    sortPacThreadsByActivity(input.threads),
+    threadOrderRanks(input.order),
+  );
   const paged = pagePacThreads(sorted, input.visibleCount, input.activeThreadKey);
   return {
     allThreads: sorted,
@@ -633,13 +761,20 @@ export function buildPacChatModel<T extends PacSidebarThread>(input: {
  * Pins by their synced key, then newest activity. Both come from the host, so every device
  * lists a project's sessions in the same order.
  */
-export function sortPacProjectThreads<T extends PacSidebarThread>(threads: readonly T[]): T[] {
+export function sortPacProjectThreads<T extends PacSidebarThread>(
+  threads: readonly T[],
+  order?: PacThreadOrder,
+): T[] {
   const byActivity = sortPacThreadsByActivity(threads);
   const pins = byActivity.filter((thread) => thread.pinnedAt != null);
-  if (pins.length === 0) return byActivity;
+  if (pins.length === 0 && !order?.length) return byActivity;
+  const ranks = threadOrderRanks(order);
   return [
-    ...sortPinnedThreadsByOrderKey(pins),
-    ...byActivity.filter((thread) => thread.pinnedAt == null),
+    ...applyThreadOrder(sortPinnedThreadsByOrderKey(pins), ranks, true),
+    ...applyThreadOrder(
+      byActivity.filter((thread) => thread.pinnedAt == null),
+      ranks,
+    ),
   ];
 }
 
@@ -723,6 +858,7 @@ export function buildPacSidebarModel<
   readonly collapsedProjectKeys: Readonly<Record<string, boolean>>;
   readonly projectByThread?: Readonly<Record<string, string>>;
   readonly projectOrder?: readonly string[] | undefined;
+  readonly threadOrderByProject?: Readonly<Record<string, PacThreadOrder>> | undefined;
   readonly treeLayouts?: Readonly<Record<string, TreeLayout>>;
   readonly visibleCountByKey: Readonly<Record<string, number>>;
   readonly activeThreadKey: string | null;
@@ -788,9 +924,10 @@ export function buildPacSidebarModel<
       continue;
     }
     const pinsFirst = input.pinnedPlacement === "first";
-    const all = (pinsFirst ? sortPacProjectThreads : sortPacThreadsByActivity)(
-      byProject.get(key) ?? [],
-    );
+    const projectThreads = byProject.get(key) ?? [];
+    const all = pinsFirst
+      ? sortPacProjectThreads(projectThreads, input.threadOrderByProject?.[key])
+      : sortPacThreadsByActivity(projectThreads);
     const expanded = input.collapsedProjectKeys[key] !== true;
     const naturalGroups = orderedProjectGroups(all, pinsFirst);
     const groups = input.treeLayouts

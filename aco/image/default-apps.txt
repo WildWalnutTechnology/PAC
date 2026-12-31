@@ -1,0 +1,10 @@
+pac.board
+pac.calendar
+pac.docs
+pac.paper
+pac.sheets
+pac.slides
+catalog.excalidraw
+catalog.it-tools
+catalog.libreoffice
+catalog.opentv

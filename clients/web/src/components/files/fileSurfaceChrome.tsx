@@ -98,7 +98,7 @@ export function FileSurfaceLoading(props: { readonly className?: string }) {
         props.className,
       )}
     >
-      {isPacProduct() ? <PacLoader /> : <Spinner size="lg" />}
+      {isPacProduct() ? <PacLoader page /> : <Spinner size="lg" />}
     </div>
   );
 }

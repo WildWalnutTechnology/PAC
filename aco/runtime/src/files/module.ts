@@ -349,7 +349,7 @@ export function createFilesModule(): PacModule {
     {
       name: "pac_file_open",
       description:
-        "Show a file to the user: mode preview (default) opens its preview in the PAC App; locate opens the file page at its folder; app opens it in the matching desktop app (表格, 文档 …); computer opens it inside the Agent 电脑. When a bot calls it, preview and app open in the side panel of that bot's chat: an .html file is rendered there as a live, interactive page (scripts run in a sandbox; inline CSS/JS or CDN links, no relative assets), a .md file as formatted Markdown. To show the user a chart, a small tool, a mockup or a report, write it as one self-contained .html or .md file, then call this tool. A short page can also go in a ```html block of the reply; the chat renders it the same way.",
+        "Show a file to the user: mode preview (default) opens its preview in PAC; locate opens the file page at its folder; app opens it in the matching desktop app (表格, 文档 …); computer opens it inside the Agent 电脑. When a bot calls it, preview and app open in the side panel of that bot's chat: an .html file is rendered there as a live, interactive page (scripts run in a sandbox; inline CSS/JS or CDN links, no relative assets), a .md file as formatted Markdown. To show the user a chart, a small tool, a mockup or a report, write it as one self-contained .html or .md file, then call this tool. A short page can also go in a ```html block of the reply; the chat renders it the same way.",
       inputSchema: {
         type: "object",
         properties: {
@@ -809,11 +809,7 @@ export function createFilesModule(): PacModule {
           if (typeof body?.target !== "string" || !body.target)
             throw new PacHttpError(400, "invalid_argument", "target is required.");
           if (typeof body.previewId !== "string" || !body.previewId)
-            throw new PacHttpError(
-              428,
-              "preview_required",
-              "Update PAC App and scan before cleaning.",
-            );
+            throw new PacHttpError(428, "preview_required", "Update PAC and scan before cleaning.");
           const planner = ctx.getService<CleanupPlanner>("maintenance");
           if (!planner) throw new PacHttpError(503, "unavailable", "Maintenance is not running.");
           const result = await planner.apply(body.previewId, [`files:${body.target}`]);

@@ -639,7 +639,7 @@ export function progressStateOf(message: ChannelMessage, data: ProgressCardData)
 
 const ACTIVE_RUN = new Set(["queued", "starting", "running"]);
 
-/** The scheduler reserves a slot while T3 still has a previous run in this thread. */
+/** The scheduler reserves a slot while the server still has a previous run in this thread. */
 export function visibleDeliveryStatus(delivery: Delivery) {
   return delivery.runQueued && delivery.status === "running" ? "queued" : delivery.status;
 }

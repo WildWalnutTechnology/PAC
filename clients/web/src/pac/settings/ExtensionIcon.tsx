@@ -82,10 +82,23 @@ import {
   ZapIcon,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
+import sheets from "./plugin-icons/index.json";
 import { cn } from "~/lib/utils";
 import type { ExtensionFilter, ExtensionKind } from "../memory/extensionCatalog.logic";
 import { CONNECTOR_GLYPHS } from "./connectorGlyphs";
 import { EXTENSION_GLYPHS } from "./extensionGlyphs";
+
+/** Site icons for services Simple Icons lacks (see connectorGlyphs.ts). */
+const CONNECTOR_IMAGES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>("./connector-icons/*.webp", {
+      eager: true,
+      query: "?url",
+      import: "default",
+    }),
+  ).map(([file, url]) => [file.replace("./connector-icons/", "").replace(".webp", ""), url]),
+);
 
 const categoryIcons = {
   all: LayoutGridIcon,
@@ -317,9 +330,6 @@ const symbols: Readonly<Record<string, readonly [LucideIcon, Tone]>> = {
   minisign: [ShieldCheckIcon, "cyan"],
   "frontend-design": [PanelsTopLeftIcon, "blue"],
   "web-design-guidelines": [PenToolIcon, "pink"],
-  word: [FileTextIcon, "blue"],
-  excel: [FileSpreadsheetIcon, "green"],
-  powerpoint: [PresentationIcon, "amber"],
   docx: [FileTextIcon, "blue"],
   xlsx: [FileSpreadsheetIcon, "green"],
   pptx: [PresentationIcon, "amber"],
@@ -383,6 +393,16 @@ const symbols: Readonly<Record<string, readonly [LucideIcon, Tone]>> = {
 function lookup<T>(items: Readonly<Record<string, T>>, key: string) {
   return Object.hasOwn(items, key) ? items[key] : undefined;
 }
+
+// One local sheet per 64 marks. No request goes to a publisher when the catalog is opened.
+const artwork = import.meta.glob<string>("./plugin-icons/*.webp", {
+  eager: true,
+  query: "?url&no-inline",
+  import: "default",
+});
+const slots = new Map(
+  sheets.flatMap((names, index) => names.map((name) => [name, index] as const)),
+);
 
 // A service can contribute many skills and servers. Keep their product mark across surfaces.
 const families = [
@@ -452,7 +472,7 @@ function family(key: string) {
     if (key.startsWith("market-awslabs-")) {
       const service = key.slice("market-awslabs-".length).split("-")[0];
       const id = "aws-" + service;
-      return hasArtwork(id) ? id : "aws";
+      return slots.has(id) ? id : "aws";
     }
     return key.match(
       /-(figma|firecrawl|expo|supabase|ffmpeg|hyperframes|atlassian|pollinations|comfyui|kubernetes|nx|git|exa|praisonai|everyinfra|oneuptime|solana|agentrq|modelcontextprotocol)-/u,
@@ -492,7 +512,12 @@ function publisher(source: string | undefined) {
 }
 
 function hasArtwork(key: string) {
-  return lookup(CONNECTOR_GLYPHS, key) || lookup(EXTENSION_GLYPHS, key);
+  return (
+    slots.has(key) ||
+    lookup(CONNECTOR_IMAGES, key) ||
+    lookup(CONNECTOR_GLYPHS, key) ||
+    lookup(EXTENSION_GLYPHS, key)
+  );
 }
 
 const tasks: readonly [RegExp, LucideIcon, Tone][] = [
@@ -558,6 +583,7 @@ export function ExtensionIcon(props: {
   readonly className?: string;
 }) {
   const { kind, size = "md" } = props;
+  const [failed, setFailed] = useState<string>();
   const name = kind === "plugin" ? props.id.replace(/@[^@]+$/u, "") : props.id;
   const key = name.trim().toLowerCase().replace(/[ _]+/gu, "-");
   const symbol = lookup(symbols, key);
@@ -570,9 +596,14 @@ export function ExtensionIcon(props: {
     else if (kind === "skill") brand = publisher(props.source) ?? exact;
   }
   const glyph = lookup(CONNECTOR_GLYPHS, brand) ?? lookup(EXTENSION_GLYPHS, brand);
+  const index = slots.get(brand);
+  const sheet =
+    index === undefined ? undefined : artwork["./plugin-icons/" + Math.floor(index / 64) + ".webp"];
+  const url = sheet ?? lookup(CONNECTOR_IMAGES, brand);
+  const image = url && url !== failed ? url : undefined;
   const fallback = nameMark(key);
   const task =
-    !glyph && (kind === "skill" || key.startsWith("market-")) ? taskIcon(key) : undefined;
+    !image && !glyph && (kind === "skill" || key.startsWith("market-")) ? taskIcon(key) : undefined;
   const [Icon, tone] = symbol ??
     task ?? [
       kind === "repo"
@@ -588,18 +619,36 @@ export function ExtensionIcon(props: {
     <span
       aria-hidden
       data-extension-icon={kind}
-      data-icon-source={glyph ? "vector" : Icon ? "symbol" : "monogram"}
+      data-icon-source={image ? "image" : glyph ? "vector" : Icon ? "symbol" : "monogram"}
       className={cn(
         "relative flex shrink-0 items-center justify-center overflow-hidden",
         size === "sm" && "size-6 rounded-md",
         size === "row" && "size-8 rounded-lg",
         size === "md" && "size-10 rounded-xl",
         size === "lg" && "size-12 rounded-xl",
-        glyph ? "bg-white ring-1 ring-black/8 ring-inset dark:ring-white/10" : tones[tone],
+        image || glyph ? "bg-white ring-1 ring-black/8 ring-inset dark:ring-white/10" : tones[tone],
         props.className,
       )}
     >
-      {glyph ? (
+      {image ? (
+        <img
+          src={image}
+          alt=""
+          draggable={false}
+          onError={() => setFailed(image)}
+          className="absolute size-full max-w-none object-contain"
+          style={
+            sheet && index !== undefined
+              ? {
+                  width: "800%",
+                  height: "800%",
+                  left: -(index % 8) * 100 + "%",
+                  top: -(Math.floor(index / 8) % 8) * 100 + "%",
+                }
+              : undefined
+          }
+        />
+      ) : glyph ? (
         <svg viewBox="0 0 24 24" className="size-[56%]">
           {glyph.map((part) => (
             <path key={part.d.slice(0, 24)} d={part.d} fill={part.fill} />

@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers -- Files, child processes and timers outside Effect.
 /**
  * 隐私与安全 · 会话数据: how long sessions are kept (older ones are archived on a timer, through
- * T3's own thread tools on /mcp) and an export of every session as Markdown and JSON.
+ * the server's thread tools on /mcp) and an export of every session as Markdown and JSON.
  */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -20,7 +20,7 @@ import { json, type PacModule, type PacRuntimeContext } from "../module.ts";
 import { McpHttpClient } from "../toolkit/mcpHttpClient.ts";
 import { PacHttpError, readJson } from "../util.ts";
 
-/** The slice of T3's MCP tools this module calls. */
+/** The subset of MCP tools used for session retention and export. */
 export type ThreadTools = (tool: string, args: Record<string, unknown>) => Promise<unknown>;
 
 interface ListedThread {
@@ -285,7 +285,7 @@ export class SessionData {
 function threadTools(ctx: PacRuntimeContext): () => Promise<ThreadTools> {
   let client: McpHttpClient | undefined;
   return async () => {
-    if (!ctx.t3) throw new PacHttpError(503, "unavailable", "T3 is not reachable from PAC.");
+    if (!ctx.t3) throw new PacHttpError(503, "unavailable", "Cannot reach the ACO server.");
     client ??= new McpHttpClient(
       `${ctx.t3.origin}/mcp`,
       {

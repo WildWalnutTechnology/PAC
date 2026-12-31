@@ -26,10 +26,16 @@ import { type WindowsKillJob, windowsKillJob } from "./windowsJob.ts";
 const AGENT_SLICE = "app-t3code-agents.slice";
 // Owns every agent slice and competes with the server's unit or scope under app.slice.
 const AGENTS_PARENT_SLICE = "app-t3code.slice";
-// Low weights yield CPU and disk to the server under contention, where the user manager
-// has those controllers: current systemd delegates cpu, rarely io. TasksMax keeps agents
-// below logind's 33% per-user task limit, leaving forks for the server.
-const AGENTS_PARENT_PROPERTIES = ["CPUWeight=10", "IOWeight=10", "TasksMax=25%"];
+// Straddle ordinary apps (100) while keeping the ACO server (1000) ahead.
+// IO delegation is uncommon, so the disk weights are unmeasured.
+// TasksMax leaves room for the server below logind's 33% per-user task limit.
+function agentParentProperties(performance: boolean) {
+  return [
+    `CPUWeight=${performance ? 150 : 75}`,
+    `IOWeight=${performance ? 200 : 10}`,
+    "TasksMax=25%",
+  ];
+}
 
 export function ownedAgentSlice(stateDir: string): string {
   const hash = NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12);
@@ -39,15 +45,15 @@ export function ownedAgentSlice(stateDir: string): string {
 const GiB = 1024 ** 3;
 
 /**
- * Agents leave about 6 GB free before throttling and 4 GB before an OOM kill (at
- * least half and three quarters of RAM go to agents) so the server and sshd keep
- * working. Without swap, MemoryHigh stalls every agent and never reaches the kill.
+ * Keep the OOM ceiling fixed. Use half of the former reclaim headroom in
+ * balanced mode and three quarters in performance mode. Without swap,
+ * MemoryHigh stalls every agent and never reaches the kill.
  */
-function agentSliceMemoryLimits(totalBytes: number, hasSwap: boolean) {
-  return {
-    high: hasSwap ? Math.max(totalBytes - 6 * GiB, Math.floor(totalBytes / 2)) : "infinity",
-    max: Math.max(totalBytes - 4 * GiB, Math.floor(totalBytes * 0.75)),
-  };
+function agentSliceMemoryLimits(totalBytes: number, hasSwap: boolean, performance = false) {
+  const max = Math.max(totalBytes - 4 * GiB, Math.floor(totalBytes * 0.75));
+  const base = Math.max(totalBytes - 6 * GiB, Math.floor(totalBytes / 2));
+  const high = base + Math.floor((max - base) * (performance ? 0.75 : 0.5));
+  return { high: hasSwap ? high : "infinity", max };
 }
 
 export interface ScopeState {
@@ -298,32 +304,55 @@ export const make = Effect.gen(function* () {
       );
       let appliedTotal: number | undefined;
       let appliedHasSwap: boolean | undefined;
-      const memoryLimitsLock = yield* Semaphore.make(1);
-      const applyMemoryLimits = memoryLimitsLock.withPermits(1)(
-        Effect.gen(function* () {
-          const total = totalMemoryBytes();
-          const hasSwap = yield* readHasSwap;
-          if (total === appliedTotal && hasSwap === appliedHasSwap) return;
-          const limits = agentSliceMemoryLimits(total, hasSwap);
-          const applied = yield* setProperties(AGENT_SLICE, [
-            `MemoryHigh=${limits.high}`,
-            `MemoryMax=${limits.max}`,
-          ]);
-          if (!applied) return;
-          if (appliedTotal !== undefined) {
-            yield* Effect.logInfo("Agent memory limits follow a memory change", {
-              slice: AGENT_SLICE,
-              previousTotal: appliedTotal,
-              total,
-              ...limits,
-            });
-          }
-          appliedTotal = total;
-          appliedHasSwap = hasSwap;
-        }),
-      );
-      yield* applyMemoryLimits;
-      yield* setProperties(AGENTS_PARENT_SLICE, AGENTS_PARENT_PROPERTIES);
+      let performance = false;
+      let appliedWeights: boolean | undefined;
+      let appliedMode: boolean | undefined;
+      const lock = yield* Semaphore.make(1);
+      const applyResources = (enabled?: boolean) =>
+        lock.withPermits(1)(
+          Effect.gen(function* () {
+            if (enabled !== undefined) performance = enabled;
+            // Another ACO of this user resets the shared slices to balanced when it starts.
+            const rewrite = performance || enabled !== undefined;
+            if (rewrite || appliedWeights !== performance) {
+              const ok = yield* setProperties(
+                AGENTS_PARENT_SLICE,
+                agentParentProperties(performance),
+              );
+              appliedWeights = ok ? performance : undefined;
+            }
+            const total = totalMemoryBytes();
+            const hasSwap = yield* readHasSwap;
+            if (
+              !rewrite &&
+              total === appliedTotal &&
+              hasSwap === appliedHasSwap &&
+              performance === appliedMode
+            )
+              return;
+            const limits = agentSliceMemoryLimits(total, hasSwap, performance);
+            const applied = yield* setProperties(AGENT_SLICE, [
+              `MemoryHigh=${limits.high}`,
+              `MemoryMax=${limits.max}`,
+            ]);
+            appliedMode = applied ? performance : undefined;
+            if (!applied) return;
+            if (
+              appliedTotal !== undefined &&
+              (enabled !== undefined || total !== appliedTotal || hasSwap !== appliedHasSwap)
+            ) {
+              yield* Effect.logInfo("Updated agent memory limits", {
+                slice: AGENT_SLICE,
+                previousTotal: appliedTotal,
+                total,
+                ...limits,
+              });
+            }
+            appliedTotal = total;
+            appliedHasSwap = hasSwap;
+          }),
+        );
+      yield* applyResources();
       yield* Effect.logInfo("Agent scopes are on", {
         slice: AGENT_SLICE,
         ...agentSliceMemoryLimits(totalMemoryBytes(), yield* readHasSwap),
@@ -334,7 +363,7 @@ export const make = Effect.gen(function* () {
         systemctl,
         runtimeDir,
         supportsOomPolicy,
-        applyMemoryLimits,
+        applyResources,
       };
     }),
   );
@@ -654,6 +683,10 @@ export const make = Effect.gen(function* () {
   });
 
   return {
+    setPerformanceMode: Effect.fn("AgentScope.setPerformanceMode")(function* (enabled: boolean) {
+      const scope = yield* systemd;
+      if (scope) yield* scope.applyResources(enabled);
+    }),
     wrap: Effect.fn("AgentScope.wrap")(function* ({
       command,
       args,
@@ -667,7 +700,7 @@ export const make = Effect.gen(function* () {
       if (resolved === null) return { command, args };
       const scope = yield* systemd;
       if (scope === undefined) return agentScopeCommand({ command: resolved, args, shell });
-      yield* scope.applyMemoryLimits;
+      yield* scope.applyResources();
       const unit = unitName(name, "scope");
       // An agent outlives a tool's OOM kill. Terminals and preview browsers have no agent to spare.
       const continuing = scope.supportsOomPolicy && (shared === true || threadId !== undefined);

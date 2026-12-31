@@ -1,3 +1,4 @@
+ // PAC: full-screen recovery on the entered phone.
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -41,10 +42,12 @@ import { ConnectionScreen } from "../pac/connection/ConnectionScreen";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
+  const reconnectId = null;
   const { environments, isReady } = useEnvironments();
 
   if (
     isPacProduct() &&
+    reconnectId === null &&
     (!isReady ||
       (environments.length > 0 &&
         environments.every((env) => env.connection.phase !== "connected")))

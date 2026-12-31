@@ -81,7 +81,7 @@ export function DiscoverWelcome() {
         <div>
           <h2>
             <T>
-              Welcome to <strong>PAC App</strong>
+              Welcome to <strong>PAC</strong>
             </T>
           </h2>
           <p>{gt`Use apps directly in your workspace`}</p>

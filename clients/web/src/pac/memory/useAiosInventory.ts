@@ -26,7 +26,15 @@ export function useAiosInventory() {
     reuseMs: PAC_NAVIGATION_REUSE_MS,
   });
   const plugins = usePacResource<PacHarnessPluginsReport>(HARNESS_CAPABILITIES.plugins);
-  const harnessServers = useHarnessEntries("mcp").entries;
-  const harnessSkills = useHarnessEntries("skill").entries;
-  return { skills, servers, cli, plugins, harnessSkills, harnessServers };
+  const mcp = useHarnessEntries("mcp");
+  const skill = useHarnessEntries("skill");
+  return {
+    skills,
+    servers,
+    cli,
+    plugins,
+    harnessSkills: skill.entries,
+    harnessServers: mcp.entries,
+    harness: { mcp, skill },
+  };
 }

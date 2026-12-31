@@ -150,6 +150,37 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M12 17v4" } },
     { tag: "path", attrs: { d: "M8 21h8" } },
   ],
+  // PAC: icons for the Work sidebar's computer menu (monitor, eye, folder-sync, terminal).
+  monitor: [
+    { tag: "rect", attrs: { width: "20", height: "14", x: "2", y: "3", rx: "2" } },
+    { tag: "line", attrs: { x1: "8", x2: "16", y1: "21", y2: "21" } },
+    { tag: "line", attrs: { x1: "12", x2: "12", y1: "17", y2: "21" } },
+  ],
+  eye: [
+    {
+      tag: "path",
+      attrs: {
+        d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+      },
+    },
+    { tag: "circle", attrs: { cx: "12", cy: "12", r: "3" } },
+  ],
+  "folder-sync": [
+    {
+      tag: "path",
+      attrs: {
+        d: "M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5",
+      },
+    },
+    { tag: "path", attrs: { d: "M12 10v4h4" } },
+    { tag: "path", attrs: { d: "m12 14 1.535-1.605a5 5 0 0 1 8 1.5" } },
+    { tag: "path", attrs: { d: "M22 22v-4h-4" } },
+    { tag: "path", attrs: { d: "m22 18-1.535 1.605a5 5 0 0 1-8-1.5" } },
+  ],
+  terminal: [
+    { tag: "path", attrs: { d: "m4 17 6-6-6-6" } },
+    { tag: "path", attrs: { d: "M12 19h8" } },
+  ],
   "folder-plus": [
     { tag: "path", attrs: { d: "M12 10v6" } },
     { tag: "path", attrs: { d: "M9 13h6" } },

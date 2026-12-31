@@ -127,7 +127,11 @@ export function WorkspaceSourcePicker(props: {
   const Title = props.embedded ? "h4" : DialogTitle;
   const Description = props.embedded ? "p" : DialogDescription;
   return (
-    <div inert={props.busy} className="flex h-full min-h-0 flex-1 flex-col sm:flex-row">
+    <div
+      data-pac-source-picker={props.embedded ? undefined : ""}
+      inert={props.busy}
+      className="flex h-full min-h-0 flex-1 flex-col sm:flex-row"
+    >
       <aside className="flex shrink-0 flex-col border-b border-border bg-muted/35 sm:w-[16.5rem] sm:border-r sm:border-b-0 dark:bg-foreground/[0.025]">
         <div className="px-5 pt-5 pb-3">
           <Title className="text-sm font-semibold">

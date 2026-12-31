@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="864" viewBox="0 0 640 432">
+  <defs>
+    <linearGradient id="veil" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#D6D3D1" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#D6D3D1" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#E7E5E4" stop-opacity=".42"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#E7E5E4"/>
+      <stop offset=".5" stop-color="#F0EFEA"/>
+      <stop offset="1" stop-color="#DEDCD6"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="432" fill="#F5F5F4"/>
+  <path d="M-60 293C95 220 214 304 362 256S559 191 707 257" stroke="url(#veil)" stroke-width="146" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M-60 306C113 252 223 298 367 272S553 242 707 280" stroke="url(#silk)" stroke-width="86" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M-60 266C113 212 223 258 367 232S553 202 707 240" stroke="#FAFAF9" stroke-width="0.9" fill="none" opacity="0.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- PAC mark (mirrors t3/assets/pac/logo.svg). -->
+  <svg x="28" y="21" width="46" height="18" viewBox="30 47 1117 424" fill="none" stroke="#18181B" stroke-width="56" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M55,446 L55,232 C55,130 140,72 232,72 C292,72 336,100 362,132"/>
+    <path d="M150,315 C190,345 222,357 258,357 C340,357 392,300 452,228 C512,158 560,96 620,96 C688,96 732,160 780,215 C840,282 900,371 1000,371 C1060,371 1100,346 1122,315"/>
+    <path d="M648,336 C700,300 740,260 780,215 C840,150 900,72 1000,72 C1056,72 1100,96 1122,124"/>
+  </svg>
+  <text x="320" y="104" fill="#18181B" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag PAC into Applications.</text>
+  <path d="M270 204Q320 179 370 204M358 190L370 204L351 209" stroke="#52525B" stroke-width="2.2" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="320" y="367" fill="#71717A" font-family="Helvetica" font-size="12" font-weight="400" text-anchor="middle">Once copied, open it from Applications.</text>
+</svg>

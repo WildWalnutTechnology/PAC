@@ -30,6 +30,7 @@ const ALLOWED_PATHS: ReadonlyArray<RegExp> = [
   /^\/vendor\/serve-sim\/api\/event-log(\/events)?$/,
   /^\/vendor\/serve-sim\/helper\/[^/]+\/(stream\.mjpeg|stream\.avcc|config|health|ax|foreground)$/,
   /^\/vendor\/serve-sim\/helper\/[^/]+\/panel\/(1|3)\/stream\.avcc$/,
+  /^\/vendor\/serve-sim\/helper\/[^/]+\/webrtc\/(offer|close)$/,
   /^\/vendor\/serve-sim\/appstate$/,
   /^\/vendor\/serve-emu\/api$/,
   /^\/vendor\/serve-emu\/api\/(devices|screenshot|stream-mode|stream-settings|accessibility|fold)$/,
@@ -39,6 +40,9 @@ const ALLOWED_PATHS: ReadonlyArray<RegExp> = [
 // Paths that take methods besides GET; one missing from ALLOWED_PATHS takes no GET.
 const MUTABLE_PATHS: ReadonlyArray<RegExp> = [
   /^\/vendor\/serve-sim\/api\/screenshot$/,
+  // WebRTC signalling: opening and closing a view of the stream, so read scope.
+  /^\/vendor\/serve-sim\/helper\/[^/]+\/webrtc\/(offer|close)$/,
+  /^\/vendor\/serve-emu\/webrtc\/(offer|close)$/,
   /^\/vendor\/serve-emu\/api\/(screenshot|stream-mode|stream-settings)$/,
   /^\/vendor\/serve-emu\/api\/fold$/,
 ];
@@ -150,7 +154,9 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
     }),
     method === "GET" || method === "HEAD"
       ? (self) => self
-      : HttpClientRequest.bodyStream(request.stream, {
+      : // A bare stream body is sent as octet-stream; serve-sim refuses WebRTC
+        // offers that are not application/json.
+        HttpClientRequest.bodyStream(request.stream, {
           contentType: request.headers["content-type"],
         }),
   );
@@ -197,7 +203,7 @@ const handler = Effect.gen(function* () {
   const allowed = upgrade
     ? matches(ALLOWED_WS_PATHS)
     : matches(ALLOWED_PATHS) || matches(MUTABLE_PATHS);
-  if (!allowed) {
+  if (!allowed || (process.env.PAC_COMMUNITY === "1" && hubPath.includes("/webrtc/"))) {
     return HttpServerResponse.text("Not Found", { status: 404 });
   }
   const readOnly = request.method === "GET" || request.method === "HEAD";

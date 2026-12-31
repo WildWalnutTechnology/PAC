@@ -1,0 +1,22 @@
+{
+  "name": "@pac-apps/slides",
+  "version": "0.2.5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 -B scripts/canvas/build.py && npm run build:assets",
+    "build:assets": "node scripts/prepare-font.js && node scripts/prepare-transfer.js",
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@t3tools/pac-app-sdk": "file:../../app-sdk",
+    "@xmldom/xmldom": "0.9.12",
+    "fflate": "0.8.3",
+    "jszip": "3.10.1",
+    "pptxgenjs": "4.0.1"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4"
+  }
+}

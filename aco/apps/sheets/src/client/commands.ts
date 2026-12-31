@@ -1,4 +1,4 @@
-import { ui, sheetError } from "./i18n";
+import { ui, uiLocale, sheetError } from "./i18n";
 // 编辑命令：工具栏、右键菜单、快捷键都调这里，保证行为一致。
 
 import { inputLink } from "../shared/links.js";
@@ -663,7 +663,7 @@ export function insertPivot(ctx: Ctx, source: { sheet: string; range: string }, 
     const index = ctx.ctl.doc.sheets.findIndex((s) => s.id === ctx.sheet.id) + 1;
     ops.push({ type: "addSheet", id: sheet, name, index });
   }
-  const pivot = { source, rows: [], cols: [], values: [], filters: {}, display: { stacked: true }, ...(target && { at: target.at }) };
+  const pivot = { source, locale: uiLocale, rows: [], cols: [], values: [], filters: {}, display: { stacked: true }, ...(target && { at: target.at }) };
   ops.push({ type: "pivot", sheet, id, pivot });
   if (dispatch(ctx, ops, { label: ui("创建数据透视表"), requireUnchanged: true })) onCreated(sheet, id);
 }

@@ -38,7 +38,11 @@ export function assertRecoveryReviewed(ctx: {
 }
 
 export function dispatchPaused(dataDir: string): boolean {
-  return marked(dataDir, ".aco-dispatch-paused") || marked(dataDir, reviewFile);
+  return (
+    marked(process.env.PAC_AGENT_STATE ?? "/var/lib/pac-agent", "dispatch-hold") ||
+    marked(dataDir, ".aco-dispatch-paused") ||
+    marked(dataDir, reviewFile)
+  );
 }
 
 /** Call synchronously with admission. The updater waits for a paused probe with no live work. */

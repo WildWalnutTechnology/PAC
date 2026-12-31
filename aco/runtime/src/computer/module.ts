@@ -13,6 +13,7 @@ import {
   pacUiLocaleFromAcceptLanguage,
   spaceComputerDesktopId,
   spaceIdFromComputerDesktopId,
+  type PacActivityWindow,
 } from "@t3tools/pac-contracts";
 
 import type { BotsService } from "../bots/module.ts";
@@ -24,6 +25,8 @@ import { controlChanged, handBackSpace, readControlRequest } from "../desktop-sh
 import type { DesktopShellService } from "../desktop-shell/service.ts";
 import type { EgressModuleService } from "../egress/module.ts";
 import type { PacToolkitService } from "../runtime.ts";
+import type { DesktopActivity } from "../system/activity.ts";
+import { canSleepAutomatically, EnergyPolicy } from "../system/energy.ts";
 import { recordSystemEvent } from "../system/events.ts";
 import {
   json,
@@ -49,7 +52,7 @@ import {
 import { DesktopSupervisor, waitForDesktopChrome } from "./desktop.ts";
 import { diagnoseDesktop, type DesktopDiagnostic } from "./diagnostic.ts";
 import { defaultMaxActiveDesktops } from "./desktopScope.ts";
-import { readChromeCookies, writeChromeCookies } from "./desktopChrome.ts";
+import { countChromeTabs, readChromeCookies, writeChromeCookies } from "./desktopChrome.ts";
 import { setPacPreviewBrowser } from "./previewBrowser.ts";
 import { createTaskLauncher, isTaskDevPreview, taskDevPreview } from "./taskLauncher.ts";
 import { readProfileCookieKeys, SharedCookieSync, SharedLoginStore } from "./sharedLogin.ts";
@@ -64,6 +67,7 @@ import {
   type DesktopSessionInfo,
   type InputAction,
 } from "./service.ts";
+import { X11Tools, type DesktopWindowInfo } from "./x11.ts";
 
 export type {
   ComputerService,
@@ -82,13 +86,16 @@ export interface ComputerModuleOptions extends Partial<ComputerServiceOptions> {
 }
 
 export interface ComputerModuleService {
+  readonly energy?: EnergyPolicy;
   probeDesktop?(): Promise<DesktopDiagnostic>;
-  releaseIdle?(canRelease: () => Promise<boolean>): Promise<PacReleaseCounts>;
+  releaseIdle?(canRelease: (threadId?: string) => Promise<boolean>): Promise<PacReleaseCounts>;
   /** The personal Agent 电脑 opened from the Desktop icon. */
   computer: ComputerService;
   /** Resolve or lazily create the desktop for a personal, workspace or bot desktop. */
   computerFor(desktopId?: string): ComputerService;
   computerForCaller(caller: PacCaller): ComputerService;
+  /** The desktops that run or start. Never starts one. */
+  runningDesktops?(windows: boolean): Promise<DesktopActivity[]>;
   /** Stop and release a bot desktop (e.g. when a bot is deleted). */
   disposeDesktop(desktopId: string): Promise<void>;
   /** Start a running bot desktop again, e.g. on its new 出口 IP; a stopped one is left alone. */
@@ -99,7 +106,6 @@ export interface ComputerModuleService {
 
 const BOT_DESKTOP_RE = /^bot:[\w.-]{1,80}$/;
 const SPACE_DESKTOP_RE = /^space:[\w.-]{1,80}$/;
-const DEFAULT_IDLE_SLEEP_MS = 15 * 60_000;
 const IDLE_SWEEP_MS = 60_000;
 /** How soon a login in one running desktop reaches the others. */
 const COOKIE_SYNC_MS = 3_000;
@@ -113,15 +119,6 @@ const PERSON_EVICT_MS = 60_000;
 const EVICTED_PHASE = "已休眠，名额让给了刚打开的桌面。重新打开此窗口可继续使用。";
 /** Agents pause longer between two steps on the desktops they work on. */
 const AGENT_EVICT_MS = 5 * 60_000;
-
-function defaultIdleSleepMs(): number {
-  const raw = process.env.PAC_COMPUTER_IDLE_MS;
-  if (raw !== undefined) {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
-  }
-  return DEFAULT_IDLE_SLEEP_MS;
-}
 
 function normalizeDesktopId(raw: string | null | undefined): string {
   const value = raw?.trim();
@@ -331,7 +328,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
   };
 
   const maxActive = options.maxActiveDesktops ?? defaultMaxActiveDesktops();
-  const idleSleepMs = options.idleSleepMs ?? defaultIdleSleepMs();
+  let energy: EnergyPolicy;
 
   const botsService = () => runtime?.getService<BotsService>("bots");
 
@@ -389,7 +386,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
       ({ result }): DesktopDiagnostic | Promise<DesktopDiagnostic> => result ?? { state: "busy" },
     );
 
-  const canSleep = (entry: PoolEntry, waitMs = idleSleepMs) =>
+  const canSleep = (entry: PoolEntry, waitMs = energy.desktopIdleMs) =>
     !entry.pendingSession &&
     !entry.computer.inUse &&
     // oxlint-disable-next-line effecttsgo/global-date -- Compare persisted desktop activity with wall time outside Effect.
@@ -407,7 +404,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
     return computer.lastActiveAt <= Date.now() - waitMs;
   };
 
-  const evictIfOverCap = async (incomingDesktopId: string, person: boolean) => {
+  const evictIfOverCap = async (incomingDesktopId: string, person: boolean, warmup: boolean) => {
     let active = 0;
     const candidates: PoolEntry[] = [];
     for (const entry of pool.values()) {
@@ -418,12 +415,15 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         if (status?.state === "running") candidates.push(entry);
       }
     }
+    if (warmup && active + Number(!!diagnostic) >= maxActive) {
+      throw new PacHttpError(409, "resource_busy", "No free desktop slot for warmup.");
+    }
     if (diagnostic && active + 1 >= maxActive) await diagnostic.catch(() => undefined);
     candidates.sort((a, b) => a.computer.lastActiveAt - b.computer.lastActiveAt);
     const release = async (entries: PoolEntry[], allowed: (entry: PoolEntry) => boolean) => {
       for (const entry of entries) {
         if (active < maxActive) break;
-        if (!allowed(entry)) continue;
+        if (!(await safeToSleep(entry, allowed, automaticProbe))) continue;
         await entry.computer.sleep(EVICTED_PHASE);
         candidates.splice(candidates.indexOf(entry), 1);
         active--;
@@ -446,8 +446,11 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
     }
   };
 
-  const ensureInPool = (desktopId: string, bridge: DesktopBridge) =>
+  const ensureInPool = (desktopId: string, bridge: DesktopBridge, warmup = false) =>
     inPool(async () => {
+      if (warmup && energy.mode !== "performance") {
+        throw new PacHttpError(409, "resource_busy", "Desktop warmup is disabled.");
+      }
       const entry = pool.get(desktopId);
       if (entry?.bridge !== bridge) {
         throw new PacHttpError(503, "unavailable", "该桌面已关闭。");
@@ -455,7 +458,8 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
       if (!entry.pendingSession) {
         const { state } = await bridge.status();
         if (state !== "running" && state !== "starting") {
-          await evictIfOverCap(desktopId, entry.personStarts > 0);
+          await evictIfOverCap(desktopId, entry.personStarts > 0, warmup);
+          if (warmup) entry.computer.touch();
         }
         entry.pendingSession = bridge.ensure().finally(() => {
           entry.pendingSession = undefined;
@@ -505,6 +509,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
             }
           : {}),
         sharedLogin: sharedLoginFor(runtime),
+        onBrowserRequest: () => pool.get(desktopId)?.computer.touch(),
         onChromeReady: async (endpoint: string) => {
           if (!supervisor?.sharingLogin) {
             await withSiteStorage((storage) => storage.leave({ id: desktopId, endpoint }));
@@ -557,7 +562,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         };
       },
       screenSupport: async () => screenBridge?.support() ?? null,
-      ensureSession: (raw) => ensureInPool(desktopId, raw),
+      ensureSession: (raw, warmup) => ensureInPool(desktopId, raw, warmup),
       ...(options.x11 ? { x11: options.x11 } : {}),
       ...(options.connect ? { connect: options.connect } : {}),
       ...(options.inputDelayMs !== undefined ? { inputDelayMs: options.inputDelayMs } : {}),
@@ -669,68 +674,131 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
     await withSiteStorage(async (storage) => storage.forget(desktopId));
   };
 
+  /** The profile stays, and the next open starts the desktop again. */
+  const stopDesktop = (desktopId: string): Promise<void> =>
+    inPool(async () => {
+      const entry = pool.get(desktopId);
+      await entry?.pendingSession?.catch(() => undefined);
+      await entry?.computer.sleep();
+    });
+
+  const desktopTitle = (desktopId: string): string | undefined => {
+    const botId = botIdFromComputerDesktopId(desktopId);
+    const spaceId = spaceIdFromComputerDesktopId(desktopId);
+    try {
+      if (botId) return botsService()?.store.getBot(botId)?.name;
+      return spaceId ? desktopShell()?.space(spaceId)?.title : undefined;
+    } catch {
+      return undefined; // the bots module is not running
+    }
+  };
+
+  const x11 = options.x11 ?? new X11Tools();
+  const runningDesktops = async (withWindows: boolean): Promise<DesktopActivity[]> => {
+    const found = await Promise.all(
+      [...pool.values()].map(async ({ desktopId, bridge, computer }) => {
+        const state = (await bridge?.status())?.state;
+        if (!bridge || (state !== "starting" && state !== "running")) return [];
+        const { session, scope, pids = [] } = bridge.running?.() ?? {};
+        const endpoint = bridge.devToolsEndpoint?.();
+        const [windows, tabs] = await Promise.all([
+          withWindows && session ? x11.windows(session).catch(() => undefined) : undefined,
+          withWindows && endpoint ? countChromeTabs(endpoint) : undefined,
+        ]);
+        const title = desktopTitle(desktopId);
+        // A person in control is the one who asks.
+        const busy =
+          Boolean(desktopShell()?.spaceForComputer(desktopId)?.agent) ||
+          (computer.busy && computer.control.controller === null);
+        const desktop: DesktopActivity = {
+          desktopId,
+          pids,
+          ...(title ? { title } : {}),
+          ...(state === "starting" ? { starting: true } : {}),
+          ...(busy ? { busy } : {}),
+          ...(scope ? { scope } : {}),
+          ...(windows ? { windows: windows.map(activityWindow) } : {}),
+          ...(tabs === undefined ? {} : { tabs }),
+        };
+        return [desktop];
+      }),
+    );
+    return found.flat();
+  };
+
   const relaunchDesktop = async (rawDesktopId: string): Promise<void> => {
     const entry = pool.get(normalizeDesktopId(rawDesktopId));
     if (!entry?.supervisor) return;
     await entry.pendingSession?.catch(() => undefined);
     if ((await entry.supervisor.status()).state !== "running") return;
+    const hadBrowser = entry.supervisor.browserPid() !== undefined;
     await entry.computer.sleep();
-    await entry.computer.start();
+    const status = await entry.computer.start();
+    if (hadBrowser && status.state === "running") await entry.supervisor.ensureBrowser();
   };
 
   const hasDesktopWork = (id: string) => {
     const shell = desktopShell();
     if (!shell) return false;
     if (shell.spaceForComputer(id)?.agent) return true;
-    const bot = botIdFromComputerDesktopId(id);
-    const space = spaceIdFromComputerDesktopId(id);
-    return shell
-      .windows(space ?? undefined)
-      .some(
-        (win) =>
-          (win.appId === "pac.computer" || win.appId === "pac.browser") &&
-          (!bot || win.botId === bot),
-      );
+    // Desktop windows persist their target, but not the botId from the opening event.
+    return shell.windows().some((win) => {
+      if (win.appId === "pac.computer") return (win.target ?? DEFAULT_COMPUTER_DESKTOP_ID) === id;
+      return win.appId === "pac.browser" && desktopIdForThread(win.target) === id;
+    });
   };
 
-  const sweepIdleDesktops = (canRelease?: () => Promise<boolean>) =>
+  const automaticProbe = async (threadId?: string) =>
+    !!runtime && canSleepAutomatically(runtime, threadId);
+
+  const safeToSleep = async (
+    entry: PoolEntry,
+    allowed: (candidate: PoolEntry) => boolean,
+    check: (threadId?: string) => Promise<boolean>,
+  ) => {
+    const { bridge, desktopId, computer } = entry;
+    if (!bridge?.stop || !bridge.isEmpty || !allowed(entry) || hasDesktopWork(desktopId))
+      return false;
+    const activity = computer.lastActiveAt;
+    const generation = computer.control.generation;
+    // A different Agent can request the last slot. Only a bound Space has a single owner.
+    const space = spaceIdFromComputerDesktopId(desktopId);
+    const owner = () => (space ? desktopShell()?.space(space)?.boundThreadId : undefined);
+    const threadId = owner();
+    // During X11 and Agent probes, a new turn, window, connection or input may arrive.
+    return (
+      (await check(threadId)) &&
+      (await bridge.isEmpty()) &&
+      (await check(threadId)) &&
+      threadId === owner() &&
+      entry.bridge === bridge &&
+      activity === computer.lastActiveAt &&
+      generation === computer.control.generation &&
+      !hasDesktopWork(desktopId) &&
+      allowed(entry)
+    );
+  };
+
+  const sweepIdleDesktops = (canRelease?: (threadId?: string) => Promise<boolean>) =>
     inPool(async () => {
       const result = { released: 0, skipped: 0, failed: 0 };
-      const waitMs = canRelease ? Math.min(idleSleepMs, PAC_IDLE_GRACE_MS) : idleSleepMs;
-      for (const entry of pool.values()) {
-        if (!canRelease && !canSleep(entry)) continue;
-        const { bridge, desktopId, computer } = entry;
+      const eligible = (entry: PoolEntry) =>
+        canSleep(entry, canRelease ? PAC_IDLE_GRACE_MS : energy.desktopIdleMs);
+      const entries = [...pool.values()];
+      if (canRelease) entries.sort((a, b) => a.computer.lastActiveAt - b.computer.lastActiveAt);
+      for (const entry of entries) {
+        if (!canRelease && !eligible(entry)) continue;
+        const { bridge } = entry;
         if (!bridge) continue;
         try {
-          const { state } = await bridge.status();
-          if (state !== "running") continue;
-          const activity = computer.lastActiveAt;
-          const generation = computer.control.generation;
-          if (
-            canRelease &&
-            (!bridge.stop ||
-              !canSleep(entry, waitMs) ||
-              hasDesktopWork(desktopId) ||
-              !(await canRelease()) ||
-              !(await bridge.isEmpty?.()) ||
-              !(await canRelease()) ||
-              hasDesktopWork(desktopId))
-          ) {
-            result.skipped++;
-            continue;
-          }
-          if (
-            entry.bridge !== bridge ||
-            !canSleep(entry, waitMs) ||
-            activity !== computer.lastActiveAt ||
-            generation !== computer.control.generation
-          ) {
+          if ((await bridge.status()).state !== "running") continue;
+          if (!(await safeToSleep(entry, eligible, canRelease ?? automaticProbe))) {
             result.skipped++;
             continue;
           }
           runtime?.log.info("Agent 电脑 sleeping idle desktop", { desktopId: entry.desktopId });
           await entry.computer.sleep();
-          if (canRelease && (await bridge.status()).state !== "idle") result.failed++;
+          if ((await bridge.status()).state !== "idle") result.failed++;
           else result.released++;
         } catch {
           result.failed++;
@@ -1001,6 +1069,16 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
       pool.get(desktopId)?.computer.control.canControl(viewerId, connectionId, expected) ?? false;
   };
 
+  const mediaSession = async (desktopId: string) => {
+    const { bridge } = entryFor(desktopId);
+    const session = bridge?.running?.()?.session;
+    if (session) return session;
+    if (bridge && !bridge.running && (await bridge.status()).state === "running") {
+      return bridge.ensure();
+    }
+    throw new PacHttpError(409, "resource_busy", "Open the desktop before connecting a viewer.");
+  };
+
   const mediaProxy = async (
     request: Request,
     { url, sessionId }: PacRequestContext,
@@ -1055,8 +1133,8 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         target.searchParams.set("browser", "1");
       }
     }
-    // Pictures reconnect by themselves, so they never take another desktop's slot.
-    await computer.session();
+    // A reconnect may outlive its window. Only a start request can wake the desktop.
+    await mediaSession(desktopId);
     verify();
     // Only an explicit grant can enable input. Unbound and legacy viewers get a watch socket.
     if (generation !== undefined) {
@@ -1099,6 +1177,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
       url.searchParams.has("desktopId") ||
       !isRecord(body) ||
       body.desktopId !== undefined ||
+      (body.existingOnly !== undefined && typeof body.existingOnly !== "boolean") ||
       typeof body.viewerId !== "string" ||
       typeof body.connectionId !== "string" ||
       !body.connectionId ||
@@ -1115,6 +1194,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         viewerId,
         connectionId: body.connectionId,
         expectedGeneration: body.expectedGeneration,
+        ...(body.existingOnly === true ? { existingOnly: true } : {}),
       },
     };
   };
@@ -1124,9 +1204,12 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
     async start(ctx) {
       runtime = ctx;
       defaultEntry = createEntry(DEFAULT_COMPUTER_DESKTOP_ID);
-      const sessionFor = (desktopId: string) => serviceFor(desktopId).session();
-      vnc = await startVncBridge(sessionFor, authorizeMedia, () => serviceFor().browserWindow());
-      screenBridge = await startScreenBridge(sessionFor, { authorize: authorizeMedia });
+      energy = new EnergyPolicy(ctx.dataDir, options.idleSleepMs);
+      await ctx.t3?.setAgentPerformanceMode?.(energy.mode === "performance");
+      vnc = await startVncBridge(mediaSession, authorizeMedia, async () =>
+        serviceFor().browserWindow(await mediaSession(DEFAULT_COMPUTER_DESKTOP_ID)),
+      );
+      screenBridge = await startScreenBridge(mediaSession, { authorize: authorizeMedia });
       const ensurePreviewSpace = (threadId: string, actionLabel: string) => {
         const shell = desktopShell();
         if (!shell) return;
@@ -1218,7 +1301,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
           }
         },
       });
-      if (idleSleepMs > 0) {
+      if (energy.desktopIdleMs > 0) {
         // oxlint-disable-next-line effecttsgo/global-timers -- The desktop supervisor clears this interval on module stop.
         idleTimer = setInterval(() => void sweepIdleDesktops(), IDLE_SWEEP_MS);
         idleTimer.unref?.();
@@ -1268,9 +1351,11 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         ? {
             computer: defaultEntry.computer,
             probeDesktop,
+            energy,
             releaseIdle: sweepIdleDesktops,
             computerFor: (desktopId) => serviceFor(desktopId),
             computerForCaller: serviceForCaller,
+            runningDesktops,
             disposeDesktop,
             relaunchDesktop,
             attachBridge: (bridge) => {
@@ -1304,7 +1389,7 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         },
       },
       {
-        // 7.4: noVNC's WebSocket (media ticket auth). Starts the desktop and waits up to ~20 s.
+        // 7.4: noVNC's WebSocket (media ticket auth) observes a running desktop.
         method: "GET",
         path: COMPUTER.socket,
         handle: (request, ctx) => mediaProxy(request, ctx, COMPUTER.socket),
@@ -1319,13 +1404,16 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
         method: "POST",
         path: COMPUTER.start,
         handle: async (request, { url, caller }) => {
+          const warmup = url.searchParams.has("warmup");
+          if (warmup && energy.mode !== "performance") {
+            throw new PacHttpError(409, "resource_busy", "Desktop warmup is disabled.");
+          }
           const desktopId = desktopIdOf(url);
           noteUiLocale(request, desktopId);
-          const start = (computer: ComputerService) => computer.start();
           return json(
-            caller.kind === "user" && !url.searchParams.has("warmup")
-              ? await forPerson(desktopId, start)
-              : await start(serviceFor(desktopId)),
+            caller.kind === "user" && !warmup
+              ? await forPerson(desktopId, (computer) => computer.start())
+              : await serviceFor(desktopId).start(warmup),
           );
         },
       },
@@ -1336,6 +1424,15 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
           const desktopId = desktopIdOf(url);
           noteUiLocale(request, desktopId);
           return json(await serviceFor(desktopId).restart());
+        },
+      },
+      {
+        method: "POST",
+        path: COMPUTER.stop,
+        handle: async (_request, { url }) => {
+          const desktopId = desktopIdOf(url);
+          await stopDesktop(desktopId);
+          return json(await serviceFor(desktopId).status());
         },
       },
       {
@@ -1499,6 +1596,13 @@ export function createComputerModule(options: ComputerModuleOptions = {}): PacMo
       },
     ],
   };
+}
+
+function activityWindow({ title, wmClass }: DesktopWindowInfo): PacActivityWindow {
+  const app = wmClass?.split(".").at(-1) ?? "";
+  return /chrom(?:e|ium)|^AgentComputerBrowser$/i.test(app)
+    ? { title, app: "Chrome", chrome: true }
+    : { title, app };
 }
 
 function describeActions(actions: InputAction[]): string {

@@ -1,5 +1,5 @@
 /**
- * PAC's thread-to-desktop bridge for the T3 preview browser. A thread's websites open in the
+ * PAC's thread-to-desktop bridge for the preview browser. A thread's websites open in the
  * Chrome of its Agent 电脑, and pages served on this computer in the server's headless browser
  * (开发浏览器). A Bot's tabs all open on its own computer.
  */
@@ -316,7 +316,7 @@ export function pacPreviewBrowserEndpoint(isolationKey?: string, expectedBotDesk
   return current?.endpoint(isolationKey?.split("\u0000")[0], expectedBotDesktopId);
 }
 
-/** T3 keys isolated preview contexts as `<threadId>\0<tabId>`. */
+/** The server keys isolated preview contexts as `<threadId>\0<tabId>`. */
 export function notePacPreviewPage(isolationKey?: string) {
   const threadId = isolationKey?.split("\u0000")[0];
   if (threadId) return current?.opened(threadId);

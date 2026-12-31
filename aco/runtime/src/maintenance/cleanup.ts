@@ -1,8 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Filesystem cleanup outside Effect.
 /**
- * 产物与日志 → 清理: a preview lists known cache folders, build caches inside T3 projects and T3 logs
- * older than three days, with their sizes; applying it removes exactly what the preview listed.
- * Nothing outside the home folder or the T3 base dir, never a symlink, never project sources.
+ * The 产物与日志 → 清理 preview lists cache folders, project build caches and ACO server logs
+ * older than three days, with their sizes. Cleanup removes exactly the entries in the preview.
+ * It stays inside the home and server data directories and skips symlinks and project sources.
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -299,7 +299,7 @@ export class CleanupPlanner {
     const logs = await this.folderItem(
       "logs:t3",
       "logs",
-      "T3 logs older than 3 days",
+      "ACO server logs older than 3 days",
       NodePath.join(this.options.t3BaseDir, "userdata", "logs"),
       automatic,
     );

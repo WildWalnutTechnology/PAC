@@ -17,7 +17,6 @@ import {
   htmlLanguageTag,
   MCP_OAUTH_LOOPBACK_CALLBACK,
   MCP_SERVER_NAME,
-  MCP_SERVER_PRESETS,
 } from "@t3tools/pac-contracts";
 
 import type { PacLogger } from "../module.ts";
@@ -25,6 +24,7 @@ import type { PacDb } from "../store/sqlite.ts";
 import { PacHttpError, randomId } from "../util.ts";
 import type { CredentialStore } from "./connectorSecrets.ts";
 import { McpHttpClient } from "./mcpHttpClient.ts";
+import { brokerProvider, type OAuthBroker } from "./oauthBroker.ts";
 
 const PRIVACY_CATEGORY = "credential";
 const privacyKey = (server: string) => `mcp-oauth-${server}`;
@@ -38,6 +38,13 @@ const GOOGLE = {
   token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"],
   code_challenge_methods_supported: ["S256"],
 } satisfies AuthServerMeta;
+const PROVIDER_NAMES = {
+  github: "GitHub",
+  slack: "Slack",
+  asana: "Asana",
+  hubspot: "HubSpot",
+  google: "Google",
+} as const;
 
 export interface AuthServerMeta {
   issuer: string;
@@ -47,6 +54,7 @@ export interface AuthServerMeta {
   token_endpoint_auth_methods_supported?: string[];
   scopes_supported?: string[];
   code_challenge_methods_supported?: string[];
+  client_id_metadata_document_supported?: boolean;
 }
 
 export interface Discovery {
@@ -56,7 +64,11 @@ export interface Discovery {
   scopes?: string[];
 }
 
-type AuthMethod = "none" | "client_secret_post" | "client_secret_basic";
+/**
+ * "broker": Pac's own app; the control plane adds its secret (oauthBroker.ts).
+ * "metadata": Pac's client ID metadata document; no secret.
+ */
+type AuthMethod = "none" | "client_secret_post" | "client_secret_basic" | "broker" | "metadata";
 
 interface ClientInfo {
   clientId: string;
@@ -110,6 +122,19 @@ interface Session {
 }
 
 export class OAuthError extends Error {}
+/** The service refused the grant itself, so only signing in again helps. Anything else may pass. */
+class GrantRefusedError extends OAuthError {}
+const TEMPORARY_ERRORS = new Set([
+  "temporarily_unavailable",
+  "server_error",
+  "slow_down",
+  // Slack answers these with HTTP 200.
+  "ratelimited",
+  "internal_error",
+  "fatal_error",
+  "service_unavailable",
+  "request_timeout",
+]);
 
 export const OAUTH_MIGRATION = `
   CREATE TABLE mcp_oauth (
@@ -183,7 +208,7 @@ export function callbackPage(
 ): Response {
   const color = ok ? "#1f9d55" : "#c0392b";
   const lang = htmlLanguageTag(locale);
-  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pac</title>
+  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PAC</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#fafafa;color:#1a1a1a}
 .card{max-width:420px;padding:32px 36px;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}h1{font-size:18px;margin:0 0 8px;color:${color}}p{margin:0;font-size:14px;line-height:1.6;color:#555}</style></head>
 <body><div class="card"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p></div>
@@ -203,6 +228,8 @@ export interface McpOAuthOptions {
   publicCallback: () => { url: string; serverId: string } | undefined;
   /** A Google OAuth client for Workspace (PAC_GOOGLE_OAUTH_CLIENT_ID / _SECRET). */
   googleClient?: () => { id: string; secret?: string } | undefined;
+  /** Pac's own OAuth apps, held by the control plane. */
+  broker?: OAuthBroker;
   /** Lists the tools of a server through a header set (preview before registering). */
   listTools: (url: string, headers: Record<string, string>) => Promise<McpServerPreview["tools"]>;
   now?: () => number;
@@ -415,7 +442,8 @@ export class McpOAuth {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        client_name: "Pac",
+        client_name: "PAC",
+        client_uri: "https://www.pac.computer",
         redirect_uris: [redirectUri],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -511,24 +539,10 @@ export class McpOAuth {
       );
 
     // Only bundled Google endpoints may use the computer's Google client.
-    const google = MCP_SERVER_PRESETS.some(
-      ({ connect }) =>
-        connect.transport === "oauth" && connect.auth === "google" && connect.url === url.href,
-    );
+    const provider = brokerProvider(url.href);
+    const google = provider === "google";
     if (input.auth === "google" && !google)
       throw new PacHttpError(400, "invalid_argument", "Unknown Google MCP endpoint.");
-    const provider =
-      url.href === "https://api.githubcopilot.com/mcp/"
-        ? "GitHub"
-        : url.href === "https://mcp.slack.com/mcp"
-          ? "Slack"
-          : undefined;
-    if (google && !input.clientId?.trim() && !this.options.googleClient?.())
-      throw new PacHttpError(
-        412,
-        "google_client_missing",
-        "Ask your Pac administrator to configure the Google OAuth app.",
-      );
     let discovery: Discovery | null;
     try {
       if (google) discovery = { resource: url.href, server: GOOGLE };
@@ -548,19 +562,19 @@ export class McpOAuth {
     let callback: Session["callback"] = wantLoopback ? "loopback" : "public";
     let redirectUri = wantLoopback ? MCP_OAUTH_LOOPBACK_CALLBACK : pub!.url;
     let client = this.presetClient(google ? { ...input, auth: "google" } : input, discovery.server);
-    if (provider && !client) {
-      const prefix = `PAC_${provider.toUpperCase()}_OAUTH_CLIENT_`;
-      const id = process.env[`${prefix}ID`]?.trim();
-      const secret = process.env[`${prefix}SECRET`]?.trim();
-      if (!id || !secret)
-        throw new PacHttpError(
-          412,
-          "oauth_client_missing",
-          PacHttpError.text`Ask your Pac administrator to configure the ${provider} OAuth app.`,
-        );
+    const unexpectedServer = () =>
+      new PacHttpError(
+        422,
+        "oauth_discovery_failed",
+        PacHttpError.text`Unexpected ${provider ? PROVIDER_NAMES[provider] : "OAuth"} authorization server.`,
+      );
+    const prefix = `PAC_${provider?.toUpperCase()}_OAUTH_CLIENT_`;
+    const id = process.env[`${prefix}ID`]?.trim();
+    const secret = process.env[`${prefix}SECRET`]?.trim();
+    if ((provider === "github" || provider === "slack") && !client && id && secret) {
       // Send the deployment's client secret only to the provider's official token endpoint.
       const trusted =
-        provider === "GitHub"
+        provider === "github"
           ? [
               "https://github.com/login/oauth/authorize",
               "https://github.com/login/oauth/access_token",
@@ -573,13 +587,52 @@ export class McpOAuth {
         discovery.server.authorization_endpoint !== trusted[0] ||
         discovery.server.token_endpoint !== trusted[1]
       )
-        throw new PacHttpError(
-          422,
-          "oauth_discovery_failed",
-          PacHttpError.text`Unexpected ${provider} authorization server.`,
-        );
+        throw unexpectedServer();
       client = { clientId: id, clientSecret: secret, authMethod: "client_secret_post" };
     }
+    const methods = discovery.server.token_endpoint_auth_methods_supported;
+    const readsMetadata =
+      !discovery.server.registration_endpoint &&
+      discovery.server.client_id_metadata_document_supported === true &&
+      (!methods || methods.includes("none"));
+    if (!client && pub && this.options.broker && (provider || readsMetadata)) {
+      const broker = await this.options.broker.clients().catch((error: unknown) => {
+        this.options.log.warn("PAC OAuth apps unavailable", { error: String(error) });
+        throw new PacHttpError(
+          502,
+          "oauth_broker_unavailable",
+          "Could not reach the PAC sign-in service. Try again.",
+        );
+      });
+      const app = provider && broker?.clients[provider];
+      if (app) {
+        if (
+          discovery.server.authorization_endpoint !== app.authorizationEndpoint ||
+          discovery.server.token_endpoint !== app.tokenEndpoint
+        )
+          throw unexpectedServer();
+        client = { clientId: app.clientId, authMethod: "broker" };
+      } else if (broker && readsMetadata) {
+        client = { clientId: broker.clientMetadataUrl, authMethod: "metadata" };
+      }
+      if (broker && client) {
+        // Registered once for all computers, so the address cannot name this one; `state` does.
+        callback = "public";
+        redirectUri = broker.callbackUrl;
+      }
+    }
+    if (!client && google)
+      throw new PacHttpError(
+        412,
+        "google_client_missing",
+        "Ask your PAC administrator to configure the Google OAuth app.",
+      );
+    if (!client && provider)
+      throw new PacHttpError(
+        412,
+        "oauth_client_missing",
+        PacHttpError.text`Ask your PAC administrator to configure the ${PROVIDER_NAMES[provider]} OAuth app.`,
+      );
     if (!client) {
       try {
         client = await this.register(discovery.server, redirectUri);
@@ -601,7 +654,7 @@ export class McpOAuth {
       throw new PacHttpError(
         422,
         "oauth_unsupported",
-        "This service does not support PKCE (S256), which Pac requires.",
+        "This service does not support PKCE (S256), which PAC requires.",
       );
 
     const { verifier, challenge } = pkcePair();
@@ -619,9 +672,8 @@ export class McpOAuth {
       code_challenge_method: "S256",
       ...(scopes.length ? { scope: scopes.join(" ") } : {}),
       ...(sendResource ? { resource: discovery.resource } : {}),
-      ...(google
-        ? { access_type: "offline", prompt: "consent", include_granted_scopes: "true" }
-        : {}),
+      // Never include_granted_scopes: all services share one client, and each token must cover only its own.
+      ...(google ? { access_type: "offline", prompt: "consent" } : {}),
     };
     for (const [key, value] of Object.entries(params)) authorize.searchParams.set(key, value);
 
@@ -671,7 +723,8 @@ export class McpOAuth {
         url: row.url,
         ...(row.scopes ? { scopes: row.scopes.split(" ") } : {}),
         auth: google ? "google" : loopback ? "loopback" : "dcr",
-        ...(registered
+        // Pac's own app, or its metadata document: looked up again.
+        ...(registered || row.auth_method === "broker" || row.auth_method === "metadata"
           ? {}
           : { clientId: row.client_id, ...(secret ? { clientSecret: secret } : {}) }),
       },
@@ -721,7 +774,7 @@ export class McpOAuth {
     const state = params.get("state") ?? "";
     const session = this.sessionByState(state);
     if (!session)
-      throw new OAuthError("This sign-in is unknown or has expired. Start again in Pac.");
+      throw new OAuthError("This sign-in is unknown or has expired. Start again in PAC.");
     if (session.status !== "waiting") return session;
     const error = params.get("error");
     if (error) {
@@ -768,6 +821,7 @@ export class McpOAuth {
       discovery?: Discovery;
       client?: ClientInfo;
       sendResource: boolean;
+      url: string;
       tokenEndpoint?: string;
       resource?: string;
     },
@@ -778,6 +832,13 @@ export class McpOAuth {
     const resource = target.resource ?? target.discovery?.resource;
     const body = new URLSearchParams(form);
     if (target.sendResource && resource) body.set("resource", resource);
+    if (client.authMethod === "broker") {
+      const provider = brokerProvider(target.url);
+      if (!provider || !this.options.broker)
+        throw new OAuthError("PAC's OAuth app is not available on this computer.");
+      const answer = await this.options.broker.token(provider, Object.fromEntries(body));
+      return this.tokenSet(answer.status, answer.body);
+    }
     const headers: Record<string, string> = {
       "content-type": "application/x-www-form-urlencoded",
       accept: "application/json",
@@ -804,11 +865,20 @@ export class McpOAuth {
     } catch {
       data = Object.fromEntries(new URLSearchParams(text));
     }
-    if (!response.ok || typeof data.access_token !== "string") {
-      const code = typeof data.error === "string" ? data.error : `HTTP ${response.status}`;
+    return this.tokenSet(response.status, data);
+  }
+
+  private tokenSet(status: number, data: Record<string, unknown>): TokenSet {
+    if (status < 200 || status > 299 || typeof data.access_token !== "string") {
+      const code = typeof data.error === "string" ? data.error : `HTTP ${status}`;
       const detail =
         typeof data.error_description === "string" ? `: ${data.error_description}` : "";
-      throw new OAuthError(`Token request refused (${code})${detail}`);
+      const message = `Token request refused (${code})${detail}`;
+      const refused =
+        typeof data.error === "string"
+          ? status < 500 && status !== 408 && status !== 429 && !TEMPORARY_ERRORS.has(data.error)
+          : status === 400 || status === 401;
+      throw refused ? new GrantRefusedError(message) : new OAuthError(message);
     }
     const expiresIn = Number(data.expires_in);
     return {
@@ -905,13 +975,21 @@ export class McpOAuth {
     const fresh = !tokens.expires_at || tokens.expires_at - REFRESH_EARLY_MS > this.now();
     if (fresh && !force) return tokens.access_token;
     if (!tokens.refresh_token) return force ? undefined : tokens.access_token;
-    const running = this.refreshing.get(server);
-    if (running) return (await running).access_token;
-    const task = this.refresh(server, tokens.refresh_token).finally(() =>
-      this.refreshing.delete(server),
-    );
-    this.refreshing.set(server, task);
-    return (await task).access_token;
+    let task = this.refreshing.get(server);
+    if (!task) {
+      task = this.refresh(server, tokens.refresh_token).finally(() =>
+        this.refreshing.delete(server),
+      );
+      this.refreshing.set(server, task);
+    }
+    try {
+      return (await task).access_token;
+    } catch (error) {
+      // An early refresh may fail for a moment; the token still works until it runs out.
+      const usable = !force && tokens.expires_at !== undefined && tokens.expires_at > this.now();
+      if (usable && !(error instanceof GrantRefusedError)) return tokens.access_token;
+      throw error;
+    }
   }
 
   private async refresh(server: string, refreshToken: string): Promise<TokenSet> {
@@ -927,6 +1005,7 @@ export class McpOAuth {
             authMethod: row.auth_method as AuthMethod,
           },
           sendResource: row.send_resource === 1,
+          url: row.url,
           tokenEndpoint: row.token_endpoint,
           resource: row.resource,
         },
@@ -937,10 +1016,7 @@ export class McpOAuth {
         this.db.run("UPDATE mcp_oauth SET needs_signin = 0 WHERE server = ?", server);
       return this.tokens.get(server)!;
     } catch (error) {
-      if (
-        error instanceof OAuthError &&
-        /invalid_grant|invalid_client|unauthorized_client/.test(error.message)
-      )
+      if (error instanceof GrantRefusedError)
         this.db.run("UPDATE mcp_oauth SET needs_signin = 1 WHERE server = ?", server);
       throw error;
     }
@@ -953,7 +1029,7 @@ export class McpOAuth {
       try {
         token = await this.accessToken(server);
       } catch (error) {
-        return this.signInNeeded(server, error);
+        return this.refreshFailed(server, error);
       }
       if (!token) return this.signInNeeded(server);
       const send = (accessToken: string) => {
@@ -971,7 +1047,7 @@ export class McpOAuth {
         try {
           again = await this.accessToken(server, true);
         } catch (error) {
-          return this.signInNeeded(server, error);
+          return this.refreshFailed(server, error);
         }
         if (!again) return this.signInNeeded(server);
         response = await send(again);
@@ -981,6 +1057,23 @@ export class McpOAuth {
       }
       return response;
     };
+  }
+
+  /** Asks to sign in again only when the grant was refused; an outage keeps the connector as it is. */
+  private refreshFailed(server: string, error: unknown): Response {
+    if (error instanceof GrantRefusedError) return this.signInNeeded(server, error);
+    this.options.log.warn("PAC OAuth refresh failed", { server, error: String(error) });
+    return Response.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32002,
+          message: `${server}: could not renew the sign-in right now. Try again shortly.`,
+        },
+      },
+      { status: 503 },
+    );
   }
 
   private signInNeeded(server: string, error?: unknown): Response {

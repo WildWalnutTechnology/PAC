@@ -1,3 +1,6 @@
+
+
+
 import { trackScopedSubmission } from "../submissionAnalytics";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
@@ -22,13 +25,7 @@ import {
   type PacWorkspaceSource,
 } from "@t3tools/pac-contracts";
 import { part, plural, T, useGT, Var } from "gt-react";
-import {
-  ChevronDownIcon,
-  FolderOpenIcon,
-  FolderPlusIcon,
-  GitBranchIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronDownIcon, FolderOpenIcon, FolderPlusIcon, GitBranchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { filesystemEnvironment } from "~/state/filesystem";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
@@ -63,8 +60,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 
 import { FileFolderIcon } from "../files/FileFolderIcon";
-import { usePacCompact } from "../shell/pacPhone";
-import "../touch/phoneWork.css";
+
+
 import { usePacNewProjectDialog } from "../newProjectDialog";
 import { usePacApiFor, usePacEnteredComputer } from "../usePacApi";
 import { PacStatusDot } from "./ComputerBadge";
@@ -110,7 +107,7 @@ function PacNewProjectDialog(props: {
 }) {
   const gt = useGT();
   const workspace = usePacNewProjectDialog((state) => state.workspace);
-  const phone = usePacCompact() && !workspace;
+  const compact = false;
   const close = usePacNewProjectDialog((state) => state.close);
   const entered = usePacEnteredComputer().computer;
   const preferredEnvironmentId = entered?.environmentId ?? props.preferredEnvironmentId;
@@ -665,6 +662,10 @@ function PacNewProjectDialog(props: {
       </div>
     ) : null;
 
+  // Use the desktop task form on iPhone. Folder browsing still needs a full page.
+
+
+  const fullPage = false;
   return (
     <Dialog
       open
@@ -677,11 +678,13 @@ function PacNewProjectDialog(props: {
       }}
     >
       <DialogPopup
-        data-pac-task-dialog={phone ? undefined : ""}
-        variant={phone ? "fullscreen" : "default"}
-        data-phone-create={phone ? "" : undefined}
+        data-pac-task-dialog={("")}
+        variant={("default")}
+        data-phone-create={(undefined)}
         showCloseButton={false}
-        className="overflow-hidden h-[min(37rem,100dvh)] sm:h-[min(37rem,100dvh-3rem)] sm:max-w-[760px]"
+        className={
+          ("overflow-hidden h-[min(37rem,100dvh)] sm:h-[min(37rem,100dvh-3rem)] sm:max-w-[760px]")
+        }
         data-pac-new-project-dialog
       >
         {selecting ? (
@@ -788,30 +791,17 @@ function PacNewProjectDialog(props: {
           />
         ) : (
           <form
+            aria-busy={submitting || pickingNative}
             className="flex h-full min-h-0 flex-1 flex-col sm:flex-row"
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
             }}
           >
-            {phone && (
-              <header className="flex min-h-12.5 items-center gap-3 px-4.5">
-                <button
-                  type="button"
-                  data-pac-phone-circle=""
-                  aria-label={gt({ context: "button, closes the dialog" })`Close`}
-                  onClick={close}
-                >
-                  <XIcon size={20} />
-                </button>
-                <div className="me-14 min-w-0 flex-1 text-center">
-                  <DialogTitle>{gt`New project`}</DialogTitle>
-                </div>
-              </header>
-            )}
+
             {/* Left Sidebar: Computer / Device Picker */}
             <aside className="flex shrink-0 flex-col border-b border-border bg-muted/35 sm:w-[16.5rem] sm:border-r sm:border-b-0 dark:bg-foreground/[0.025]">
-              {!phone && (
+              {((
                 <div className="flex items-start justify-between gap-2 px-5 pt-5 pb-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <DialogTitle>{<T>New project</T>}</DialogTitle>
@@ -833,10 +823,12 @@ function PacNewProjectDialog(props: {
                     <XIcon size={15} />
                   </button>
                 </div>
-              )}
+              ))}
               <div className="px-5 pb-1.5">
                 <h3 className="text-2xs font-medium text-muted-foreground">
-                  <T>Where to work</T>
+                  {((
+                    <T>Where to work</T>
+                  ))}
                 </h3>
               </div>
 
@@ -845,7 +837,7 @@ function PacNewProjectDialog(props: {
 
             {/* Right Pane: Project Setup & Folder Picker */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-popover">
-              {!phone && (
+              {((
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-6 py-4">
                   <div className="flex min-w-0 items-center gap-2.5">
                     {place ? (
@@ -884,13 +876,13 @@ function PacNewProjectDialog(props: {
                     <XIcon size={15} />
                   </button>
                 </header>
-              )}
+              ))}
               <div
                 className={cn(
                   "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5",
                   computer === null && "opacity-50",
                 )}
-                data-phone-source={phone ? "" : undefined}
+                data-phone-source={(undefined)}
                 inert={computer === null}
               >
                 {hostPicker}
@@ -898,7 +890,7 @@ function PacNewProjectDialog(props: {
                 {device === null ? (
                   <div
                     role="group"
-                    data-phone-segments={phone ? "" : undefined}
+                    data-phone-segments={(undefined)}
                     aria-label={gt`Project source`}
                     className="inline-flex max-w-full flex-wrap items-center gap-1 self-start rounded-full border border-foreground/12 bg-card p-1"
                   >
@@ -924,15 +916,7 @@ function PacNewProjectDialog(props: {
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
-                          {phone ? (
-                            value === "clone" ? (
-                              gt`Clone repository`
-                            ) : value === "folder" ? (
-                              gt`Open folder`
-                            ) : (
-                              gt`Empty project`
-                            )
-                          ) : value === "clone" ? (
+                          {(value === "clone" ? (
                             <>
                               <GitBranchIcon size={13} aria-hidden />
                               <T>Clone a repository</T>
@@ -947,7 +931,7 @@ function PacNewProjectDialog(props: {
                               <FolderPlusIcon size={13} aria-hidden />
                               {<T>Empty project</T>}
                             </>
-                          )}
+                          ))}
                         </button>
                       );
                     })}
@@ -1006,7 +990,7 @@ function PacNewProjectDialog(props: {
                       <Input
                         id="pac-new-project-repo"
                         aria-label={gt`Repository URL`}
-                        autoFocus={!phone}
+                        autoFocus={!compact}
                         font="mono"
                         placeholder="github.com/owner/repository"
                         spellCheck={false}
@@ -1061,7 +1045,7 @@ function PacNewProjectDialog(props: {
                       <Input
                         id="pac-new-project-name"
                         aria-label={gt`Project name`}
-                        autoFocus={!phone}
+                        autoFocus={!compact}
                         placeholder={gt`Project name`}
                         value={name}
                         onChange={(event) => setName(event.target.value)}
@@ -1099,7 +1083,7 @@ function PacNewProjectDialog(props: {
 
               {/* Footer */}
               <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/35 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                {!phone && (
+                {((
                   <p
                     data-pac-new-project-summary
                     className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
@@ -1110,7 +1094,7 @@ function PacNewProjectDialog(props: {
                           <PlaceGlyph place={place} className="size-3.5 shrink-0" badge={false} />
                         ) : null}
                         <span className="min-w-0 truncate">
-                          {plan.kind === "device" || plan.kind === "folder" ? (
+                          {(plan.kind === "device" || plan.kind === "folder" ? (
                             <T>
                               Will open <Var>{plan.name}</Var> on “<Var>{placeName}</Var>”
                             </T>
@@ -1118,24 +1102,23 @@ function PacNewProjectDialog(props: {
                             <T>
                               Will create <Var>{plan.name}</Var> on “<Var>{computer.label}</Var>”
                             </T>
-                          )}
+                          ))}
                         </span>
                       </>
                     ) : null}
                   </p>
-                )}
+                ))}
                 <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
-                  {!phone && (
+                  {((
                     <Button type="button" variant="outline" onClick={close}>
                       <T>Cancel</T>
                     </Button>
-                  )}
+                  ))}
                   <Button type="submit" disabled={!plan.ok || submitting}>
+
                     {submitting
                       ? gt`Creating…`
-                      : phone && isFolderMode
-                        ? gt`Open folder`
-                        : gt`Create project`}
+                      : (gt`Create project`)}
                   </Button>
                 </div>
               </footer>
@@ -1200,7 +1183,7 @@ export function usePlaceStatus(place: PacWorkPlace): {
         ? gt({ context: "computer status" })`Offline`
         : device.blocker === "control-off"
           ? gt`“Let cloud computers control this device” is off there`
-          : gt`Open Pac on that device once to set it up`;
+          : gt`Open PAC on that device once to set it up`;
   const platform = pacPlatformLabel(device.os);
   return {
     dot: place.available ? "online" : "offline",

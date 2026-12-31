@@ -4,7 +4,7 @@ import { createMagneticWave } from "./magneticWave";
 import { createMusicFluid } from "./musicFluid";
 import { createStarRings } from "./starRings";
 import { createOcean } from "./ocean";
-import { createStarField } from "./starField";
+import { createStardust } from "./stardust";
 
 type LiveScene = {
   readonly frameInterval: number;
@@ -32,5 +32,5 @@ export function createLiveScene(
   if (id === "rings") return createStarRings(canvas);
   if (id === "ferro") return createMagneticWave(canvas, centerX);
   if (id === "fluid") return createMusicFluid(canvas);
-  return createStarField(canvas);
+  return createStardust(canvas);
 }

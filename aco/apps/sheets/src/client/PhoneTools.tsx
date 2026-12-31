@@ -6,12 +6,13 @@ import * as cmd from "./commands";
 import { exportUrl, type ExportFormat } from "./downloadMenu";
 import { I } from "./icons";
 import { PhoneIcons } from "./PhoneIcons";
+import { useSheetLayout } from "./theme";
 import { WorkbookIcon } from "./PhoneHome";
 import type { ToolbarProps } from "./Toolbar";
 import type { Op, Style } from "./types";
 import type { MenuItem } from "./ui";
 
-export type PhoneTool = "insert" | "data" | "format" | "export" | "tools" | null;
+export type PhoneTool = "insert" | "data" | "format" | "export" | "tools" | "view" | null;
 export type PhoneActions = {
   tool: PhoneTool; open: (tool: PhoneTool) => void; editing: boolean; chart: boolean;
   chartAction: () => void; keyboard: () => void; keyboardDisabled: boolean;
@@ -26,10 +27,12 @@ export function PhoneFormulaKeys({ onKey }: { onKey: (value: string) => void }) 
   </div>;
 }
 
-export function PhonePanel({ title, subtitle, children, close, done = close, disabled, full }: Close & {
-  title: string; subtitle?: string; children: ReactNode; done?: () => void; disabled?: boolean; full?: boolean;
+export function PhonePanel({ title, subtitle, children, close, done, doneLabel, disabled, full }: Close & {
+  title: string; subtitle?: string; children: ReactNode; done?: () => void; doneLabel?: string; disabled?: boolean; full?: boolean;
 }) {
+  const phone = useSheetLayout() === "phone";
   const ref = useRef<HTMLDialogElement>(null);
+  const releaseRow = () => ref.current?.querySelector("[data-ph-pressed]")?.removeAttribute("data-ph-pressed");
   useLayoutEffect(() => {
     const element = ref.current!;
     element.showModal();
@@ -39,11 +42,23 @@ export function PhonePanel({ title, subtitle, children, close, done = close, dis
     onCancel={(e) => { e.preventDefault(); close(); }}
     onClick={(e) => { if (!full && e.target === e.currentTarget && e.clientY < e.currentTarget.getBoundingClientRect().top) close(); }}>
     <header>
-      <button className="ph-circle" aria-label={ui("取消")} onClick={close}><I.close size={20} /></button>
+      <button className="ph-circle" aria-label={phone ? ui("关闭") : ui("取消")} onClick={close}><I.close size={20} /></button>
       <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
-      <button className="ph-circle" aria-label={ui("完成")} disabled={disabled} onClick={done}><I.check size={22} /></button>
+      {!phone && <button className="ph-circle" aria-label={ui("完成")} disabled={disabled} onClick={done ?? close}><I.check size={22} /></button>}
     </header>
-    <div className="ph-body">{children}</div>
+    <div className="ph-body"
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0 || e.pointerType === "mouse" || !(e.target instanceof Element)) return;
+        e.target.closest("[data-sheets-phone] .ph-group button.ph-row:enabled")?.setAttribute("data-ph-pressed", "");
+      }}
+      onPointerUp={releaseRow} onPointerCancel={releaseRow} onLostPointerCapture={releaseRow} onScroll={releaseRow}>
+      {children}
+      {!phone && doneLabel && <button className="ph-action" disabled={disabled} onClick={done}>{doneLabel}</button>}
+    </div>
+    {phone && done && <footer className="dialog-foot">
+      <button type="button" className="btn" onClick={close}>{ui("取消")}</button>
+      <button type="button" className="btn primary" disabled={disabled} onClick={done}>{doneLabel ?? ui("完成")}</button>
+    </footer>}
   </dialog>;
 }
 
@@ -53,13 +68,18 @@ export function Segments({ items, active, choose }: { items: string[]; active: s
 }
 
 function Items({ items, close }: Close & { items: MenuItem[] }) {
-  const [sub, setSub] = useState<MenuItem[] | null>(null);
-  return <div className="ph-group">
-    {sub && <button className="ph-row" onClick={() => setSub(null)}><I.chevronLeft size={20} /> {ui("返回上级菜单")}</button>}
+  const [path, setPath] = useState<MenuItem[][]>([]);
+  const sub = path.at(-1);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (list.current?.parentElement) list.current.parentElement.scrollTop = 0;
+  }, [sub]);
+  return <div ref={list} className="ph-group">
+    {sub && <button className="ph-row" onClick={() => setPath(path.slice(0, -1))}><I.chevronLeft size={20} /> {ui("返回上级菜单")}</button>}
     {(sub ?? items).map((item, i) => {
       if (item === "-" || !("label" in item)) return null;
-      return <button className="ph-row" key={i} disabled={item.disabled} onClick={() => {
-        if (Array.isArray(item.submenu)) return setSub(item.submenu);
+      return <button className={item.danger ? "ph-row danger" : "ph-row"} key={i} disabled={item.disabled} onClick={() => {
+        if (Array.isArray(item.submenu)) return setPath([...path, item.submenu]);
         close();
         item.onClick?.();
       }}>
@@ -209,7 +229,7 @@ function Export({ ctx, close }: Close & { ctx: cmd.Ctx }) {
     download(exportUrl(ctl, format, format === "csv" || format === "tsv" ? sheet : undefined));
     close();
   };
-  return <PhonePanel title={ui("导出表格")} close={close} done={save} disabled={!enabled}>
+  return <PhonePanel title={ui("导出表格")} close={close} done={save} doneLabel={ui("导出到文件")} disabled={!enabled}>
     <div className="ph-group ph-export">
       <WorkbookIcon size={66} /><span className="ph-copy"><strong>{ctl.doc.title}</strong><small>{ui("{0} 张工作表", ctl.doc.sheets.length)}</small></span>
     </div>
@@ -221,7 +241,6 @@ function Export({ ctx, close }: Close & { ctx: cmd.Ctx }) {
         </button>
       ))}
     </div>
-    <button className="ph-action" disabled={!enabled} onClick={save}>{ui("导出到文件")}</button>
   </PhonePanel>;
 }
 
@@ -232,12 +251,12 @@ export function PhoneTools({ p, actions, insert, views }: {
   const close = () => open(null);
   return <>
     <div className="ph-tools" role="toolbar" aria-label={ui("表格工具栏")}>
-      <button aria-label={ui("撤销")} disabled={!p.canUndo} onClick={p.undo}><PhoneIcons.undo size={21} /></button>
-      <button aria-label={ui("单元格格式")} onClick={() => open("format")}><PhoneIcons.brush size={21} /></button>
-      <button aria-label={ui("数据")} onClick={() => open("data")}><PhoneIcons.filter size={21} /></button>
-      <button aria-label={actions.chart ? ui("编辑图表") : ui("插入图表")} onClick={actions.chartAction}><PhoneIcons.chart size={21} /></button>
-      <button aria-label={ui("评论")} onClick={() => p.openPanel({ kind: "comments" })}><PhoneIcons.comment size={21} /></button>
-      <button aria-label={ui("编辑单元格")} disabled={actions.keyboardDisabled} onClick={actions.keyboard}><PhoneIcons.keyboard size={21} /></button>
+      <button aria-label={ui("撤销")} disabled={!p.canUndo} onClick={p.undo}><PhoneIcons.undo size={21} /><span>{ui("撤销")}</span></button>
+      <button aria-label={ui("单元格格式")} onClick={() => open("format")}><PhoneIcons.brush size={21} /><span>{ui("格式")}</span></button>
+      <button aria-label={ui("数据")} onClick={() => open("data")}><PhoneIcons.filter size={21} /><span>{ui("数据")}</span></button>
+      <button aria-label={actions.chart ? ui("编辑图表") : ui("插入图表")} onClick={actions.chartAction}><PhoneIcons.chart size={21} /><span>{ui("图表")}</span></button>
+      <button aria-label={ui("评论")} onClick={() => p.openPanel({ kind: "comments" })}><PhoneIcons.comment size={21} /><span>{ui("评论")}</span></button>
+      <button aria-label={ui("编辑单元格")} disabled={actions.keyboardDisabled} onClick={actions.keyboard}><PhoneIcons.keyboard size={21} /><span>{ui("编辑")}</span></button>
     </div>
     {tool === "insert" && <PhonePanel title={ui("插入")} close={close}><Items items={insert} close={close} /></PhonePanel>}
     {tool === "data" && <Data p={p} views={views} close={close} />}

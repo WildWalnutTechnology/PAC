@@ -1,10 +1,15 @@
 import type { ServerProvider } from "@t3tools/contracts";
+
 import { PacSearchInput } from "../PacSearchInput";
+import { Popover } from "@base-ui/react/popover";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import {
+  ActivityIcon,
   ArrowUpCircleIcon,
   BellIcon,
   CalendarClockIcon,
+  CheckIcon,
+  ChevronsUpDownIcon,
   CpuIcon,
   GitBranchIcon,
   ImagePlayIcon,
@@ -16,21 +21,30 @@ import {
   NetworkIcon,
   PaletteIcon,
   PanelTopIcon,
+  PlusIcon,
   ServerIcon,
   SettingsIcon,
   ShieldIcon,
   SlidersHorizontalIcon,
   UserIcon,
+  WaypointsIcon,
   type LucideIcon,
 } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
-import { scrollToSettingsTarget } from "~/components/settings/settingsLayout";
+import {
+  scrollToSettingsTarget,
+  useSettingsSearchTarget,
+} from "~/components/settings/settingsLayout";
 import { useAvailableSettingsSearchItems } from "~/components/settings/useAvailableSettingsSearchItems";
+import { ensureLocalApi } from "~/localApi";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
+
+import { PAC_WEBSITE_URL } from "../website";
+import { switchPacComputer } from "../connection/computerActions";
 import type { PacComputer } from "../workspace/computers.logic";
 import {
   PAC_SETTINGS_DOMAIN_LABELS,
@@ -39,8 +53,10 @@ import {
   type PacSettingsSection,
   type PacSettingsSectionId,
 } from "./nav.logic";
+import { phoneComputerSearchHits } from "./phoneSettingsStack";
 import { searchPacSettings, suggestedSettings, type NavSearchMatch } from "./settingsSearch.logic";
 import { computerTone, StatusDot } from "./ui";
+import { useCloudComputerChoices } from "./useBridgeComputer";
 import { usePageIntent } from "../usePageIntent";
 import { SETTINGS_PANELS } from "./panels";
 
@@ -55,8 +71,10 @@ const ICONS: Record<PacSettingsSectionId, LucideIcon> = {
   updates: ArrowUpCircleIcon,
   about: InfoIcon,
   "my-pac": ServerIcon,
+  performance: ActivityIcon,
   hardware: MonitorSmartphoneIcon,
   network: NetworkIcon,
+  proxy: WaypointsIcon,
   agents: CpuIcon,
   "media-generation": ImagePlayIcon,
   code: GitBranchIcon,
@@ -104,11 +122,124 @@ function NavItem(props: {
   );
 }
 
+export function ComputerPicker(props: {
+  readonly computer: PacComputer | null;
+  readonly computers: ReadonlyArray<PacComputer>;
+  readonly phoneRow?: ReactNode;
+}) {
+  const gt = useGT();
+
+  const switchLabel = gt`Switch cloud computer`;
+  const pickerTarget = useSettingsSearchTarget<HTMLButtonElement>("switch-computer");
+  const [open, setOpen] = useState(false);
+  const choices =
+    useCloudComputerChoices(props.computers) ??
+    props.computers.map((computer) => ({
+      ...computer,
+      id: computer.environmentId,
+      enabled: true,
+      choose: () => switchPacComputer(computer),
+    }));
+  const statusLabel = (computer: Pick<PacComputer, "status">) =>
+    computer.status === "online"
+      ? gt({ context: "PAC computer state" })`Running`
+      : computer.status === "connecting"
+        ? gt({ context: "PAC computer connection" })`Connecting`
+        : gt({ context: "PAC computer connection" })`Not connected`;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      {props.phoneRow ? (
+        <Popover.Trigger
+          ref={pickerTarget}
+          data-phone-setting-row=""
+          data-icon=""
+          aria-label={switchLabel}
+        >
+          {props.phoneRow}
+        </Popover.Trigger>
+      ) : (
+        <Popover.Trigger
+          id="switch-computer"
+          aria-label={switchLabel}
+          aria-description={props.computer?.label}
+          className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-sidebar-foreground/12 bg-card px-1.5 text-left outline-none transition-colors hover:border-sidebar-foreground/20 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-sidebar-foreground/40"
+        >
+          <StatusDot tone={computerTone(props.computer)} />
+          <span className="min-w-0 flex-1 truncate text-pac-sm font-medium leading-4.5 text-sidebar-foreground">
+            {props.computer?.label ?? gt`No computer yet`}
+          </span>
+          <ChevronsUpDownIcon className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
+        </Popover.Trigger>
+      )}
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[130]">
+          <Popover.Popup
+            data-phone-computer-picker={(undefined)}
+            className="flex w-[272px] flex-col overflow-clip rounded-pac-card border border-popover-foreground/16 bg-popover p-1.5 text-xs shadow-xl shadow-black/15 outline-none dark:shadow-black/60"
+          >
+            <div className="px-2.5 pt-1.5 pb-2 text-xs leading-4 text-muted-foreground">
+              {switchLabel}
+            </div>
+            {choices.map((computer) => {
+              const selected =
+                props.computer !== null && computer.environmentId === props.computer.environmentId;
+              return (
+                <button
+                  key={computer.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  disabled={!computer.enabled}
+                  onClick={() => {
+                    if (!selected || computer.status !== "online") computer.choose();
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex h-[50px] items-center gap-2.5 rounded-lg px-2.5 text-left outline-none hover:bg-popover-foreground/5 focus-visible:bg-popover-foreground/5",
+                    (selected) && "bg-popover-foreground/6",
+                  )}
+                >
+                  <StatusDot tone={computerTone(computer)} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-sm font-medium leading-4.5 text-popover-foreground">
+                      {computer.label}
+                    </span>
+                    <span className="truncate text-xs leading-4 text-muted-foreground">
+                      {statusLabel(computer)}
+                      {computer.platform ? ` · ${computer.platform}` : ""}
+                    </span>
+                  </span>
+                  {selected ? (
+                    <CheckIcon className="size-3.5 shrink-0 text-popover-foreground" />
+                  ) : null}
+                </button>
+              );
+            })}
+            <div className="my-1 h-px bg-popover-foreground/8" />
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                void ensureLocalApi().shell.openExternal(`${PAC_WEBSITE_URL}/billing`);
+              }}
+              className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground outline-none hover:bg-popover-foreground/5 hover:text-popover-foreground"
+            >
+              <PlusIcon className="size-3.5" />
+              <T>Buy a new computer</T>
+            </button>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 export function SettingsNavSearch(props: {
   readonly query: string;
   readonly providers?: readonly ServerProvider[] | undefined;
   readonly onReveal?: () => void;
-  readonly trailing?: ReactNode;
+  readonly phone?: boolean;
+  readonly computerOnly?: boolean;
   readonly onQueryChange: (next: string) => void;
   readonly onOpenSubpath: (subpath: string, hash?: string) => void;
 }) {
@@ -158,9 +289,13 @@ export function SettingsNavSearch(props: {
   }, []);
 
   const trimmed = props.query.trim();
-  const found = searchPacSettings(trimmed, upstreamItems, m, props.providers);
+  const available = (hits: NavSearchMatch[]) =>
+    props.computerOnly
+      ? phoneComputerSearchHits(hits, m(PAC_SETTINGS_DOMAIN_LABELS.computer), gt`Session data`)
+      : hits;
+  const found = available(searchPacSettings(trimmed, upstreamItems, m, props.providers));
   const suggesting = !!trimmed && !found.length;
-  const matches: NavSearchMatch[] = suggesting ? suggestedSettings(m) : found;
+  const matches: NavSearchMatch[] = suggesting ? available(suggestedSettings(m)) : found;
   const selected = matches.findIndex((hit) => hit.key === selectedKey);
   const active = selected >= 0 ? selected : suggesting ? -1 : 0;
   const clear = () => {
@@ -174,50 +309,54 @@ export function SettingsNavSearch(props: {
     setSelectedKey(null);
   };
 
+  const change = (value: string) => {
+    props.onQueryChange(value);
+    setSelectedKey(null);
+  };
+  const input = {
+    role: "combobox",
+    "aria-expanded": !!trimmed,
+    "aria-controls": trimmed ? listId : undefined,
+    "aria-autocomplete": "list",
+    "aria-activedescendant": matches[active] ? `${listId}-${active}` : undefined,
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      if (event.key === "Escape" && props.query) {
+        event.preventDefault();
+        event.stopPropagation();
+        clear();
+      } else if (event.key === "Enter" && trimmed) {
+        event.preventDefault();
+        if (matches[active]) open(matches[active]);
+      } else if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        event.preventDefault();
+        const next =
+          event.key === "ArrowDown"
+            ? (active + 1) % matches.length
+            : active <= 0
+              ? matches.length - 1
+              : active - 1;
+        setSelectedKey(matches[next]!.key);
+        document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
+      }
+    },
+  } as const;
   return (
     <div data-pac-settings-search="" className="flex min-h-0 flex-col gap-1.5 px-2.5 pb-2">
-      <div className="relative shrink-0">
-        <PacSearchInput
-          className="shrink-0"
-          onClear={clear}
-          ref={inputRef}
-          type="search"
-          role="combobox"
-          aria-expanded={!!trimmed}
-          aria-controls={trimmed ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={matches[active] ? `${listId}-${active}` : undefined}
-          value={props.query}
-          onChange={(event) => {
-            props.onQueryChange(event.target.value);
-            setSelectedKey(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-            if (event.key === "Escape" && props.query) {
-              event.preventDefault();
-              event.stopPropagation();
-              clear();
-            } else if (event.key === "Enter" && trimmed) {
-              event.preventDefault();
-              if (matches[active]) open(matches[active]);
-            } else if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-              event.preventDefault();
-              const next =
-                event.key === "ArrowDown"
-                  ? (active + 1) % matches.length
-                  : active <= 0
-                    ? matches.length - 1
-                    : active - 1;
-              setSelectedKey(matches[next]!.key);
-              document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
-            }
-          }}
-          aria-label={gt`Search settings`}
-        />
-        {props.trailing}
-      </div>
-
+      {((
+        <div className="relative shrink-0">
+          <PacSearchInput
+            {...input}
+            className="shrink-0"
+            onClear={clear}
+            ref={inputRef}
+            type="search"
+            value={props.query}
+            onChange={(event) => change(event.target.value)}
+            aria-label={gt`Search settings`}
+          />
+        </div>
+      ))}
       {trimmed.length > 0 ? (
         <div
           id={listId}
@@ -369,12 +508,7 @@ export function SettingsNav(props: {
                       {group}
                     </h2>
                     {domain === "computer" && (
-                      <div className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-sidebar-foreground/12 bg-card px-1.5 text-sm">
-                        <StatusDot tone={computerTone(props.computer)} />
-                        <span className="truncate">
-                          {props.computer?.label ?? window.location.host}
-                        </span>
-                      </div>
+                      <ComputerPicker computer={props.computer} computers={props.computers} />
                     )}
                   </div>
                   {pacSettingsDomainSections(domain)

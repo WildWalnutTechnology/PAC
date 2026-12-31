@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Reads and writes Claude Code's settings file outside Effect.
 /**
  * Harness CLI · 权限与审批 for Claude Code: per-action rules and a command list, kept in Claude
- * Code's own `~/.claude/settings.json` (`permissions.allow / ask / deny`), which T3's Claude
+ * Code's own `~/.claude/settings.json` (`permissions.allow / ask / deny`), which the Claude
  * driver loads with the user setting source. Entries PAC does not manage are left as they are.
  */
 import * as NodeFS from "node:fs";
@@ -254,7 +254,7 @@ export function createHarnessModule(
           throw new PacHttpError(
             409,
             "instance_required",
-            "Update PAC App and select a Codex connection before saving an API key. No key was changed.",
+            "Update PAC and select a Codex connection before saving an API key. No key was changed.",
           );
         },
       },

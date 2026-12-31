@@ -12,13 +12,7 @@ import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
 
-import { PhoneModelContext } from "~/pac/touch/phoneModelContext";
-import { PhonePermissionPicker } from "~/pac/touch/PhoneChatSheets";
-import {
-  hasPhoneEffortScale,
-  PhoneEffortSlider,
-  PhoneModelSwitch,
-} from "~/pac/touch/PhoneModelSheet"; // PAC: touch controls.
+ // PAC: touch controls.
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import {
@@ -290,18 +284,9 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
 
 function EffortLevels(props: { traits: TraitsSelectionInput }) {
   const traits = useTraitsSelection(props.traits);
-  const phone = use(PhoneModelContext);
+  const phone = false;
   const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
-  const options = phone
-    ? others.filter(({ descriptor }) => {
-        if (descriptor.type !== "select" || descriptor.options.length > 1) return true;
-        if (descriptor.id === "cyberAccessProgram") return false;
-        // PAC: OpenCode can have only the already-active Build agent after Plan is filtered.
-        return (
-          descriptor.id !== "agent" || descriptor.options[0]?.id !== traits.selectValue(descriptor)
-        );
-      })
-    : others;
+  const options = (others);
   if (traits.modelIsUnavailable) {
     return (
       <>
@@ -317,7 +302,7 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
       </>
     );
   }
-  if (!effort && options.length === 0) return phone ? null : <NoEffortRow />;
+  if (!effort && options.length === 0) return (<NoEffortRow />);
   // Ultrathink in the prompt locks the levels; the first option then holds the tab stop.
   const locked =
     effort?.descriptor.id === traits.primarySelectDescriptor?.id && traits.ultrathinkInBodyText;
@@ -337,14 +322,14 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
                 key={control.descriptor.id}
                 descriptor={control.descriptor}
                 traits={traits}
-                tabStop={phone || ((!effort || locked) && index === 0)}
+                tabStop={(((!effort || locked) && index === 0))}
               />
             ) : (
               <OptionMenuRow
                 key={control.descriptor.id}
                 descriptor={control.descriptor}
                 traits={traits}
-                tabStop={phone || ((!effort || locked) && index === 0)}
+                tabStop={(((!effort || locked) && index === 0))}
               />
             ),
           )}
@@ -359,12 +344,12 @@ type TraitsSelection = ReturnType<typeof useTraitsSelection>;
 function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; locked: boolean }) {
   const gt = useGT();
   const messages = useMessages();
-  const phone = use(PhoneModelContext);
+  const phone = false;
   const { control, traits } = props;
   const { descriptor } = control;
   if (control.kind === "boolean") {
     // PAC: use the same two-state control for Thinking and Ultracode on phones.
-    if (phone) return <OptionSwitchRow descriptor={control.descriptor} traits={traits} tabStop />;
+
     return (
       <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
         {([true, false] as const).map((value) => (
@@ -388,23 +373,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   const shown = choices.some((option) => option.id === value);
   // PAC: Pi can omit a default. Never guess a level or send a synthetic provider value.
   const piThinking = traits.provider === "pi" && descriptor.id === "thinking";
-  if (phone && !locked && (shown || (piThinking && !value)) && hasPhoneEffortScale(choices)) {
-    return (
-      <PhoneEffortSlider
-        key={descriptor.id}
-        label={descriptor.label}
-        choices={
-          shown
-            ? choices
-            : [{ id: "", label: gt({ context: "marks the default option" })`Default` }, ...choices]
-        }
-        value={value}
-        onChange={(id) => {
-          if (id) traits.changeSelect(control.descriptor, id);
-        }}
-      />
-    );
-  }
+
   return (
     <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
       {locked ? (
@@ -572,15 +541,7 @@ function OptionSwitchRow(props: {
   const { descriptor, traits } = props;
   const checked = descriptor.currentValue === true;
   // PAC: give the entire row a touch target and an explicit switch state.
-  if (use(PhoneModelContext)) {
-    return (
-      <PhoneModelSwitch
-        label={descriptor.label}
-        checked={checked}
-        onChange={(next) => traits.changeBoolean(descriptor.id, next)}
-      />
-    );
-  }
+
   return (
     <label className={cn(OPTION_ROW, "has-focus-visible:bg-foreground/[0.09]")}>
       <OptionRowText
@@ -613,18 +574,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
   const messages = useMessages();
   const picker = use(DockedPickerContext);
   // PAC: keep keyboard navigation for option rows and leave range keys to iOS.
-  if (use(PhoneModelContext)) {
-    return props.traits ? (
-      <div
-        data-model-picker-effort=""
-        onKeyDownCapture={(event) => {
-          if (!(event.target instanceof HTMLInputElement)) moveBetweenRows(event);
-        }}
-      >
-        <EffortLevels traits={props.traits} />
-      </div>
-    ) : null;
-  }
+
   const visibility = props.traits
     ? getTraitsSectionVisibility({ ...props.traits, resolve: messages })
     : null;
@@ -744,9 +694,7 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   const { ultracodeToggle } = splitSpeed(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   // PAC: a workflow is independent of speed, including on models without Fast mode.
-  if (use(PhoneModelContext)) {
-    return <OptionSwitchRow descriptor={ultracodeToggle} traits={traits} tabStop />;
-  }
+
   const on = ultracodeToggle.currentValue === true;
   return (
     <div className="flex rounded-lg bg-input/40 p-0.5">
@@ -777,28 +725,7 @@ function PermissionsMenu(props: {
   if (!current) return null;
   const CurrentIcon = current.icon;
   // PAC: the phone footer uses the same permission explanations and confirmation as the chip.
-  if (use(PhoneModelContext)) {
-    return (
-      <PhonePermissionPicker
-        mode={props.runtimeMode}
-        options={props.options}
-        onChange={props.onChange}
-        open={menuOpen}
-        setOpen={setMenuOpen}
-        trigger={
-          <button
-            type="button"
-            data-composer-permissions-trigger=""
-            aria-label={gt`Permissions: ${{ mode: current.label }}`}
-          >
-            <CurrentIcon aria-hidden size={20} />
-            {current.label}
-            <ChevronUpIcon aria-hidden size={16} />
-          </button>
-        }
-      />
-    );
-  }
+
   return (
     <Menu
       open={menuOpen}

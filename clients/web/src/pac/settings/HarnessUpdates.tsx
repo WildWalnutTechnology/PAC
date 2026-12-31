@@ -284,7 +284,7 @@ export function HarnessUpdateList({
     const viewDetails = () =>
       void navigate(agentLink(environmentId ?? null, `manage/${provider.instanceId}`));
     return (
-      <div key={provider.instanceId}>
+      <div key={provider.instanceId} data-pac-settings-row="">
         <SettingsLine
           id={`agent-update-${provider.instanceId}`}
           className={inline ? "gap-x-4 border-b-0 px-5 py-4" : "py-4"}
@@ -454,8 +454,8 @@ export function HarnessUpdateList({
         <div className="pb-3">
           <SettingsNote>
             <T>
-              New sessions on this computer use the updated tools. This does not update PAC App, ACO
-              or installed apps.
+              New sessions on this computer use the updated tools. This does not update PAC, ACO or
+              installed apps.
             </T>
           </SettingsNote>
           {feedback}

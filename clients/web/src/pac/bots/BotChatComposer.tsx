@@ -9,12 +9,12 @@ import { newMessageId } from "~/lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
-  ThreadId,
   isProviderDriverKind,
   type EnvironmentId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { PhoneSupervisorSend, botDraftRoute as route } from "./supervisor/phoneSupervisorDraft";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ChatComposer,
   type ChatComposerHandle,
@@ -35,7 +35,9 @@ import { useEnvironmentScope } from "~/state/session";
 import { useOpeningBotGrant } from "./useOpeningBotGrant";
 import { botFrameWindow, postToBotFrame, useBotEditorReport } from "./botFrame";
 import { botModelPicker, isBotCatalog, type BotCatalog } from "./botModelPicker";
-import { PhoneBotWelcome } from "./PhoneBotWelcome";
+
+
+import { phoneComposerModel } from "../touch/phoneComposerModel";
 
 type Target = { id: string; instance: string };
 type Placement = Target & {
@@ -96,10 +98,6 @@ function post(target: Target, action: string, data: Record<string, unknown> = {}
     ...data,
   });
 }
-function route(environmentId: EnvironmentId, id: string) {
-  return { environmentId, threadId: ThreadId.make("pac-bot:" + id) };
-}
-
 // The frame stays alive when a user leaves BOTS. Keep listening for this upload
 // even after its editor unmounts, and only restore text to the originating draft.
 export function pasteBotText(
@@ -337,6 +335,25 @@ export function BotEditor({
   const allowed =
     useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) || openingGrant !== null;
   const ref = route(environmentId, slot.id);
+  const handoff = use(PhoneSupervisorSend);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hand a phone send to the live editor only after the frame confirms its target and permissions.
+  useEffect(() => {
+    if (
+      !handoff ||
+      !slot.instance ||
+      handoff.environmentId !== environmentId ||
+      handoff.id !== slot.id
+    )
+      return;
+    if (!allowed || slot.blocked || slot.covered || slot.busy || sending) return;
+    const text = handoff.take();
+    if (
+      text &&
+      !slot.hasFiles &&
+      useComposerDraftStore.getState().getComposerDraft(ref)?.prompt === text
+    )
+      submit(text, undefined);
+  }, [handoff, slot, environmentId, allowed, sending, ref, submit]);
   const focus = () => composer.current?.focusAtEnd();
   const { id, instance } = slot;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reserve exactly the measured height in the frame's conversation flow
@@ -380,6 +397,14 @@ export function BotEditor({
     };
   }, [id, instance, slot.modelOpen]);
   const driver = isProviderDriverKind(slot.driver) ? slot.driver : null;
+  const toolbarLayout = "standard";
+  const phoneModel =
+    toolbarLayout !== "standard" && !slot.catalog ? phoneComposerModel(slot.modelId) : undefined;
+  const legacyLabel =
+    !slot.catalog && slot.model
+      ? (phoneModel?.label ??
+        getTriggerDisplayModelName({ slug: slot.modelId, name: slot.model }, driver))
+      : null;
   const pickerLocked = slot.modelLocked || slot.busy || slot.blocked || slot.covered || !allowed;
   const picker = slot.catalog
     ? botModelPicker(slot.catalog, entries, gt`Unavailable`, (action, data) => {
@@ -391,6 +416,9 @@ export function BotEditor({
     <div
       ref={host}
       data-pac-bot-editor=""
+      // Native glass controls cannot rely on inherited visibility. Keep the
+      // draft mounted, but withdraw its controls and their hit targets together.
+      inert={slot.covered && document.documentElement.dataset.pacIos === "phone"}
       data-pac-bot-draft={instance ? undefined : ""}
       className={
         slot.lane || !instance
@@ -452,19 +480,24 @@ export function BotEditor({
                           });
                         }}
                       >
-                        {driver ? (
-                          <ProviderInstanceIcon
-                            driverKind={driver}
-                            displayName={slot.model}
-                            className="size-4"
-                          />
-                        ) : null}
-                        {getTriggerDisplayModelName(
-                          { slug: slot.modelId, name: slot.model },
-                          driver,
-                        )}
+                        {phoneModel?.icon ??
+                          (driver ? (
+                            <ProviderInstanceIcon
+                              driverKind={driver}
+                              displayName={slot.model}
+                              className="size-4"
+                            />
+                          ) : null)}
+                        {((
+                          legacyLabel
+                        ))}
                         {slot.effort ? (
-                          <span className="text-muted-foreground">{slot.effort}</span>
+                          <span
+                            data-composer-control-label={(undefined)}
+                            className="text-muted-foreground"
+                          >
+                            {slot.effort}
+                          </span>
                         ) : null}
                       </ComposerControl>
                     ) : null,
@@ -606,9 +639,7 @@ export function BotEditor({
   );
   return (
     <>
-      {slot.phoneIntro && !slot.covered && !slot.modelOpen && !slot.busy && !sending && (
-        <PhoneBotWelcome id={slot.id} name={slot.title} avatar={slot.phoneIntro} />
-      )}
+
       {editor}
     </>
   );

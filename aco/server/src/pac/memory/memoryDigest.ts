@@ -162,7 +162,7 @@ const repairIndex = Effect.tryPromise({
   catch: () => undefined,
 }).pipe(Effect.ignore);
 
-// The runtime owns the nightly window. Re-query T3 at the point of use, as a
+// The runtime owns the nightly window. Query the server again at the point of use, as a
 // conversation can be linked, removed or resumed while EverOS is working.
 export const personalDue = Effect.gen(function* () {
   const dream = pacMemoryPolicy()?.dream;

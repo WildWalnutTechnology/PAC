@@ -10,14 +10,7 @@ import {
   type ToolInfo,
 } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  BookOpenIcon,
-  CableIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  LockKeyholeIcon,
-  XIcon,
-} from "lucide-react";
+import { BookOpenIcon, CableIcon, ChevronLeftIcon, ChevronRightIcon, LockKeyholeIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -129,7 +122,7 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
             <span className="size-11" />
           </header>
           <DialogPanel>
-            <div data-pac-market-account="">
+            <div data-pac-market-account="" data-phone-inline-controls="">
               <ConnectorIcon id={preset.id} title={preset.title} size="lg" />
               <div className="min-w-0 flex-1">
                 <strong className="block truncate">{preset.title}</strong>
@@ -230,73 +223,29 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
   };
   return (
     <div
-      className={phone ? undefined : "flex flex-col gap-6"}
-      data-pac-pack-link={phone && step?.kind === "connect" ? "" : undefined}
+      className={("flex flex-col gap-6")}
+      data-pac-pack-link={(undefined)}
     >
-      {phone ? (
-        <div data-pac-market-art="capabilities">
-          <h2>{gt`Let your assistant use services`}</h2>
-          <p>{gt`Install a connector and its guide together.`}</p>
-        </div>
-      ) : (
+      {((
         <p className="max-w-2xl text-sm leading-5.5 text-muted-foreground">
           <T>
             A capability gives your Agents one service to work with: the connection, a guide for
             using it well, and your sign-in. Install it once; turn it off or remove it here.
           </T>
         </p>
-      )}
+      ))}
       {error ? (
         <p className="rounded-lg border border-destructive/30 bg-error-surface px-4 py-2 text-sm text-destructive">
           {error}
         </p>
       ) : null}
-      {phone && packs.error && !packs.data ? (
-        <div role="alert" className="p-5 text-center text-muted-foreground">
-          <p>{packs.error.message}</p>
-          <button
-            type="button"
-            data-pac-market-refresh=""
-            onClick={packs.reload}
-          >{gt`Retry`}</button>
-        </div>
-      ) : packs.data === undefined ? (
+      {(packs.data === undefined ? (
         <PacCardSkeleton />
       ) : rows.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
           <T>No capabilities match.</T>
         </p>
-      ) : phone ? (
-        <div className="mt-5">
-          {rows.map(({ preset, info }) => (
-            <div key={preset.id} data-pac-market-row="" data-pac-pack-row={preset.id}>
-              <button
-                type="button"
-                onClick={() =>
-                  info.installed
-                    ? setStep({ kind: "info", preset })
-                    : setStep({ kind: "confirm", preset, info })
-                }
-              >
-                <ConnectorIcon id={preset.id} title={preset.title} size="lg" />
-                <span>
-                  <strong>{preset.title}</strong>
-                  <small
-                    data-warning={
-                      info.installed && info.enabled && (broken(info) || info.connector !== "ok")
-                        ? ""
-                        : undefined
-                    }
-                  >
-                    {info.installed ? status(info) : preset.description}
-                  </small>
-                </span>
-              </button>
-              <div data-pac-market-action="">{packBadge(preset, info)}</div>
-            </div>
-          ))}
-        </div>
-      ) : (
+      ) : ((
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-8">
           {rows.map(({ preset, info }) => (
             <div
@@ -374,30 +323,16 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
             </div>
           ))}
         </div>
-      )}
+      )))}
 
       {inspected && packDetails(inspected.preset, inspected.info)}
       {step?.kind === "confirm" ? (
         <Dialog open onOpenChange={(open) => !open && setStep(null)}>
           <DialogPopup data-pac-task-dialog="" className="max-w-md">
             <DialogHeader>
-              {phone && (
-                <button
-                  type="button"
-                  aria-label={gt`Cancel`}
-                  data-pac-phone-circle=""
-                  onClick={() => setStep(null)}
-                >
-                  <XIcon size={21} />
-                </button>
-              )}
+
               <DialogTitle>{gt`Install ${{ name: step.preset.title }}`}</DialogTitle>
-              {phone && (
-                <>
-                  <ConnectorIcon id={step.preset.id} title={step.preset.title} size="lg" />
-                  <strong>{step.preset.title}</strong>
-                </>
-              )}
+
               <DialogDescription>{step.preset.description}</DialogDescription>
             </DialogHeader>
             <DialogPanel>
@@ -418,11 +353,11 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
                   <span>
                     {step.preset.connect.transport === "oauth" ? (
                       <T>
-                        You sign in once in your browser. Pac keeps the sign-in on this computer,
+                        You sign in once in your browser. PAC keeps the sign-in on this computer,
                         encrypted.
                       </T>
                     ) : step.preset.secret ? (
-                      <T>You paste one key. Pac keeps it on this computer, encrypted.</T>
+                      <T>You paste one key. PAC keeps it on this computer, encrypted.</T>
                     ) : (
                       <T>Nothing. This service needs no sign-in.</T>
                     )}
@@ -442,11 +377,11 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
               </div>
             </DialogPanel>
             <DialogFooter>
-              {!phone && (
+              {((
                 <Button variant="outline" onClick={() => setStep(null)}>
                   <T>Cancel</T>
                 </Button>
-              )}
+              ))}
               <Button
                 onClick={() => {
                   if (step.info.connector === "missing")
@@ -504,7 +439,7 @@ export function CapabilityPacks(props: { readonly api: PacApi | null; readonly q
       <AlertDialog open={step?.kind === "remove"} onOpenChange={(open) => !open && setStep(null)}>
         <AlertDialogPopup
           bottomStickOnMobile={!phone}
-          data-pac-market-alert={phone ? "" : undefined}
+          data-pac-market-alert={(undefined)}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -574,35 +509,16 @@ function ReviewTools(props: {
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
       <DialogPopup
-        className={phone ? undefined : "max-w-md"}
-        variant={phone ? "fullscreen" : "default"}
+        className={("max-w-md")}
+        variant={("default")}
         showCloseButton={!phone}
-        data-pac-market-review={phone ? "" : undefined}
+        data-pac-market-review={(undefined)}
       >
-        {phone && (
-          <header data-pac-market-head="">
-            <button
-              type="button"
-              aria-label={gt`Back`}
-              data-pac-phone-circle=""
-              disabled={busy}
-              onClick={props.onClose}
-            >
-              <ChevronLeftIcon size={21} />
-            </button>
-            <DialogTitle>{props.permissions ? gt`Tool permissions` : gt`Tool changes`}</DialogTitle>
-            <span className="size-11" />
-          </header>
-        )}
+
         <DialogHeader>
-          {phone ? (
-            <>
-              <ConnectorIcon id={props.preset.id} title={props.preset.title} size="lg" />
-              <strong>{props.preset.title}</strong>
-            </>
-          ) : (
+          {((
             <DialogTitle>{gt`Changes to ${{ name: props.preset.title }}`}</DialogTitle>
-          )}
+          ))}
           {!props.permissions && (
             <DialogDescription>
               <T>
@@ -624,9 +540,7 @@ function ReviewTools(props: {
             </div>
           ) : tools.data === undefined ? (
             <Spinner className="size-4" />
-          ) : pending.length === 0 && phone ? (
-            <p>{gt`No tools to show.`}</p>
-          ) : (
+          ) : ((
             <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto text-sm leading-5.5">
               {pending.map((tool) => (
                 <li key={tool.name} className="flex flex-col">
@@ -651,16 +565,16 @@ function ReviewTools(props: {
                 </li>
               ))}
             </ul>
-          )}
+          ))}
           {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
         </DialogPanel>
         {!props.permissions && (
           <DialogFooter>
-            {!phone && (
+            {((
               <Button variant="outline" disabled={busy} onClick={props.onClose}>
                 <T>Cancel</T>
               </Button>
-            )}
+            ))}
             <Button disabled={busy || pending.length === 0} onClick={() => void confirm()}>
               <T>Confirm all</T>
             </Button>

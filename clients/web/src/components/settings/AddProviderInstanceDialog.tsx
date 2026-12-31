@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { AgentSetupDialog } from "~/pac/settings/AgentSetupDialog"; // PAC: focused setup after driver selection
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -842,7 +844,7 @@ export function AddProviderInstanceDialog({
                   setWizardStep((step) => Math.max(0, step - 1));
                 }}
               >
-                {wizardStep === 0 ? gt`Cancel` : gt`Back`}
+                {wizardStep === 0 ? (gt`Cancel`) : gt`Back`}
               </Button>
               {wizardStep === 0 && driver === "codex" ? (
                 <>

@@ -290,8 +290,8 @@ const HARNESS_STATE_TONE: Record<HarnessRow["state"], PacTone> = {
 };
 
 /**
- * Which per-action rules PAC can set for a Harness: Claude Code reads its own permission rules
- * (T3's Claude driver loads the user settings); the other drivers only follow the session mode.
+ * The Claude Code driver loads the user's per-action permission rules.
+ * Other drivers follow the session mode.
  */
 export const harnessRuleSupport = (driver: string): "claude" | "none" =>
   driver === "claudeAgent" ? "claude" : "none";

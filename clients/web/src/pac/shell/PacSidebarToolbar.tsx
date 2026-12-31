@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+
 import type { MouseEvent, ReactNode } from "react";
 
 import { useMobileSidebarSheetMounted } from "~/components/ui/sidebar";
@@ -8,7 +8,7 @@ import { navigateHistory, useCanNavigateHistory } from "~/navigationHistory";
 
 import { PacMorphIcon } from "../PacMorphIcon";
 import { BackIcon, ForwardIcon, SearchIcon } from "./icons";
-import { usePacCompact } from "./pacPhone";
+
 
 export function ToolbarButton(props: {
   readonly pressed?: boolean;
@@ -91,28 +91,9 @@ export function PacSidebarToolbar(props: {
   readonly onToggleSidebar: () => void;
 }) {
   const gt = useGT();
-  const compact = usePacCompact();
+
   const inSheet = useMobileSidebarSheetMounted();
-  if (compact) {
-    return (
-      <div data-pac-phone-titlebar="" className="flex h-14 items-center justify-between gap-2">
-        <h1 className="mr-auto min-w-0 truncate px-2 text-pac-mobile-heading font-bold text-sidebar-foreground">
-          {props.title}
-        </h1>
-        {props.beforeSearch}
-        {props.onSearch ? (
-          <ToolbarButton label={props.searchLabel ?? gt`Search`} onClick={props.onSearch}>
-            <SearchIcon size={20} />
-          </ToolbarButton>
-        ) : null}
-        {inSheet && (
-          <ToolbarButton label={gt`Close`} onClick={props.onToggleSidebar}>
-            <XIcon size={20} />
-          </ToolbarButton>
-        )}
-      </div>
-    );
-  }
+
   return (
     <div className="pac-sidebar-titlebar flex items-center justify-between gap-2">
       <h1 className="min-w-0 truncate px-2 text-base font-semibold text-sidebar-foreground">

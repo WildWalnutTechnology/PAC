@@ -9,6 +9,7 @@ import {
 import { T, useGT } from "gt-react";
 import {
   BookOpenIcon,
+  CalendarDaysIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -81,7 +82,7 @@ export function NativeMemorySection(props: NativeMemoryProps) {
 function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProps) {
   const gt = useGT();
   const api = usePacApi();
-  const [request, setRequest] = useState({ page: 1 });
+  const [request, setRequest] = useState({ page: 1, dailyDate: "" });
   const committed = edits?.committed;
   const [snapshot, setSnapshot] = useState<{
     data: NativeMemorySnapshot;
@@ -114,7 +115,12 @@ function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProp
     const controller = new AbortController();
     void api
       .get<NativeMemorySnapshot>(NATIVE_MEMORY_API.snapshot, {
-        query: { botId, threadId, topicPage: request.page },
+        query: {
+          botId,
+          threadId,
+          topicPage: request.page,
+          dailyDate: request.dailyDate || undefined,
+        },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
       })
       .then(
@@ -169,7 +175,10 @@ function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProp
     response.threadId !== threadId;
   const loadError = !loading ? response.error : undefined;
   const busy = !api || loading || pending !== null;
-  const reload = () => setRequest({ page });
+  const reload = () => setRequest({ ...request, page });
+  const dates = data?.dailyDates ?? [];
+  const date = dates.includes(request.dailyDate) ? request.dailyDate : "";
+  const log = date && data?.dailyDoc?.path === `memory/log/${date}.md` ? data.dailyDoc : undefined;
   const threadDoc = threadId && data?.threadDoc?.threadId === threadId ? data.threadDoc : undefined;
   const topics = [...(data?.topics ?? [])];
   for (const { topic } of drafts.values()) {
@@ -390,6 +399,43 @@ function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProp
             </div>
           ) : null}
 
+          {dates.length > 0 && (
+            <div className="rounded-xl border border-border/70 bg-muted/20">
+              <label className="flex min-h-11 items-center gap-2 px-3 text-pac-sm">
+                <CalendarDaysIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="font-medium">{gt`Logs`}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{dates.length}</span>
+                <select
+                  aria-label={gt`Logs`}
+                  className="ms-auto min-h-10 min-w-0 bg-transparent text-foreground tabular-nums"
+                  value={date}
+                  disabled={busy}
+                  onChange={(event) => setRequest({ page, dailyDate: event.currentTarget.value })}
+                >
+                  <option value="">
+                    <T context="calendar date">Date</T>
+                  </option>
+                  {dates.map((day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {date && loading && !log && (
+                <p
+                  role="status"
+                  className="px-3 pb-3 text-xs text-muted-foreground"
+                >{gt`Loading notes…`}</p>
+              )}
+              {log && (
+                <pre className="max-h-64 overflow-y-auto border-t border-border/60 p-3 font-sans text-pac-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+                  {log.text.trim() ? log.text : gt`No notes yet.`}
+                </pre>
+              )}
+            </div>
+          )}
+
           {topics.length > 0 || pages > 1 ? (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-1 px-1 text-xs font-medium text-muted-foreground">
@@ -401,7 +447,7 @@ function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProp
                       variant="ghost"
                       aria-label={gt`Previous topic page`}
                       disabled={busy || page <= 1}
-                      onClick={() => setRequest({ page: page - 1 })}
+                      onClick={() => setRequest({ ...request, page: page - 1 })}
                     >
                       <ChevronLeftIcon className="size-3.5" />
                     </Button>
@@ -413,7 +459,7 @@ function NativeMemoryBody({ botId, threadId, revision, edits }: NativeMemoryProp
                       variant="ghost"
                       aria-label={gt`Next topic page`}
                       disabled={busy || page >= pages}
-                      onClick={() => setRequest({ page: page + 1 })}
+                      onClick={() => setRequest({ ...request, page: page + 1 })}
                     >
                       <ChevronRightIcon className="size-3.5" />
                     </Button>

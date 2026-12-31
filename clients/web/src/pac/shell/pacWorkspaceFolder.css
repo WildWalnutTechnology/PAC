@@ -786,6 +786,11 @@
   padding-left: 6px;
 }
 
+/* Space marks its open project like Work marks its open session. */
+[data-pac-space-current] {
+  --pac-folder-body: var(--pac-row-active-solid);
+}
+
 /* Compensate for transparent headroom without moving the portrait's hit area. */
 :root:not([data-pac-compact]) [data-pac-work-card] [data-pac-work-lead] > .pac-portrait {
   translate: 0 -4px;
@@ -865,7 +870,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  [data-pac-space-card]:not(:hover, :has(:focus-visible, [data-popup-open])) [data-pac-space-menu],
   [data-pac-work-section-header]:not(
       :hover,
       :has(:focus-visible, [data-slot="popover-trigger"][aria-expanded="true"])
@@ -881,7 +885,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    [data-pac-space-menu],
     [data-pac-work-section-action] {
       transition:
         opacity 120ms ease-out,
@@ -960,5 +963,47 @@
   }
   [data-pac-work-card] [data-pac-folder-pocket] {
     padding-inline: 0 5px;
+  }
+}
+
+/* Keep the computer or SSH target below the project, even beside a pin and warning. */
+html[data-pac-compact] [data-pac-touch-library="work"] [data-pac-work-card] {
+  & [data-pac-folder-top] {
+    height: 60px;
+  }
+  & [data-pac-folder-tab] {
+    gap: 6px;
+    justify-content: flex-start;
+    & > svg:first-child {
+      order: 1;
+    }
+    & > svg:nth-child(2) {
+      display: none;
+    }
+    & > .truncate {
+      flex: 0 1 auto;
+      font-size: 16px;
+    }
+    &:has(> :is([data-pac-project-device], [data-pac-project-computer])) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+      grid-template-rows: 22px 18px;
+      align-content: center;
+      gap: 2px 4px;
+      & > .truncate {
+        grid-area: 1 / 1;
+      }
+      & > :is([data-pac-project-device], [data-pac-project-computer]) {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        width: fit-content;
+        min-width: 0;
+        max-width: 100%;
+        height: 18px;
+        padding-inline: 0;
+        border: none;
+        color: var(--color-sidebar-muted-foreground);
+      }
+    }
   }
 }

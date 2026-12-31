@@ -157,7 +157,7 @@ async function environment(ctx: PacRuntimeContext, tool: Cli, temp: string, file
     return;
   const override = accountOverride(tool, instance?.environment);
   if (tool === "codex") {
-    // T3 private managed accounts need a token listener. Never silently spend another CLI login.
+    // Private managed accounts need a token listener. Never silently spend another CLI login.
     if (
       (config.setupMode !== undefined && config.setupMode !== "existing") ||
       (config.homePath !== undefined && typeof config.homePath !== "string") ||

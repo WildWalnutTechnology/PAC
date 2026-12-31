@@ -58,13 +58,13 @@ export function OnboardingPage({ subpath }: PacPageProps) {
   const step = isOnboardingStepId(head) ? head : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the request to the App-level gate, which draws the guide outside the routed page
   useEffect(() => {
-    if (!touch) {
+    {
       if (environmentId === null) return;
       openOnboarding(environmentId, step);
     }
     void navigate({ to: "/", replace: true });
   }, [environmentId, navigate, step, touch]);
-  return !touch && environmentId === null ? (
+  return (environmentId === null) ? (
     <PacPageMessage title={<T>No computer yet</T>} />
   ) : null;
 }

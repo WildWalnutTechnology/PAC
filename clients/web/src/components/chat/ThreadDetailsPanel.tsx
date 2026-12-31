@@ -53,6 +53,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { OpenTaskRows } from "../../pac/space/OpenTaskRows"; // PAC: open pull requests and issues.
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
@@ -277,6 +278,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <>
                 {show.branch ? (
                   <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
+                ) : null}
+                {/* PAC: the repository's own work, linked to this thread or not. */}
+                {show.branch && project && density !== "essential" ? (
+                  <OpenTaskRows project={project} threadRef={activeThreadRef} />
                 ) : null}
                 {show.pullRequests ? (
                   <>

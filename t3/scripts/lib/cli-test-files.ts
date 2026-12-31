@@ -2,6 +2,16 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
+// PAC: Vite must not resolve a test project excluded by sparse checkout.
+export async function optionalTestProjects(dirs: ReadonlyArray<string>) {
+  const projects = [];
+  for (const dir of dirs) {
+    const config = NodePath.resolve(import.meta.dirname, "../../..", dir, "vite.config.ts");
+    if (await NodeFSP.stat(config).catch(() => undefined)) projects.push(dir);
+  }
+  return projects;
+}
+
 const TEST_FILE = /\.(test|spec|story)\.[cm]?[jt]sx?$/;
 
 /**

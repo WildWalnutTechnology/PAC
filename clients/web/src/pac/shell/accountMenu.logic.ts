@@ -1,30 +1,28 @@
-import type { PacComputer, PacConnectionMode } from "@t3tools/pac-bridge";
+import type { PacComputer } from "@t3tools/pac-bridge";
 
 import { formatFixed } from "~/lib/formatBytes";
-import { confirmedConnectionMode } from "../connection/computerSync.logic";
+import { connectionChoice, type PacConnectionChoice } from "../connection/computerSync.logic";
 import type { ConnectionReadout } from "../desktop/desktop.logic";
 
 export interface AccountMenuConnection {
   readonly tone: ConnectionReadout["tone"];
   /** How traffic reaches the computer now; null while not connected or not known. */
   readonly path: ConnectionReadout["path"];
-  readonly relayRegion: string | null;
   readonly latencyMs: number | null;
   /** Null for a computer that is not one of the account's (this machine, a paired device). */
-  readonly mode: PacConnectionMode | "switching" | null;
+  readonly mode: PacConnectionChoice | "switching" | null;
 }
 
 /** A relayed path alone does not tell us whether direct connections are allowed. */
 export function accountMenuConnection(
   readout: ConnectionReadout,
-  accountComputer: Pick<PacComputer, "connectionMode" | "connectionState"> | null,
+  accountComputer: Pick<PacComputer, "connectionMode" | "connectionState" | "directOnly"> | null,
 ): AccountMenuConnection {
   return {
     tone: readout.tone,
     path: readout.path,
-    relayRegion: readout.relayRegion,
     latencyMs: readout.latencyMs,
-    mode: accountComputer ? confirmedConnectionMode(accountComputer) : null,
+    mode: accountComputer ? connectionChoice(accountComputer) : null,
   };
 }
 

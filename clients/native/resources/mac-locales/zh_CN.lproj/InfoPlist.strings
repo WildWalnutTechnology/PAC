@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC 会连接局域网中的设备，以便使用远程环境或执行终端和编程智能体发出的命令。";
+"NSCalendarsUsageDescription" = "你在 PAC 中运行的命令可能需要访问日历。";
+"NSCalendarsFullAccessUsageDescription" = "你在 PAC 中运行的命令可能需要读取和写入日历事件。";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "你在 PAC 中运行的命令可能需要向日历添加事件。";
+"NSScreenCaptureUsageDescription" = "使用窗口截图快捷键时，PAC 会截取当前窗口。";
+"NSCameraUsageDescription" = "PAC 允许终端和编程智能体运行的命令使用相机。";
+"NSMicrophoneUsageDescription" = "PAC 允许终端和编程智能体运行的命令使用麦克风。";
+"NSAppleEventsUsageDescription" = "PAC 允许终端和编程智能体运行的命令控制其他应用。";
+"NSSpeechRecognitionUsageDescription" = "选择 Apple Speech 后，PAC 会在这台 Mac 上将听写内容转成文字。";
+"NSAudioCaptureUsageDescription" = "PAC 根据系统音频为聊天时间轴添加动画效果。";

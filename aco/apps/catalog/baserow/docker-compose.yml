@@ -1,0 +1,34 @@
+services:
+  pac-baserow:
+    image: baserow/baserow:2.4.3@sha256:304bebe22bf4c66d96d11bb746727492fa91637bd6deb807b2ef464f071c215c
+    environment:
+      BASEROW_PUBLIC_URL: http://pac-baserow
+      BASEROW_CADDY_ADDRESSES: ":80"
+      BASEROW_AMOUNT_OF_WORKERS: "1"
+    volumes:
+      - database:/baserow/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-H", "Host: pac-baserow", "http://localhost/api/_health/"]
+      # The first boot applies all upstream database migrations.
+      start_period: 10m
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  # Baserow needs its own origin for Nuxt routes, authentication and WebSockets.
+  # The PAC window streams this private browser through the session-path gateway.
+  web:
+    image: jlesage/firefox:v26.11.1@sha256:9b6f819004868a74a14fb1d82f4b2655a316cc99cf58c60bf41cbdb84bf8a08f
+    environment:
+      FF_OPEN_URL: http://pac-baserow/
+      FF_KIOSK: "1"
+      VNC_LOCALHOST_ONLY: "1"
+      LANG: zh_CN.UTF-8
+    shm_size: 256m
+    volumes:
+      - browser:/config
+    depends_on:
+      pac-baserow:
+        condition: service_healthy
+volumes:
+  database: {}
+  browser: {}

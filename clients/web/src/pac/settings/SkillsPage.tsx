@@ -44,6 +44,10 @@ export default function SkillsPage(_props: PacSettingsPageProps) {
   const [filter, setFilter] = useState<SkillFilter>("all");
   const [installing, setInstalling] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const api = usePacApi();
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<unknown>(null);
+  const registry = skills.data?.registry;
   const all = skills.data?.skills ?? [];
   const shown = visibleSkills(all, filter);
   const unavailable = skills.data === undefined && skills.error !== null;
@@ -63,7 +67,10 @@ export default function SkillsPage(_props: PacSettingsPageProps) {
       }
     >
       <div className="flex flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/6 pb-3">
+        <div
+          data-pac-settings-title=""
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/6 pb-3"
+        >
           <h2 className="text-lg font-semibold leading-6.5">
             {gt`Installed · ${{ count: all.length }}`}
           </h2>
@@ -106,7 +113,62 @@ export default function SkillsPage(_props: PacSettingsPageProps) {
         ) : null}
         <InlineError error={skills.error} />
       </div>
-      <HarnessSkills pacNames={new Set(all.map((skill) => skill.name))} state={filter} />
+      {registry ? (
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <span>{gt`AIOS shared skills · ${{ count: registry.linked.length }} Agent links`}</span>
+            <PillButton
+              disabled={syncing || !api}
+              onClick={async () => {
+                if (!api) return;
+                setSyncing(true);
+                setSyncError(null);
+                try {
+                  await api.post("/pac/memory/skills/registry", { action: "sync" });
+                  skills.reload();
+                } catch (error) {
+                  setSyncError(error);
+                } finally {
+                  setSyncing(false);
+                }
+              }}
+            >
+              <T>Sync Agent links</T>
+            </PillButton>
+          </div>
+          {registry.conflicts.length ? (
+            <p className="break-all">
+              <T>Name conflicts · existing files kept</T> {registry.conflicts.join(", ")}
+            </p>
+          ) : null}
+          {registry.missing.length ? (
+            <p className="break-all">
+              <T>Missing links</T> {registry.missing.join(", ")}
+            </p>
+          ) : null}
+          {registry.unavailable.length ? (
+            <p>
+              <T>Unavailable</T>{" "}
+              {registry.unavailable
+                .map((source) => {
+                  const issue = registry.rootIssues?.[source];
+                  if (issue === "external-link")
+                    return gt`${{ source }} (linked to another folder)`;
+                  if (issue === "unresolved-link")
+                    return gt`${{ source }} (link target unavailable)`;
+                  return source;
+                })
+                .join(", ")}
+            </p>
+          ) : null}
+          <InlineError error={syncError} />
+        </div>
+      ) : null}
+      <HarnessSkills
+        pacNames={new Set(all.map((skill) => skill.name))}
+        state={filter}
+        onPublished={registry ? skills.reload : undefined}
+      />
       {installing ? (
         <InstallSkillDialog
           report={skills.data}
@@ -133,6 +195,7 @@ function SkillRow(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const { skill } = props;
+  const [removing, setRemoving] = useState(false);
   const origin = { builtin: gt`Built in`, shared: gt`Shared`, mine: gt`Made by you` }[
     skillOrigin(skill)
   ];
@@ -167,7 +230,7 @@ function SkillRow(props: {
       setReview(added.length + changed.length + removed.length === 0 ? "current" : result.review);
     });
   return (
-    <div className="border-b border-foreground/6">
+    <div data-pac-settings-row="" className="border-b border-foreground/6">
       <div className="flex min-h-[64px] items-center gap-4 py-3">
         <ExtensionIcon kind="skill" id={skill.name} size="row" />
         <button
@@ -218,19 +281,41 @@ function SkillRow(props: {
                   })`Update`}
                 </PillButton>
               ) : null}
-              <PillButton
-                tone="danger"
-                disabled={busy}
-                onClick={() =>
-                  void act(() =>
-                    api!.delete(MEMORY_API.skill(skill.name), {
-                      query: { shared: skill.shared ? "1" : "0" },
-                    }),
-                  )
-                }
-              >
+              <PillButton tone="danger" disabled={busy || !api} onClick={() => setRemoving(true)}>
                 <T>Remove</T>
               </PillButton>
+              <Dialog open={removing} onOpenChange={setRemoving}>
+                <DialogPopup data-pac-task-dialog="" className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>{gt`Remove ${{ name: skill.name }}?`}</DialogTitle>
+                    <DialogDescription>
+                      {skill.shared
+                        ? gt`This permanently deletes the shared skill and its files for all Agents on this computer.`
+                        : gt`This permanently deletes this skill and its files from this computer.`}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setRemoving(false)}>
+                      <T>Cancel</T>
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      disabled={busy || !api}
+                      onClick={() => {
+                        if (!api || busy) return;
+                        setRemoving(false);
+                        void act(() =>
+                          api.delete(MEMORY_API.skill(skill.name), {
+                            query: { shared: skill.shared ? "1" : "0" },
+                          }),
+                        );
+                      }}
+                    >
+                      <T>Remove</T>
+                    </Button>
+                  </DialogFooter>
+                </DialogPopup>
+              </Dialog>
             </div>
           ) : null}
           {review === "current" ? (

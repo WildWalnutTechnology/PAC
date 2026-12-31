@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC verbindet sich für Remote-Umgebungen und Befehle von Terminals und Programmieragenten mit Geräten in deinem lokalen Netzwerk.";
+"NSCalendarsUsageDescription" = "Befehle, die du in PAC ausführst, benötigen möglicherweise Zugriff auf deine Kalender.";
+"NSCalendarsFullAccessUsageDescription" = "Befehle, die du in PAC ausführst, müssen möglicherweise Kalendereinträge lesen und bearbeiten.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Befehle, die du in PAC ausführst, müssen möglicherweise Termine zu deinen Kalendern hinzufügen.";
+"NSScreenCaptureUsageDescription" = "PAC erfasst das aktive Fenster, wenn du den Kurzbefehl für Fensteraufnahmen verwendest.";
+"NSCameraUsageDescription" = "PAC erlaubt Befehlen von Terminals und Programmieragenten, die Kamera zu verwenden.";
+"NSMicrophoneUsageDescription" = "PAC erlaubt Befehlen von Terminals und Programmieragenten, das Mikrofon zu verwenden.";
+"NSAppleEventsUsageDescription" = "PAC erlaubt Befehlen von Terminals und Programmieragenten, andere Apps zu steuern.";
+"NSSpeechRecognitionUsageDescription" = "Wenn du Apple Speech auswählst, wandelt PAC dein Diktat auf diesem Mac in Text um.";
+"NSAudioCaptureUsageDescription" = "PAC nutzt den Systemton, um die Zeitleiste im Chat zu animieren.";

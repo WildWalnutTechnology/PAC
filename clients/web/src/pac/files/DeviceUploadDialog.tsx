@@ -10,7 +10,7 @@ import {
 } from "@t3tools/pac-contracts";
 import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, CornerLeftUpIcon, MonitorSmartphoneIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -29,6 +29,8 @@ import type { PacApi } from "../api";
 import { FileListGlyph } from "./FileThemeIcon";
 import { PacSkeletonRows } from "../cache/PacLoading";
 import { useApiGet } from "../desktop/useApiGet";
+
+
 import { pacApiFor } from "../usePacApi";
 import { pacLinkPath } from "../workspace/computerLink.logic";
 import { PacPlaceIcon } from "../workspace/PlaceIcon";
@@ -58,6 +60,7 @@ export function DeviceUploadDialog(props: {
 }) {
   const gt = useGT();
   const { source } = props;
+
   const [selected, setSelected] = useState<{
     readonly sourceKey: string;
     readonly items: ReadonlyMap<string, PickedItem>;
@@ -133,7 +136,11 @@ export function DeviceUploadDialog(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogPopup data-pac-task-dialog="" className="sm:max-w-[34rem]">
+      <DialogPopup
+        data-pac-task-dialog=""
+        data-phone-file-upload={(undefined)}
+        className="sm:max-w-[34rem]"
+      >
         <DialogHeader>
           <DialogTitle>{gt`Choose files on ${{ name: source.name }}`}</DialogTitle>
           <DialogDescription>
@@ -141,7 +148,12 @@ export function DeviceUploadDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label={(undefined)}
+            data-file-sources=""
+            className="mb-2.5 flex flex-wrap items-center gap-1.5"
+          >
             <button
               type="button"
               onClick={() => {
@@ -151,7 +163,9 @@ export function DeviceUploadDialog(props: {
               className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
             >
               <MonitorSmartphoneIcon className="size-3.5" />
-              <T context="attach menu item, opens this device's file picker">This device…</T>
+              {((
+                <T context="attach menu item, opens this device's file picker">This device…</T>
+              ))}
             </button>
             {props.sources.map((candidate) => {
               const active = candidate.key === source.key;
@@ -168,17 +182,22 @@ export function DeviceUploadDialog(props: {
                       : "border-border text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                   )}
                 >
-                  <PacPlaceIcon
-                    kind={candidate.kind === "computer" ? "cloud" : "device"}
-                    os={candidate.os}
-                    className="size-3.5"
-                  />
+                  {((
+                    <PacPlaceIcon
+                      kind={candidate.kind === "computer" ? "cloud" : "device"}
+                      os={candidate.os}
+                      className="size-3.5"
+                    />
+                  ))}
                   <span className="max-w-36 truncate">{candidate.name}</span>
                 </button>
               );
             })}
           </div>
-          <div className="flex h-80 flex-col" key={source.key}>
+          <div
+            className={("flex h-80 flex-col")}
+            key={source.key}
+          >
             {source.kind === "linked-device" || source.kind === "relay-device" ? (
               <SshDeviceFilePicker
                 api={
@@ -201,6 +220,7 @@ export function DeviceUploadDialog(props: {
               />
             ) : (
               <PeerComputerFilePicker
+                name={source.name}
                 api={pacApiFor(source.environmentId as EnvironmentId)}
                 picked={pickedMap}
                 onToggle={toggleItem}
@@ -229,12 +249,34 @@ export function DeviceUploadDialog(props: {
             disabled={pickedList.length === 0}
             onClick={() => commit(pickedList)}
           >
+
             <T>Upload</T>
           </Button>
         </DialogFooter>
       </DialogPopup>
     </Dialog>
   );
+}
+
+function PickerMessage({
+  children,
+  kind,
+}: {
+  children: ReactNode;
+  kind: "pair" | "warning" | "folder";
+}) {
+  const empty = kind === "folder";
+  return ((
+    <p
+      role={empty ? undefined : "alert"}
+      className={cn(
+        "px-2 py-1.5 text-sm",
+        empty ? "text-muted-foreground" : "text-destructive-foreground",
+      )}
+    >
+      {children}
+    </p>
+  ));
 }
 
 function SelectableFileRow(props: {
@@ -290,9 +332,9 @@ function SshDeviceFilePicker(props: {
   );
   if (props.api === null) {
     return (
-      <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
+      <PickerMessage kind="pair">
         <T>Not connected</T>
-      </p>
+      </PickerMessage>
     );
   }
   const shown = listing.data;
@@ -381,14 +423,12 @@ function SshDeviceFilePicker(props: {
         ))}
         {loading ? <PacSkeletonRows /> : null}
         {shown !== undefined && listing.error === null && folders.length + files.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+          <PickerMessage kind="folder">
             <T>Nothing here.</T>
-          </p>
+          </PickerMessage>
         ) : null}
         {listing.error ? (
-          <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
-            {listing.error.message}
-          </p>
+          <PickerMessage kind="warning">{listing.error.message}</PickerMessage>
         ) : null}
       </div>
     </div>
@@ -411,9 +451,9 @@ function NodesDeviceFilePicker(props: {
   });
   if (props.api === null) {
     return (
-      <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
+      <PickerMessage kind="pair">
         <T>Not connected</T>
-      </p>
+      </PickerMessage>
     );
   }
   const shown = listing.data;
@@ -467,14 +507,12 @@ function NodesDeviceFilePicker(props: {
         ))}
         {loading ? <PacSkeletonRows /> : null}
         {shown !== undefined && listing.error === null && folders.length + files.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+          <PickerMessage kind="folder">
             <T>Nothing here.</T>
-          </p>
+          </PickerMessage>
         ) : null}
         {listing.error ? (
-          <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
-            {listing.error.message}
-          </p>
+          <PickerMessage kind="warning">{listing.error.message}</PickerMessage>
         ) : null}
       </div>
     </div>
@@ -482,6 +520,7 @@ function NodesDeviceFilePicker(props: {
 }
 
 function PeerComputerFilePicker(props: {
+  readonly name: string;
   readonly api: PacApi | null;
   readonly picked: ReadonlyMap<string, PickedItem>;
   readonly onToggle: (item: PickedItem) => void;
@@ -503,9 +542,9 @@ function PeerComputerFilePicker(props: {
   });
   if (props.api === null) {
     return (
-      <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
-        <T>Not connected</T>
-      </p>
+      <PickerMessage kind="pair">
+        {(<T>Not connected</T>)}
+      </PickerMessage>
     );
   }
   const entries = pickerEntries(listing.data?.path === folder ? listing.data.entries : []);
@@ -577,14 +616,12 @@ function PeerComputerFilePicker(props: {
             )}
         {loading ? <PacSkeletonRows /> : null}
         {!loading && listing.error === null && entries.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+          <PickerMessage kind="folder">
             <T>Nothing here.</T>
-          </p>
+          </PickerMessage>
         ) : null}
         {listing.error ? (
-          <p role="alert" className="px-2 py-1.5 text-sm text-destructive-foreground">
-            {listing.error.message}
-          </p>
+          <PickerMessage kind="warning">{listing.error.message}</PickerMessage>
         ) : null}
       </div>
       {cursors.length > 0 || nextCursor ? (

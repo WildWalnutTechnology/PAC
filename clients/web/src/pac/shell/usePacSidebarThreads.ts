@@ -1,3 +1,5 @@
+
+
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   resolveOptimisticThreadLastVisitedAt,
@@ -23,7 +25,9 @@ import {
 export function usePacSidebarThreads(projectsOnly: boolean) {
   const projects = useProjects();
   const serverConfigs = useServerConfigs();
-  const shells = useQuietThreadShells();
+
+  const allShells = useQuietThreadShells();
+  const shells = (allShells);
   const delegated = useDelegatedUnderParent();
   const threads = projectsOnly
     ? projectListThreads(shells, delegated)

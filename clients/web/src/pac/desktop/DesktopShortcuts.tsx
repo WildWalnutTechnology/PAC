@@ -10,10 +10,12 @@ import { useCreateAppWorkspace } from "../create/useCreateAppWorkspace";
 import { toastManager } from "~/components/ui/toast";
 import { useAppComputerDesktop } from "../shell/useAppComputerDesktop";
 import { usePacApiFor } from "../usePacApi";
+import { liveItems } from "../activity/activity.logic";
+import { useActivity } from "../activity/activityFeed";
+import { closeDockItem } from "../activity/quit";
 import { PAC_APP_IDS } from "./desktop.logic";
 import {
   canPopOutAppWindows,
-  closeAppAndDesktopWindow,
   dockBackAppWindow,
   focusPoppedOutWindowIfOpen,
   popOutDesktopWindow,
@@ -48,8 +50,9 @@ export function PacDesktopShortcuts(props: { onOpenMemory?: () => void }) {
   const canPopOut = canPopOutAppWindows();
   const activeSpace = userActiveSpaceOf(cache);
   const windows = userDesktopTabs(cache);
-  if (key === null) return null;
   const onlineApi = desktop.computer?.status === "online" ? api : null;
+  const activity = useActivity(onlineApi, "items");
+  if (key === null) return null;
   const ensureUserSpace = () => {
     if (
       activeSpace &&
@@ -67,6 +70,7 @@ export function PacDesktopShortcuts(props: { onOpenMemory?: () => void }) {
         key,
         onCreateApp: creator.start,
         onOpenMemory: () => props.onOpenMemory?.(),
+        onOpenPerformance: () => void desktop.openPerformance(key),
         onShowDesktop: () => {
           void desktop.openPage(key);
         },
@@ -93,6 +97,7 @@ export function PacDesktopShortcuts(props: { onOpenMemory?: () => void }) {
         visibleWindows={cache.stack}
         poppedOutWindows={poppedOutWindows}
         apps={cache.apps}
+        items={onlineApi ? liveItems(activity, cache.apps) : undefined}
         active={desktop.visible ? cache.active : undefined}
         onSelect={(id) => {
           ensureUserSpace();
@@ -138,14 +143,10 @@ export function PacDesktopShortcuts(props: { onOpenMemory?: () => void }) {
               },
             }
           : {})}
-        onCloseWindow={(appId, target, windowId) => {
-          void closeAppAndDesktopWindow({
-            api: onlineApi,
-            environmentId: key,
-            appId,
-            target,
-            windowId,
-          }).catch(() => undefined);
+        onClose={(view, title) => {
+          void closeDockItem({ api: onlineApi, environmentId: key }, view, title).catch(
+            () => undefined,
+          );
         }}
         onLaunch={(appId, title, target) => {
           if (appId === PAC_APP_IDS.appCenter) {

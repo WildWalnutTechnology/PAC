@@ -1,3 +1,4 @@
+
 import {
   SYSTEM,
   type InstalledApp,
@@ -51,14 +52,8 @@ import {
   DeleteSelection,
 } from "./CleanupConfirmation";
 import { usePacCompact } from "../shell/pacPhone";
-import { usePhonePageBack } from "../shell/PhoneNavigation";
-import {
-  SystemPhoneHeader,
-  SystemPhoneSearch,
-  SystemProcessFilter,
-  SystemTaskList,
-  matchesProcess,
-} from "./SystemPhoneParts";
+
+import { matchesProcess } from "./SystemPhoneParts";
 import { stopManagedApp } from "./stopManagedApp";
 import { cleanupTasks, type CleanupTask, type ProcessSort } from "./systemInfo.logic";
 
@@ -92,7 +87,7 @@ export function SystemCleanup(props: CleanupProps) {
   const gt = useGT();
   const [busy, setBusy] = useState(false);
   const phone = usePacCompact();
-  usePhonePageBack(phone && !busy ? props.onClose : null);
+
   const running = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
   const [scan, setScan] = useState(0);
@@ -170,14 +165,7 @@ function CleanupPanel(
   const titles = useCleanupTitles();
   const { Icon, color } = modeIcons[props.mode];
   const phone = usePacCompact();
-  if (phone)
-    return (
-      <>
-        <SystemPhoneHeader title={titles[props.mode]} back={props.onClose} />
-        <div data-phone-system-scroll="result">{props.children}</div>
-        <footer data-phone-cleanup-footer="">{props.footer}</footer>
-      </>
-    );
+
   return (
     <Dialog
       open
@@ -258,7 +246,9 @@ function SelectionFooter(props: {
           {props.summary}
         </span>
       ) : null}
-      <Button variant="outline" onClick={props.onClose}>{gt`Cancel`}</Button>
+      <Button variant="outline" onClick={props.onClose}>
+        {(gt`Cancel`)}
+      </Button>
       {props.hasItems ? (
         <Button disabled={!props.summary} onClick={props.onReview}>
           <T>Next</T>
@@ -295,7 +285,7 @@ function ProcessPicker(props: PickerProps) {
   const [progress, setProgress] = useState(0);
   const phone = usePacCompact();
   const titles = useCleanupTitles();
-  const [sort, setSort] = useState<ProcessSort>(phone ? "memory" : "cpu");
+  const [sort, setSort] = useState<ProcessSort>(("cpu"));
   const [query, setQuery] = useState("");
   const tasks = cleanupTasks(sort, details.data?.topProcesses ?? [], memory.data, props.apps);
   const picked = tasks.filter((task) => selected.has(taskKey(task)));
@@ -403,58 +393,7 @@ function ProcessPicker(props: PickerProps) {
         );
       })()
     : null;
-  if (phone)
-    return (
-      <>
-        <SystemPhoneHeader
-          title={titles.performance}
-          back={props.onClose}
-          refresh={props.rescan}
-          refreshing={loading || props.busy}
-        />
-        <div data-phone-system-scroll="performance">
-          <SystemProcessFilter sort={sort} onSort={setSort} query={query} onChange={setQuery} />
-          <ScanStatus
-            loading={loading}
-            errors={errors}
-            empty={!tasks.length}
-            rescan={props.rescan}
-          />
-          {!loading && tasks.length > 0 && (
-            <>
-              <div data-phone-system-title="">
-                <h3>{gt`Select tasks to stop`}</h3>
-                <span>{gt`${{ count: picked.length }} selected`}</span>
-              </div>
-              <SystemTaskList
-                tasks={filtered}
-                sort={sort}
-                selection={{
-                  isSelected: (task) => selected.has(taskKey(task)),
-                  toggle: (task, checked) => {
-                    const next = new Set(selected);
-                    if (checked) next.add(taskKey(task));
-                    else next.delete(taskKey(task));
-                    setSelected(next);
-                  },
-                }}
-              />
-              <p className="mt-3 px-3 text-sm text-muted-foreground">{gt`Locked system processes are protected.`}</p>
-            </>
-          )}
-        </div>
-        <footer data-phone-cleanup-footer="">
-          <button
-            type="button"
-            disabled={!picked.length || props.busy || loading}
-            onClick={() => setReview(picked)}
-          >
-            <T>Next</T>
-          </button>
-        </footer>
-        {confirmation}
-      </>
-    );
+
   if (confirmation) return confirmation;
 
   return (
@@ -580,62 +519,7 @@ function StoragePicker(props: PickerProps) {
       onConfirm={() => void props.run(clean)}
     />
   ) : null;
-  if (phone)
-    return (
-      <>
-        <SystemPhoneHeader
-          title={titles.junk}
-          back={props.onClose}
-          refresh={props.rescan}
-          refreshing={scan.loading || props.busy}
-        />
-        <div data-phone-system-scroll="junk">
-          <ScanStatus
-            loading={scan.loading}
-            errors={scan.error ? [scan.error] : []}
-            empty={!items.length}
-            rescan={props.rescan}
-          />
-          {items.length > 0 && (
-            <>
-              <section data-phone-cleanup-total="">
-                <div>
-                  <span>{gt`Up to`}</span>
-                  <strong>{formatBytes(totalBytes(items))}</strong>
-                </div>
-                <CheckCircle2Icon size={84} strokeWidth={1.8} className="shrink-0 text-pac-ok" />
-              </section>
-              <SystemPhoneSearch
-                value={query}
-                onChange={setQuery}
-                placeholder={gt`Search items to clean`}
-              />
-              {!filtered.length && <p role="status">{gt`No results found`}</p>}
-              <div data-phone-cleanup-items="">
-                <CleanupItems
-                  items={filtered}
-                  chosen={chosen}
-                  disabled={props.busy}
-                  onChange={setSelected}
-                />
-              </div>
-              <p className="mt-5 px-3 text-sm text-muted-foreground">{gt`You can review your selection before deleting anything.`}</p>
-            </>
-          )}
-        </div>
-        <footer data-phone-cleanup-footer="">
-          <button
-            type="button"
-            disabled={!picked.length || props.busy || scan.loading}
-            onClick={() => setReview(true)}
-          >
-            <T>Next</T>
-            {picked.length > 0 && " · " + formatBytes(totalBytes(picked))}
-          </button>
-        </footer>
-        {confirmation}
-      </>
-    );
+
   if (confirmation) return confirmation;
   return (
     <CleanupPanel

@@ -1,4 +1,5 @@
 import type { Spirit } from "../appearance.ts";
+import type { Playback } from "../playback.ts";
 
 export type PortraitState =
   | "idle"
@@ -28,6 +29,7 @@ export class Buddy {
       idleTricks?: boolean;
     },
   );
+  setPlayback(playback: Playback): void;
   setState(state: PortraitState): void;
   setSpirit(spirit: Spirit): void;
   poke(): void;

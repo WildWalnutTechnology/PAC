@@ -1,7 +1,7 @@
 import type { AiosInventory } from "./useAiosInventory";
 import { marketCompanions, repositoryMcps } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
-import { ChevronLeftIcon, ExternalLinkIcon, FolderIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -17,10 +17,10 @@ import {
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 
-import { ExtensionIcon } from "../settings/ExtensionIcon";
+
 import { PillButton, SettingsNote } from "../settings/ui";
 import { usePacCompact } from "../shell/pacPhone";
-import { PhoneAiosSearch } from "./PhoneMemoryChrome";
+
 import {
   companionKeys,
   marketServer,
@@ -152,45 +152,25 @@ export function GitHubSkillsDialog(props: {
               : null;
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogPopup data-pac-task-dialog="" className="max-w-xl">
+      <DialogPopup
+        data-pac-task-dialog=""
+        data-aios-popup={(undefined)}
+        variant={("default")}
+        showCloseButton={!compact}
+        className={("max-w-xl")}
+      >
         <DialogHeader>
-          <DialogTitle>{compact ? gt`Browse skills` : repo.title}</DialogTitle>
-          {compact && (
-            <>
-              <button
-                type="button"
-                data-pac-phone-circle=""
-                aria-label={gt`Back`}
-                onClick={props.onClose}
-              >
-                <ChevronLeftIcon size={20} />
-              </button>
-              <a
-                data-pac-phone-circle=""
-                href={"https://github.com/" + repo.title}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={gt`GitHub repository`}
-              >
-                <ExternalLinkIcon size={20} />
-              </a>
-              <div data-aios-repository="">
-                <ExtensionIcon kind="repo" id="github" size="lg" />
-                <div className="min-w-0 wrap-anywhere">
-                  <h2>{repo.title.replace("/", " / ")}</h2>
-                  <p>{list?.folders[0]?.branch ?? repo.folder?.branch}</p>
-                </div>
-              </div>
-            </>
-          )}
-          <DialogDescription>{gt`Review SKILL.md and the files in its folder on GitHub before choosing a skill. These files come from the repository owner.`}</DialogDescription>
+          <DialogTitle>{(repo.title)}</DialogTitle>
+
+          {((
+            <DialogDescription>{gt`Review SKILL.md and the files in its folder on GitHub before choosing a skill. These files come from the repository owner.`}</DialogDescription>
+          ))}
         </DialogHeader>
         <DialogPanel>
           <div className="flex flex-col gap-3">
+
             {list && list.folders.length > 0 ? (
-              compact ? (
-                <PhoneAiosSearch label={gt`Filter skill folders`} value={query} onChange={filter} />
-              ) : (
+              ((
                 <Input
                   type="search"
                   aria-label={gt`Filter skill folders`}
@@ -198,7 +178,7 @@ export function GitHubSkillsDialog(props: {
                   value={query}
                   onChange={(event) => filter(event.target.value)}
                 />
-              )
+              ))
             ) : null}
             {result === null || busy ? <Spinner size="sm" /> : null}
             {list?.partial && (
@@ -210,24 +190,19 @@ export function GitHubSkillsDialog(props: {
             <div className="divide-y divide-foreground/10">
               {matches.slice(0, limit).map((item) => (
                 <div key={item.git} data-aios-folder="" className="flex items-center gap-3 py-2">
-                  {compact && <FolderIcon size={54} strokeWidth={1.1} aria-hidden="true" />}
+
                   <a
                     href={item.file}
                     target="_blank"
                     rel="noreferrer"
                     className="min-w-0 flex-1 text-sm text-pac-chart-blue underline-offset-2 hover:underline wrap-anywhere"
                   >
-                    {compact ? (
-                      <>
-                        <strong>{item.path.split("/").at(-1)}</strong>
-                        {item.path.includes("/") && <span>{item.path}</span>}
-                      </>
-                    ) : (
+                    {((
                       <>
                         {item.path}
                         <ExternalLinkIcon className="ml-1 inline size-3.5" />
                       </>
-                    )}
+                    ))}
                   </a>
                   {props.inventory.skills.data?.skills.some(
                     (installed) => installed.git === item.git,
@@ -247,11 +222,11 @@ export function GitHubSkillsDialog(props: {
             )}
           </div>
         </DialogPanel>
-        {!compact && (
+        {((
           <DialogFooter>
             <Button variant="outline" onClick={props.onClose}>{gt`Close`}</Button>
           </DialogFooter>
-        )}
+        ))}
       </DialogPopup>
     </Dialog>
   );

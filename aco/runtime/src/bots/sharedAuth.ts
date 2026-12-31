@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- local filesystem sync for the OpenMausBot subprocess outside the Effect runtime.
 /**
- * Mirrors workspace-level T3 provider sign-ins (Antigravity, Cursor / Grok Build) into OpenMausBot
+ * Mirrors workspace provider sign-ins (Antigravity, Cursor / Grok Build) into OpenMausBot
  * and lists CLI home/key env vars to forward so Bots share the workspace's login state.
  */
 import * as NodeCrypto from "node:crypto";
@@ -199,7 +199,7 @@ function syncOne(item: SyncTarget): boolean {
     return true;
   }
 
-  // T3's copy expired while the engine kept renewing its own: that login is still good. A sign-out
+  // The engine renewed its own login while the workspace copy expired. A sign-out
   // removes the source and ends both.
   if (sourceBytes && NodeFS.existsSync(markerPath)) {
     const renewed = readRegularFile(item.target, item.maxBytes);
@@ -211,7 +211,7 @@ function syncOne(item: SyncTarget): boolean {
   // A source that cannot be read right now, or is being rewritten, is not a sign-out.
   if (!sourceBytes && !isGone(item.source)) return false;
 
-  // Source is missing or invalid (e.g., user signed out in T3). Remove the synced copy only if PAC
+  // Source is missing or invalid (e.g., user signed out of the workspace). Remove the synced copy only if PAC
   // created it, preserving any manually configured standalone credential.
   if (NodeFS.existsSync(markerPath)) {
     const hadTarget = NodeFS.existsSync(item.target);
@@ -223,7 +223,7 @@ function syncOne(item: SyncTarget): boolean {
 }
 
 /**
- * Mirrors T3's state-dir provider credentials into OpenMausBot's data directory.
+ * Mirrors the server's stored provider credentials into OpenMausBot's data directory.
  * Returns the OpenMausBot instance IDs whose credential files were added, updated or removed.
  */
 export function syncSharedProviderAuth(input: {
@@ -284,7 +284,7 @@ export async function refreshSharedInstances(
 }
 
 /**
- * Watches T3's credential directories so sign-ins and sign-outs in the workspace propagate to a
+ * Watches the server's credential directories so sign-ins and sign-outs in the workspace propagate to a
  * running OpenMausBot instance without restarting it.
  */
 export function watchSharedProviderAuth(input: {

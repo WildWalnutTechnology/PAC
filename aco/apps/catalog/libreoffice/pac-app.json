@@ -1,0 +1,46 @@
+{
+  "id": "catalog.libreoffice",
+  "version": "25.8.7.3",
+  "minAcoVersion": "0.5.48",
+  "description": "LibreOffice 办公套件：表格、文档和演示，能打开和保存 Excel、Word、PPT 文件。真正的 Linux 桌面软件，在窗口里直接用。",
+  "category": "productivity",
+  "tags": [
+    "linux-desktop"
+  ],
+  "featured": {
+    "headline": "Linux 桌面软件，也能装进 PAC",
+    "body": "LibreOffice 在你的云电脑上运行，画面传到这个窗口。表格、文档、演示，一个应用都有。"
+  },
+  "homepage": "https://www.libreoffice.org",
+  "source": "https://github.com/linuxserver/docker-libreoffice",
+  "license": "MPL-2.0 (LibreOffice), GPL-3.0 (image)",
+  "kind": "linux",
+  "ui": {
+    "title": "LibreOffice",
+    "icon": "sheet",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/libreoffice:25.8.7.3",
+    "port": 3000,
+    "health": "/",
+    "env": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Asia/Shanghai",
+      "LC_ALL": "zh_CN.UTF-8",
+      "TITLE": "LibreOffice"
+    }
+  },
+  "data": {
+    "volumes": [
+      "/config"
+    ]
+  },
+  "needs": {
+    "memory_mb": 2048,
+    "network": "none",
+    "idle_stop": "1h",
+    "shm_mb": 1024
+  }
+}

@@ -20,12 +20,7 @@ import { useApiGet } from "../desktop/useApiGet";
 import { egressPlace } from "../desktop/widgets.logic";
 import { pageModule, PageSlot } from "../pageModule";
 import { isPacPhoneDevice } from "../shell/pacPhone";
-import {
-  PhoneNetwork,
-  PhoneInterfaces,
-  PhonePublicAddress,
-  usePhoneNetworkRefresh,
-} from "./PhoneNetwork";
+
 import { usePacComputer } from "../usePacApi";
 import type { EgressPageProps } from "./EgressPage";
 import { NetworkConnectionBlock, NetworkValue, TodayLoginsBlock } from "./NetworkConnectionBlock";
@@ -94,21 +89,7 @@ export default function NetworkPage(props: {
     <>
       {tab === "overview" && props.visible !== false ? (
         <>
-          {phone && props.onOpenInterfaces ? (
-            <NetworkConnectionBlock
-              api={props.api}
-              readout={props.readout}
-              overview={{ label: computer?.label, openInterfaces: props.onOpenInterfaces }}
-            />
-          ) : phone ? (
-            <PublicEgress
-              key={egressRevision}
-              api={props.api}
-              recheck={egressRevision > 0}
-              sharedEgress={sharedEgress}
-              onEgress={() => (props.onChange ?? setLocalTab)("egress")}
-            />
-          ) : (
+          {(((
             <div className="grid min-w-0 items-start gap-6 @min-[44rem]:grid-cols-2">
               <NetworkConnectionBlock api={props.api} readout={props.readout} />
               <PublicEgress
@@ -118,14 +99,9 @@ export default function NetworkPage(props: {
                 sharedEgress={sharedEgress}
               />
             </div>
-          )}
+          )))}
           {props.api && !phone && <NetworkInterfaces api={props.api} />}
-          {phone && !props.onOpenInterfaces && (
-            <details data-network-connection="">
-              <summary>{gt`Connection details`}</summary>
-              <NetworkConnectionBlock api={props.api} readout={props.readout} />
-            </details>
-          )}
+
         </>
       ) : null}
       {opened && props.api ? (
@@ -143,7 +119,7 @@ export default function NetworkPage(props: {
                 setEgressRevision((value) => value + 1);
               },
             }}
-            fallback={<PacLoaderBlock size="sm" />}
+            fallback={<PacLoaderBlock page size="sm" />}
           />
         </Activity>
       ) : null}
@@ -161,20 +137,7 @@ export default function NetworkPage(props: {
       ) : null}
     </>
   );
-  if (phone) {
-    return (
-      <PhoneNetwork
-        title={title}
-        label={computer?.label}
-        connected={!!props.api}
-        standalone={!!props.standalone}
-        tab={tab}
-        tabs={tabs}
-      >
-        {contents}
-      </PhoneNetwork>
-    );
-  }
+
   return (
     <SettingsPageChrome title={title} tabs={tabs}>
       <SettingsPageBody
@@ -228,61 +191,8 @@ function PublicEgress({
     addresses.reload();
     if (onEgress) interfaces.reload();
   };
-  usePhoneNetworkRefresh(checkAgain);
-  if (onEgress) {
-    if (!api) return null;
-    return (
-      <>
-        {egress.error ? (
-          <InlineError error={egress.error} />
-        ) : !data ? (
-          <PacLoaderBlock size="sm" />
-        ) : !data.ok ? (
-          <SettingsNote>{gt`Could not find this computer's public address: ${{ error: data.error }}`}</SettingsNote>
-        ) : (
-          <PhonePublicAddress
-            data={data}
-            shared={sharedEgress}
-            tunnel={tunnel}
-            onEgress={onEgress}
-            browser={
-              !browser
-                ? gt`Unknown`
-                : browser.enabled
-                  ? gt`Through ${{ proxy: browser.label ?? gt`a proxy` }}`
-                  : gt`Direct connection`
-            }
-            more={
-              ips &&
-              (ips.length > 1 || ips[0]?.ip !== data.ip) &&
-              ips.length > 0 && (
-                <div>
-                  <span>{gt`Public IPv4 addresses`}</span>
-                  <span>
-                    {ips
-                      .map(({ ip, primary }) => (primary ? gt`${{ ip }} (default)` : ip))
-                      .join(" · ")}
-                  </span>
-                </div>
-              )
-            }
-          />
-        )}
-        {!!interfaces.data?.networkInterfaces?.length && (
-          <PhoneInterfaces items={interfaces.data.networkInterfaces} />
-        )}
-        <InlineError error={interfaces.error} />
-        <button type="button" data-network-recheck="" disabled={loading} onClick={checkAgain}>
-          <RefreshCwIcon
-            size={19}
-            aria-hidden
-            className={loading ? "motion-safe:animate-spin" : undefined}
-          />
-          {gt`Check again`}
-        </button>
-      </>
-    );
-  }
+
+
   return (
     <SettingsBlock
       title={

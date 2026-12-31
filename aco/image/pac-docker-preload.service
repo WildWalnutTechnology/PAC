@@ -1,0 +1,16 @@
+[Unit]
+Description=Load preloaded PAC app Docker images
+After=docker.service cloud-final.service
+Wants=docker.service
+ConditionDirectoryNotEmpty=/opt/pac/preloaded-images
+
+[Service]
+Type=simple
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/opt/pac/bin/pac-docker-preload
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=cloud-init.target

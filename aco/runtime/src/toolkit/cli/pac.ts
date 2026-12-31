@@ -22,12 +22,14 @@ interface CliConfig {
 const USAGE = `用法：
   pac run [--on 设备] [--need gpu,...] [--no-sync] [--no-pull] [--timeout 秒] [--thread 会话ID] -- 命令 [参数...]
       在协同设备上跑一条命令：同步当前项目目录 → 实时输出 → 产物回到项目目录
+  pac skills doctor | sync | create <SKILL.md> | review <来源> <名称> <目录> | publish <来源> <名称> <目录> <版本>
+      检查或修复共享技能入口，创建通用技能，或将审核过的 Agent 技能目录移入 AIOS（原位置保留链接）。
   pac doctor [--desktop] [--json]
       检查 ACO 服务、存储、Docker 和桌面组件。--desktop 另用临时桌面实测浏览器、输入、画面和资源限制。
   pac events [--json]
       查看本机最近的升级、连接、资源和应用事件（UTC）
   pac feedback
-      预览脱敏报告。发送前需在 PAC App 中确认。
+      预览脱敏报告。发送前需在 PAC 中确认。
   pac devices [--json]
       列出协同设备和它们借出的能力
   pac build -- 命令 [参数...]
@@ -415,8 +417,7 @@ async function cmdEvents(config: CliConfig, args: string[], preview: boolean) {
   });
   if (!res.ok) throw new Error(`无法读取系统事件（HTTP ${res.status}）。`);
   const { events, incomplete, report } = (await res.json()) as PacEventHistory & { report: string };
-  if (preview)
-    process.stdout.write(`${report}\n仅在本机预览。请在 PAC App 的系统诊断中确认后发送。\n`);
+  if (preview) process.stdout.write(`${report}\n仅在本机预览。请在 PAC 的系统诊断中确认后发送。\n`);
   else if (args.length) process.stdout.write(`${JSON.stringify({ events, incomplete })}\n`);
   else {
     if (incomplete) process.stderr.write("部分历史记录不可用。\n");
@@ -519,6 +520,53 @@ async function cmdMcp(config: CliConfig): Promise<number> {
   return 0;
 }
 
+export function skillCommand(argv: string[]) {
+  const [action, first, second] = argv;
+  if ((action === "doctor" || action === "sync") && argv.length === 1) return { action };
+  if (action === "create" && first && argv.length === 2)
+    return {
+      action,
+      content: NodeFS.readFileSync(first, "utf8"),
+      ...(NodePath.basename(first) === "SKILL.md"
+        ? { file: NodePath.dirname(NodePath.resolve(first)) }
+        : {}),
+    };
+  const [, , , file, revision] = argv;
+  if (
+    first &&
+    second &&
+    file &&
+    ((action === "review" && argv.length === 4) ||
+      (action === "publish" && revision && argv.length === 5))
+  )
+    return { action, source: first, name: second, file, ...(revision ? { revision } : {}) };
+  throw new Error(
+    "pac skills doctor | sync | create <SKILL.md> | review <source> <name> <folder> | publish <source> <name> <folder> <revision>",
+  );
+}
+
+// 0 complete, 1 HTTP failure, 2 invocation/transport error, 3 partial distribution.
+export function skillExitCode(report: Record<string, unknown>) {
+  return ["conflicts", "missing", "unavailable"].some(
+    (k) => Array.isArray(report[k]) && report[k].length > 0,
+  )
+    ? 3
+    : 0;
+}
+
+async function cmdSkills(config: CliConfig, args: string[]) {
+  const response = await fetch(`${config.url}/pac/cli/skills`, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
+    headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
+    body: JSON.stringify(skillCommand(args)),
+  });
+  const text = await response.text();
+  process.stdout.write(text + "\n");
+  return response.ok ? skillExitCode(JSON.parse(text)) : 1;
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (!command || command === "help" || command === "--help" || command === "-h") {
@@ -539,6 +587,7 @@ export async function main(argv: string[]): Promise<number> {
     if (command === "devices") return await cmdDevices(config, rest);
     if (command === "space" || command === "spaces") return await cmdSpace(config, rest);
     if (command === "app" || command === "apps") return await cmdApp(config, rest);
+    if (command === "skills") return await cmdSkills(config, rest);
     if (command === "mcp") return await cmdMcp(config);
     process.stderr.write(`pac: 不认识的命令 ${command}\n\n${USAGE}`);
     return 2;

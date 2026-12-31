@@ -1,35 +1,27 @@
 import { TOOLS, type ToolCallRecord } from "@t3tools/pac-contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { useAiosVisitField } from "./phoneAiosVisit";
 import { useGT, useLocale } from "gt-react";
-import {
-  ArrowUpRightIcon,
-  BookOpenIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  PlugIcon,
-  RefreshCwIcon,
-  WrenchIcon,
-} from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRightIcon, BookOpenIcon, ChevronRightIcon, ClockIcon, PlugIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
+
 
 import { PacSkeletonRows } from "../cache/PacLoading";
 import { usePacComputer, usePacResource } from "../usePacApi";
 import { MiniBadge, PillButton, ScopeTag, Segmented, SettingsPageBody } from "../settings/ui";
-import { PhoneMemoryChrome } from "./PhoneMemoryChrome";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { useOpenMemoryView } from "./useMemoryNav";
 
 type Result = ToolCallRecord["status"] | "all";
 
 export function ToolActivity({ preview = false }: { readonly preview?: boolean }) {
   const gt = useGT();
-  const compact = usePacCompact();
+
   const locale = useLocale();
   const open = useOpenMemoryView();
   const navigate = useNavigate();
   const { computer } = usePacComputer();
-  const [filter, setFilter] = useState<Result>("all");
-  const [limit, setLimit] = useState(25);
+  const [filter, setFilter] = useAiosVisitField("activityFilter", "all");
+  const [limit, setLimit] = useAiosVisitField("activityLimit", 25);
   // This is the computer's recent call log. A memory search does not identify which entries were used.
   const history = usePacResource<{ calls: ToolCallRecord[] }>(TOOLS.calls, {
     query: { limit: preview ? "3" : "200" },
@@ -53,6 +45,14 @@ export function ToolActivity({ preview = false }: { readonly preview?: boolean }
     hour: "2-digit",
     minute: "2-digit",
   });
+  const options = (["all", "ok", "error", "denied"] as const).map((value) => ({
+    value,
+    label: labels[value],
+  }));
+  const updateFilter = (value: Result) => {
+    setFilter(value);
+    setLimit(25);
+  };
   const items = (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -66,20 +66,14 @@ export function ToolActivity({ preview = false }: { readonly preview?: boolean }
             {gt`View all`}
             <ChevronRightIcon />
           </PillButton>
-        ) : (
+        ) : ((
           <Segmented<Result>
             value={filter}
             label={gt`Status`}
-            onChange={(value) => {
-              setFilter(value);
-              setLimit(25);
-            }}
-            options={(["all", "ok", "error", "denied"] as const).map((value) => ({
-              value,
-              label: labels[value],
-            }))}
+            onChange={updateFilter}
+            options={options}
           />
-        )}
+        ))}
       </div>
       {history.error ? (
         <div
@@ -95,6 +89,7 @@ export function ToolActivity({ preview = false }: { readonly preview?: boolean }
         <div className="flex items-center gap-2 border-t border-foreground/8 py-5 text-sm text-muted-foreground">
           <ClockIcon className="size-4" />
           {filter === "all" ? gt`No calls recorded` : gt`No matching calls`}
+
         </div>
       ) : null}
       <ul className="divide-y divide-foreground/8">
@@ -171,33 +166,7 @@ export function ToolActivity({ preview = false }: { readonly preview?: boolean }
     </section>
   );
   if (preview) return items;
-  if (compact)
-    return (
-      <PhoneMemoryChrome
-        page="activity"
-        title={gt`Activity`}
-        standalone
-        actions={
-          <button
-            type="button"
-            data-pac-phone-circle=""
-            aria-label={gt`Refresh`}
-            disabled={history.loading || history.refreshing}
-            onClick={history.reload}
-          >
-            <RefreshCwIcon size={20} />
-          </button>
-        }
-        aside={
-          <button
-            type="button"
-            onClick={() => open("library/timeline")}
-          >{gt`Memory timeline`}</button>
-        }
-      >
-        <div data-aios-activity="">{items}</div>
-      </PhoneMemoryChrome>
-    );
+
   return (
     <SettingsPageBody
       title={gt`Activity`}

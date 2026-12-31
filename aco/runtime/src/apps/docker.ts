@@ -20,12 +20,15 @@ import {
 } from "@t3tools/pac-contracts";
 
 import { composeImages, composeServices, parseCompose, rewriteCompose } from "./compose.ts";
+import { buildCommunityApp } from "./communityApp.ts";
+import { readImageRelease } from "./publishedCatalog.ts";
+import { hasPublishedImage, loadPublishedImage } from "./downloadImage.ts";
 import type { PullImage } from "./dockerPull.ts";
 import { ImageJobs } from "./imageJobs.ts";
 import { createNetwork, localSubnets } from "./networkPool.ts";
 import { locatePacAssetDir } from "../assets.ts";
 import { buildCommand } from "../harness/buildEnvironment.ts";
-import { requireDiskSpace } from "../system/diskBudget.ts";
+import { claimDiskSpace, requireDiskSpace } from "../system/diskBudget.ts";
 import { hostPlatform, isRecord } from "../util.ts";
 import { containerName, dataVolumeName, networkName, requireRuntime } from "./manifest.ts";
 
@@ -109,6 +112,7 @@ export interface DockerLayout {
   /** Optional path to `@t3tools/pac-app-sdk` for lightweight runner apps and Dockerfile builds. */
   sdkDir?: string | undefined;
   catalogUrl?: string | undefined;
+  resolveImageRelease?: (() => Promise<ReturnType<typeof readImageRelease>>) | undefined;
   /** The app's folder in the PAC data dir (generated compose file). */
   workDir?: string | undefined;
   /** Host OS of the docker daemon's containers; internal networks need Linux to be reachable from the host. */
@@ -346,9 +350,7 @@ export function runArgs(layout: DockerLayout, name = containerName(layout.slug))
   const args = [
     "run",
     "-d",
-    ...(resolvedContainerImage(runtime)?.startsWith("localhost/pac-community/")
-      ? ["--pull=never"]
-      : []),
+    ...(runtime.image?.startsWith("localhost/pac-community/") ? ["--pull=never"] : []),
     "--name",
     name,
     "--label",
@@ -534,29 +536,34 @@ export interface SnapshotPlan {
 }
 
 // Admission budget for a local pull/build. Never block starting a cached image.
-function requireImageSpace(compressed = 0) {
+function localImageStore() {
   if (
     hostPlatform() !== "linux" ||
     (process.env.DOCKER_HOST && !process.env.DOCKER_HOST.startsWith("unix:"))
   )
     return;
-  requireDiskSpace(
-    NodeFS.existsSync("/var/lib/docker") ? "/var/lib/docker" : "/",
-    Math.max(512 * 1024 ** 2, compressed * 3),
-  );
+  return NodeFS.existsSync("/var/lib/docker") ? "/var/lib/docker" : "/";
+}
+
+function requireImageSpace() {
+  const store = localImageStore();
+  if (store) requireDiskSpace(store, 512 * 1024 ** 2);
 }
 
 export class DockerDriver {
   readonly exec: Exec;
   private readonly images = new ImageJobs();
+  private readonly fetchImage: typeof fetch | undefined;
   private readonly pullImage: PullImage | undefined;
   private readonly warn: (message: string, meta?: Record<string, unknown>) => void;
   constructor(
     exec: Exec,
     warn?: (message: string, meta?: Record<string, unknown>) => void,
+    fetchImage?: typeof fetch,
     pullImage?: PullImage,
   ) {
     this.exec = exec;
+    this.fetchImage = fetchImage;
     this.pullImage = pullImage;
     this.warn = warn ?? (() => undefined);
   }
@@ -611,27 +618,59 @@ export class DockerDriver {
   ): Promise<void> {
     const image = resolvedContainerImage(requireRuntime(layout.manifest));
     if (!image) return;
-    const { manifestDir } = layout;
-    // These image names refer exclusively to the bundled source trees. Never ask a registry.
+    const { catalogUrl, manifestDir } = layout;
+    // A missing local tag means build the source that the user checked out.
     if (image.startsWith("localhost/pac-community/")) {
-      return this.images.run(
-        image,
-        JSON.stringify(["local", manifestDir]),
-        onProgress,
-        async (report) => {
-          if (await this.present(image)) return;
-          const dockerfile = manifestDir && NodePath.join(manifestDir, "Dockerfile");
-          if (!manifestDir || !dockerfile || !NodeFS.existsSync(dockerfile))
-            throw new Error(`Local image and Dockerfile missing for ${layout.id}`);
-          requireImageSpace();
-          report({ phase: "installing" });
-          await this.must(buildArgs(image, manifestDir, dockerfile), 30 * 60_000);
-        },
-      );
+      const key = JSON.stringify(["local", manifestDir]);
+      return this.images.run(image, key, onProgress, async (report) => {
+        if (await this.present(image)) return;
+        const dockerfile = manifestDir && NodePath.join(manifestDir, "Dockerfile");
+        if (!manifestDir || !dockerfile || !NodeFS.existsSync(dockerfile))
+          throw new Error(`Local image and Dockerfile missing for ${layout.id}`);
+        requireImageSpace();
+        report({ phase: "installing" });
+        await this.must(buildArgs(image, manifestDir, dockerfile), 30 * 60_000);
+      });
     }
-    if (isCommunityAppId(layout.id) || image.startsWith("ghcr.io/pac/")) {
+    if (isCommunityAppId(layout.id)) {
+      const key = JSON.stringify(["community", catalogUrl]);
+      return this.images.run(image, key, onProgress, async (report) => {
+        if (await this.present(image)) return;
+        requireImageSpace();
+        report({ phase: "installing" });
+        await buildCommunityApp(image, catalogUrl, this.exec, this.fetchImage);
+      });
+    }
+    if (catalogUrl) {
+      const pinned = manifestDir ? readImageRelease(manifestDir) : undefined;
+      const release = pinned?.image === image ? pinned : await layout.resolveImageRelease?.();
+      if (release && release.image === image) {
+        const key = JSON.stringify([
+          "archive",
+          catalogUrl,
+          release.sha256,
+          release.size,
+          release.ids.toSorted(),
+        ]);
+        return this.images.run(image, key, onProgress, async (report) => {
+          if (await hasPublishedImage(release, this.exec)) return;
+          // The expanded layers and Docker's own staging files coexist during
+          // import. Keep the reservation until load finishes, across app jobs.
+          const store = localImageStore();
+          const releaseSpace = store
+            ? claimDiskSpace(store, Math.max(512 * 1024 ** 2, release.size * 8))
+            : undefined;
+          try {
+            await loadPublishedImage(release, catalogUrl, this.exec, this.fetchImage, report);
+          } finally {
+            releaseSpace?.();
+          }
+        });
+      }
+    }
+    if (layout.resolveImageRelease && image.startsWith("ghcr.io/pac/")) {
       if (await this.present(image)) return;
-      throw new Error(`No local image for ${layout.id} ${layout.manifest.version}`);
+      throw new Error(`No verified App Center archive for ${layout.id} ${layout.manifest.version}`);
     }
     const buildKey = manifestDir && JSON.stringify(["build", manifestDir]);
     const building = buildKey && this.images.join(image, buildKey, onProgress);

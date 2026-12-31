@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd /files
+exec vlc --intf=qt --one-instance --no-qt-privacy-ask --no-video-title-show

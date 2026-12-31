@@ -39,6 +39,11 @@ const apps = await packager({
   appCategoryType: "public.app-category.developer-tools",
   icon: process.platform === "darwin" ? resolve("dist/pac.icns") : undefined,
   electronVersion: pkg.devDependencies.electron,
+  // Use the same verified download and cache as the locked Electron installer.
+  download: {
+    cacheRoot: process.env.electron_config_cache,
+    checksums: JSON.parse(readFileSync("node_modules/electron/checksums.json", "utf8")),
+  },
   overwrite: true,
   prune: false,
   asar: true,

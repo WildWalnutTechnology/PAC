@@ -31,6 +31,7 @@ import {
 import {
   type ComponentProps,
   type ReactNode,
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -73,9 +74,9 @@ import {
   bindRemoteInput,
   bindRemoteView,
 } from "../connection/remoteScreenInput";
-import { usePaperTouch } from "../shell/pacPhone";
-import { ScreenLinkNotice, ScreenTools, ScreenTrackpad } from "../touch/ScreenTools";
-import { pasteScreenText, sendScreenKeys } from "../touch/screenKeys";
+
+import { ScreenLinkNotice } from "../touch/ScreenTools";
+
 import { comboInputs, keyCombos } from "../connection/remoteScreenKeys";
 import {
   readRemoteScreenPrefs,
@@ -106,7 +107,10 @@ import { RemoteKeyboardDeck } from "./RemoteKeyboardDeck";
 import { RemoteInk } from "./RemoteInk";
 import { RemoteMiniPlayer, type RemoteMiniPlayerHandle } from "./RemoteMiniPlayer";
 import { RemoteScreenLoading } from "./RemoteScreenLoading";
+import { RemoteDesktopUnlock, RemoteUnlockRequest } from "./RemoteDesktopUnlock";
 import { RemoteShortcutSettings } from "./RemoteShortcutSettings";
+
+
 import { RemoteUnavailable } from "./RemoteUnavailable";
 import { useRemoteShortcuts } from "./useRemoteShortcuts";
 
@@ -200,8 +204,9 @@ const HEVC_NOTICES = {
 
 interface SessionRequest {
   readonly route: PacScreenRoute;
-  readonly pacVideoOnly?: boolean;
   readonly keepViewOnly?: boolean;
+  /** One-shot explicit preemption of an active session on the target device. */
+  readonly takeover?: boolean;
   /** Bumped to open a new session with the same choices. */
   readonly attempt: number;
 }
@@ -309,6 +314,7 @@ export function RemoteScreenWindow(props: {
   readonly bridge: PacRemoteScreenBridge | null;
   readonly mobile?: MobileScreen | null | undefined;
   readonly onClose: () => void;
+  readonly onViewOnly?: (() => void) | undefined;
   readonly environmentId?: EnvironmentId | null | undefined;
   readonly sessions?: RemoteSessionControls | undefined;
   readonly onConnected?: ((mode: "view" | "control") => void) | undefined;
@@ -335,9 +341,17 @@ export function RemoteScreenWindow(props: {
   const standby = props.sessions?.foreground === false;
   const wall = props.sessions?.wall === true;
   const trimmed = floating || wall;
-  const touch = usePaperTouch() && !props.localPanel && !props.thumbnail && !trimmed;
+  const touch = false;
   const { api, device, computerId, bridge } = props;
-  const canDirect = bridge !== null || !!props.mobile;
+  const unlockChat = useContext(RemoteUnlockRequest);
+  const unlockThread =
+    !props.localPanel &&
+    !props.thumbnail &&
+    !props.window &&
+    !props.filesOnly &&
+    device.os === "darwin"
+      ? unlockChat?.thread
+      : undefined;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hdrVideo = useRef<HTMLVideoElement>(null);
@@ -372,11 +386,16 @@ export function RemoteScreenWindow(props: {
   /** Virtual displays leave with a session; a reconnect asks for as many again. */
   const virtualDisplays = useRef(0);
   const [request, setRequest] = useState<SessionRequest>(() => ({
-    route: prefs.route === "direct" && !canDirect ? "auto" : prefs.route,
+    route:
+      props.thumbnail || props.localPanel || props.window !== undefined ? "normal" : prefs.route,
     attempt: 0,
   }));
   const [state, setState] = useState<ScreenSessionState>(INITIAL_SCREEN_STATE);
   const [painted, setPainted] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const closingPhone = useRef(false);
+  const phoneViewer =
+    false;
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [released, setPaused] = useState(false);
   /** Watching by choice: the session keeps its control, and this window sends none. */
@@ -440,6 +459,8 @@ export function RemoteScreenWindow(props: {
   });
   const controlSurface = hasControl && state.switchingDisplay === null;
   const controlling = controlSurface && !state.stalled;
+  const unlock = state.host.unlock;
+  const enteringPassword = unlock === "checking" || unlock === "ready";
   const canMapDrive =
     hasControl &&
     filesAllowed &&
@@ -456,8 +477,12 @@ export function RemoteScreenWindow(props: {
     receive: receiveDrive,
   } = useMappedDrive(canMapDrive, device.id, session);
   const keyboardActive =
-    controlling && !props.localPanel && (props.embedded ? canvasFocused : !uiFocused);
-  const clipboardSyncing = !props.localPanel && controlling && upgraded && prefs.clipboard;
+    controlling &&
+    !enteringPassword &&
+    !props.localPanel &&
+    (props.embedded ? canvasFocused : !uiFocused);
+  const clipboardSyncing =
+    !props.localPanel && controlling && !unlock && upgraded && prefs.clipboard;
   const clipboardFocused = clipboardSyncing && (!props.embedded || canvasFocused);
   // A slow clipboard read can finish between a native blur and the React focus update.
   const canShareClipboard = useEffectEvent(
@@ -470,10 +495,10 @@ export function RemoteScreenWindow(props: {
   const remoteCursor =
     controlling && !props.localPanel && state.cursorSync ? (state.cursor ?? "default") : null;
   const ended = state.phase === "failed" || state.phase === "ended";
-  const unavailableReason = state.phase === "failed" ? screenErrorToBlocker(state.errorCode) : null;
-  const effectiveRoute: PacScreenRoute =
-    request.route === "direct" && !canDirect ? "auto" : request.route;
+  const canTakeover =
+    state.phase === "failed" && state.errorCode === "share_busy" && !props.thumbnail;
 
+  const unavailableReason = state.phase === "failed" ? screenErrorToBlocker(state.errorCode) : null;
   useRemoteKeyboardCapture(keyboardActive, bridge);
   const microphone = useRemoteMicrophone({
     available: hasControl && !props.localPanel && state.supportsMicrophone,
@@ -526,14 +551,17 @@ export function RemoteScreenWindow(props: {
 
   // Account discovery can finish after the relay is already streaming. Read the direct
   // connection details at the next explicit start, without tearing down an approved session.
-  const readConnection = useEffectEvent(() => ({
+  const consumedTakeover = useRef<number | null>(null);
+  const readConnection = useEffectEvent((attempt: number) => ({
     computerId,
     bridge,
     mobile: props.mobile,
     touch,
-    route: effectiveRoute,
-    opening: request.attempt === 0 ? props.opening : undefined,
-    directAvailable: request.attempt === 0 ? device.screen?.direct : undefined,
+    phoneViewer,
+    route: props.localPanel ? ("relay" as const) : request.route,
+    takeover: request.takeover && consumedTakeover.current !== attempt,
+    opening: attempt === 0 ? props.opening : undefined,
+    directAvailable: (device.screen?.direct),
   }));
   const startup = useRef(new Set<PacScreenStartupStage>());
   const markStartup = useEffectEvent((stage: PacScreenStartupStage) => {
@@ -559,16 +587,18 @@ export function RemoteScreenWindow(props: {
     setTerminal(false);
     setInk(false);
     setCenter(false);
+    setStatsOpen(false);
+    setFilesOpen(false);
+    setNotice(null);
+    setDragging(false);
     setPaused(false);
     setPainted(false);
     setSize(null);
-    // An explicit reconnect always obtains a new direct ticket. If RTC
-    // failed, do not keep selecting the same broken media path, or request
-    // control on behalf of a viewer whose permission was reduced.
+    // Changing the connection mode must not ask for control after a view-only grant.
     setRequest((current) => ({
       ...current,
-      ...(props.mobile && state.rtcVideo && state.phase === "failed" ? { pacVideoOnly: true } : {}),
-      ...(props.mobile && state.rtcVideo && watching ? { keepViewOnly: true } : {}),
+      ...(watching ? { keepViewOnly: true } : {}),
+      takeover: false,
       ...change,
       attempt: current.attempt + 1,
     }));
@@ -664,12 +694,14 @@ export function RemoteScreenWindow(props: {
     let phase: ScreenSessionState["phase"] | undefined;
     let hevcFallback: ScreenSessionState["hevcFallback"] = null;
     let videoFallback: ScreenSessionState["videoFallback"] = null;
-    const connection = readConnection();
+    const connection = readConnection(request.attempt);
+    // An effect restart (for example, a file permission change) isn't a new click.
+    if (connection.takeover) consumedTakeover.current = request.attempt;
     const painter = remoteScreenPainter(surface, {
       hdrVideo: () => hdrVideo.current,
       touch: connection.touch,
       firstFrame: () => {
-        if (!live) return;
+        if (!live || closingPhone.current) return;
         setPainted(true);
         connected(granted);
         markStartup("first-frame");
@@ -689,17 +721,23 @@ export function RemoteScreenWindow(props: {
         if (from === "jpeg444") return viewer.settings({ jpeg444: false });
         if (from === "av1" || from === "hdr") return viewer.videoFailed(from);
         if (from === "hevc") return viewer.hevcFailed();
-        jpegOnly.current = true;
+        if (connection.route !== "global") jpegOnly.current = true;
         viewer.settings({ codec: "jpeg" });
-        if (live) setNotice("h264-fallback");
+        if (live && connection.route !== "global") setNotice("h264-fallback");
       },
       invalid: () => {
+        if (closingPhone.current) return;
         viewer.stop();
         painter.clear();
         if (!live) return;
         markStartup("failed");
         setPainted(false);
-        setState((current) => ({ ...current, phase: "failed", message: null, errorCode: null }));
+        setState((current) => ({
+          ...current,
+          phase: "failed",
+          message: null,
+          errorCode: "decode_failed",
+        }));
       },
     });
     const start = prefsAtStart.current;
@@ -708,11 +746,10 @@ export function RemoteScreenWindow(props: {
         api,
         slug: device.slug,
         target: device.id,
+        unlockThread,
         mode: props.thumbnail || viewOnly ? "view" : "control",
         limits: props.thumbnail ? undefined : start.limits,
         ...connection,
-        retryDirect: request.attempt > 0,
-        pacVideoOnly: request.pacVideoOnly === true,
         quality: start.quality,
         clipboard:
           foreground() &&
@@ -733,7 +770,9 @@ export function RemoteScreenWindow(props: {
           if (live) markStartup(stage);
         },
         state: (next) => {
-          if (!live) return;
+          // stop() emits ended synchronously. Keep the last decoded frame in
+          // place for the return animation, but stop all traffic immediately.
+          if (!live || closingPhone.current) return;
           if (phase !== next.phase && next.phase !== "ended") markStartup(next.phase);
           phase = next.phase;
           if (next.mode) granted = next.mode;
@@ -833,8 +872,8 @@ export function RemoteScreenWindow(props: {
     api,
     device.slug,
     device.id,
+    unlockThread,
     request.attempt,
-    request.pacVideoOnly,
     stopMicrophone,
     stopDrive,
     receiveDrive,
@@ -880,7 +919,7 @@ export function RemoteScreenWindow(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attach authorized input before the first visible frame can receive a tap
   useLayoutEffect(() => {
     const surface = canvas.current;
-    if (!surface || !painted || props.thumbnail || standby || floating) return;
+    if (!surface || !painted || props.thumbnail || standby || floating || enteringPassword) return;
     const gestures = { onPan, onPinch };
     if (!controlling) return props.localPanel ? undefined : bindRemoteView(surface, gestures);
     if (!props.embedded) scheduleCanvasFocus(surface, false);
@@ -918,8 +957,8 @@ export function RemoteScreenWindow(props: {
       {
         relativeMouse: prefs.relativeMouse,
         touchMode: prefs.touchMode,
-        trackpadSurface: touch ? trackpad.current : null,
-        onTouchKeyboard: touch ? () => toggleKeyboard.current?.() : undefined,
+        trackpadSurface: (null),
+        onTouchKeyboard: (undefined),
         sensitivity: prefs.sensitivity,
         swapCtrlMeta: prefs.swapCtrlMeta,
         preciseScroll: state.supportsPreciseScroll,
@@ -941,6 +980,7 @@ export function RemoteScreenWindow(props: {
     };
   }, [
     controlling,
+    enteringPassword,
     painted,
     showPointer,
     sendInput,
@@ -972,7 +1012,7 @@ export function RemoteScreenWindow(props: {
       props.embedded ||
       props.localPanel ||
       !prefs.clipboard ||
-      (!paused && !terminal)
+      (!paused && !terminal && !unlock)
     )
       return;
     const viewer = session.current;
@@ -989,6 +1029,7 @@ export function RemoteScreenWindow(props: {
     prefs.clipboard,
     paused,
     terminal,
+    unlock,
     session,
     prefsAtStart,
   ]);
@@ -1003,7 +1044,7 @@ export function RemoteScreenWindow(props: {
       if (props.embedded) viewer?.settings({ clipboard: true });
       // WebKit requires an explicit paste gesture. Reading here can consume the
       // first tap on a phone, and would send a clipboard just by resuming the app.
-      if (!touch) void sync?.push();
+      void sync?.push();
     };
     const cancel = () => {
       sync?.cancel();
@@ -1047,12 +1088,18 @@ export function RemoteScreenWindow(props: {
     refocusStandalone();
   };
 
-  const disconnect = () => {
-    session.current?.stop();
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  const finishClose = () => {
     const pending = capture.current?.finish();
     if (pending) void pending.then(props.onClose);
     else props.onClose();
+  };
+
+  const disconnect = () => {
+    if (closingPhone.current) return;
+
+    session.current?.stop();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    finishClose();
   };
 
   useImperativeHandle(props.sessions?.disconnect, () => disconnect);
@@ -1069,6 +1116,7 @@ export function RemoteScreenWindow(props: {
   };
 
   const changeRoute = (route: PacScreenRoute) => {
+    if (route === request.route) return;
     updatePrefs({ route });
     restart({ route });
   };
@@ -1099,13 +1147,23 @@ export function RemoteScreenWindow(props: {
 
   const shortcuts = useRemoteShortcuts({
     enabled:
-      !standby && !floating && !props.thumbnail && !props.localPanel && !props.filesOnly && !touch,
+      !standby &&
+      !floating &&
+      !props.thumbnail &&
+      !props.localPanel &&
+      !props.filesOnly &&
+      !touch &&
+      !enteringPassword,
     bridge,
     owns: (event) => {
       const target = event.target;
       if (target instanceof Element && target.closest("[data-pac-record-shortcut]")) return false;
       if (target instanceof HTMLElement && target.isContentEditable) return false;
-      if (target instanceof HTMLInputElement && target.type === "text") return false;
+      if (
+        target instanceof HTMLInputElement &&
+        (target.type === "text" || target.type === "password")
+      )
+        return false;
       if (terminal && target instanceof Element && target.closest("[data-pac-remote-terminal]"))
         return false;
       return !props.embedded || root.current?.contains(document.activeElement) === true;
@@ -1175,25 +1233,36 @@ export function RemoteScreenWindow(props: {
     },
   });
 
-  const routeLabels = {
-    auto: gt({ context: "remote screen connection path" })`Auto`,
-    direct: gt`Device channel`,
-    relay: gt`ACO relay`,
-    p2p: gt`P2P direct`,
-    turn: gt`TURN relay`,
-  };
-  const path = state.path === "direct" ? (state.devicePath ?? "direct") : state.path;
-  const pathLabel = path && routeLabels[path];
-  const rtcLabel = state.rtcVideo ? "RTC" : state.rtcInput ? "RTC ⌨" : null;
-  const pathDetail = state.rtcInput
-    ? gt`Video stays on PAC. RTC carries encrypted copies of keyboard and mouse input.`
-    : state.rtcVideo
-      ? gt`Video uses RTC. Round trip measures the PAC control connection.`
-      : path === "turn"
-        ? gt`Video goes through a TURN server. It bypasses the cloud computer.`
-        : path === "direct"
-          ? gt`The device channel is open. Its P2P or TURN route is unknown.`
-          : state.directProblem;
+  const modeLabels = {
+    normal: gt`P2P direct`,
+    weak: gt`Weak network boost`,
+    global: gt`Global acceleration`,
+  } satisfies Record<PacScreenRoute, string>;
+  const modeLabel = modeLabels[request.route];
+  const modeChoice = !props.window && !props.localPanel && (
+    <ToolbarChoice
+      label={gt`Connection`}
+      className={cn(
+        "px-2.5 text-pac-sm font-medium @max-[440px]/viewer:px-2",
+        ended
+          ? "bg-white/10 text-white hover:bg-white/20"
+          : "bg-foreground/5 hover:bg-foreground/10",
+      )}
+      display={
+        <>
+          <PacMorphIcon name="route" />
+          <span className="max-w-36 truncate @max-[450px]/viewer:max-w-24">{modeLabel}</span>
+        </>
+      }
+      value={request.route}
+      options={[
+        { value: "normal", label: modeLabels.normal },
+        { value: "weak", label: modeLabels.weak },
+        { value: "global", label: modeLabels.global },
+      ]}
+      onChange={changeRoute}
+    />
+  );
   const qualityLabels: Record<PacScreenQuality, string> = {
     auto: gt({ context: "remote screen quality" })`Auto`,
     smooth: gt({ context: "remote screen quality" })`Smooth`,
@@ -1204,7 +1273,7 @@ export function RemoteScreenWindow(props: {
   const activeQuality = state.quality && qualityLabels[state.quality];
   const activeDisplay = state.displays.find((display) => display.index === state.display);
   const resolutionLabel = (quality: PacScreenQuality) => {
-    if (quality === "original" && path === "relay") return gt`Original · High via ACO`;
+    if (quality === "original" && state.path === "relay") return gt`Original · Limited to High`;
     // Auto follows the link; the native cap for Original depends on the device's PAC version.
     // H.264 tiers are one step sharper than JPEG ones (screen-protocol-v2 section 5).
     const fixedEdges =
@@ -1222,29 +1291,36 @@ export function RemoteScreenWindow(props: {
     return `${qualityLabels[quality]} · ${Math.max(1, Math.round(width * scale))} × ${Math.max(1, Math.round(height * scale))}`;
   };
   const status =
-    state.phase === "connecting"
-      ? effectiveRoute === "relay" || state.directProblem
-        ? gt`Connecting via ACO…`
-        : gt`Connecting…`
-      : state.phase === "waiting"
-        ? state.controllerFingerprint
-          ? gt`Click Allow on ${{ name: device.name }} to continue.`
-          : gt`Connecting to ${{ name: device.name }}…`
-        : state.phase === "failed"
-          ? state.message || gt`Could not open the remote screen.`
-          : state.phase === "ended"
-            ? gt`Screen sharing ended.`
-            : !painted || state.switchingDisplay !== null
-              ? gt`Waiting for the first frame…`
-              : controlling
-                ? gt`Controlling · Shift + Esc to release`
-                : viewOnly
-                  ? gt`View only`
-                  : viewing
-                    ? gt`View mode`
-                    : state.mode === "control"
-                      ? gt`Control released`
-                      : gt`Control not granted`;
+    state.phase === "failed"
+      ? state.errorCode === "share_replaced"
+        ? gt`Screen sharing was taken over by another device or window.`
+        : state.errorCode === "share_takeover_denied"
+          ? state.message ||
+            gt`This controller is not authorized to take over the active screen sharing session.`
+          : state.errorCode === "share_busy"
+            ? state.message ||
+              gt`This computer already has an active screen sharing request or session.`
+            : request.route === "global"
+              ? gt`Global acceleration is unavailable. Try another connection mode.`
+              : request.route === "normal" &&
+                  (state.errorCode === "direct_timeout" || state.errorCode === "direct_unavailable")
+                ? gt`Could not connect. Try weak network boost.`
+                : state.message || gt`Could not open the remote screen.`
+      : state.phase === "ended"
+        ? gt`Screen sharing ended.`
+        : !painted
+          ? gt`Connecting to ${{ name: device.name }}…`
+          : state.switchingDisplay !== null
+            ? gt`Waiting for the first frame…`
+            : controlling
+              ? gt`Controlling · Shift + Esc to release`
+              : viewOnly
+                ? gt`View only`
+                : viewing
+                  ? gt`View mode`
+                  : state.mode === "control"
+                    ? gt`Control released`
+                    : gt`Control not granted`;
   const notices: Record<Notice, string> = {
     pointer: gt`Pointer lock is unavailable. Try again in full screen.`,
     read: gt`PAC cannot read this computer's clipboard, so it was not sent to ${{ device: device.name }}.`,
@@ -1266,18 +1342,9 @@ export function RemoteScreenWindow(props: {
     "files-copied": gt`The files are in Downloads and ready to paste on this computer.`,
     "h264-fallback": gt`This computer could not decode the video, so the screen switched to JPEG.`,
   };
-  const showTouchTools =
-    touch && (controlSurface || (watching && ready && painted)) && !ink && !terminal && !filesOpen;
-  const darkViewer = showTouchTools || (touch && ended && unavailableReason === null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync iPhone status-bar contrast to the visible viewer and restore it on exit
-  useEffect(() => {
-    if (!darkViewer || window.__pacFormFactor !== "phone") return;
-    const notify = () => {
-      window.dispatchEvent(new Event("pac-screen-appearance"));
-    };
-    notify();
-    return notify;
-  }, [darkViewer]);
+
+  const darkViewer =
+    ((false));
   const floatingToolbar = fullscreen && !touch && !statsOpen && !terminal && !microphone.active;
   const showToolbar =
     !floatingToolbar || center || revealed || paused || !painted || deck || filesOpen;
@@ -1309,7 +1376,6 @@ export function RemoteScreenWindow(props: {
     change();
     refocusStandalone();
   };
-  const route = !ended && path ? path : effectiveRoute;
   const rtt =
     ready && !state.stalled && state.stats?.rttMs != null ? `${state.stats.rttMs} ms` : null;
   // Touch rails consume part of the frame. Anchor the pad to the remaining
@@ -1319,7 +1385,7 @@ export function RemoteScreenWindow(props: {
       ref={setPadTarget}
       className={cn(
         "pointer-events-none absolute inset-0 z-10",
-        !touch && split && "right-1/2 @max-[700px]/viewer:right-0 @max-[700px]/viewer:bottom-1/2",
+        (split) && "right-1/2 @max-[700px]/viewer:right-0 @max-[700px]/viewer:bottom-1/2",
       )}
     />
   );
@@ -1399,38 +1465,7 @@ export function RemoteScreenWindow(props: {
             <span className="@max-[1100px]/viewer:hidden">{gt`Stop sharing microphone`}</span>
           </ToolbarButton>
         )}
-        <ToolbarChoice
-          label={gt`Connection`}
-          className={cn(
-            "px-2.5 text-pac-sm font-medium @max-[440px]/viewer:px-2",
-            route === "p2p"
-              ? "bg-pac-ok/10 text-pac-ok-text hover:bg-pac-ok/15"
-              : "bg-foreground/5 hover:bg-foreground/10",
-          )}
-          display={
-            <>
-              <PacMorphIcon
-                name={route === "p2p" ? "peer-to-peer" : route === "relay" ? "cloud" : "route"}
-              />
-              <span className="max-w-32 truncate @max-[450px]/viewer:max-w-20">
-                {routeLabels[route]}
-              </span>
-            </>
-          }
-          value={effectiveRoute}
-          options={[
-            { value: "auto", label: !canDirect ? routeLabels.auto : gt`Auto · prefer P2P` },
-            {
-              value: "direct",
-              label: !canDirect
-                ? gt`Direct · needs the PAC desktop App`
-                : gt`Device channel · P2P or TURN`,
-              disabled: !canDirect,
-            },
-            { value: "relay", label: gt`Relay through the cloud computer` },
-          ]}
-          onChange={changeRoute}
-        />
+        {modeChoice}
         <ToolbarButton
           pressed={statsOpen}
           onClick={() => {
@@ -1450,9 +1485,9 @@ export function RemoteScreenWindow(props: {
           )}
         </ToolbarButton>
       </div>
-      {!showTouchTools && (
+      {((
         <div className="shrink-0 @min-[700px]/viewer:hidden">{disconnectButton}</div>
-      )}
+      ))}
       <div
         data-pac-screen-commands={showDisplayControl ? "multi" : "single"}
         className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap @max-[420px]/viewer:gap-0.5 @max-[700px]/viewer:w-full @max-[700px]/viewer:justify-center-safe @max-[700px]/viewer:border-t @max-[700px]/viewer:border-foreground/6 @max-[700px]/viewer:pt-1 @min-[900px]/viewer:shrink-0"
@@ -1491,7 +1526,7 @@ export function RemoteScreenWindow(props: {
               </>
             }
             value={state.jpeg444Requested ? "original" : prefs.quality}
-            disabled={!upgraded}
+            disabled={!upgraded || state.rtcVideo}
             options={(Object.keys(qualityLabels) as PacScreenQuality[]).map((value) => ({
               value,
               label: resolutionLabel(value),
@@ -1594,7 +1629,7 @@ export function RemoteScreenWindow(props: {
         >
           <FolderIcon />
         </ToolbarButton>
-        {!showTouchTools && (
+        {((
           <Menu>
             <MenuTrigger
               disabled={!controlling || props.localPanel}
@@ -1613,7 +1648,7 @@ export function RemoteScreenWindow(props: {
               ))}
             </MenuPopup>
           </Menu>
-        )}
+        ))}
         {!props.localPanel && (
           <RemoteCapture
             ref={capture}
@@ -1664,7 +1699,7 @@ export function RemoteScreenWindow(props: {
               </span>
             </ToolbarButton>
           )}
-        {(!touch || document.fullscreenEnabled) && (
+        {((
           <ToolbarButton
             onClick={toggleFullscreen}
             disabled={
@@ -1677,11 +1712,11 @@ export function RemoteScreenWindow(props: {
           >
             {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
           </ToolbarButton>
-        )}
+        ))}
       </div>
-      {!showTouchTools && (
+      {((
         <div className="ml-1 shrink-0 @max-[700px]/viewer:hidden">{disconnectButton}</div>
-      )}
+      ))}
     </div>
   );
 
@@ -1693,79 +1728,52 @@ export function RemoteScreenWindow(props: {
       </span>
     );
   const codec = state.stream?.codec ?? state.codec ?? (painted ? "jpeg" : null);
-  const stats = statsOpen ? (
-    <div
-      role="group"
-      data-pac-screen-metrics=""
-      aria-label={gt`Connection details`}
-      className="flex min-h-7 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-foreground/10 bg-background px-4 py-1.5 text-xs leading-4"
-    >
-      {stat(gt`Path`, pathLabel)}
-      {stat(gt`Quality`, activeQuality)}
-      {stat(gt`Resolution`, size ? `${size.width} × ${size.height}` : null)}
-      {stat(
-        state.stats?.refreshFps != null ? gt`Canvas draw rate` : gt`Frame rate`,
-        state.stats ? `${state.stats.fps} fps` : null,
-      )}
-      {state.stats?.refreshFps != null &&
-        stat(gt`Estimated display frame rate`, `${state.stats.refreshFps} fps`)}
-      {stat(gt`Bitrate`, state.stats ? `${state.stats.kbps} kbps` : null)}
-      {stat(gt`Round trip`, rtt)}
-      {stat(gt`Dropped frames`, state.stats ? String(state.stats.dropped) : null)}
-      {stat(gt`Decode time`, state.stats ? state.stats.decodeMs + " ms" : null)}
-      {stat(gt`Encode time`, state.device ? state.device.encodeMs + " ms" : null)}
-      {stat(
-        gt`Target bitrate`,
-        state.device?.targetKbps ? state.device.targetKbps + " kbps" : null,
-      )}
-      {stat(
-        gt`Encoding`,
-        codec === "h264"
-          ? state.stream?.av1
-            ? "AV1"
-            : state.stream?.hdr
-              ? "HEVC · HDR"
-              : state.stream?.hevc
-                ? state.stream.hevc444
-                  ? "HEVC 4:4:4"
-                  : "HEVC"
-                : state.rtcVideo
-                  ? "H.264 · RTC"
-                  : "H.264"
-          : codec === "jpeg"
-            ? state.jpeg444Requested && state.stream?.jpeg444
-              ? "JPEG 4:4:4"
-              : "JPEG"
-            : null,
-      )}
-      {pathDetail && (
-        <span className="min-w-0 text-muted-foreground wrap-anywhere">{pathDetail}</span>
-      )}
-      {ready && props.mobile && (state.rtcVideo || state.rtcInput) && (
-        <PillButton
-          onClick={() => {
-            setStatsOpen(false);
-            restart({ pacVideoOnly: true });
-          }}
-        >
-          {state.rtcInput ? gt`Reconnect using PAC only` : gt`Reconnect with PAC video`}
-        </PillButton>
-      )}
-      {ready &&
-        state.path === "relay" &&
-        effectiveRoute === "auto" &&
-        canDirect &&
-        computerId &&
-        device.screen?.direct !== false && (
-          <PillButton
-            onClick={() => {
-              if (touch) setStatsOpen(false);
-              restart();
-            }}
-          >{gt`Reconnect · prefer P2P`}</PillButton>
+  const stats =
+    statsOpen && painted ? (
+      <div
+        role="group"
+        data-pac-screen-metrics=""
+        aria-label={gt`Connection details`}
+        className="flex min-h-7 shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-foreground/10 bg-background px-4 py-1.5 text-xs leading-4"
+      >
+        {(stat(gt`Connection`, modeLabel))}
+        {stat(gt`Quality`, activeQuality)}
+        {stat(gt`Resolution`, size ? `${size.width} × ${size.height}` : null)}
+        {stat(
+          state.stats?.refreshFps != null ? gt`Canvas draw rate` : gt`Frame rate`,
+          state.stats ? `${state.stats.fps} fps` : null,
         )}
-    </div>
-  ) : null;
+        {state.stats?.refreshFps != null &&
+          stat(gt`Estimated display frame rate`, `${state.stats.refreshFps} fps`)}
+        {stat(gt`Bitrate`, state.stats ? `${state.stats.kbps} kbps` : null)}
+        {stat(gt`Round trip`, rtt)}
+        {stat(gt`Dropped frames`, state.stats ? String(state.stats.dropped) : null)}
+        {stat(gt`Decode time`, state.stats ? state.stats.decodeMs + " ms" : null)}
+        {stat(gt`Encode time`, state.device ? state.device.encodeMs + " ms" : null)}
+        {stat(
+          gt`Target bitrate`,
+          state.device?.targetKbps ? state.device.targetKbps + " kbps" : null,
+        )}
+        {stat(
+          gt`Encoding`,
+          codec === "h264"
+            ? state.stream?.av1
+              ? "AV1"
+              : state.stream?.hdr
+                ? "HEVC · HDR"
+                : state.stream?.hevc
+                  ? state.stream.hevc444
+                    ? "HEVC 4:4:4"
+                    : "HEVC"
+                  : "H.264"
+            : codec === "jpeg"
+              ? state.jpeg444Requested && state.stream?.jpeg444
+                ? "JPEG 4:4:4"
+                : "JPEG"
+              : null,
+        )}
+      </div>
+    ) : null;
 
   if (props.filesOnly && !filesAllowed)
     return <p role="status">{gt`Update ACO to transfer files securely.`}</p>;
@@ -1847,7 +1855,7 @@ export function RemoteScreenWindow(props: {
           />
           {!visible && (
             <span role="status" className="px-3 text-center text-xs">
-              {ready ? gt`Waiting for the first frame…` : status}
+              {status}
             </span>
           )}
         </div>
@@ -1858,7 +1866,8 @@ export function RemoteScreenWindow(props: {
   return (
     <div
       ref={root}
-      data-pac-dark-viewer={darkViewer ? "" : undefined}
+      data-phone-remote={(undefined)}
+      data-pac-dark-viewer={(undefined)}
       className={cn(
         "@container/viewer relative flex w-full min-w-0 flex-col overflow-hidden bg-background",
         props.embedded || props.sessions ? "min-h-0 flex-1" : "h-dvh",
@@ -1872,45 +1881,25 @@ export function RemoteScreenWindow(props: {
       {compactOpacity !== null && (
         <CompactControls opacity={compactOpacity} change={changeCompact} />
       )}
-      {showTouchTools ? (
-        <header data-pac-screen-status="">
-          <StatusDot tone={watching || state.stalled ? "warn" : "ok"} />
-          <strong className="truncate">{device.name}</strong>
-          {watching && (
-            <span role="status" className="shrink-0 text-xs text-white/80">{gt`View only`}</span>
-          )}
-          <button
-            type="button"
-            data-pac-screen-path={path ?? "connecting"}
-            disabled={state.stalled}
-            aria-label={[gt`Connection details`, pathLabel, rtcLabel, rtt]
-              .filter(Boolean)
-              .join(" · ")}
-            aria-expanded={statsOpen}
-            onClick={() => setStatsOpen(!statsOpen)}
-          >
-            <ActivityIcon size={15} />
-            <span>
-              {[
-                rtcLabel,
-                path === "p2p"
-                  ? "P2P"
-                  : path === "turn"
-                    ? "TURN"
-                    : path === "relay"
-                      ? "ACO"
-                      : pathLabel,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            {rtt && <span className="tabular-nums text-white/75">{rtt}</span>}
-          </button>
-          <button type="button" className="shrink-0" onClick={disconnect}>{gt`Disconnect`}</button>
-        </header>
-      ) : touch && !painted ? null : (
+      {((painted ? (
         toolbar
-      )}
+      ) : null))}
+      {controlling &&
+        !standby &&
+        !trimmed &&
+        !props.localPanel &&
+        !props.filesOnly &&
+        !props.window &&
+        device.os === "darwin" && (
+          <RemoteDesktopUnlock
+            name={device.name}
+            deviceId={device.id}
+            environmentId={props.environmentId}
+            session={session}
+            status={unlock}
+            autoUnlock={state.host.autoUnlock}
+          />
+        )}
       {!showToolbar && (
         <button
           type="button"
@@ -1921,18 +1910,18 @@ export function RemoteScreenWindow(props: {
           <ChevronDownIcon className="size-4" />
         </button>
       )}
-      {!showTouchTools && stats}
+      {(stats)}
       {props.localPanel && ready && state.mode === "control" && painted && (
         <p className="shrink-0 border-b border-border px-3 py-2 text-xs text-muted-foreground">
           {gt`Click the screen, then type in the selected window. Choose Resume control for another click.`}
         </p>
       )}
-      {state.protocol === 1 && ready ? (
+      {painted && state.protocol === 1 && ready ? (
         <p className="shrink-0 border-b border-foreground/10 bg-background px-4 py-1.5 text-xs leading-4 text-muted-foreground">
           {gt`Update PAC on ${{ device: device.name }} to choose the quality and display and to sync the clipboard.`}
         </p>
       ) : null}
-      {notice ? (
+      {(painted && notice ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-foreground/10 bg-background px-4 py-1.5 text-xs leading-4 text-warning">
           <span className="min-w-0 flex-1">{notices[notice]}</span>
           <button
@@ -1944,7 +1933,7 @@ export function RemoteScreenWindow(props: {
             <XIcon className="size-3.5" />
           </button>
         </div>
-      ) : null}
+      ) : null)}
       {canMapDrive && drive.phase !== "off" && (
         <div
           role="status"
@@ -2003,7 +1992,7 @@ export function RemoteScreenWindow(props: {
       ) : null}
       <div
         data-pac-viewer-content=""
-        data-pac-screen-frame={showTouchTools ? "" : undefined}
+        data-pac-screen-frame={(undefined)}
         className={cn(
           "relative flex min-h-0 flex-1",
           split && "@max-[700px]/viewer:flex-col",
@@ -2062,7 +2051,7 @@ export function RemoteScreenWindow(props: {
                 : undefined
             }
             shortcuts={
-              !touch && (
+              ((
                 <RemoteShortcutSettings
                   mac={shortcuts.mac}
                   shortcuts={shortcuts.shortcuts}
@@ -2075,7 +2064,7 @@ export function RemoteScreenWindow(props: {
                       : (["nextWindow"] as const)),
                   ]}
                 />
-              )
+              ))
             }
             tools={
               <>
@@ -2208,12 +2197,12 @@ export function RemoteScreenWindow(props: {
           ref={stage}
           data-pac-session-stage=""
           inert={state.stalled || standby || floating}
-          data-pac-screen-picture={showTouchTools ? "" : undefined}
+          data-pac-screen-picture={(undefined)}
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1 bg-black scrollbar-gutter-both [container-type:size]",
             zoomed && !touch ? "overflow-auto" : "overflow-clip",
             // A single window floats on the stage instead of touching its edges like a display.
-            props.window !== undefined && !zoomed && "p-3",
+            (props.window !== undefined) && !zoomed && "p-3",
           )}
           onPointerDown={(event) => {
             if (controlling && !props.localPanel && event.target === event.currentTarget) {
@@ -2224,7 +2213,7 @@ export function RemoteScreenWindow(props: {
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
-            if (watching || ink || !filesAllowed) {
+            if (!painted || watching || ink || !filesAllowed) {
               event.dataTransfer.dropEffect = "none";
               return;
             }
@@ -2238,22 +2227,22 @@ export function RemoteScreenWindow(props: {
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            if (watching || ink || !filesAllowed) return;
+            if (!painted || watching || ink || !filesAllowed) return;
             const files = droppedFiles(event.dataTransfer);
             if (files.length > 0) void transfers.upload(files);
           }}
         >
           <div
-            data-pac-picture-zoom={zoomed && touch ? "" : undefined}
+            data-pac-picture-zoom={(undefined)}
             className={cn("relative m-auto shrink-0", !painted && "hidden")}
             style={
               aspect && size
-                ? pictureStyle(
-                    originalSize && !trimmed
-                      ? size.width / (window.devicePixelRatio || 1) + "px"
-                      : `min(${100 * (trimmed ? 1 : zoom)}cqw, ${aspect * 100 * (trimmed ? 1 : zoom)}cqh)`,
-                    aspect,
-                  )
+                ? (pictureStyle(
+                      originalSize && !trimmed
+                        ? size.width / (window.devicePixelRatio || 1) + "px"
+                        : `min(${100 * (trimmed ? 1 : zoom)}cqw, ${aspect * 100 * (trimmed ? 1 : zoom)}cqh)`,
+                      aspect,
+                    ))
                 : undefined
             }
           >
@@ -2299,11 +2288,9 @@ export function RemoteScreenWindow(props: {
               </div>
             )}
           </div>
-          {touch && gamepadLayer}
-          {touch && controlling && prefs.touchMode === "trackpad" && (
-            <ScreenTrackpad surface={trackpad} aspect={originalSize ? null : aspect} zoom={zoom} />
-          )}
-          {!painted ? (
+
+
+          {!painted && !phoneViewer ? (
             unavailableReason !== null ? (
               <div className="absolute inset-0 flex bg-background">
                 <RemoteUnavailable
@@ -2326,7 +2313,16 @@ export function RemoteScreenWindow(props: {
                   <>
                     <MonitorIcon aria-hidden="true" className="size-8 text-white/60" />
                     <p className="max-w-md px-6 text-sm leading-5.5 text-white/80">{status}</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-white">
+                      {modeChoice}
+                      {canTakeover ? (
+                        <PillButton
+                          className="border-white/50 bg-white/14 text-white hover:bg-white/22"
+                          onClick={() => restart({ takeover: true })}
+                        >
+                          {viewOnly ? gt`Take over viewing` : gt`Take over control`}
+                        </PillButton>
+                      ) : null}
                       <PillButton
                         className="border-white/32 text-white hover:bg-white/10"
                         onClick={() => restart()}
@@ -2343,25 +2339,7 @@ export function RemoteScreenWindow(props: {
                     </div>
                   </>
                 ) : (
-                  <RemoteScreenLoading
-                    targetOs={device.os}
-                    status={
-                      <>
-                        <span>{status}</span>
-                        {pathLabel && (
-                          <span className="text-xs text-muted-foreground">{pathLabel}</span>
-                        )}
-                        {state.phase === "waiting" && state.controllerFingerprint && (
-                          <span className="text-xs tabular-nums text-muted-foreground">
-                            {gt`Controller fingerprint · ${{ fingerprint: state.controllerFingerprint }}`}
-                          </span>
-                        )}
-                        <PillButton className="mt-3 min-h-11 min-w-32" onClick={disconnect}>
-                          {gt({ context: "button, closes the remote screen" })`Close`}
-                        </PillButton>
-                      </>
-                    }
-                  />
+                  <RemoteScreenLoading targetOs={device.os} name={device.name} />
                 )}
               </div>
             )
@@ -2371,52 +2349,11 @@ export function RemoteScreenWindow(props: {
               {gt`Drop to send to the Downloads folder of ${{ device: device.name }}`}
             </div>
           ) : null}
-          <RemoteTransferList transfers={transfers} />
+          {painted && <RemoteTransferList transfers={transfers} />}
         </div>
-        {state.stalled && !terminal && !filesOpen && <ScreenLinkNotice />}
-        {showTouchTools && !center && (
-          <ScreenTools
-            key={watching ? "view" : "control"}
-            os={device.os}
-            viewOnly={watching}
-            stalled={state.stalled}
-            onDisconnect={disconnect}
-            roundTripMs={state.stats?.rttMs ?? null}
-            fps={state.stats?.refreshFps ?? state.stats?.fps ?? null}
-            resolution={size ? `${size.width} × ${size.height}` : null}
-            controls={toolbar}
-            toggleKeyboard={toggleKeyboard}
-            onShowGamepad={controlling && padTarget ? () => openTouchPad.current?.() : undefined}
-            showDetails={() => setStatsOpen(true)}
-            stream={
-              upgraded && !state.jpeg444Requested
-                ? {
-                    quality: prefs.quality,
-                    choose: changeQuality,
-                    codec,
-                    offer2K:
-                      codec === "h264" &&
-                      !!activeDisplay &&
-                      Math.max(activeDisplay.width, activeDisplay.height) >= 2560 &&
-                      (!state.supportsLimits ||
-                        ((!prefs.limits.maxEdge || prefs.limits.maxEdge >= 2560) &&
-                          (!prefs.limits.fps || prefs.limits.fps >= 60))),
-                  }
-                : undefined
-            }
-            details={stats ? { content: stats, close: () => setStatsOpen(false) } : null}
-            surface={{
-              keyboardRef,
-              touchMode: prefs.touchMode,
-              setTouchMode: (touchMode) => updatePrefs({ touchMode }),
-              zoomed,
-              toggleZoom,
-            }}
-            onKeys={(codes) => sendScreenKeys(session.current, codes)}
-            onPaste={(text) => pasteScreenText(session.current, text, device.os === "darwin")}
-          />
-        )}
-        {!touch && gamepadLayer}
+        {painted && state.stalled && !terminal && !filesOpen && <ScreenLinkNotice />}
+
+        {(gamepadLayer)}
         {second && ready && painted && !props.localPanel && (
           <aside
             className={cn(
@@ -2451,7 +2388,7 @@ export function RemoteScreenWindow(props: {
             />
           </aside>
         )}
-        {filesAllowed && filesOpen && !watching ? (
+        {painted && filesAllowed && filesOpen && !watching ? (
           <RemoteFilesPanel
             api={api}
             device={device}
@@ -2463,6 +2400,7 @@ export function RemoteScreenWindow(props: {
           />
         ) : null}
       </div>
+
       {deck && controlling && !props.localPanel && (
         <RemoteKeyboardDeck
           deviceId={device.id}

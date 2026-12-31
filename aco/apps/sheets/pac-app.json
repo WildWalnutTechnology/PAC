@@ -1,6 +1,6 @@
 {
   "id": "pac.sheets",
-  "version": "0.3.2",
+  "version": "0.3.4",
   "appApi": 1,
   "opens": [".xls", ".xlsx", ".xlsm", ".csv", ".tsv", ".ods", ".numbers"],
   "description": "在 PAC 中协作编辑表格，用公式、透视表和跨表图表分析数据。支持 536 个函数与动态数组、智能填充、彩色下拉列表、复选框、筛选视图、条件格式、迷你图、图片与附件、评论、保护范围和版本恢复。可预览 PAC 文件，导入 Excel、ODS、Numbers 和文本表格，导出 XLSX、ODS、CSV、TSV 与图片。Agent 可按范围读写、预览批量修改、筛选排序和生成报表。",
@@ -17,7 +17,7 @@
     "aliases": ["表格", "电子表格", "Excel", "数据表", "统计表"]
   },
   "runtime": {
-    "image": "localhost/pac-community/sheets:0.3.2",
+    "image": "localhost/pac-community/sheets:0.3.4",
     "port": 8080,
     "health": "/healthz",
     "env": {

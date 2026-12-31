@@ -22,6 +22,7 @@ import {
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { configuredHostedAppUrl } from "~/hostedPairing";
+import { isPacProduct } from "~/pac/product"; // PAC
 import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
 
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -36,6 +37,8 @@ export function promptLinkFor(
     readonly model: string | null;
   },
 ): string | null {
+  // PAC: there is no public prompt landing page. Keep drafts out of shared URLs.
+  if (isPacProduct()) return null;
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : trimMessageText(prompt);
   if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;

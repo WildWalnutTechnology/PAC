@@ -21,6 +21,19 @@ The terms in the root [LICENSE](LICENSE) apply to PAC’s original contributions
 | Ocean rendering | Copyright (c) 2014 David Li. [MIT notice in source](clients/web/src/pac/desktop/ocean.ts) |
 | Bloub flat outlines | Copyright (c) 2026 Jérémy Perret and MeowSora. The [outline data](clients/packages/pac-mascot/src/portrait/spiritArt.json) includes the MIT license. |
 
+## Desktop host, agent services and apps
+
+| Component | Attribution and license |
+| --- | --- |
+| [OpenMausBot](https://github.com/milind-soni/OpenMausBot/tree/7e949472abb5b3d55549423665845e325070de2a) | The optional BOT build pins v0.1.213. It adapts the UI, model drivers and storage integration and omits the separately licensed enterprise bundle. [Apache 2.0](https://github.com/milind-soni/OpenMausBot/blob/7e949472abb5b3d55549423665845e325070de2a/LICENSE) · [NOTICE](https://github.com/milind-soni/OpenMausBot/blob/7e949472abb5b3d55549423665845e325070de2a/NOTICE) · [Build and notices](aco/release/openmausbot/stage.sh) |
+| Agent HUD | [Upstream, pinned source and modifications](clients/native/pac-hud/vendor/NOTICE.md) · [Apache 2.0](clients/native/pac-hud/vendor/LICENSE) |
+| Letter Glitch | Copyright © 2026 David Haz. [MIT with Commons Clause](clients/web/src/pac/onboarding/letter-glitch/LICENSE.md) |
+| Lucide and Feather | Copyright © Lucide Contributors and Cole Bemis. [ISC and MIT notices](aco/apps/native-window/LICENSE.lucide) |
+| [Everything](https://www.voidtools.com/) | Copyright © 2018 David Carpenter. [License](aco/apps/everything/LICENSE.Everything). The Dockerfile fetches the upstream distribution at build time. |
+| [VideoLAN VLC](https://www.videolan.org/vlc/) | The [VLC Dockerfile](aco/apps/vlc/Dockerfile) installs Debian packages. Their own licenses and corresponding source obligations apply when distributing an image. |
+
+The [desktop lockfile](clients/desktop/package-lock.json), [OpenMausBot server lockfile](aco/release/openmausbot/package-lock.json), [Go module](shared/pac-node/go.mod) and individual [app directories](aco/apps/) identify additional dependencies. External model CLIs, accounts and managed services retain their own terms. Credit for integrations also goes to [EverOS](https://github.com/EverMind-AI/EverOS), [OpenTV](https://github.com/nexu-io/opentv), [OpenDesign](https://github.com/nexu-io/open-design) and [Paper Shaders](https://github.com/paper-design/shaders).
+
 ## Additional attributions
 
 The [notice inventory](t3/third-party-licenses.config.json) records the source URLs, authors and terms used by the upstream build tools. The inventory includes other platforms. Only the components used by a particular build apply to that build. The [license text directory](t3/third-party-licenses/spdx/v3.28.0/) and [ONNX Runtime notices](t3/third-party-licenses/onnxruntime-node-1.31.1.txt) accompany it.

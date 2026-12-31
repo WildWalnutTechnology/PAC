@@ -5,7 +5,8 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
-import { T, useGT, useMessages, plural, part } from "gt-react";
+import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
+import { creditFormats } from "../creditFormatting";
 import {
   ChartNoAxesColumnIcon,
   ChevronDownIcon,
@@ -27,6 +28,8 @@ import { useSettingsSearchTarget } from "~/components/settings/settingsLayout";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 import { providerClients } from "~/components/settings/providerDriverMeta";
 import { cn } from "~/lib/utils";
+import { creditSummary } from "../memory/MemoryBalance";
+import { useRouterBalance } from "../memory/PacRouterUsage";
 import { agentLabel, agentLink } from "./agentTargets.logic";
 import {
   agentBilling,
@@ -127,6 +130,27 @@ function Brief({
   );
 }
 
+function CreditBrief() {
+  const gt = useGT();
+  const { formatCredit } = creditFormats(useLocale());
+  const resource = useRouterBalance(true)?.resource;
+  const credit = resource && creditSummary(resource);
+  const amount = credit?.balance.remainingUsd;
+  return (
+    <Brief
+      icon={<WalletIcon className="size-5 shrink-0" />}
+      title={
+        amount !== undefined
+          ? gt`Balance ${{ amount: formatCredit(amount) }}`
+          : resource?.loading
+            ? gt`Checking…`
+            : gt`Balance unavailable`
+      }
+      detail={gt`Shared PAC credit`}
+    />
+  );
+}
+
 function QuotaBrief({
   provider,
   now,
@@ -143,6 +167,7 @@ function QuotaBrief({
   const limits = provider.usageLimits;
   const window = representativeWindow(provider, now, model);
   const alert = <CircleHelpIcon className="size-5 shrink-0" />;
+  if (billing.kind === "pac") return <CreditBrief />;
   if (billing.kind === "gateway")
     return (
       <Brief

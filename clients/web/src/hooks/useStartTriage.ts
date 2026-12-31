@@ -11,6 +11,7 @@ import { type M, useMessages, msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
+import { isPacProduct } from "~/pac/product"; // PAC: diagnostics use the installed CLI.
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -18,7 +19,7 @@ import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
-export const TRIAGE_CLI_COMMAND = "npx t3 triage";
+export const TRIAGE_CLI_COMMAND = isPacProduct() ? "t3 triage" : "npx t3 triage";
 
 const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {
@@ -33,8 +34,8 @@ const copyTriageCliCommand = (m: M) =>
   );
 
 /**
- * In-app `t3 triage`: the server writes the session files and starts cloning
- * the matching source, then a No project draft opens with the playbook linked.
+ * In-app `t3 triage`: the server writes the local session files, then a
+ * No project draft opens with the playbook linked.
  * The draft hero explains the rest; the user picks a provider and describes
  * the problem.
  */
@@ -95,8 +96,7 @@ export function useStartTriage() {
       return;
     }
     const requestingRouteHref = router.state.location.href;
-    // The palette is already closed, and a slow network can hold up the source
-    // lookup, so say something when the draft does not open at once.
+    // The palette is closed. A slow connection can delay the draft opening.
     let pendingToastId: ReturnType<typeof toastManager.add> | undefined;
     const pendingTimer = setTimeout(() => {
       pendingToastId = toastManager.add({

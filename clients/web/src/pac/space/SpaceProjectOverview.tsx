@@ -1,3 +1,10 @@
+
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { ProjectId } from "@t3tools/contracts";
+import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
+import { toastManager } from "~/components/ui/toast";
+
+
 import { useGT, useMessages } from "gt-react";
 import {
   FolderOpenIcon,
@@ -7,7 +14,7 @@ import {
   PanelRightIcon,
   FilesIcon,
 } from "lucide-react";
-import { lazy, Suspense, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState, type ContextType } from "react";
 
 import { THREAD_MAIN_CONTENT_MIN_WIDTH } from "~/components/threadSidebarWidth";
 import { Button } from "~/components/ui/button";
@@ -33,11 +40,13 @@ import { useOpenCompanyContent } from "./useCompanyContent";
 import { observeResize } from "~/lib/observeResize";
 import { Sheet, SheetPopup, SheetTitle } from "~/components/ui/sheet";
 import { PacRightPanel, usePacRightPanelHost } from "../PacPageFrame";
-import { usePaperTouch, usePacCompact } from "../shell/pacPhone";
-import { usePhonePageBack } from "../shell/PhoneNavigation";
-import type { ProjectView } from "../touch/PhoneProjectExplorer";
-import { TouchProjectOverview } from "../touch/TouchProjectOverview";
+import { usePacCompact } from "../shell/pacPhone";
+
+
+
 import { SpaceLoadingLogo } from "./SpaceLoadingLogo";
+import { PhoneSupervisorSend } from "../bots/supervisor/phoneSupervisorDraft";
+
 import { useSupervisor } from "../bots/supervisor/useSupervisor";
 import { PacComputerScope } from "../usePacApi";
 import { SupervisorButton, SupervisorHeader } from "./SupervisorButton";
@@ -80,9 +89,10 @@ interface OverviewProps extends SpaceOverviewInput {
   readonly error: string | undefined;
   readonly onRefresh: () => void;
   readonly onOpenFiles: (homeRoot?: string) => void;
-  readonly onOpenMembers: () => void;
+  readonly onOpenMembers: (() => void) | undefined;
   readonly canWrite: boolean;
   readonly phoneBranch?: string | undefined;
+  readonly onChangeBranch?: (() => void) | undefined;
   readonly boardHeader: HTMLElement | null;
   readonly searchOpen: boolean;
   readonly onSearchOpenChange: (value: boolean) => void;
@@ -92,15 +102,15 @@ export default function SpaceProjectOverview(props: OverviewProps) {
   const gt = useGT();
   const router = useRouter();
   const host = usePacRightPanelHost();
-  const touch = usePaperTouch();
+
   const narrow = usePacCompact();
   const [rowWidth, setRowWidth] = useState(0);
 
   const [tree, setTree] = useState(false);
-  const [phoneView, setPhoneView] = useState<ProjectView | null>("tree");
   const [projectSearch, setProjectSearch] = useState(false);
   const fileView = useCompanyFileView();
   const [choosingLead, setChoosingLead] = useState(false);
+  const [handoff, setHandoff] = useState<ContextType<typeof PhoneSupervisorSend>>(null);
   const [supervisorOpen, setSupervisorOpen] = useState<boolean>();
   const [filesOpen, setFilesOpen] = useState(true);
   const [filesSheetOpen, setFilesSheetOpen] = useState(false);
@@ -118,8 +128,8 @@ export default function SpaceProjectOverview(props: OverviewProps) {
   const supervisor = useSupervisor(props.api, props.projectId, supervisorBot?.botId);
   const showSupervisor = !!supervisorBot && side !== "files";
   const splitWidth = THREAD_MAIN_CONTENT_MIN_WIDTH + SUPERVISOR_MIN_WIDTH;
-  const compactFiles = narrow || (rowWidth > 0 && rowWidth < 790);
-  const compact = showSupervisor ? narrow || (rowWidth > 0 && rowWidth < splitWidth) : compactFiles;
+  const compactFiles = ((rowWidth > 0 && rowWidth < 790));
+  const compact = showSupervisor ? ((rowWidth > 0 && rowWidth < splitWidth)) : compactFiles;
   const showFiles = compactFiles ? setFilesSheetOpen : setFilesOpen;
   const panelOpen = showSupervisor
     ? (supervisorOpen ?? !compact)
@@ -135,6 +145,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
     measure();
     return observeResize(row, measure);
   }, [host]);
+  const phoneChat = false;
   const panelLabel = showSupervisor ? gt`Supervisor bot` : gt`Project content`;
   function toggleFiles() {
     setSide("files");
@@ -142,6 +153,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
   }
   function closeSidebar() {
     if (!showSupervisor) return showFiles(false);
+    setHandoff(null);
     setSupervisorOpen(false);
     requestAnimationFrame(() => {
       props.boardHeader
@@ -156,41 +168,32 @@ export default function SpaceProjectOverview(props: OverviewProps) {
   const { environmentId } = props;
 
   const initialRead = props.loading && !props.activity;
-  const phoneTree = narrow && phoneView === "tree" && !tree;
+
   const presentation = useWorkPresentation({
     api: props.api,
     projectId: props.projectId,
     canWrite: props.canWrite,
     overview,
-    records: chat.records,
+    timeline: chat.timeline,
     stop,
-    enabled: (!touch || tree || phoneTree) && !props.error,
+    enabled: (!props.error),
     loading: initialRead || Boolean(overview.timelineLoading),
   });
+
+  const playOnEntry = true;
+  // Measure the first tree with the correct supervisor and map. Keep the
+  // existing fallback for a stalled read and let later changes update in place.
+
+  const waitingForRecords = false;
+  const [slow, setSlow] = useState(false);
+  const partial = false;
   const { root, waiting, preload } = useWorkEntrance(
-    !projectSearch &&
-      !props.error &&
-      ((initialRead && (touch || !presentation.clock.selected)) ||
-        (!phoneTree && presentation.pending)),
+    (!projectSearch &&
+          !props.error &&
+          ((initialRead && ((!presentation.clock.selected))) ||
+            ((presentation.pending)))),
+    playOnEntry,
   );
-
-  usePhonePageBack(
-    !narrow
-      ? null
-      : projectSearch
-        ? () => setProjectSearch(false)
-        : focus
-          ? () => setFocus(null)
-          : tree
-            ? () => setTree(false)
-            : phoneView === "tree"
-              ? null
-              : backToProject,
-  );
-
-  function backToProject() {
-    setPhoneView(phoneView === "sessions" ? null : "tree");
-  }
 
   function openChat(requestedBotId?: string) {
     const botId = requestedBotId ?? chat.lead?.botId;
@@ -241,7 +244,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
     } else if (node.kind === "file" && (node.path || node.homePath)) {
       openFile(node);
     } else if (node.kind === "member") {
-      props.onOpenMembers();
+      props.onOpenMembers?.();
     } else if (node.kind === "project") {
       browse();
     } else {
@@ -253,8 +256,22 @@ export default function SpaceProjectOverview(props: OverviewProps) {
     if (node) open(node);
   }
   const newBot = useBotAppNewBot();
+  const start = useNewThreadHandler();
+  const newSession = () => {
+    if (!props.canWrite || presentation.clock.at !== null) return;
+    {
+      setAction({ kind: "session" });
+      return;
+    }
+    void start(scopeProjectRef(environmentId, ProjectId.make(props.projectId)), {
+      pacWorkEntry: true,
+    }).catch(() => {
+      toastManager.add({ type: "error", title: gt`Could not open workspace` });
+    });
+  };
   // New bot is the BOTS page's own: the Bot app makes it, opens its chat, and it joins this Space.
   const resource = (next: ResourceAction) => {
+
     if (
       next.kind === "bot" &&
       props.canWrite &&
@@ -295,7 +312,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
       }
       canWrite={props.canWrite}
       phone={narrow}
-      onClose={narrow ? backToProject : () => showFiles(false)}
+      onClose={(() => showFiles(false))}
       onCreate={props.canWrite ? () => setAction({ kind: "file" }) : undefined}
     />
   );
@@ -352,6 +369,60 @@ export default function SpaceProjectOverview(props: OverviewProps) {
       }}
       onPreview={(node, versionId) => setFile({ ...node, versionId })}
       environmentId={environmentId}
+    />
+  );
+  const unresolvedLead =
+    false;
+  const createLead =
+    (!chat.supervisorId) && props.canWrite && !!props.workspace && stop === null;
+  function chatAction() {
+    if (createLead) setChoosingLead(true);
+    else openChat();
+  }
+
+  const workTree = (
+    <SpaceWorkTree
+      onNewSession={
+        (undefined)
+      }
+      phoneList={
+        (undefined)
+      }
+      presentation={(presentation)}
+      edits={edits}
+      projectId={props.projectId}
+      canWrite={props.canWrite}
+      setStop={setStop}
+      records={chat.records}
+      overview={overview}
+      lead={chat.lead}
+      phoneLeadLabel={
+        (undefined)
+      }
+      supervisorId={chat.supervisorId}
+      supervisorCall={
+        supervisorBot && supervisor.data?.leadId === supervisorBot.botId
+          ? supervisor.data.calls?.[0]
+          : undefined
+      }
+      supervisorPlan={supervisor.plan}
+      loading={loading}
+      warning={[
+        props.error,
+        overview.warning || (false),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      onResult={(event) => {
+        const record = chat.records.find(
+          (row) => row.id === event.id || row.nodeIds.includes(event.id),
+        );
+        if (record) setFocus({ id: record.id });
+        else openNode(event.id);
+      }}
+      onFile={openFile}
+      onOpen={open}
+      onChat={chatAction}
     />
   );
   return (
@@ -430,10 +501,10 @@ export default function SpaceProjectOverview(props: OverviewProps) {
           </DialogPopup>
         </Dialog>
       )}
-      {props.boardHeader &&
+      {(props.boardHeader) &&
         createPortal(
           <>
-            {!touch && !projectSearch && (
+            {(!projectSearch) && (
               <Button
                 size="icon-sm"
                 variant="ghost-muted"
@@ -444,17 +515,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
                 <FolderOpenIcon />
               </Button>
             )}
-            {touch && !projectSearch && (
-              <Button
-                size="icon-sm"
-                variant="ghost-muted"
-                aria-pressed={tree}
-                aria-label={gt`Work tree`}
-                onClick={() => setTree(!tree)}
-              >
-                <LayoutGridIcon />
-              </Button>
-            )}
+
             <Button
               size="icon-sm"
               variant="ghost-muted"
@@ -476,6 +537,7 @@ export default function SpaceProjectOverview(props: OverviewProps) {
           props.boardHeader,
         )}
       {panelOpen &&
+        !phoneChat &&
         host &&
         (compact ? (
           <Sheet
@@ -523,80 +585,15 @@ export default function SpaceProjectOverview(props: OverviewProps) {
         </Suspense>
       )}
       <div className="relative flex h-full min-h-0 min-w-0 flex-col">
+
         {preload && <SpaceLoadingLogo ref={preload} fading={!waiting} />}
-        <div ref={root} className={cn("flex min-h-0 flex-1 flex-col", projectSearch && "hidden")}>
-          {waiting ? null : touch && !tree ? (
-            <TouchProjectOverview
-              explorer={
-                narrow
-                  ? {
-                      view: phoneView,
-                      presentation,
-                      setStop,
-                      back: backToProject,
-                      select: setPhoneView,
-                      files,
-                      projectName: props.name,
-                      computer: props.computerName,
-                      branch: props.phoneBranch,
-                      search: () => props.onSearchOpenChange(true),
-                      graph: () => setTree(true),
-                    }
-                  : undefined
-              }
-              overview={overview}
-              lead={chat.lead}
-              loading={loading}
-              records={chat.records}
-              warning={[props.error, overview.warning].filter(Boolean).join(" · ")}
-              showChat={() => openChat()}
-              onAdd={props.canWrite ? () => setAction({ kind: "session" }) : undefined}
-              onBrowse={browse}
-              onOpen={open}
-              members={props.detail?.members.length ?? (props.canWrite ? 1 : 0)}
-              onResources={(kind) => {
-                setSearchKind(kind);
-                props.onSearchOpenChange(true);
-              }}
-              onResult={(id) => setFocus({ id })}
-              onMembers={props.onOpenMembers}
-              onRefresh={refresh}
-            />
-          ) : (
-            <SpaceWorkTree
-              presentation={presentation}
-              edits={edits}
-              projectId={props.projectId}
-              canWrite={props.canWrite}
-              setStop={setStop}
-              records={chat.records}
-              overview={overview}
-              lead={chat.lead}
-              supervisorId={chat.supervisorId}
-              supervisorCall={
-                supervisorBot && supervisor.data?.leadId === supervisorBot.botId
-                  ? supervisor.data.calls?.[0]
-                  : undefined
-              }
-              supervisorPlan={supervisor.plan}
-              loading={loading}
-              warning={[props.error, overview.warning].filter(Boolean).join(" · ")}
-              onResult={(event) => {
-                const record = chat.records.find(
-                  (row) => row.id === event.id || row.nodeIds.includes(event.id),
-                );
-                if (record) setFocus({ id: record.id });
-                else openNode(event.id);
-              }}
-              onFile={openFile}
-              onOpen={open}
-              onChat={() => {
-                if (!chat.supervisorId && props.canWrite && props.workspace && stop === null)
-                  setChoosingLead(true);
-                else openChat();
-              }}
-            />
-          )}
+        <div
+          ref={root}
+          className={cn("flex min-h-0 flex-1 flex-col", (projectSearch || phoneChat) && "hidden")}
+        >
+          {waiting ? null : ((
+            workTree
+          ))}
         </div>
         {projectSearch && result && (
           <div className="@container/space min-h-0 flex-1 overflow-y-auto p-4">{result}</div>
@@ -725,8 +722,15 @@ function NodeSearch({
         className="overflow-hidden sm:max-w-[720px] [&>button]:end-4 [&>button]:top-4 [&>button]:z-20"
       >
         <div className="grid min-h-0 sm:grid-cols-[190px_minmax(0,1fr)] max-sm:grid-rows-[auto_minmax(0,1fr)]">
-          <div className="flex min-h-0 min-w-0 flex-col gap-4 bg-muted/50 p-5 sm:border-e">
-            <DialogTitle className="mx-1 max-sm:me-8">{gt({
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-col gap-4 p-5 sm:border-e",
+              ("bg-muted/50"),
+            )}
+          >
+            <DialogTitle
+              className={("mx-1 max-sm:me-8")}
+            >{gt({
               context: "Space project relationship map",
             })`Project overview`}</DialogTitle>
             <div
@@ -760,23 +764,25 @@ function NodeSearch({
             </div>
           </div>
           <div className="flex min-h-0 min-w-0 flex-col gap-3 p-5">
-            <div className="relative shrink-0 sm:pe-9 [&_input]:h-9 [&_input]:ps-9">
-              <Input
-                type="search"
-                autoFocus
-                aria-label={gt`Search`}
-                placeholder={gt`Search`}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setLimit(40);
-                }}
-              />
-              <SearchIcon
-                size={16}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-            </div>
+            {((
+              <div className="relative shrink-0 sm:pe-9 [&_input]:h-9 [&_input]:ps-9">
+                <Input
+                  type="search"
+                  autoFocus
+                  aria-label={gt`Search`}
+                  placeholder={gt`Search`}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setLimit(40);
+                  }}
+                />
+                <SearchIcon
+                  size={16}
+                  className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+              </div>
+            ))}
             <div
               key={JSON.stringify([kind, needle])}
               className="h-[min(52dvh,420px)] min-h-0 overflow-y-auto overscroll-contain"
@@ -838,7 +844,10 @@ function NodeSearch({
                   </span>
                 </button>
               ))}
-              {total === 0 && <p className="p-4 text-sm text-pac-muted">{gt`No results found.`}</p>}
+              {total === 0 &&
+                (((
+                  <p className="p-4 text-sm text-pac-muted">{gt`No results found.`}</p>
+                )))}
               {total > limit && (
                 <Button
                   size="sm"

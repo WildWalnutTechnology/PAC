@@ -8,8 +8,14 @@ import type {
 } from "@t3tools/pac-contracts";
 import type { ProjectItem } from "./companyContent.logic";
 import type { WorkEvidence } from "./spaceWorkSummary.logic";
-import type { PacModelKind, PacThreadStatus } from "../shell/workspaceSidebar.logic";
+import type {
+  PacModelKind,
+  PacThreadOrder,
+  PacThreadStatus,
+} from "../shell/workspaceSidebar.logic";
 import type { PacApi } from "../api";
+import type { TreeMove } from "./spaceTreeEdits";
+import type { WorkSnapshot } from "./spaceWorkTree.logic";
 
 export type SpaceNodeKind =
   | "project"
@@ -94,10 +100,18 @@ export interface WorkTurn extends WorkEvidence {
 }
 
 export interface SpaceOverview {
+  /** Phone Work and the live tree share a local sibling order. The host owns the hierarchy. */
+  readonly phoneOrder?: {
+    readonly plan: (tree: WorkSnapshot, move: TreeMove) => PacThreadOrder | null;
+    readonly current: PacThreadOrder | undefined;
+    readonly save: (order: PacThreadOrder | undefined) => void;
+  };
   readonly projectItems?: readonly ProjectItem[];
   readonly workTurns?: readonly WorkTurn[];
   readonly bots?: readonly Bot[];
   readonly team?: SpaceTeam | undefined;
+  readonly leadState?: "pending" | "unavailable" | "empty" | "assigned";
+  readonly retryLead?: () => void;
   readonly canDispatch?: boolean;
   readonly leadId?: string | null | undefined;
   /** Original human messages are available only as context, never board entries. */
@@ -116,6 +130,10 @@ export interface SpaceOverview {
   readonly edges: readonly SpaceEdge[];
   readonly events: readonly SpaceEvent[];
 }
+
+/** What the timeline is computed from. Loading flags and actions change without affecting it. */
+export type SpaceRecords = Pick<SpaceOverview, "nodes" | "events" | "quotes" | "workTurns"> &
+  Partial<Pick<SpaceOverview, "edges">>;
 
 export interface SpaceOverviewInput {
   readonly environmentId: EnvironmentId;

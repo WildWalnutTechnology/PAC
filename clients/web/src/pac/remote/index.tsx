@@ -1,25 +1,19 @@
 import { localDeviceIdentity, findLocalLinkedDevice } from "../workspace/computerLink.logic";
-import {
-  isPacRemoteWindowAction,
-  isScreenTargetId,
-  remoteActionUsesScreen,
-  type PacRemoteWindowAction,
-  type PacScreenCodec,
-} from "@t3tools/pac-contracts";
+import { isPacRemoteWindowAction, isScreenTargetId, remoteActionUsesScreen, type PacRemoteWindowAction, type PacScreenCodec } from "@t3tools/pac-contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useRouter, useSearch } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { useLocation, useRouter, useSearch } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { useEnvironments } from "~/state/environments";
 
 import { savedPacEnvironments } from "../account/PacAccountHost";
-import { usePacSnapshot } from "../account/pacAccountStore";
+import { pacBridge, usePacSnapshot } from "../account/pacAccountStore";
 import type { PacApiError } from "../api";
 import { remoteScreenBlocker, remoteScreenBridge } from "../connection/remoteScreenAccess";
 import { probeDecoderSupport, requestedCodec } from "../connection/remoteScreenDecoder";
 import { prepareRemoteScreen } from "../connection/remoteScreenDirect";
-import { mobileScreen } from "../connection/mobileScreen";
+
 import { PacPageMessage } from "../PacPageFrame";
 import type { PacPageProps } from "../pages";
 import { pacPagePath } from "../pages.logic";
@@ -30,9 +24,11 @@ import { useScreenAccess } from "./useScreenAccess";
 import { encodeDeviceRemoteTarget } from "../workspace/remoteControlTargets.logic";
 import { rememberRemoteConnection, useRemoteHistoryKey } from "../workspace/remoteHistory";
 import { RemoteSessions, type RemoteSessionControls } from "./RemoteSessions";
+
+
 import { RemoteScreenWindow } from "./RemoteScreenWindow";
 import { RemoteTerminal } from "./RemoteTerminal";
-import { RemoteScreenLoading } from "./RemoteScreenLoading";
+import { RemoteAccessLoading, RemoteScreenLoading } from "./RemoteScreenLoading";
 import { RemoteUnavailable } from "./RemoteUnavailable";
 import { remotePageTarget } from "./openRemoteScreen";
 
@@ -40,7 +36,7 @@ import { remotePageTarget } from "./openRemoteScreen";
 const DECODER_PROBE_MS = 2_000;
 
 function accessProblem(gt: ReturnType<typeof useGT>, error: PacApiError) {
-  if (error.status === 401) return <T>Sign in again to open this computer.</T>;
+  if (error.status === 401) return gt`Sign in again to open this computer.`;
   if (error.status === 403)
     return gt`Could not confirm the control setting. Check this device in Settings or try again.`;
   // usePacCachedRead discards unmounts. The remaining abort is the access deadline.
@@ -69,6 +65,9 @@ export function RemotePage(props: PacPageProps) {
   };
   const action = search.remoteAction ?? "control";
   const target = search.screenTarget;
+  const selection = useLocation({ select: (location) => location.state.pacScreenWindow });
+  const selectedWindow =
+    (undefined);
   if (
     !slug.trim() ||
     !isPacRemoteWindowAction(action) ||
@@ -98,10 +97,15 @@ export function RemotePage(props: PacPageProps) {
               screenTarget: target,
               remoteAction: "view",
             },
+            state: selection ? { pacScreenWindow: selection } : {},
             replace: true,
           })
       : undefined;
-  if (environmentId && isScreenTargetId(target) && (action === "control" || action === "view")) {
+  if (
+    (environmentId) &&
+    isScreenTargetId(target) &&
+    (action === "control" || action === "view")
+  ) {
     const bridge = remoteScreenBridge();
     const name = typeof search.name === "string" && search.name.trim() ? search.name : slug;
     return (
@@ -114,6 +118,7 @@ export function RemotePage(props: PacPageProps) {
         render={(tab, controls, closeTab) => (
           <DeviceScreen
             slug={tab.slug}
+            deviceName={tab.name}
             environmentId={environmentId as EnvironmentId}
             action={tab.mode}
             expectedDeviceId={tab.id}
@@ -132,7 +137,8 @@ export function RemotePage(props: PacPageProps) {
   }
   return (
     <DeviceScreen
-      key={JSON.stringify([slug, environmentId, target, action])}
+      key={JSON.stringify([slug, environmentId, target, action, selectedWindow])}
+      window={selectedWindow}
       slug={slug}
       environmentId={environmentId as EnvironmentId | null}
       action={action}
@@ -146,6 +152,7 @@ export function RemotePage(props: PacPageProps) {
 
 export function DeviceScreen({
   slug,
+  deviceName,
   environmentId,
   onClose,
   embedded = false,
@@ -159,6 +166,7 @@ export function DeviceScreen({
   window: shareWindow,
 }: {
   slug: string;
+  deviceName?: string;
   environmentId: EnvironmentId | null;
   onClose: () => void;
   embedded?: boolean;
@@ -188,9 +196,10 @@ export function DeviceScreen({
     embedded,
     local,
     codec,
-    target: expectedDeviceId,
+    // The fast opening requests an entire screen. Window shares use a scoped relay ticket.
+    target: shareWindow ? undefined : expectedDeviceId,
   });
-  const { environments } = useEnvironments("all");
+  const { environments, isReady } = useEnvironments("all");
   const bridgeComputer =
     environmentId === null || snapshot === null
       ? null
@@ -219,7 +228,7 @@ export function DeviceScreen({
     bridgeComputer?.connectionMode === "direct" &&
     bridgeComputer.connectionState === "ready" &&
     snapshot?.deviceNode.state === "connected"
-      ? mobileScreen()
+      ? null
       : null;
 
   const blocked =
@@ -260,17 +269,31 @@ export function DeviceScreen({
   const back = embedded ? undefined : (
     <PillButton onClick={onClose}>{gt({ context: "leaves the remote screen" })`Back`}</PillButton>
   );
-  const loading = (
-    <RemoteScreenLoading
-      status={
-        back && usesScreen ? (
-          <>
-            <span>{gt`Checking access…`}</span>
-            {back}
-          </>
-        ) : undefined
-      }
-    />
+  // The opening permission read can finish before the native account inventory arrives.
+  // Starting without its computer ID would skip device negotiation on a cold launch.
+  const nativePending =
+    environmentId && (remoteScreenBridge() || null) && !snapshot?.computersLoaded;
+  const refreshInventory = () =>
+    void pacBridge()
+      ?.refreshComputers()
+      .catch(() => undefined);
+  const [leaving, setLeaving] = useState(false);
+  const offerView =
+    !!onViewOnly &&
+    action === "control" &&
+    blocker === "permissions" &&
+    !!device &&
+    remoteScreenBlocker(device, null, "view") === null;
+  const canRetry =
+    isScreenTargetId(expectedDeviceId) && blocker !== "this-device" && blocker !== "unsupported";
+
+  const checking = api === null || link.loading;
+  const unverified = usesScreen && device?.screen === null;
+
+  const loading = usesScreen ? (
+    <RemoteScreenLoading name={device?.name ?? deviceName} targetOs={device?.os} />
+  ) : (
+    <RemoteAccessLoading />
   );
   const retry = (offerView = false) =>
     !embedded && usesScreen ? (
@@ -306,13 +329,6 @@ export function DeviceScreen({
     );
   }
   if (blocker !== null) {
-    const offerView =
-      onViewOnly !== undefined &&
-      action === "control" &&
-      blocker === "permissions" &&
-      remoteScreenBlocker(device, null, "view") === null;
-    const canRetry =
-      isScreenTargetId(expectedDeviceId) && blocker !== "this-device" && blocker !== "unsupported";
     return (
       <div className="flex size-full flex-col bg-background">
         <RemoteUnavailable
@@ -336,7 +352,19 @@ export function DeviceScreen({
   // A current ACO marks a failed target probe with null. An older ACO omits the field.
   if (usesScreen && device.screen === null)
     return <PacPageMessage title={gt`Connection unverified`} action={retry()} />;
-  if (usesScreen && codec === "checking") return loading;
+  if (usesScreen && nativePending && snapshot?.computersError)
+    return (
+      <PacPageMessage
+        title={gt`Check the connection and try again.`}
+        action={
+          <>
+            <PillButton onClick={refreshInventory}>{gt`Retry`}</PillButton>
+            {back}
+          </>
+        }
+      />
+    );
+  if (usesScreen && (codec === "checking" || nativePending)) return loading;
   return (
     <RemoteScreenWindow
       key={`${environmentId}:${device.id}:${device.slug}:${action}:${shareWindow ?? ""}`}
@@ -344,6 +372,7 @@ export function DeviceScreen({
       sessions={sessions}
       device={device}
       environmentId={environmentId}
+      onViewOnly={onViewOnly}
       initialMode={action === "control" ? "control" : "view"}
       opening={link.opening}
       filesOnly={action === "files"}

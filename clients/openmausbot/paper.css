@@ -1,0 +1,2112 @@
+/* PAC Paper. Leave custom skins and the upstream interaction layout intact. */
+[data-skin="daylight"] {
+  --color-app: #f7f7f8;
+  --color-panel: #fff;
+  --color-raised: #fff;
+  --color-raised-hover: #f2f2f4;
+  --color-card: #fff;
+  --color-inset: #eeeef0;
+  --color-control: #f2f2f4;
+  --color-hairline: rgb(0 0 0 / 6%);
+  --color-edge: rgb(0 0 0 / 12%);
+  --color-ink: #1c1c1e;
+  --color-ink-secondary: #626267;
+  --color-ink-tertiary: #76767b;
+  --color-composer: #fff;
+  --color-menu: #fff;
+  --color-menu-hover: #f4f4f5;
+  --color-menu-active: #eeeef0;
+  --color-bubble-user: #eeeef0;
+  --color-accent-text: #3555d3;
+  --pac-shadow: 0 2px 6px rgb(0 0 0 / 4%), 0 10px 32px rgb(0 0 0 / 8%);
+}
+[data-skin="midnight"] {
+  --color-app: #0a0a0c;
+  --color-panel: #111113;
+  --color-raised: #18181b;
+  --color-raised-hover: #202024;
+  --color-card: #18181b;
+  --color-inset: #111113;
+  --color-control: #28282c;
+  --color-hairline: rgb(255 255 255 / 6%);
+  --color-edge: rgb(255 255 255 / 12%);
+  --color-ink: #f1f3f7;
+  --color-ink-secondary: #a3a3a3;
+  --color-ink-tertiary: #949499;
+  --color-composer: #202024;
+  --color-menu: #28282c;
+  --color-menu-hover: #2a2a2f;
+  --color-menu-active: #333339;
+  --color-bubble-user: #28282c;
+  --color-accent-text: #9fb1ff;
+  --pac-shadow: 0 6px 32px rgb(0 0 0 / 32%);
+}
+:is([data-skin="daylight"], [data-skin="midnight"]) {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --color-bubble-user-ink: var(--color-ink);
+  --color-composer-ring: var(--color-edge);
+  --color-accent: #5b7cff;
+  --color-focus: #5b7cff;
+  --color-accent-border: rgb(91 124 255 / 42%);
+  font-family: var(--font-sans);
+}
+:root:is([data-skin="daylight"], [data-skin="midnight"]) .popover-surface {
+  border-radius: 14px;
+  box-shadow: var(--pac-shadow);
+  background: var(--color-menu);
+}
+:root:is([data-skin="daylight"], [data-skin="midnight"]) .composer-shell {
+  border-radius: 20px;
+  background: var(--color-composer);
+}
+
+/* A single PAC surface shared with the host's chat switch and inspector. */
+:root[data-skin="daylight"] {
+  --color-app: #fbfbfb;
+  --color-panel: #f5f5f5;
+  --color-control: #efefef;
+  --color-ink-tertiary: #68686e;
+  --pac-row-selected: #e5e5e5;
+}
+:root[data-skin="midnight"] {
+  --pac-row-selected: #28282c;
+}
+:root:is([data-skin="daylight"], [data-skin="midnight"]) [data-sidebar] {
+  background: var(--color-panel);
+  border-inline-end: 1px solid var(--color-hairline);
+  font-size: 14px;
+}
+[data-look="sidebar-bot"],
+[data-sidebar-top-buttons] button,
+[data-pac-screen] {
+  border-radius: 10px;
+  box-shadow: none;
+}
+[data-look="sidebar-bot"][aria-current="page"] {
+  background: var(--pac-row-selected);
+  font-weight: 600;
+}
+[data-look="sidebar-bot"]:hover {
+  background: var(--color-menu-hover);
+}
+[data-sidebar-top-buttons] button:enabled:not([aria-pressed="true"]),
+[data-pac-screen]:enabled,
+[data-composer-row] button:enabled.text-ink-tertiary {
+  color: var(--color-ink);
+}
+[data-composer-row] button:enabled:hover,
+[data-pac-screen]:enabled:hover {
+  box-shadow: 0 0 0 2px var(--color-edge);
+}
+[data-composer-row] button:enabled,
+[data-sidebar] button:enabled,
+[data-pac-screen] {
+  cursor: pointer;
+}
+[data-settings-page="voice"],
+[data-bot-settings-section="voice"],
+[data-panel-row="voice"],
+[data-panel-row="where"],
+[data-testid="access-works-on"],
+[data-popup-section="browser"],
+[data-voice-every-reply],
+[data-call-button],
+[data-composer-end="mic"],
+[data-avatar-tab="generate"],
+[data-mausbot-welcome-generate] {
+  display: none !important;
+}
+:root:is([data-skin="daylight"], [data-skin="midnight"]) [data-look="composer"] {
+  border: 1px solid var(--color-edge);
+  border-radius: 24px;
+  background: var(--color-composer);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+}
+[data-composer-row] [data-composer-send],
+[data-composer-row] [data-composer-end="stop"] {
+  width: 32px;
+  height: 32px;
+  color: var(--color-composer) !important;
+  background: var(--color-ink) !important;
+  border-radius: 50%;
+}
+[data-composer-row] [data-composer-send]:disabled {
+  opacity: 0.28;
+}
+[data-composer-row] textarea {
+  font-size: 15px;
+  line-height: 24px;
+}
+:root:is([data-skin="daylight"], [data-skin="midnight"]) [data-look="composer"]:focus-within {
+  border-color: var(--color-accent-border);
+}
+
+[data-helper-setup] {
+  animation: none;
+  opacity: 1;
+}
+[data-helper-step]:enabled {
+  color: var(--color-ink);
+  background: var(--color-control);
+  border-color: var(--color-edge);
+  cursor: pointer;
+}
+[data-helper-step]:enabled:hover {
+  background: var(--color-menu-hover);
+}
+
+/* ── Layout ───────────────────────────────────────────────────────────────────
+   One roster, one header, one conversation column, one panel beside it.
+   Sizes follow PAC Paper: 8 px rows, 14 px cards, round inputs and buttons. */
+
+/* Roster. PAC's 对话 / BOTS switch leads it, as on PAC's other pages; search has the row below.
+   Wide windows only: the phone layout keeps its own list, with previews and a search bar below. */
+@media (min-width: 768px) {
+  [data-sidebar-top-row="simple"] {
+    height: 48px;
+    padding: 10px 12px 6px;
+  }
+  [data-sidebar-top-row] [data-sidebar-top-slot] {
+    margin-inline: 0 8px;
+  }
+  [data-pac-sections] {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--color-edge);
+    border-radius: 999px;
+    background: var(--color-control);
+  }
+  [data-pac-sections] button {
+    height: 28px;
+    min-width: 64px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-ink-secondary);
+    cursor: pointer;
+  }
+  [data-pac-sections] button:hover {
+    color: var(--color-ink);
+  }
+  [data-pac-sections] button[aria-checked="true"] {
+    background: var(--color-ink);
+    color: var(--color-app);
+    cursor: default;
+  }
+  [data-pac-sections] button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+  [data-keep-open] {
+    display: none;
+  }
+  [data-sidebar-search-pill] {
+    height: 32px;
+    background: var(--color-control);
+  }
+  [data-sidebar-top-buttons] {
+    gap: 2px;
+  }
+  [data-sidebar-top-buttons] button {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: transparent;
+    --tw-ring-shadow: 0 0 #0000;
+    color: var(--color-ink-secondary);
+  }
+  [data-sidebar-top-buttons] button:hover,
+  [data-sidebar-top-buttons] button[aria-expanded="true"] {
+    background: var(--color-menu-hover);
+    color: var(--color-ink);
+  }
+
+  /* The main Bot is the first row of the roster, in the rows' own shape. */
+  [data-sidebar-tiles] {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+    max-height: none;
+    padding: 0 12px 2px;
+    overflow: visible;
+  }
+  [data-sidebar-tile] {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 54px;
+    padding: 0 8px;
+    border-radius: 13px;
+    background: transparent;
+  }
+  [data-sidebar-tile]:hover {
+    background: var(--color-menu-hover);
+  }
+  [data-sidebar-tile][aria-current="page"] {
+    background: var(--pac-row-selected);
+  }
+  [data-sidebar-tile] [data-avatar] {
+    zoom: 0.6;
+  }
+  [data-sidebar-tile] [data-testid="chief-badge"] {
+    zoom: 0.75;
+  }
+  [data-sidebar-tile] > span:nth-of-type(2) {
+    margin-top: 0;
+    justify-content: flex-start;
+  }
+  [data-sidebar-tile] > span:nth-of-type(2) > span {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    text-align: start;
+  }
+  [data-sidebar-bot-row]:not([data-sidebar-tile]),
+  [data-sidebar-group-row] {
+    height: 54px;
+    border-radius: 13px;
+    padding-block: 0;
+  }
+  [data-sidebar-bot-row]:not([data-sidebar-tile]) [data-avatar] {
+    zoom: 0.8571;
+  }
+  [data-sidebar-bot-row]:not([data-sidebar-tile]) > span:first-child {
+    margin: 0;
+  }
+  /* A room's mark takes an avatar's place, so names line up down the roster. */
+  [data-sidebar-group-row] [data-room-mark] {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* A compact floating title with independent actions. The host already supplies the roster. */
+[data-look="chat-header"] {
+  padding: 10px 12px;
+}
+@media (max-width: 767.98px) {
+  [data-look="chat-header"] {
+    padding-inline-start: 56px;
+  }
+}
+[data-chathead-faded] {
+  opacity: 1 !important;
+}
+/* PAC keeps the header visible when reading older messages. Fade rows below its
+   measured bottom edge, including the optional schedule line, at every width. */
+[data-look="chat"] [data-glass-frame] > .glass-scroller[data-top-fade] {
+  --top-rest: var(--top-fade);
+  --scroller-top-mask: linear-gradient(
+    to bottom,
+    transparent var(--glass-top, 0px),
+    #000 calc(var(--glass-top, 0px) + var(--top-rest))
+  );
+}
+[data-chathead-pill],
+[data-chathead-controls] :is([data-new-thread], [data-pac-panel-toggle]),
+.pac-panel-toolbar > button {
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+  cursor: pointer;
+  &:hover,
+  &[aria-pressed="true"] {
+    background: var(--color-control);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+[data-chathead-pill] {
+  height: 40px;
+}
+[data-chathead-avatar],
+[data-chathead-avatar]:hover {
+  background: transparent;
+  box-shadow: none;
+}
+[data-chathead-pill] span[dir] {
+  font-size: 14px;
+  font-weight: 500;
+}
+[data-chathead-controls] {
+  gap: 8px;
+}
+/* The embedded view can be phone-width on a desktop. Balance the title against the
+   available actions instead of centring it in the space left by the menu. */
+html[data-pac-roster] [data-chathead-row]:has([data-new-thread]):not(:has([data-chathead-back])) {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(36px, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  column-gap: 8px;
+  & [data-chathead-identity] {
+    grid-column: 2;
+    justify-content: center;
+  }
+  & [data-chathead-controls] {
+    grid-column: 3;
+    justify-self: end;
+  }
+  & [data-new-thread] {
+    position: absolute;
+    inset-inline-start: 0;
+  }
+}
+[data-pac-panel-toggle],
+.pac-panel-toolbar > button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+[data-pac-routine-summary] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px auto 4px;
+  max-width: calc(100% - 32px);
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--color-ink-secondary);
+  background: var(--color-app);
+  white-space: nowrap;
+  cursor: pointer;
+  & > svg {
+    flex: none;
+  }
+  &:hover {
+    background: var(--color-menu-hover);
+    color: var(--color-ink);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+  }
+}
+
+[data-earlier] > *,
+[data-face-rest] > :first-child {
+  opacity: 1 !important;
+}
+
+/* Keep rich replies, tables, attachments and quoted content on their own surfaces. */
+[data-look="chat"] [data-simple-rows] {
+  gap: 12px;
+}
+:root:not([data-chat-width]) [data-look="chat"] [data-chat-bubble="simple"] {
+  --chat-bubble-pct: 80%;
+  --chat-bubble-inset: 16px;
+}
+/* Bot replies run wider than the user's bubbles. The remaining tenth holds the hover actions. */
+:root:not([data-chat-width])
+  [data-look="chat"]
+  [data-look="bot-bubble"][data-chat-bubble="simple"] {
+  --chat-bubble-max: 100%;
+  --chat-bubble-pct: 90%;
+}
+[data-look="chat"] [data-chat-bubble="simple"]:is(.bubble-finish, .bg-bubble-user) {
+  padding: 7px 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+[data-look="chat"] [data-look="bot-bubble"].bubble-finish {
+  background: var(--color-control);
+  box-shadow: inset 0 0 0 0.5px var(--color-hairline);
+}
+[data-skin="daylight"] section[data-trigger-card] {
+  border-color: rgb(0 0 0 / 12%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+[data-skin="midnight"] section[data-trigger-card] {
+  border-color: var(--color-edge);
+}
+[data-skin="daylight"] [data-status-notice] {
+  border-color: rgb(0 0 0 / 9%);
+}
+[data-skin="midnight"] [data-status-notice] {
+  border-color: rgb(255 255 255 / 9%);
+}
+[data-look="chat"] [data-look="user-bubble"].user-bubble-colored {
+  --bubble-fill: var(--pac-bubble-fill);
+  --color-ink: var(--pac-bubble-ink);
+  --color-accent-text: var(--color-ink);
+  --color-inset: color-mix(in srgb, var(--bubble-fill) 85%, var(--color-ink));
+  & a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+@media (hover: hover) {
+  /* The bubble's native title still gives its precise timestamp. */
+  [data-look="chat"] [data-message-time] {
+    position: absolute;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+[data-chat-welcome] {
+  justify-content: safe center;
+}
+/* When the Bot panel is open, each starter can have less room than its translated hint. */
+[data-chat-welcome-starters] [data-starter] .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* PAC positions its native panes below this same header and tab strip. */
+aside[data-pac-bot-panel] {
+  --side-panel-w: var(--pac-bot-width, 300px);
+  border-inline-start: 1px solid var(--color-hairline);
+  background: var(--color-app);
+}
+[data-pac-panel-home] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pac-panel-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+}
+.pac-panel-profile {
+  position: relative;
+  flex: none;
+  margin: 10px 16px 0;
+  & [data-panel-name-row] {
+    margin-top: 12px;
+  }
+  & [data-panel-avatar-editor] {
+    top: 4px;
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+  }
+}
+.pac-panel-toolbar:has(> .pac-panel-profile) {
+  position: relative;
+  padding-bottom: 6px;
+}
+.pac-panel-toolbar > .pac-panel-profile {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  & > :first-child {
+    position: relative;
+    min-height: 44px;
+    padding-inline-start: 46px;
+    justify-content: center;
+    align-items: start;
+    text-align: start;
+  }
+  & [data-panel-avatar] {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 50%;
+    translate: 0 -50%;
+    zoom: 0.625;
+    & > span:last-child {
+      inset-inline-start: 0;
+      translate: none;
+      font-size: 18px;
+    }
+  }
+  & [data-panel-name-row] {
+    min-width: 0;
+    margin: 0;
+    padding-inline-end: 12px;
+  }
+  & [data-panel-rename],
+  & [data-panel-rename-input] {
+    min-width: 0;
+    font-size: 15px;
+  }
+  & [data-panel-label],
+  & [data-panel-label-input] {
+    min-width: 0;
+    margin: 0;
+    max-width: 100%;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  & [data-panel-rename-input],
+  & [data-panel-label-input] {
+    height: 24px;
+    padding-block: 0;
+    text-align: start;
+  }
+  & [data-panel-label-input] {
+    height: 20px;
+  }
+  & [data-panel-avatar-editor] {
+    inset-inline: 12px;
+    top: 56px;
+  }
+}
+[data-panel-avatar-edit] {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-panel-avatar]:hover [data-panel-avatar-edit] {
+    opacity: 1;
+  }
+}
+[data-panel-avatar]:focus-visible [data-panel-avatar-edit] {
+  opacity: 1;
+}
+[data-skin="daylight"] [data-panel-avatar-edit] {
+  border-color: rgb(0 0 0 / 16%);
+  box-shadow:
+    0 0 0 2px var(--color-app),
+    0 1px 2px rgb(0 0 0 / 8%);
+}
+[data-skin="midnight"] [data-panel-avatar-edit] {
+  box-shadow: 0 0 0 2px var(--color-app);
+}
+[data-panel-avatar][aria-expanded="true"] [data-panel-avatar-edit] {
+  border-color: var(--color-accent-border);
+}
+[data-pac-panel-home] > [role="tablist"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: safe center;
+  gap: 4px;
+  padding: 6px 12px 14px;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
+  scrollbar-width: none;
+}
+[data-pac-panel-home] [data-panel-tab] {
+  min-width: 0;
+  border-radius: 999px;
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  flex: 1 0 auto;
+  padding: 5px 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+  &:hover {
+    color: var(--color-ink);
+  }
+  &[aria-selected="true"] {
+    background: var(--color-control);
+    color: var(--color-ink);
+  }
+}
+[data-pac-panel-body] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 28px;
+  &[data-pac-tabbed] {
+    overflow: hidden;
+    padding: 0;
+  }
+}
+.pac-tab-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 28px;
+}
+
+/* Scheduled tasks: the list above the conversations, one task, and the form. */
+aside[data-pac-bot-panel] {
+  --pac-primary: #242424;
+  --pac-primary-ink: #fff;
+  --pac-ring: rgb(18 18 20 / 20%);
+  --pac-field: #fff;
+  --pac-needs: #c77a00;
+  --pac-needs-ink: #8f5400;
+  --pac-error: #d63b30;
+  --pac-error-ink: #bd3128;
+}
+[data-skin="midnight"] aside[data-pac-bot-panel] {
+  --pac-primary: #fff;
+  --pac-primary-ink: #0b0c10;
+  --pac-ring: rgb(255 255 255 / 32%);
+  --pac-field: #202024;
+  --pac-needs: #ffb547;
+  --pac-needs-ink: #ffb547;
+  --pac-error: #ff6b5e;
+  --pac-error-ink: #ff8a80;
+}
+[data-pac-routines] {
+  margin-bottom: 20px;
+  & > h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 8px;
+    min-height: 32px;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  & > h3 > button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: var(--color-ink-secondary);
+    cursor: pointer;
+    &:hover {
+      background: var(--color-control);
+      color: var(--color-ink);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+    }
+  }
+}
+.pac-task-card {
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  & > * + * {
+    border-top: 1px solid var(--color-hairline);
+  }
+  & :is(button, label):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+.pac-task-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 68px;
+  padding-block: 12px;
+  text-align: start;
+  cursor: pointer;
+  &:hover bdi {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.pac-task-row-title {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  & > bdi {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.pac-task-row-line {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-secondary);
+}
+.pac-task-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  color: var(--color-ink-secondary);
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  &:is([data-state="paused"], [data-state="stopped"], [data-state="running"])::before {
+    background: var(--color-ink-tertiary);
+  }
+  &:is([data-state="needs-you"], [data-state="partial"]) {
+    color: var(--pac-needs-ink);
+    &::before {
+      background: var(--pac-needs);
+    }
+  }
+  &:is([data-state="failed"], [data-state="missed"]) {
+    color: var(--pac-error-ink);
+    &::before {
+      background: var(--pac-error);
+    }
+  }
+}
+.pac-task-note {
+  margin-block: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+  overflow-wrap: anywhere;
+  &[role="alert"] {
+    color: var(--pac-error-ink);
+  }
+}
+[data-pac-panel-body][data-pac-task-page] {
+  padding: 0;
+}
+.pac-panel-toolbar > .pac-task-delete {
+  position: relative;
+  flex: none;
+  & > button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    &:hover,
+    &[aria-expanded="true"] {
+      background: var(--color-control);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+    }
+  }
+  & > [role="alertdialog"] {
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    inset-inline-end: 0;
+    width: 240px;
+    padding: 16px;
+    border: 1px solid var(--color-edge);
+    & > p {
+      margin-bottom: 16px;
+      font-size: 14px;
+      line-height: 22px;
+      overflow-wrap: anywhere;
+    }
+    & > div {
+      display: flex;
+      justify-content: end;
+      gap: 8px;
+    }
+  }
+}
+.pac-panel-toolbar > h2[data-pac-task-title] {
+  margin-inline-end: auto;
+}
+.pac-task-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--pac-ring);
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: var(--color-menu-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  &[data-primary] {
+    background: var(--pac-primary);
+    color: var(--pac-primary-ink);
+    box-shadow: none;
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--pac-primary) 88%, var(--color-app));
+    }
+  }
+  &:disabled {
+    background: none;
+    color: var(--color-ink-tertiary);
+    box-shadow: inset 0 0 0 1px var(--color-edge);
+    cursor: default;
+  }
+  &[data-small] {
+    min-height: 28px;
+    padding: 5px 12px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  &[data-danger] {
+    color: var(--pac-error-ink);
+    box-shadow: inset 0 0 0 1.5px var(--pac-error);
+  }
+}
+.pac-task-detail {
+  padding: 8px 16px 28px;
+  & > h3 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  & > h4 {
+    margin: 28px 0 8px;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+}
+.pac-task-when {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-ink-secondary);
+}
+.pac-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 20px;
+}
+.pac-task-prompt {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pac-task-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding-block: 11px;
+  font-size: 14px;
+  line-height: 22px;
+  &
+    > .pac-task-state:not(
+      [data-state="needs-you"],
+      [data-state="partial"],
+      [data-state="failed"],
+      [data-state="missed"]
+    ) {
+    color: var(--color-ink);
+  }
+  & > .pac-task-run-when {
+    margin-inline-start: auto;
+    color: var(--color-ink-secondary);
+  }
+  & > svg {
+    flex: none;
+    color: var(--color-ink-tertiary);
+  }
+  & > p {
+    flex-basis: 100%;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--color-ink-secondary);
+    overflow-wrap: anywhere;
+  }
+}
+button.pac-task-run {
+  cursor: pointer;
+  &:hover > .pac-task-run-when {
+    color: var(--color-ink);
+  }
+}
+.pac-task-form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  & > div {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 16px 20px;
+  }
+  & > div > label {
+    display: block;
+    margin-bottom: 16px;
+    & > span {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--color-ink-secondary);
+    }
+    & > :is(input, textarea) {
+      display: block;
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 16px;
+      border: 1px solid var(--color-edge);
+      border-radius: 999px;
+      background: var(--pac-field);
+      font-size: 14px;
+      line-height: 22px;
+      color: var(--color-ink);
+      outline: none;
+      &::placeholder {
+        color: var(--color-ink-tertiary);
+      }
+      &:focus-visible {
+        border-color: var(--color-focus);
+      }
+    }
+    & > textarea {
+      min-height: 88px;
+      max-height: 40dvh;
+      padding: 10px 14px;
+      border-radius: 14px;
+      field-sizing: content;
+      resize: none;
+    }
+  }
+  & > footer {
+    display: flex;
+    flex: none;
+    justify-content: end;
+    gap: 8px;
+    padding: 16px;
+    border-top: 1px solid var(--color-hairline);
+  }
+}
+.pac-task-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: start;
+  cursor: pointer;
+  & > :first-child {
+    flex: none;
+  }
+  & > .pac-task-field-value {
+    flex: 1;
+    min-width: 0;
+    text-align: end;
+    color: var(--color-ink-secondary);
+    overflow-wrap: anywhere;
+  }
+  & > svg {
+    flex: none;
+    color: var(--color-ink-tertiary);
+    pointer-events: none;
+  }
+  & > input {
+    margin-inline-start: auto;
+    min-width: 0;
+    background: none;
+    color: var(--color-ink-secondary);
+    outline: none;
+    cursor: pointer;
+    /* The row's own arrow stands for it, and the whole row opens it. showPicker() is refused in PAC's frame. */
+    &::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &::-webkit-datetime-edit {
+      display: flex;
+      justify-content: end;
+    }
+  }
+  &:has(> input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+[data-panel-tabpanel="activity"] {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+[data-panel-tabpanel="activity"],
+[data-pac-routines] {
+  & .pac-activity-card {
+    border: 1px solid var(--color-hairline);
+    border-radius: 14px;
+    background: var(--color-card);
+  }
+}
+.pac-activity-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 44px;
+  width: 100%;
+  border-radius: inherit;
+  text-align: start;
+  font-size: 14px;
+  cursor: pointer;
+  & > svg:last-child {
+    color: var(--color-ink-tertiary);
+  }
+  &:hover,
+  &:focus-visible {
+    background: var(--color-menu-hover);
+  }
+  &:not(:last-child):not(.pac-activity-card) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  & + & {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    border-top: 1px solid var(--color-hairline);
+  }
+}
+@container (width < 350px) {
+  [data-pac-routine-summary] {
+    gap: 4px;
+    max-width: calc(100% - 16px);
+  }
+}
+@media (max-height: 600px) {
+  [data-pac-panel-home] > .pac-panel-profile {
+    margin-top: 0;
+    & [data-panel-avatar] {
+      zoom: 0.68;
+    }
+    & [data-panel-name-row] {
+      margin-top: 4px;
+    }
+  }
+  [data-pac-panel-home] > [role="tablist"] {
+    padding-block: 8px;
+  }
+}
+@media (pointer: coarse) {
+  [data-pac-routine-summary],
+  [data-pac-panel-home] [data-panel-tab],
+  [data-pac-bot-panel] .pac-panel-toolbar > button,
+  [data-pac-panel-toggle] {
+    min-height: 44px;
+  }
+  [data-pac-bot-panel] .pac-panel-toolbar > button,
+  [data-pac-panel-toggle] {
+    min-width: 44px;
+  }
+  .pac-task-button,
+  .pac-panel-toolbar > .pac-task-delete > button,
+  [data-pac-routines] > h3 > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* iOS zooms the page into a smaller field. */
+  .pac-task-form :is(input, textarea) {
+    font-size: 16px !important;
+  }
+}
+
+/* In a PAC App window PAC's own sidebar lists the Bots. The roster stays mounted, with no width, so its
+   dialogs and New chat panel still open; the button that would slide it in goes too. */
+html[data-pac-roster] aside[data-look="sidebar"] {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  flex-basis: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  transform: none !important;
+  translate: none !important;
+}
+html[data-pac-roster] [data-pac-open-list] {
+  display: none !important;
+}
+html[data-pac-roster] [data-look="chat-header"] {
+  padding-inline-start: 12px;
+}
+/* Keep the Bot app's own actions between PAC's project identity and window buttons. */
+html[data-pac-supervisor] [data-look="chat-header"]:has([data-pac-panel-toggle]) {
+  box-sizing: border-box;
+  height: 60px;
+  padding: 0 88px 0 12px;
+  display: grid;
+  align-items: center;
+  & [data-chathead-row] {
+    display: flex !important;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  & [data-chathead-identity] {
+    display: none;
+  }
+  & [data-chathead-controls] {
+    gap: 4px;
+  }
+  & [data-new-thread] {
+    position: static !important;
+  }
+}
+/* The roster lives outside this frame, so the chat and profile still fit below md. */
+@media (min-width: 680px) and (max-width: 767.98px) {
+  html[data-pac-roster] aside[data-pac-bot-panel="beside"] {
+    position: static;
+    flex-shrink: 0;
+    width: var(--side-panel-w);
+    z-index: auto;
+    animation: var(--animate-panel-beside-in);
+  }
+}
+/* Side panels (the Bot's, a group's, a file preview) open from the right edge like PAC's other
+   right sidebars. Below md upstream turns them into a sheet over the whole conversation; in a PAC
+   App window they stay a sidebar over the chat's right side, and PAC's memory and computer panels
+   lie on the Bot's. */
+@media (max-width: 767.98px) {
+  html[data-pac-roster] aside.animate-sheet-in:not([data-pac-bot-panel="beside"]) {
+    inset: 0 0 0 auto !important;
+    width: min(var(--side-panel-w), 100%) !important;
+    box-shadow: -12px 0 32px rgb(0 0 0 / 12%);
+    animation: var(--animate-panel-beside-in) !important;
+  }
+}
+
+/* Pa1 · shared touch surfaces. The embedded view already lives inside the iOS safe area. */
+@media (pointer: coarse) {
+  :root[data-skin="daylight"] {
+    --color-app: #f6f6f7;
+    --color-ink: #0a0a0c;
+    --color-bubble-user: #e8e8ed;
+    --color-composer-ring: rgb(16 18 22 / 9%);
+  }
+  :root:is([data-skin="daylight"], [data-skin="midnight"]) {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+  :root:is([data-skin="daylight"], [data-skin="midnight"]) .composer-shell {
+    border-radius: 24px;
+    box-shadow: 0 2px 8px rgb(20 22 29 / 4%);
+  }
+  :root:is([data-skin="daylight"], [data-skin="midnight"])
+    :is(textarea, input, [contenteditable="true"]) {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  :root:is([data-skin="daylight"], [data-skin="midnight"]) [data-message-row] {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  :root:is([data-skin="daylight"], [data-skin="midnight"]) [role="menuitem"] {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .pac-sidebar-action,
+  .pac-sidebar-add > div > button {
+    width: 44px;
+    height: 44px;
+  }
+  .pac-chat-switch button {
+    height: 38px;
+  }
+}
+@media (max-width: 767px) and (pointer: coarse) {
+  .pac-sidebar-title {
+    min-height: 56px;
+  }
+  .pac-sidebar-title h1 {
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 700;
+  }
+  [data-pac-sidebar-header] {
+    padding-inline: 12px;
+  }
+  [data-sidebar-bot-row] {
+    min-height: 60px;
+  }
+}
+
+/* WebKit propagates the viewport insets into a child frame. PAC's top-level document
+   already applies them. Prefer PingFang before the system fallback for CJK in this frame. */
+@supports (-webkit-touch-callout: none) {
+  :root:is([data-pac-avatar-style], [data-pac-phone], [data-pac-roster]) {
+    --font-sans:
+      "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "Apple Color Emoji", system-ui,
+      sans-serif;
+  }
+  :root:is([data-pac-avatar-style], [data-pac-phone], [data-pac-roster]) #root {
+    padding-block: 0 !important;
+  }
+}
+
+.pac-sidebar-action {
+  position: relative;
+}
+[data-pac-action-hint] {
+  display: none;
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 2;
+  width: max-content;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: Canvas;
+  background: CanvasText;
+  pointer-events: none;
+}
+.pac-sidebar-action:is(:hover, :focus-visible) [data-pac-action-hint] {
+  display: block;
+}
+
+html[data-pac-roster-menu],
+html[data-pac-roster-menu] body {
+  background: transparent !important;
+}
+html[data-pac-roster-menu] #root {
+  margin-left: var(--pac-menu-inset);
+  width: calc(100% - var(--pac-menu-inset));
+}
+
+[data-pac-panel-home] [data-panel-threads] > label {
+  color: var(--color-ink-tertiary);
+  background: var(--color-control);
+  border: none;
+  &:focus-within {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: -2px;
+  }
+}
+[data-pac-panel-home] [data-thread-group] {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+[data-panel-tabpanel="library"] {
+  & .pac-file-count {
+    margin-inline-start: 4px;
+    color: var(--color-ink-tertiary);
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  & .pac-file-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 10px;
+    height: 34px;
+    border-radius: 8px;
+    color: var(--color-ink-tertiary);
+    background: var(--color-control);
+    margin-bottom: 4px;
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+    &:focus-within {
+      outline: 2px solid var(--color-accent-text);
+      outline-offset: -2px;
+    }
+    & input {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 400;
+      background: transparent;
+      outline: none;
+      color: var(--color-ink);
+      &::placeholder {
+        color: var(--color-ink-tertiary);
+      }
+      &::-webkit-search-cancel-button {
+        cursor: pointer;
+      }
+    }
+  }
+  & [data-panel-card="files"] > ul {
+    gap: 0;
+    & > li {
+      position: relative;
+      border: none;
+      border-radius: 8px;
+      &:hover {
+        background: var(--color-menu-hover);
+      }
+    }
+    & > li + li::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      inset-inline: 48px 8px;
+      border-top: 1px solid var(--color-hairline);
+    }
+    & > li:hover::before,
+    & > li:hover + li::before {
+      opacity: 0;
+    }
+    & > li > div {
+      width: 100%;
+      max-width: none;
+      border: none;
+      background: transparent;
+    }
+    & > li > div > div:first-child > button:first-child {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) auto;
+      align-content: center;
+      align-items: center;
+      gap: 0 10px;
+      min-height: 52px;
+      padding: 6px;
+      background: transparent;
+      text-align: start;
+      & > :first-child {
+        grid-area: 1 / 1 / 3 / 2;
+        justify-self: center;
+      }
+      & > [data-library-thumbnail] {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+      }
+      & > span {
+        grid-column: 2;
+        min-width: 0;
+        max-width: none;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      & > span:first-of-type {
+        grid-row: 1;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      & > span:only-of-type {
+        grid-row: 1 / 3;
+      }
+      & > span + span {
+        grid-row: 2;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 16px;
+        color: var(--color-ink-tertiary);
+      }
+      & > svg:not(:first-child) {
+        grid-area: 1 / 3 / 3 / 4;
+        justify-self: center;
+      }
+    }
+    & [data-pac-file-format] .font-pac-mono {
+      font-family: var(--font-mono);
+    }
+    @media (pointer: coarse) {
+      & > li,
+      & > li > div > div:first-child > button:first-child {
+        min-height: 60px;
+      }
+      & > li > div > div:first-child > button:only-child {
+        grid-template-columns: 32px minmax(0, 1fr) 44px;
+        padding-inline-end: 0;
+      }
+      & .table-action {
+        min-width: 44px;
+        min-height: 44px;
+      }
+    }
+  }
+  & [data-library-more] {
+    margin-top: 4px;
+    padding-inline: 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    &:hover {
+      background: var(--color-menu-hover);
+    }
+  }
+}
+/* Row actions appear with the pointer or keyboard focus; touch screens keep them visible. */
+@media (hover: hover) and (pointer: fine) {
+  [data-panel-tabpanel="library"] [data-panel-card="files"] > ul > li > div > div:first-child {
+    & > button:first-child > svg:not(:first-child),
+    & > button:not(:first-child) {
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+    &:hover > button:first-child > svg:not(:first-child),
+    &:hover > button:not(:first-child),
+    &:focus-within > button:first-child > svg:not(:first-child),
+    &:focus-within > button:not(:first-child) {
+      opacity: 1;
+    }
+  }
+}
+
+/* The native phone has its own list of BOTS. Use one back button and one profile action. */
+@font-face {
+  font-family: "PAC Bot Mono";
+  src: local("Menlo-Regular"), local("Menlo"), local("Courier New");
+  unicode-range: U+0000-024F, U+0370-052F, U+1E00-1EFF, U+2000-206F, U+2190-25FF;
+}
+html[data-pac-phone] {
+  --pac-phone-body: clamp(17px, var(--pac-ios-body, 17px), 34px);
+  --pac-phone-label: clamp(17px, var(--pac-ios-body, 17px), 23px);
+  --pac-phone-caption: clamp(13px, var(--pac-ios-body, 17px) - 4px, 18px);
+  --pac-phone-glass: #ffffffe8;
+  --pac-phone-shadow: inset 0 1px 2px #ffffffc4, inset 0 -1px 2px #ffffff70, 0 4px 18px #0e192e21;
+  --pac-phone-sheet: var(--color-menu);
+  & :is(.pac-panel-toolbar, .popover-surface, .pac-task-delete > [role="alertdialog"]) {
+    background: var(--pac-phone-sheet);
+  }
+  --pac-phone-tone: #6944d9;
+  &:is([data-skin="daylight"]) {
+    --color-app: #fff;
+    --color-ink: #121214;
+    --color-ink-secondary: #65656d;
+    --color-bubble-user: #f1f1f3;
+    --color-accent-text: var(--pac-phone-tone);
+  }
+  &:is([data-skin="midnight"]) {
+    --color-app: var(--color-panel);
+    --color-ink: #fff;
+    --color-ink-secondary: #aeaeb2;
+    --pac-phone-glass: #252529ea;
+    --pac-phone-shadow: inset 0 1px 2px #fff2, 0 4px 18px #0003;
+    --pac-phone-tone: #b19aff;
+  }
+  & [data-look="chat"],
+  & [data-pac-bot-panel] {
+    /* The iOS host puts PingFang first to keep CJK runs intact next to numbers. */
+    font-family: var(--font-sans);
+  }
+  & [data-look="chat"] [data-message-time] {
+    position: absolute;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  & [data-look="chat"] [data-chat-bubble="simple"]:is(.bubble-finish, .bg-bubble-user),
+  & [data-message-row] .chat-md {
+    font-size: max(15px, calc(var(--pac-phone-body) - 2px));
+    line-height: 1.47;
+    overflow-wrap: anywhere;
+    /* Outside markers need to grow with Dynamic Type, even for two digits. */
+    & ol {
+      padding-inline-start: 1.7em;
+    }
+    & ul:not(:has(> .task-list-item)) {
+      padding-inline-start: 1.2em;
+    }
+  }
+  & [data-message-row] :is(pre, table) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  & [data-message-row] :is(pre, code, kbd) {
+    font-family: "PAC Bot Mono", "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", monospace;
+  }
+  & [data-pac-code-language]:has(> [data-code-plate]) {
+    &::before {
+      content: attr(data-pac-code-language);
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 0 105px 0 12px;
+      font: 550 var(--pac-phone-caption)/1.35 var(--font-sans);
+      overflow-wrap: anywhere;
+      color: var(--color-ink-secondary);
+      border-bottom: 1px solid var(--color-hairline);
+    }
+    & > [data-code-plate] {
+      top: 0;
+      background: transparent;
+      box-shadow: none;
+      opacity: 1;
+    }
+  }
+  & [data-code-plate] button,
+  & [data-table-card] .table-action,
+  & [data-table-card] th button,
+  & [data-pac-jump] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* Keep long paths from squeezing adjacent cells down to one character.
+     Leave wider tables and unwrapped spreadsheets horizontally scrollable. */
+  & :is([data-table-card], [data-pac-table]) [data-fit] table:has(th:nth-child(-n + 3):last-child) {
+    table-layout: fixed;
+    & th > div {
+      min-width: 0 !important;
+    }
+  }
+  & [data-table-card] :is(th, td) {
+    padding-inline: 12px;
+  }
+  & [data-table-card] th {
+    padding-block: 2px;
+    vertical-align: middle;
+  }
+  & [data-pac-table] {
+    & h2,
+    & label input {
+      font-size: var(--pac-phone-label);
+    }
+    & button,
+    & label,
+    & input {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    & footer {
+      font-size: var(--pac-phone-caption);
+    }
+    & th {
+      position: relative;
+      height: 48px;
+      padding-inline: 8px 21px;
+      & button.table-action {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        justify-content: end;
+        padding-inline-end: 5px;
+      }
+    }
+  }
+  /* Keep attachments in a single row above the keyboard. Each remove action
+     owns its space instead of covering the preview or the next attachment. */
+  & [data-pac-attachments] {
+    flex-wrap: nowrap;
+    align-items: center;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 2px;
+  }
+  & [data-pac-attachment] {
+    position: relative;
+    flex: none;
+    max-width: 100%;
+    padding-inline-end: 46px;
+    border-radius: 16px;
+    & > button {
+      min-height: 44px;
+    }
+    & [data-pac-remove] {
+      inset: 0 0 auto auto;
+      width: 44px;
+      height: 44px;
+      opacity: 1;
+      background: transparent;
+      border: none;
+      & svg {
+        width: 17px;
+        height: 17px;
+      }
+    }
+  }
+  & [data-pac-attachment="FILE"] {
+    width: min(250px, 85%);
+    & > div:first-child {
+      height: auto;
+      min-height: 44px;
+      & .truncate {
+        font-size: var(--pac-phone-label);
+      }
+      & .text-ink-tertiary {
+        font-size: var(--pac-phone-caption);
+        color: var(--color-ink-secondary);
+      }
+    }
+    & > div:nth-child(2) {
+      display: none;
+    }
+  }
+  & [data-pac-dismiss-notice] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  & [data-pac-sent-text] {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & [data-pac-sent-text] .chat-md {
+    font: inherit;
+    color: inherit;
+  }
+  /* ChatMarkdown turns soft line breaks into br nodes. */
+  & [data-pac-sent-text] :is(p, li) {
+    white-space: normal;
+    text-wrap: wrap;
+  }
+  & [data-pac-sent-text] pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  /* The closed drawer stays mounted for thread routing. Keep it out of the focus order. */
+  & [data-look="sidebar"]:not([data-sidebar-root]),
+  & [data-sidebar-phone-bar],
+  & [data-pac-sections],
+  & [data-pac-routine-summary],
+  & [data-chathead-controls] [data-new-thread] {
+    display: none;
+  }
+  & [data-pac-open-list] {
+    display: grid;
+    place-items: center;
+    inset-inline-start: 18px;
+    top: 4px;
+    padding: 0;
+  }
+  & [data-pac-open-list] > svg:first-child {
+    display: none;
+  }
+  & [data-pac-open-list] > svg:last-child {
+    display: inline;
+    width: 23px;
+    height: 23px;
+  }
+  & [data-look="chat-header"] {
+    padding: 4px 18px 4px 66px;
+  }
+  & [data-chathead-row] {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  & [data-chathead-identity] {
+    flex: 1;
+    justify-content: center;
+  }
+  & [data-chathead-pill] {
+    max-width: 100%;
+    min-height: 44px;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+  }
+  & [data-chathead-pill] span[dir] {
+    font-size: var(--pac-phone-label);
+    font-weight: 600;
+  }
+  & [data-chathead-pill] [data-chathead-avatar] {
+    display: none;
+  }
+  & [data-chathead-pill],
+  & [data-chathead-pill] button {
+    padding-inline: 0;
+  }
+  & [data-chathead-pill] span:has(> span[dir]) {
+    padding-inline: 0;
+  }
+  & [data-pac-phone-steps],
+  & [data-pac-step] {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink-secondary);
+    font-size: calc(var(--pac-phone-caption) + 2px);
+    line-height: 1.35;
+  }
+  & [data-pac-phone-steps] > :is(button, [role="status"]),
+  & [data-pac-step] > summary {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    gap: 7px;
+    padding: 0 2px;
+    text-align: start;
+    border-radius: 10px;
+    & svg {
+      flex-shrink: 0;
+    }
+    &:active {
+      background: var(--color-control);
+    }
+  }
+  & [data-pac-step-time] {
+    margin-inline-start: auto;
+    flex-shrink: 0;
+    font-size: var(--pac-phone-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  & [data-pac-busy],
+  & [data-pac-step="live"] > summary > span:first-child {
+    color: light-dark(#0066d5, #61a8ff);
+  }
+  & [data-pac-busy] {
+    animation: spin 1s linear infinite;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+  & [data-pac-step-list] {
+    margin: 0 0 8px 9px;
+    padding-inline-start: 14px;
+    border-inline-start: 1px solid var(--color-hairline);
+  }
+  & [data-pac-step-list] [data-testid="digest-chip"] > span {
+    width: 100%;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: var(--pac-phone-caption);
+
+    & > svg {
+      display: none;
+    }
+    & > button {
+      min-height: 44px;
+      color: light-dark(#0066d5, #61a8ff);
+    }
+  }
+  & [data-pac-step] > div {
+    background: var(--color-panel);
+    border-radius: 14px;
+    border: none;
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 20px;
+    & pre {
+      font-size: var(--pac-phone-caption);
+      line-height: 1.45;
+    }
+  }
+  & [data-pac-open-list],
+  & [data-chathead-controls] [data-pac-panel-toggle],
+  & .pac-panel-toolbar > button {
+    width: 44px;
+    height: 44px;
+    color: var(--color-ink);
+    border: 0;
+    box-shadow: var(--pac-phone-shadow);
+    border-radius: 999px;
+    background: var(--pac-phone-glass);
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    @media (prefers-reduced-transparency: reduce) {
+      background: var(--color-card);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+  & [data-pac-bot-panel] {
+    border-radius: 0;
+    width: 100%;
+    max-width: none;
+    background: var(--pac-phone-sheet);
+    border: 0;
+    & .pac-panel-toolbar {
+      padding: 4px 18px 12px;
+      & h2 {
+        font-size: var(--pac-phone-label);
+        font-weight: 600;
+      }
+    }
+  }
+  & [data-pac-phone-info] {
+    gap: 18px;
+  }
+  & [data-pac-phone-info] .pac-activity-row {
+    min-height: 52px;
+    font-size: var(--pac-phone-label);
+    gap: 13px;
+  }
+  & [data-pac-phone-info] .pac-activity-card {
+    border-radius: 23px;
+    background: var(--color-card);
+    border: 0;
+  }
+  & [data-pac-phone-inspector] {
+    padding: 16px 20px 18px;
+    & > div {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      color: var(--color-ink-secondary);
+      font-size: 14px;
+      line-height: 1.45;
+      & strong {
+        color: var(--color-ink);
+        font-size: 19px;
+        line-height: 26px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+    }
+    & nav {
+      margin-top: 28px;
+      display: flex;
+      min-height: 50px;
+      border-radius: 999px;
+      background: rgb(120 120 128 / 14%);
+      padding: 3px;
+      & button {
+        flex: 1;
+        border-radius: 999px;
+        color: var(--color-ink);
+        font-size: 14px;
+        font-weight: 510;
+        &[aria-pressed="true"] {
+          background: var(--color-card);
+          font-weight: 600;
+          box-shadow: 0 1px 4px #0002;
+        }
+      }
+    }
+  }
+  & [data-pac-phone-info] h3 button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Let the receipt own its line so even a long reply never runs under its actions. */
+  & [data-look="message-bot"] div:has(> [data-message-actions]:not([inert])) {
+    flex-direction: column;
+    align-items: start;
+    padding-bottom: 0;
+    gap: 0;
+    & > [data-message-actions] {
+      position: relative;
+      inset: auto;
+      align-self: start;
+      pointer-events: auto;
+      opacity: 1;
+      padding: 0;
+      margin-inline-start: -8px;
+      background: transparent;
+      box-shadow: none;
+    }
+  }
+  & [data-message-actions] > button,
+  & [data-message-actions] > div > button[aria-expanded] {
+    opacity: 1;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--color-ink-secondary);
+    & > svg {
+      width: 17px;
+      height: 17px;
+    }
+  }
+  & [data-look="composer"] [data-composer-row] textarea {
+    min-height: 44px;
+    font-size: var(--pac-phone-body);
+    line-height: 1.4;
+  }
+  & [data-composer-row] :is([data-model-pill], [data-composer-end], [data-composer-send]),
+  & [data-composer-row] button[aria-haspopup="menu"],
+  & [data-composer-context] > button,
+  & [data-conversation] button[aria-expanded],
+  & [data-pac-panel-body][data-panel-page="profile"] button,
+  & [data-panel-avatar-editor] button,
+  & [data-panel-rename],
+  & [data-panel-label],
+  & [data-panel-card="files"] button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  & [data-conversation] button[aria-expanded] {
+    opacity: 1;
+    border-radius: 12px;
+  }
+  & [data-pac-chat-find] input {
+    min-height: 44px;
+    font-size: var(--pac-phone-label);
+  }
+  & [data-pac-chat-find] button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  & [data-panel-threads] > label,
+  & .pac-file-search {
+    height: auto;
+    min-height: 44px;
+    border-radius: 14px;
+    & input {
+      min-height: 44px;
+      font-size: var(--pac-phone-label);
+    }
+  }
+  &[data-skin="daylight"] [data-panel-threads] {
+    --color-ink-secondary: #595961;
+  }
+  & [data-pac-schedule] {
+    max-height: calc(100dvh - 24px);
+    & :is(button, input:not([type="radio"], [type="checkbox"]), select) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    & :is(input, textarea, select) {
+      font-size: max(16px, var(--pac-phone-label) - 1px);
+      max-width: 100%;
+    }
+  }
+  & [data-sidebar-thread-row] {
+    font-size: calc(var(--pac-phone-label) - 1px);
+    line-height: 1.35;
+  }
+  & [data-thread-overlay] button,
+  & [data-thread-group-toggle],
+  & [data-context-panel] button {
+    min-height: 44px;
+    font-size: calc(var(--pac-phone-caption) + 2px);
+    line-height: 1.35;
+  }
+}
+
+[data-panel-avatar-editor] :is([data-avatar-tab], [data-avatar-reset]) {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+[data-panel-avatar-editor] > div:has([data-avatar-tab]) {
+  flex-wrap: wrap;
+}
+
+.pac-bot-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 8px 24px;
+
+  & .pac-profile-preview {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 20px 12px 16px;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse at 20% 0%, #9b8cff26, transparent 65%),
+      radial-gradient(ellipse at 95% 100%, #54c6cf20, transparent 65%), var(--color-control);
+    color: var(--color-accent-text);
+  }
+  & .pac-profile-portrait {
+    display: grid;
+    place-items: center;
+    width: 108px;
+    height: 108px;
+    border-radius: 50%;
+    background: var(--color-card);
+    box-shadow:
+      0 6px 20px #25245512,
+      inset 0 0 0 1px var(--color-hairline);
+  }
+  & .pac-profile-fields {
+    border: 1px solid var(--color-hairline);
+    border-radius: 16px;
+    background: var(--color-card);
+    padding-inline: 16px;
+  }
+  & .pac-profile-fields label {
+    display: grid;
+    gap: 2px;
+    padding-block: 12px 6px;
+    font-size: 13px;
+    color: var(--color-ink-secondary);
+  }
+  & .pac-profile-fields label + label {
+    border-top: 1px solid var(--color-hairline);
+  }
+  & .pac-profile-fields label:focus-within {
+    color: var(--color-accent-text);
+  }
+  & .pac-profile-fields input {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+    color: var(--color-ink);
+    background: transparent;
+    outline: none;
+  }
+  & .pac-profile-fields input::placeholder {
+    color: var(--color-ink-tertiary);
+  }
+  & .pac-profile-fields input:focus-visible {
+    box-shadow: inset 0 -2px var(--color-accent-text);
+  }
+  &
+    :is(
+      [data-pac-cast-picker],
+      [data-pac-spirit-picker],
+      [data-pac-portrait-picker] section > .grid
+    ) {
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+    gap: 8px;
+  }
+}
+:is(.pac-bot-identity, [data-panel-avatar-editor]) {
+  & [data-pac-look-tabs] {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--color-control);
+    & button {
+      flex: 1 1 auto;
+      min-height: 36px;
+    }
+    & button[aria-pressed="true"] {
+      background: var(--color-card);
+      box-shadow: 0 1px 4px #0001;
+    }
+  }
+  & [data-pac-look-tile] {
+    position: relative;
+    min-width: 0;
+    background: var(--color-control);
+    border-radius: 14px;
+    &:hover {
+      border-color: var(--color-ink-tertiary);
+    }
+    &[aria-pressed="true"] {
+      border-color: var(--color-accent-text);
+      background: color-mix(in srgb, var(--color-accent-text) 10%, var(--color-card));
+      box-shadow: inset 0 0 0 1px var(--color-accent-text);
+      &::after {
+        content: "✓";
+        position: absolute;
+        inset-block-start: -3px;
+        inset-inline-end: -3px;
+        width: 16px;
+        line-height: 16px;
+        font-size: 11px;
+        border-radius: 50%;
+        background: var(--color-accent-text);
+        color: var(--color-card);
+      }
+    }
+  }
+}

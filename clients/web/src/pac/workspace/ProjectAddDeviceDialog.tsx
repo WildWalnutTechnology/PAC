@@ -1,3 +1,4 @@
+
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
@@ -358,7 +359,7 @@ export function ProjectAddDeviceDialog(props: {
               </div>
             ) : null}
 
-            {/* Section 2: Clone & match onto another connected T3 machine (for Git projects) */}
+            {/* Clone or match a Git project on another connected computer. */}
             {cloneTargets.length > 0 ? (
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-medium text-muted-foreground">
@@ -425,7 +426,7 @@ export function ProjectAddDeviceDialog(props: {
           </Button>
           <div className="flex items-center gap-2">
             <Button variant="outline" disabled={saving} onClick={props.onClose}>
-              {gt`Cancel`}
+              {(gt`Cancel`)}
             </Button>
             {canSaveLink ? (
               <Button disabled={loadingConfig || saving} onClick={() => void handleSave()}>

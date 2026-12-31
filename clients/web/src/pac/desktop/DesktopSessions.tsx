@@ -43,7 +43,7 @@ export const DesktopPickerActions = createContext<RefObject<PickerAction | null>
 const desktop = pageModule(() =>
   import("./index").then(({ DesktopContents }) => ({ default: DesktopContents })),
 );
-const loading = <PacLoaderBlock className="h-full flex-1 items-center bg-pac-base" />;
+const loading = <PacLoaderBlock page className="h-full flex-1 items-center bg-pac-base" />;
 
 const Docs = lazy(() => import("../docs").then(({ DocsContents }) => ({ default: DocsContents })));
 

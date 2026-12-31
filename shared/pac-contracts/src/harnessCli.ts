@@ -1,7 +1,7 @@
 /**
- * Harness CLI · 安装与登录: every agent CLI the computer runs (one per T3 provider driver), how
- * `platform/image/bootstrap.sh` installs it, and how the App signs it in. Used by the onboarding Harness
- * step, 设置 · Harness CLI and the runtime's harness module (apps/server/src/pac/harness).
+ * Harness CLI · 安装与登录 lists each agent CLI, its provider driver, how
+ * `aco/image/bootstrap.sh` installs it and how the app signs it in. The same list powers
+ * onboarding, 设置 · Harness CLI and `aco/runtime/src/harness`.
  */
 
 export const HARNESS_CLI = {
@@ -16,27 +16,28 @@ export const HARNESS_CLI = {
 } as const;
 
 /**
- * device: link + one-time code, the CLI finishes by itself. paste: link, then the code the page
- * shows is typed back. app: T3's own sign-in. terminal: a menu, so a terminal with the command.
+ * With `device`, the CLI finishes after the user follows a link and enters a code.
+ * With `paste`, the user types back the code from the page. `app` uses in-app sign-in.
+ * `terminal` opens the command in a terminal for interactive menus.
  * Checked against codex 0.170, grok 1.0.89, claude 2.1.328, kiro-cli 3.5.0, fx 0.0.17, muse 1.4.24.
  */
 export type PacCliLoginKind = "device" | "paste" | "app" | "terminal";
 
-/** An API key the provider reads from its environment (T3 keeps it as a sensitive variable). */
+/** An API key the provider reads from its environment (the server keeps it as a sensitive variable). */
 export interface PacCliEnvKey {
   readonly env: string;
   readonly label: string;
 }
 
 export interface PacHarnessCli {
-  /** T3 provider driver kind. */
+  /** Provider driver kind. */
   readonly driver: string;
   readonly name: string;
   /** Executable on PATH (in ~/.local/bin on a PAC computer). */
   readonly bin: string;
   /**
    * What platform/image/bootstrap.sh runs, as user pac; also what the App types into a terminal. Null when
-   * T3 installs it itself (Antigravity's managed runtime).
+   * The server manages the installation (Antigravity's managed runtime).
    */
   readonly install: string | null;
   readonly login: {

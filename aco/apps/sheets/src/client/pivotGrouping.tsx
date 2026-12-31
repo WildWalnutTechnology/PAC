@@ -28,7 +28,7 @@ export function pivotFieldAt(ctx: Ctx, c: number, r: number): GroupHeader | unde
     const src = ctx.ctl.sheet(pivot.source.sheet);
     if (!src) continue;
     const label = pivot.fieldOpts?.[col]?.name ??
-      pivotFields(pivot.source, src, ctx.ctl.valuesOf(src.id)).find((f) => f.col === col)?.name;
+      pivotFields(pivot.source, src, ctx.ctl.valuesOf(src.id), pivot.locale).find((f) => f.col === col)?.name;
     return { pivot, col, c, r, label: label ?? ui("列字段"), column: true };
   }
 }
@@ -70,7 +70,7 @@ function uniqueName(names: string[], proposed: string) {
 
 function fieldSetup(ctx: Ctx, pivot: Pivot, col: number) {
   const src = ctx.ctl.sheet(pivot.source.sheet)!;
-  const fields = pivotFields(pivot.source, src, ctx.ctl.valuesOf(src.id));
+  const fields = pivotFields(pivot.source, src, ctx.ctl.valuesOf(src.id), pivot.locale);
   const raw = pivotColumn(pivot, col);
   const label = fields.find((f) => f.col === raw)?.name ?? ui("字段");
   const names = [...fields.map((f) => f.name), ...groupFields(pivot).filter((f) => f.col !== col).map((f) => f.name),

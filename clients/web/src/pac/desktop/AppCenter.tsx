@@ -1,4 +1,6 @@
 import { appUsage } from "../analytics";
+import { isPacWeb } from "../product";
+import { PAC_DOWNLOAD_URL } from "../website";
 import { useAppFailure } from "./appFailure";
 import { submitAppAction } from "./appActions";
 import { PacSearchInput } from "../PacSearchInput";
@@ -19,17 +21,7 @@ import {
   type PacSystemInfo,
 } from "@t3tools/pac-contracts";
 import * as Schema from "effect/Schema";
-import {
-  ArrowRightIcon,
-  BotIcon,
-  ChevronRightIcon,
-  CompassIcon,
-  DownloadIcon,
-  PlugIcon,
-  EllipsisIcon,
-  RefreshCwIcon,
-  XIcon,
-} from "lucide-react";
+import { ArrowRightIcon, BotIcon, ChevronRightIcon, CompassIcon, DownloadIcon, MonitorIcon, PlugIcon, EllipsisIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { localizedEntry } from "./catalogDescriptions";
@@ -68,8 +60,9 @@ import { Textarea } from "~/components/ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
-import { PhoneMarketLogs } from "./PhoneMarketLogs";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
+
+
+import { usePacCompact } from "../shell/pacPhone";
 import { PacNavigationButtons } from "../shell/PacSidebarToolbar";
 import { pageModule, PageSlot } from "../pageModule";
 import { usePageIntent } from "../usePageIntent";
@@ -89,12 +82,13 @@ import {
   liveCollections,
   memoryLabel,
   memoryWarning,
+  requiresPacApp,
   parseSection,
   sectionEntries,
   type MemoryWarning,
 } from "./appCenter.logic";
 import { useApiGet } from "./useApiGet";
-import { PAC_NAVIGATION_REUSE_MS } from "../cache/pacCache";
+import { clientId, PAC_NAVIGATION_REUSE_MS } from "../cache/pacCache";
 import {
   catalogAction,
   CREATE_APP_ICON_ID,
@@ -103,6 +97,7 @@ import {
   hasDesktopWindow,
   isEmbeddedCapabilityApp,
   matchesAppTitle,
+  PAC_APP_IDS,
   withAppDisplayTitle,
   type CustomAppForm,
   type CustomAppProblem,
@@ -124,14 +119,11 @@ import { isPacAppRestarting, usePacAppRestarting } from "../updates/pacAppRestar
 import { useSystemUpdateStore } from "../settings/systemUpdate";
 import { InstallProgress, UpdateProgress, UpdateProgressInline } from "../updates/UpdateProgress";
 
-const phoneMarket = pageModule(async () => ({
-  default: (await import("./PhoneAppCenter")).PhoneAppCenter,
-}));
-const phoneStudio = pageModule(async () => ({
-  default: (await import("./CreateAppWindow")).CreateAppStudio,
-}));
 const capabilityPacks = pageModule(async () => ({
   default: (await import("./CapabilityPacks")).CapabilityPacks,
+}));
+const agentComputerStore = pageModule(async () => ({
+  default: (await import("./SystemSoftware")).AgentComputerStore,
 }));
 // The connector artwork is only needed when a search matches a capability.
 const connectorIcon = pageModule(async () => ({
@@ -139,6 +131,7 @@ const connectorIcon = pageModule(async () => ({
 }));
 
 interface AppCenterProps {
+  readonly phoneScroll?: Map<string, number> | undefined;
   readonly title: string;
   readonly environmentId: EnvironmentId;
   readonly api: PacApi | null;
@@ -180,8 +173,10 @@ function ComputerAppCenter(props: AppCenterProps) {
     reuseMs: PAC_NAVIGATION_REUSE_MS,
   });
   const [query, setQuery] = useState("");
+
+
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
-  const touch = usePaperTouch();
+
   const phone = usePacCompact();
   const viewed = useRef<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -265,7 +260,11 @@ function ComputerAppCenter(props: AppCenterProps) {
   const [error, setError] = useState<string | null>(null);
   const [logsFor, setLogsFor] = useState<InstalledApp | null>(null);
   const [uninstall, setUninstall] = useState<InstalledApp | null>(null);
-  const [heavy, setHeavy] = useState<{ entry: CatalogApp; warning: MemoryWarning } | null>(null);
+  const [installNotice, setInstallNotice] = useState<{
+    entry: CatalogApp;
+    warning: MemoryWarning | null;
+    nativeOnly: boolean;
+  } | null>(null);
   const { isListed, collections } = appDiscovery(catalog.data);
   const section = parseSection(
     catalog.data &&
@@ -284,8 +283,12 @@ function ComputerAppCenter(props: AppCenterProps) {
     .filter((entry) => !isEmbeddedCapabilityApp(entry.id));
   const listed = allEntries.filter(isListed);
   const matchesEntry = (entry: CatalogApp) =>
-    matchesAppTitle(entry.id, entry.title, query, installed.get(entry.id)?.manifest?.ui?.aliases) ||
-    matches(query, appDescription(entry.id, entry.description));
+    matchesAppTitle(
+      entry.id,
+      entry.title,
+      query,
+      (installed.get(entry.id)?.manifest?.ui?.aliases),
+    ) || matches(query, appDescription(entry.id, entry.description));
   const entries = listed.filter(matchesEntry);
   const totalMemory = system.data?.memory.totalBytes ?? null;
   const pending = allEntries.filter(
@@ -491,7 +494,8 @@ function ComputerAppCenter(props: AppCenterProps) {
   };
   const requestInstall = (entry: CatalogApp) => {
     const warning = memoryWarning(entry, totalMemory);
-    if (warning) setHeavy({ entry, warning });
+    const nativeOnly = isPacWeb() && requiresPacApp(entry);
+    if (warning || nativeOnly) setInstallNotice({ entry, warning, nativeOnly });
     else void install(entry.id);
   };
   const update = (entry?: Pick<CatalogApp, "id" | "title">, approval?: string) => {
@@ -530,6 +534,14 @@ function ComputerAppCenter(props: AppCenterProps) {
         state !== undefined &&
         state !== "installing" &&
         (state !== "starting" || pending.some((entry) => entry.id === id)));
+    if (!progress && !installs.has(id) && state !== "installing" && state !== "starting")
+      return null;
+    const reportProgress =
+      progress ??
+      ({
+        phase: state === "starting" || state === "installing" ? state : "preparing",
+      } as const);
+
     if (progress && upgrading) {
       if (layout === "compact") return <UpdateProgressInline progress={progress} />;
       return (
@@ -539,18 +551,8 @@ function ComputerAppCenter(props: AppCenterProps) {
         />
       );
     }
-    if (!progress && !installs.has(id) && state !== "installing" && state !== "starting")
-      return null;
     const report = (
-      <InstallProgress
-        title={title}
-        details={layout !== "compact"}
-        progress={
-          progress ?? {
-            phase: state === "starting" || state === "installing" ? state : "preparing",
-          }
-        }
-      />
+      <InstallProgress title={title} details={layout !== "compact"} progress={reportProgress} />
     );
     return layout === "summary" ? (
       <>
@@ -597,9 +599,9 @@ function ComputerAppCenter(props: AppCenterProps) {
       return (
         <PillButton
           disabled={!api || restarting || switching}
-          onClick={() => (phone && !details ? setSelectedId(entry.id) : requestInstall(entry))}
+          onClick={() => ((requestInstall(entry)))}
         >
-          {phone && details ? gt`Install` : gt({ context: "install an app" })`Get`}
+          {(gt({ context: "install an app" })`Get`)}
         </PillButton>
       );
     if (action === "update")
@@ -756,6 +758,8 @@ function ComputerAppCenter(props: AppCenterProps) {
         return gt`Add from Docker`;
       case "capabilities":
         return gt({ context: "app center section: services Agents can work with" })`Capabilities`;
+      case "agent-computer":
+        return gt`Agent computer`;
       case "category":
         return categoryLabel(section.category);
       case "collection":
@@ -773,6 +777,27 @@ function ComputerAppCenter(props: AppCenterProps) {
       <DiscoverStories opening={creator.opening} onCreate={() => void creator.start()} />
     ) : null;
 
+  const agentComputer = props.apps.find((app) => app.id === PAC_APP_IDS.computer);
+  const agentComputerPage = (search: string | undefined) =>
+    api ? (
+      <PageSlot
+        page={agentComputerStore}
+        key={clientId(api)}
+        props={{
+          api,
+          environmentId: props.environmentId,
+          computer: props.computerLabel ?? "",
+          query: search,
+          onOpenComputer: agentComputer && (() => props.onOpenApp(agentComputer)),
+        }}
+        fallback={<PacCardSkeleton />}
+      />
+    ) : (
+      <PacCardSkeleton />
+    );
+
+  const requiredMemoryLabel = memoryLabel(installNotice?.warning?.needMb ?? 0, formattingLocale);
+  const totalMemoryLabel = memoryLabel(installNotice?.warning?.totalMb ?? 0, formattingLocale);
   const dialogs = (
     <>
       <LogsDialog
@@ -787,7 +812,7 @@ function ComputerAppCenter(props: AppCenterProps) {
       >
         <AlertDialogPopup
           bottomStickOnMobile={!phone}
-          data-pac-market-alert={phone ? "" : undefined}
+          data-pac-market-alert={(undefined)}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -812,20 +837,35 @@ function ComputerAppCenter(props: AppCenterProps) {
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-      <AlertDialog open={heavy !== null} onOpenChange={(open) => !open && setHeavy(null)}>
+      <AlertDialog
+        open={installNotice !== null}
+        onOpenChange={(open) => !open && setInstallNotice(null)}
+      >
         <AlertDialogPopup
           bottomStickOnMobile={!phone}
-          data-pac-market-alert={phone ? "" : undefined}
+          data-pac-market-alert={(undefined)}
         >
           <AlertDialogHeader>
-            {phone && heavy && (
-              <DesktopGlyph kind="app" appId={heavy.entry.id} icon={heavy.entry.icon} size={56} />
-            )}
+
             <AlertDialogTitle>
-              {gt`${{ name: heavy?.entry.title ?? "" }} may not fit on this computer`}
+
+              <span>
+                {installNotice?.warning
+                  ? gt`${{ name: installNotice.entry.title }} may not fit on this computer`
+                  : gt`Open this app in PAC`}
+              </span>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {gt`It needs about ${{ need: memoryLabel(heavy?.warning.needMb ?? 0, formattingLocale) }} of memory and this computer has ${{ total: memoryLabel(heavy?.warning.totalMb ?? 0, formattingLocale) }} in all. It may run slowly or stop other apps.`}
+              {installNotice?.nativeOnly && (
+                <>
+                  {gt`You can install this app here, but you need PAC to open it.`}{" "}
+                  <a className="underline" href={PAC_DOWNLOAD_URL} target="_blank" rel="noreferrer">
+                    {gt`Download PAC`}
+                  </a>{" "}
+                </>
+              )}
+              {installNotice?.warning &&
+                ((gt`It needs about ${{ need: requiredMemoryLabel }} of memory and this computer has ${{ total: totalMemoryLabel }} in all. It may run slowly or stop other apps.`))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -834,10 +874,11 @@ function ComputerAppCenter(props: AppCenterProps) {
             </AlertDialogClose>
             <Button
               onClick={() => {
-                if (heavy) void install(heavy.entry.id);
-                setHeavy(null);
+                if (installNotice) void install(installNotice.entry.id);
+                setInstallNotice(null);
               }}
             >
+
               <T>Install anyway</T>
             </Button>
           </AlertDialogFooter>
@@ -846,17 +887,19 @@ function ComputerAppCenter(props: AppCenterProps) {
       <AlertDialog open={uninstall !== null} onOpenChange={(open) => !open && setUninstall(null)}>
         <AlertDialogPopup
           bottomStickOnMobile={!phone}
-          data-pac-market-alert={phone ? "" : undefined}
+          data-pac-market-alert={(undefined)}
         >
           <AlertDialogHeader>
-            {phone && uninstall && (
-              <DesktopGlyph kind="app" appId={uninstall.id} icon={uninstall.icon} size={56} />
-            )}
+
             <AlertDialogTitle>
-              {gt`Uninstall ${{ name: uninstall?.title ?? "" }}?`}
+
+              <span>{gt`Uninstall ${{ name: uninstall?.title ?? "" }}?`}</span>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <T>Its window and tools go away. Agents can no longer use it.</T>
+              <T>
+                Its window and tools go away. Agents can no longer use it. Its data stays on this
+                computer.
+              </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -870,6 +913,7 @@ function ComputerAppCenter(props: AppCenterProps) {
                 setUninstall(null);
               }}
             >
+
               <T>Uninstall</T>
             </Button>
           </AlertDialogFooter>
@@ -877,125 +921,7 @@ function ComputerAppCenter(props: AppCenterProps) {
       </AlertDialog>
     </>
   );
-  if (phone) {
-    const renderStudio = (manual: boolean) => (
-      <PageSlot
-        page={phoneStudio}
-        key={String(manual)}
-        fallback={<PacCardSkeleton />}
-        props={{
-          api,
-          apps: props.apps,
-          initialTab: manual ? "manual" : "agent",
-          onCreateWithAgent: props.onCreateWithAgent ?? (() => void creator.start()),
-          onIterateWithAgent: props.onIterateWithAgent,
-          onOpenApp: props.onOpenApp,
-          onChanged: props.onChanged,
-          onCreated: (app) => {
-            acceptInstall(app);
-            changeSection("installed");
-            if (hasDesktopWindow(app)) props.onOpenApp(app);
-          },
-        }}
-      />
-    );
-    const loading =
-      section.kind === "installed" ? (
-        props.appsPending ? (
-          props.appsError ? (
-            <FileSurfaceFailure message={props.appsError} onRetry={props.onChanged} />
-          ) : (
-            <PacCardSkeleton />
-          )
-        ) : null
-      ) : catalog.data === undefined ? (
-        catalog.error ? (
-          <FileSurfaceFailure message={catalog.error.message} onRetry={catalog.reload} />
-        ) : (
-          <PacCardSkeleton />
-        )
-      ) : null;
-    return (
-      <>
-        <PageSlot
-          page={phoneMarket}
-          fallback={<PacCardSkeleton />}
-          props={{
-            section,
-            computer: props.computerLabel,
-            catalog: listed,
-            results: visibleEntries,
-            selected,
-            stale: catalogUnavailable,
-            onInstalled: (app) => {
-              if (allEntries.some((entry) => entry.id === app.id)) setSelectedId(app.id);
-              else if (hasDesktopWindow(app)) props.onOpenApp(app);
-              else if (app.kind !== "link") setLogsFor(app);
-            },
-            onSelect: setSelectedId,
-            onSection: changeSection,
-            query,
-            onQuery: setQuery,
-            categoryLabel,
-            renderAppAction: catalogButton,
-            renderStatus: appStatus,
-            renderConstraints: entryConstraints,
-            renderRecovery: recoveryAction,
-            renderBusy: (app) =>
-              operationProgress(app.id, app.title) ??
-              (working === app.id ? <Spinner className="size-4" /> : null),
-            description: (app) =>
-              app.kind === "link"
-                ? (app.manifest?.link?.url ?? app.version)
-                : [app.version, stateLabel(gt, app.state), app.error && appError(app)]
-                    .filter(Boolean)
-                    .join(" · "),
-            installed: installedApps,
-            allInstalled: installed,
-            onOpen: props.onOpenApp,
-            setRunning: act,
-            onLogs: setLogsFor,
-            onUninstall: setUninstall,
-            refresh: catalog.reload,
-            refreshing: !api || catalog.refreshing,
-            autoUpdate: catalog.data?.autoUpdate,
-            setAutoUpdate:
-              api && working === null && !catalog.refreshing
-                ? (autoUpdate) =>
-                    void run("policy", () => api.post(APPS.updatePolicy, { autoUpdate }))
-                : null,
-            updateAll: updatesDisabled ? null : () => update(),
-            updateCount: pending.length,
-            updatesProgress:
-              bulk && appProgress ? (
-                <UpdateProgress
-                  progress={appProgress}
-                  status={gt`Updating ${{ title: bulk.title }} (${{ done: bulk.done }} of ${{ total: bulk.total }})…`}
-                />
-              ) : null,
-            alert:
-              error || queue?.state === "failed" ? (
-                <div role="alert" className="px-4 py-2 text-sm wrap-anywhere text-destructive">
-                  {failureDetail(queue?.state === "failed" ? queue.error : error)}
-                </div>
-              ) : null,
-            loading,
-            capabilities: (
-              <PageSlot
-                page={capabilityPacks}
-                props={{ api, query }}
-                fallback={<PacCardSkeleton />}
-              />
-            ),
-            studio: renderStudio,
-            matchedCapabilities: matchingPacks,
-            collections: liveSets,
-          }}
-        />
-        {dialogs}
-      </>
-    );
-  }
+
 
   return (
     <PacPageFrame
@@ -1031,6 +957,14 @@ function ComputerAppCenter(props: AppCenterProps) {
                 trailing={library.length}
               >
                 {gt`My apps`}
+              </NavItem>
+              <NavItem
+                icon={<MonitorIcon className="size-4" />}
+                active={section.kind === "agent-computer"}
+                preload={agentComputerStore.preload}
+                onClick={() => navigateFromColumn("agent-computer")}
+              >
+                {gt`Agent computer`}
               </NavItem>
               <NavItem
                 icon={<PlugIcon className="size-4" />}
@@ -1104,14 +1038,14 @@ function ComputerAppCenter(props: AppCenterProps) {
             COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
           )}
         >
-          {(!touch || canGoBack || forward.length > 0) && (
+          {((
             <PacNavigationButtons
               backLabel={gt`Back`}
               forwardLabel={gt`Forward`}
               back={canGoBack ? goBack : null}
               forward={forward.length ? goForward : null}
             />
-          )}
+          ))}
           <h2 ref={sectionHeading} tabIndex={-1} className="min-w-0 truncate text-sm font-medium">
             {sectionTitle}
           </h2>
@@ -1143,7 +1077,7 @@ function ComputerAppCenter(props: AppCenterProps) {
             className={cn(
               "flex flex-col-reverse gap-4 @min-[680px]:flex-row",
               section.kind === "discover" ? "mx-auto max-w-5xl" : "p-4 sm:p-6",
-              (managing || section.kind === "capabilities") &&
+              (managing || section.kind === "capabilities" || section.kind === "agent-computer") &&
                 "mx-auto w-full max-w-5xl @min-[680px]:py-10",
             )}
           >
@@ -1193,6 +1127,8 @@ function ComputerAppCenter(props: AppCenterProps) {
                   props={{ api, query }}
                   fallback={<PacCardSkeleton />}
                 />
+              ) : section.kind === "agent-computer" ? (
+                agentComputerPage(query)
               ) : section.kind === "create" ? (
                 <CreateAppWizard
                   key={props.environmentId}
@@ -1284,7 +1220,7 @@ function ComputerAppCenter(props: AppCenterProps) {
                 )
               ) : catalog.data === undefined ? (
                 catalog.error ? (
-                  <Empty>{catalog.error.message}</Empty>
+                  <FileSurfaceFailure message={catalog.error.message} onRetry={catalog.reload} />
                 ) : (
                   <PacCardSkeleton />
                 )
@@ -1363,7 +1299,7 @@ function ComputerAppCenter(props: AppCenterProps) {
                   {section.kind === "discover" && !searching ? (
                     <>
                       <DiscoverWelcome />
-                      {!touch && stories}
+                      {(stories)}
                       <DiscoverApps
                         apps={listed}
                         selectedId={selectedId}
@@ -1445,7 +1381,7 @@ function ComputerAppCenter(props: AppCenterProps) {
                       {catalogGrid(gt`No apps match.`)}
                     </section>
                   )}
-                  {touch && stories}
+
                 </div>
               ) : (
                 <section>{catalogGrid(gt`No apps match.`)}</section>
@@ -1760,15 +1696,7 @@ function LogsDialog(props: {
     props.app === null ? null : APPS.logs(props.app.id),
     { tail: 300 },
   );
-  if (phone && props.app)
-    return (
-      <PhoneMarketLogs
-        app={props.app}
-        status={[stateLabel(gt, props.app.state), props.computer].filter(Boolean).join(" · ")}
-        logs={logs}
-        onClose={props.onClose}
-      />
-    );
+
   return (
     <Dialog open={props.app !== null} onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup data-pac-task-dialog="" className="max-w-3xl">
@@ -1812,6 +1740,7 @@ type CustomInstall = Extract<AppInstallRequest, { custom: unknown }>;
 
 /** 创建应用: first create an AI-native PAC App with an Agent, or attach a local dir / Docker / Compose service (06 · 6.7). */
 export function CreateAppWizard(props: {
+  readonly fromDocker?: boolean;
   readonly api: PacApi | null;
   readonly onCreateWithAgent?: ((idea: string) => void) | undefined;
   readonly onCreated: (app: InstalledApp) => void;
@@ -1825,7 +1754,7 @@ export function CreateAppWizard(props: {
   ] as const;
   const [idea, setIdea] = useState("");
   const [form, setForm] = useState<CustomAppForm>(() =>
-    phone ? { ...EMPTY_CUSTOM_APP, source: "dir" } : EMPTY_CUSTOM_APP,
+    (EMPTY_CUSTOM_APP),
   );
   const [problems, setProblems] = useState<ReadonlySet<keyof CustomAppForm>>(new Set());
   const [submitting, setSubmitting] = useState(false);
@@ -1913,8 +1842,9 @@ export function CreateAppWizard(props: {
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 <T>
-                  Describe the tool or dashboard you want. The Agent builds a lightweight PAC App
-                  with live UI and MCP tools in ~/pac-apps/, installs it, and opens it beside chat.
+                  Describe the tool or dashboard you want. The Agent builds a lightweight app for
+                  PAC with live UI and MCP tools in ~/pac-apps/, installs it, and opens it beside
+                  chat.
                 </T>
               </p>
             </div>
@@ -2012,7 +1942,7 @@ export function CreateAppWizard(props: {
                 <T>Update existing custom app in place (keeps /data volume)</T>
               </span>
               <Switch
-                size={phone ? "pac" : "default"}
+                size={("default")}
                 checked={form.replace === true}
                 onCheckedChange={(checked) => set("replace", checked)}
               />
@@ -2113,16 +2043,7 @@ export function CreateAppWizard(props: {
                 />
               </Field>
             </div>
-            {phone ? (
-              <label data-pac-market-network="">
-                <span>{gt`Internet access`}</span>
-                <Switch
-                  size="pac"
-                  checked={form.network === "egress"}
-                  onCheckedChange={(enabled) => set("network", enabled ? "egress" : "none")}
-                />
-              </label>
-            ) : (
+            {((
               <Field label={gt`Internet access`}>
                 <Segmented
                   value={form.network}
@@ -2133,7 +2054,7 @@ export function CreateAppWizard(props: {
                   ]}
                 />
               </Field>
-            )}
+            ))}
           </>
         )}
         {error ? <p className="text-sm wrap-anywhere text-destructive">{error}</p> : null}
@@ -2175,6 +2096,7 @@ export function CreateAppWizard(props: {
               <T>Start fresh</T>
             </Button>
             <Button type="button" onClick={() => confirm("restore")}>
+
               <T>Restore data</T>
             </Button>
           </AlertDialogFooter>

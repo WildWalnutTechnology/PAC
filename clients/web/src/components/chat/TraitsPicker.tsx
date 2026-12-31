@@ -26,7 +26,7 @@ import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo, useContext } from "react";
 import { ChevronDownIcon, GaugeIcon } from "lucide-react";
 import { PacSettingsControls } from "~/pac/settings/controlsContext"; // PAC: match other settings pickers.
-import { PhoneModelContext } from "~/pac/touch/phoneModelContext"; // PAC: localized phone controls.
+ // PAC: localized phone controls.
 import { localizeModelOption, codexSettingsSummary } from "~/pac/modelOptionLabels";
 import {
   Menu,
@@ -360,7 +360,7 @@ export function useTraitsSelection({
     persistence.onDraftModelOptionsChange?.();
   };
   const settings = useContext(PacSettingsControls);
-  const phone = useContext(PhoneModelContext);
+  const phone = false;
   const selected = getTraitsSectionVisibility({
     localize: phone || (settings && provider === "codex"),
     provider,

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for late delivery of PAC enrollment data
+
+[Path]
+# The boot timer covers existing files. Watch subsequent writes without
+# continuously retriggering the service on a malformed or refused credential.
+PathChanged=/etc/pac/enrollment.json
+
+[Install]
+WantedBy=paths.target

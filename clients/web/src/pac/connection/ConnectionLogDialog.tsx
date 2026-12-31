@@ -1,9 +1,7 @@
 import { T } from "gt-react";
 import { ArrowUpRightIcon, ScrollTextIcon } from "lucide-react";
-import { type ReactNode, use, useId } from "react";
+import { type ReactNode, useId } from "react";
 
-import { PhoneEntryHeader } from "../account/PhoneGate";
-import { PhoneConnectionContext } from "./phoneConnectionContext";
 import { pacPillStyles } from "../onboarding/pacPillStyles";
 import { Button } from "~/components/ui/button";
 import {
@@ -29,53 +27,8 @@ export function ConnectionLogDialog(props: {
   readonly onClose?: () => void;
 }) {
   const labelId = useId();
-  const phone = use(PhoneConnectionContext);
-  if (phone) {
-    return (
-      <Dialog
-        open={phone.logOpen}
-        onOpenChange={(open) => {
-          phone.setLogOpen(open);
-          if (!open) props.onClose?.();
-        }}
-      >
-        <DialogTrigger data-phone-log-trigger="">
-          <ScrollTextIcon size={18} aria-hidden />
-          <T>Connection log</T>
-        </DialogTrigger>
-        <DialogPopup variant="fullscreen" showCloseButton={false} data-pac-phone-entry="log">
-          <div data-pac-entry-content="">
-            <PhoneEntryHeader
-              onBack={() => {
-                phone.setLogOpen(false);
-                props.onClose?.();
-              }}
-              title={
-                <>
-                  <DialogTitle id={labelId}>
-                    <T>Connection log</T>
-                  </DialogTitle>
-                  <p className="truncate">{phone.name}</p>
-                </>
-              }
-            />
-            {props.description && <DialogDescription>{props.description}</DialogDescription>}
-            {props.progress}
-            <div
-              role="region"
-              aria-labelledby={labelId}
-              tabIndex={0}
-              data-phone-log-content=""
-              onScroll={(event) => props.onViewportScroll?.(event.currentTarget)}
-            >
-              {props.children}
-            </div>
-            {props.toolbar && <div data-phone-log-tools="">{props.toolbar}</div>}
-          </div>
-        </DialogPopup>
-      </Dialog>
-    );
-  }
+
+
   return (
     <Dialog onOpenChange={(open) => !open && props.onClose?.()}>
       <DialogTrigger

@@ -1,7 +1,7 @@
 import { isPacProduct } from "~/pac/product"; // PAC: show the same next step in the tooltip and the picker.
 import { PacSettingsControls } from "~/pac/settings/controlsContext";
-import { PhoneModelContext } from "~/pac/touch/phoneModelContext";
-import { PhoneModelProviders } from "~/pac/touch/PhoneModelSheet";
+
+
 import { agentSetupNotice } from "~/pac/harness/agentAccess.logic";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@t3tools/contracts";
@@ -177,7 +177,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
 }) {
   const m = useMessages();
   const settings = useContext(PacSettingsControls);
-  const phone = useContext(PhoneModelContext);
+
   const showFavorites = props.showFavorites ?? true;
   const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement>(null);
@@ -204,14 +204,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   ]);
 
   // PAC: use the system account picker instead of squeezing accounts into a row.
-  if (phone) {
-    return (
-      <PhoneModelProviders
-        {...props}
-        describeUnavailable={(entry) => describeUnavailableInstance(entry, m)}
-      />
-    );
-  }
+
 
   return (
     <Toolbar.Root

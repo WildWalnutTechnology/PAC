@@ -7,7 +7,26 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { collect, parsePRs } from "../public/work.js";
 import { eventsBetween, listRange, mergeEvent, normalizeEvent } from "../src/model.js";
+
+test("work history separates overdue, completed, PR and ordinary events", () => {
+  const key = date => date.toISOString().slice(0, 10);
+  const task = normalizeEvent({ title: "Review", allDay: true, start: "2026-06-01", assignee: "me" });
+  const finished = mergeEvent(task, { assignee: "agent", completedAt: "2026-06-03T01:00:00Z" });
+  const pr = { url: "https://github.com/Org/Repo/pull/42", title: "Ship", createdAt: finished.completedAt };
+  const rows = parsePRs(JSON.stringify([pr, pr]));
+  assert.equal(rows.length, 1);
+  assert.throws(() => parsePRs(JSON.stringify([{ ...pr, url: "invalid" }])));
+  const activity = collect([task, finished, ...rows, ...rows, { title: "Meeting" }], new Date("2026-06-04"), key);
+  assert.deepEqual(activity.pending, { me: [task], agent: [] });
+  assert.deepEqual(activity.days.get("2026-06-01").late, [task]);
+  assert.deepEqual(activity.days.get("2026-06-03").done, [finished, rows[0]]);
+  assert.equal(mergeEvent(finished, { completedAt: null }).completedAt, undefined);
+  assert.throws(() => mergeEvent(task, { assignee: "other" }));
+  assert.throws(() => mergeEvent(task, { prUrl: pr.url }));
+  assert.equal(normalizeEvent({ ...rows[0], prUrl: pr.url + "?x" }).prUrl, rows[0].prUrl);
+});
 
 test("normalizeEvent checks titles and times", () => {
   assert.deepEqual(normalizeEvent({ title: " 周会 ", start: "2026-11-16T15:00:00+08:00" }), {
@@ -86,6 +105,20 @@ before(async () => {
 after(async () => {
   await stop(child);
   await rm(dataDir, { recursive: true, force: true });
+});
+
+test("MCP assignment and completion are visible to the work view", async () => {
+  const task = (await call("events.create", {
+    title: "Check release", start: "2020-01-01", allDay: true, assignee: "agent",
+  })).structuredContent;
+  const updated = (await call("events.update", {
+    id: task.id, expectedVersion: task.version, completedAt: "2026-12-01T00:00:00Z",
+  })).structuredContent;
+  const { items } = await (await fetch(base + "/api/work")).json();
+  assert.equal(updated.assignee, "agent");
+  assert.equal(updated.completedAt, "2026-12-01T00:00:00.000Z");
+  assert.deepEqual(items.find(x => x.id === task.id), updated);
+  await call("events.delete", { id: task.id, expectedVersion: updated.version });
 });
 
 test("MCP tools: create, list, versioned update and delete", async () => {

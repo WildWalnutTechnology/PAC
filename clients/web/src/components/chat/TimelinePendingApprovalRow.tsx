@@ -39,7 +39,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
-  // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
+  // Show the app's own question as a plain sentence followed by the item it names.
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
@@ -48,6 +48,9 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       role="group"
       aria-label={m(label)}
       data-v2-item-type="approval_request"
+      // PAC: expose the existing request state without changing the response contract.
+      aria-busy={respondingRequestIds.includes(approval.requestId)}
+      data-pac-approval-state={!canRespond ? "expired" : !canOperateThread ? "readonly" : "pending"}
       className="my-1.5 flex min-w-0 flex-col gap-2.5 rounded-xl border border-border/60 bg-card p-3 text-xs"
     >
       <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">

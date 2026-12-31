@@ -5,7 +5,7 @@ import { loadAccountMessages } from "../pac/messages";
 import { loadOptionalChunk } from "../lib/chunkReloadGuard";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 
-// PAC: GT leaves its default locale untranslated, so English would keep the "T3" naming. A private
+// PAC: GT skips its default locale, which would leave the original name in English. A private
 // source language makes English load en.json and pass through the same rebranding as the rest.
 // Not a private-use subtag ("en-x-…"): GT then says no locale needs translating, and every <T>
 // renders its English source.
@@ -20,7 +20,7 @@ async function loadTranslations(locale: string): Promise<unknown> {
     loadOptionalChunk(() => import(`./translations/${locale}.json`)),
     isPacProduct() ? loadOptionalChunk(() => loadAccountMessages(locale)).catch(() => null) : null,
   ]);
-  // PAC: no T3 branding in the PAC product (imported here, not at the top, so tests can mock it).
+  // PAC: load the catalog adapter here so tests can mock it.
   const { pacBrandCatalog } = await import("../pac/i18nBrand");
   return isPacProduct() ? pacBrandCatalog(module.default) : module.default;
 }

@@ -1,3 +1,4 @@
+import { isCommunity } from "../community";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { signOutWebComputer } from "../web/browserSession";
@@ -19,7 +20,7 @@ export default function GeneralPage(_props: PacSettingsPageProps) {
       tag={<ScopeTag scope="client" computer={computer} />}
     >
       <GeneralSettingsPanel devicePreferences />
-      <SettingsLine
+      {isCommunity && <SettingsLine
         title={gt`Signed in`}
         description={window.location.host}
         control={
@@ -37,7 +38,7 @@ export default function GeneralPage(_props: PacSettingsPageProps) {
             <T>Sign out</T>
           </PillButton>
         }
-      />
+      />}
       <InlineError error={error} />
     </SettingsPageBody>
   );

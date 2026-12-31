@@ -306,6 +306,7 @@ import { addCloudDropToComposer } from "~/pac/files/chatDrop"; // PAC: give the 
 import { usePacComposerAttachPicks } from "~/pac/files/ComposerAttachSources"; // PAC: pick the computer a file comes from.
 // PAC: context usage alongside the composer controls.
 import { PacContextRing, type PacContextUsage } from "~/pac/chat/usage";
+
 import { isPacProduct } from "~/pac/product";
 import { usePublishComposerQuota } from "~/pac/shell/composerQuota"; // PAC: keep the rail on the visible model.
 import { CREATE_APP_ICON_ID } from "~/pac/desktop/desktop.logic"; // PAC: /create-app opens Create App Studio.
@@ -341,7 +342,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -1510,6 +1511,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
+  const toolbarLayout = "standard"; // PAC: shared by conversations and Bots.
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();
   const [isComposerFocused, setIsComposerFocused] = useState(false);
@@ -1676,6 +1678,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerTrigger,
     upstreamItems: upstreamComposerMenuItems,
     upstreamIsLoading: isComposerMenuLoading,
+    settings,
+    projectId: activeProjectId,
+    providerSkills: selectedProviderSkills,
     environmentId,
     linkedEnvironments,
     activeThreadId,
@@ -2761,7 +2766,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
     const pacReplacement = pacMentionReplacement(item);
     if (pacReplacement !== null) {
-      if (trigger.kind !== "path") return;
+      // PAC: only the currently visible slash results can replace this trigger.
+      if (
+        item.type === "pac-capability" ||
+        (item.type === "pac-app" && trigger.kind === "slash-command")
+      ) {
+        if (
+          trigger.kind !== "slash-command" ||
+          !composerMenuItemsRef.current.some((entry) => entry.id === item.id)
+        )
+          return;
+      } else if (trigger.kind !== "path") return;
       const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
         snapshot.value,
         trigger.rangeEnd,
@@ -3375,7 +3390,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const expandMobileComposerStable = useStableCallback(expandMobileComposer);
 
-  // Escape dismisses the suggestion so Tab moves focus again.
+  // Escape dismisses the suggestion for this run.
   const { suggestion: promptSuggestion, dismiss: dismissPromptSuggestion } = usePromptSuggestion(
     environmentId,
     activeThread,
@@ -3556,6 +3571,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsIconOnlyBlockCount;
+  const contextRing = props.pacContextWindow ? (
+    <PacContextRing
+      usage={props.pacContextWindow}
+      onCompact={!compactDisabled && canOperateThread ? onCompactContext : undefined}
+    />
+  ) : null;
   const composerControls =
     props.pacBot && !props.pacBot.picker ? (
       props.pacBot.legacyControls
@@ -3580,6 +3601,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           defaultRuntimeMode={props.defaultRuntimeMode}
           compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
           handleRuntimeModeChange={handleRuntimeModeChange}
+          toolbarLayout={toolbarLayout}
           composerControlsCollapsed={composerControlsCollapsed}
           effortDisplay={settings.effortDisplay}
           hidePermissionsChip={props.hidePermissionsChip}
@@ -5500,7 +5522,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     ? pacMention.isLoading
                       ? gt`Loading…`
                       : composerMenuEmptyState
-                    : isComposerMenuLoading
+                    : isComposerMenuLoading || pacMention.isLoading
                       ? composerTriggerKind === "pull-request"
                         ? gt`Finding pull request...`
                         : composerTriggerKind === "skill" || composerTriggerKind === "slash-command"
@@ -5536,7 +5558,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     listId={composerSuggestionListId}
                     items={composerMenuItems}
                     resolvedTheme={resolvedTheme}
-                    isLoading={isComposerMenuLoading}
+                    isLoading={isComposerMenuLoading || pacMention.isLoading}
                     triggerKind={composerTriggerKind}
                     emptyStateText={composerMenuEmptyState}
                     activeItemId={activeComposerMenuItem?.id ?? null}
@@ -5670,7 +5692,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           type="button"
                           tabIndex={-1}
                           aria-label={gt`Use suggested prompt`}
-                          className="pointer-events-auto relative ms-2 -top-px inline-flex cursor-pointer rounded pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
+                          aria-keyshortcuts="Space"
+                          className="pointer-events-auto relative ms-1.5 inline-flex h-lh cursor-pointer items-center rounded-md align-top pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
                           onPointerDown={(event) => event.preventDefault()}
                           onClick={() => {
                             const accepted = promptSuggestionToAccept(
@@ -5680,17 +5703,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             if (accepted !== null) applyPromptReplacementStable(0, 0, accepted);
                           }}
                         >
-                          <span className="pointer-coarse:hidden">
-                            <Kbd dir="ltr" variant="outline">
-                              ⇥ Tab
-                            </Kbd>
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="hidden h-5 items-center justify-center rounded-full border border-foreground/15 px-1.5 text-muted-foreground pointer-coarse:inline-flex"
-                          >
-                            <ArrowRightIcon className="size-3.5" />
-                          </span>
+                          <Kbd variant="suggestion">{gt({ context: "Keyboard key" })`Space`}</Kbd>
                         </button>
                       ) : undefined
                     }
@@ -5782,26 +5795,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   }
                   className="relative flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
                 >
-                  <div
-                    ref={attachExpandedComposerControls}
-                    data-chat-composer-controls="footer"
-                    data-chat-composer-footer-controls="true"
-                    className={cn(
-                      "relative flex min-w-0 flex-1 items-center gap-0.5",
-                      // PAC: controls start beside the attach button, as in the design.
-                      isPacProduct() ? "justify-start" : "justify-end",
-                    )}
-                  >
-                    {composerControls}
-                  </div>
-                  {props.pacContextWindow ? (
-                    <PacContextRing
-                      usage={props.pacContextWindow}
-                      onCompact={
-                        !compactDisabled && canOperateThread ? onCompactContext : undefined
-                      }
-                    />
-                  ) : null}
+                  {((
+                    <>
+                      <div
+                        ref={attachExpandedComposerControls}
+                        data-chat-composer-controls="footer"
+                        data-chat-composer-footer-controls="true"
+                        className={cn(
+                          "relative flex min-w-0 flex-1 items-center gap-0.5",
+                          // PAC: controls start beside the attach button, as in the design.
+                          isPacProduct() ? "justify-start" : "justify-end",
+                        )}
+                      >
+                        {composerControls}
+                      </div>
+                      {contextRing}
+                    </>
+                  ))}
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}

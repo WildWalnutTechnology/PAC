@@ -12,7 +12,8 @@ import { workTeamReads } from "../shell/workTeamReads";
 import { usePacApiFor, usePacComputer } from "../usePacApi";
 import { useProjectOrganization } from "../shell/useProjectOrganization";
 import { pacProjectKey, workProjectComparator } from "../shell/workspaceSidebar.logic";
-import { projectTeamBots, useProjectBotList } from "./ProjectBotRows";
+import { confirmedTeam, projectTeamBots } from "../shell/workspaceTeam.logic";
+import { useProjectBotList } from "./ProjectBotRows";
 import { useGroupLabel } from "./botsCopy";
 import { OTHER_GROUP } from "./botsPage.logic";
 import type { BotProjectSection } from "./botSections.logic";
@@ -94,13 +95,16 @@ export function useBotProjects(user: string) {
     if (group && group !== OTHER_GROUP) labels.set(id, groupName(group));
   }
   const projects: BotProjectSection[] = nodes.map(({ project }, i) => {
-    const team = teams[i];
-    const members = projectTeamBots(bots, project.workspaceRoot!, team);
+    const team = confirmedTeam(teams[i]);
+    const members = projectTeamBots(bots, team);
     return {
       id: "project:" + project.id,
       name: project.title,
       members: members.map((bot) => homes.get(bot.botId) ?? bot.botId),
-      lead: team?.leadId ? (homes.get(team.leadId) ?? team.leadId) : undefined,
+      lead:
+        team?.leadId && members.some((bot) => bot.botId === team.leadId)
+          ? (homes.get(team.leadId) ?? team.leadId)
+          : undefined,
     };
   });
   return { projects, labels };

@@ -647,7 +647,7 @@ export function buildCodexInitializeParams(): CodexSchema.V1InitializeParams {
   return {
     clientInfo: {
       name: CODEX_CLIENT_NAME,
-      title: CODEX_CLIENT_NAME,
+      title: "PAC", // PAC: keep the protocol originator for existing sessions.
       version: packageJson.version,
     },
     capabilities: {
@@ -1161,7 +1161,7 @@ const makePendingCodexProvider = Effect.fn("CodexProvider.makePendingCodexProvid
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Codex is disabled in Pac settings.",
+        message: "Codex is disabled in PAC settings.",
       },
     });
   }
@@ -1264,7 +1264,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Codex is disabled in Pac settings.",
+        message: "Codex is disabled in PAC settings.",
       },
     });
   }

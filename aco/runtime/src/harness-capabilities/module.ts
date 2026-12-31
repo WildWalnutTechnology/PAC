@@ -7,7 +7,7 @@ import { HARNESS_CAPABILITIES } from "@t3tools/pac-contracts";
 import { json, type PacModule } from "../module.ts";
 import { requireString } from "../util.ts";
 import { botSkills } from "../skills/catalog.ts";
-import { capabilityCatalog } from "./catalog.ts";
+import { capabilityCatalog, connectorCatalog } from "./catalog.ts";
 import { scanHarnessMcpServers, scanHarnessPlugins, scanHarnessSkills } from "./scan.ts";
 
 export const harnessCapabilitiesModule: PacModule = {
@@ -26,9 +26,8 @@ export const harnessCapabilitiesModule: PacModule = {
       readOnly: true,
       handler: async (args) => {
         const query = requireString(args, "query").toLowerCase();
-        const { capabilities } = await capabilityCatalog(ctx);
         return {
-          servers: capabilities
+          servers: (await connectorCatalog(ctx))
             .flatMap((entry): Array<Record<string, unknown>> => {
               if (entry.kind !== "mcp" || !entry.name.toLowerCase().includes(query)) return [];
               if (entry.managedBy === "aco")

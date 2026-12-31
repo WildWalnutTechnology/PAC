@@ -1,8 +1,6 @@
-import {
-  chatgptLogo as openai,
-  claudeLogo as claude,
-  geminiLogo as gemini,
-} from "~/components/mcp/appMonograms";
+import openai from "~/components/mcp/logos/chatgpt.png";
+import claude from "~/components/mcp/logos/claude.png";
+import gemini from "~/components/mcp/logos/gemini.png";
 import { PacModelIcon } from "../shell/PacSidebarVisuals";
 import type { PacModelKind } from "../shell/workspaceSidebar.logic";
 

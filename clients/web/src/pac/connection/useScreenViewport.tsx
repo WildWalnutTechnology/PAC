@@ -133,7 +133,7 @@ export function useScreenViewport(
     const element = stage.current;
     if (!element || !canvas.current) return;
     if (!touch) return element.scrollBy(dx, dy);
-    if (!originalSize && zoom === 1) return;
+    if (!originalSize && zoom === 1 && !element.style.getPropertyValue("--pr-image-width")) return;
     const area = element.getBoundingClientRect();
     const rect = canvas.current.getBoundingClientRect();
     element.style.setProperty(
@@ -150,7 +150,12 @@ export function useScreenViewport(
     if (!element) return;
     element.hidden = !point;
     if (point) {
-      if (touch && zoom > 1 && stage.current && canvas.current) {
+      if (
+        touch &&
+        stage.current &&
+        canvas.current &&
+        (zoom > 1 || stage.current.style.getPropertyValue("--pr-image-width"))
+      ) {
         const area = stage.current.getBoundingClientRect();
         const rect = canvas.current.getBoundingClientRect();
         const x = rect.left + point.x * rect.width;

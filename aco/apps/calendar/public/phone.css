@@ -1,6 +1,6 @@
 /* PAC App · Paper Pa3 / 40. The host reserves the phone's two safe areas. */
 :root[data-phone-calendar] {
-  --sans: "PingFang SC", -apple-system, system-ui, sans-serif;
+  --sans: -apple-system, system-ui, "PingFang SC", sans-serif;
   --bg: #fff;
   --panel: #f2f2f7;
   --text: #101012;
@@ -12,7 +12,7 @@
   --glass-shadow: inset 0 1px 2px #ffffffc4, inset 0 -1px 2px #ffffff70, 0 4px 18px #0e192e21;
   --bottom: env(safe-area-inset-bottom, 0px);
   --top: env(safe-area-inset-top, 0px);
-  --nav-height: 68px;
+  --nav-height: 62px;
   --grid-row: clamp(48px, 6.93dvh, 58px);
 }
 :root[data-phone-calendar="embedded"] {
@@ -47,7 +47,7 @@
   flex-shrink: 0;
 }
 .phone-calendar {
-  --dates-inset: clamp(4px, (100vw - 310px) / 2, 19px);
+  --dates-inset: clamp(0px, (100vw - 308px) / 2, 16px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -82,39 +82,82 @@
   backdrop-filter: blur(24px) saturate(150%);
 }
 .calendar-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  height: 52px;
-  flex: none;
+  display: flex;
   align-items: center;
-  padding: 0 18px 2px;
-  z-index: 1;
+  flex: none;
+  gap: 10px;
+  min-height: 56px;
+  padding: 4px 16px;
 }
-.calendar-header strong { font-weight: 590; font-size: calc(17 * var(--phone-label-unit)); }
+.calendar-header > :first-child { margin-right: auto; }
+.calendar-header > :first-child svg { stroke-width: 2.3; }
 .calendar-header button {
-  width: 44px;
-  height: 44px;
-  font: 510 calc(16 * var(--phone-label-unit))/1.312 var(--sans);
+  display: grid;
+  place-items: center;
+  border-radius: 100px;
+  font: 510 calc(17 * var(--phone-label-unit))/1.3 var(--sans);
 }
-.calendar-header button:last-child { justify-self: end; }
-.calendar-header button:last-child:not([aria-label]) { width: 70px; }
-.calendar-header button:first-child svg { stroke-width: 2.3; }
-.phone-calendar .calendar-notice { color: var(--accent); font-size: calc(15 * var(--phone-label-unit)); flex: none; }
+.calendar-header div button:not([aria-label]) { padding: 0 4px 0 14px; }
+.calendar-header div { padding-inline: 3px; }
+.calendar-header .calendar-add { color: #fff; background: #d02e26; }
+.calendar-header .calendar-add svg { width: 24px; height: 24px; stroke-width: 2; }
+.calendar-header .calendar-text { color: var(--accent); font-weight: 600; }
+.calendar-header strong {
+  position: absolute;
+  inset-inline: 72px;
+  text-align: center;
+  font: 590 calc(17 * var(--phone-label-unit))/1.35 var(--sans);
+}
+.phone-calendar .calendar-notice {
+  margin: 4px 16px;
+  padding-inline: 12px;
+  border-radius: 14px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: calc(15 * var(--phone-label-unit));
+  flex: none;
+}
+.calendar-search:not([hidden]) {
+  display: flex;
+  align-items: center;
+  margin: 6px 16px;
+  padding: 0 2px 0 12px;
+  gap: 8px;
+  min-height: 46px;
+  border-radius: 15px;
+  background: #78788020;
+  color: var(--text-2);
+}
+.calendar-search input {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  outline: none;
+}
+.calendar-search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.calendar-search input::-webkit-search-cancel-button { display: none; }
+.calendar-search button:not([hidden]) { display: grid; place-items: center; }
+.phone-calendar[data-view="search"] { --nav-height: 0px; }
 .calendar-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding: 0 22px calc(var(--nav-height) + var(--bottom) + 24px);
+  padding: 0 16px calc(var(--nav-height) + var(--bottom) + 24px);
   scroll-padding-bottom: calc(var(--nav-height) + var(--bottom) + 24px);
 }
-[data-phone-calendar] .phone-calendar:not([data-view="detail"]) .calendar-scroll {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-height) - 24px - var(--bottom)), transparent calc(100% - var(--nav-height) - var(--bottom)));
-}
+
 .calendar-nav:not([hidden]) {
   position: absolute;
-  inset: auto 18px var(--bottom);
+  inset: auto 16px calc(var(--bottom) + 8px);
+  max-width: 352px;
+  margin-inline: auto;
   display: flex;
   gap: 12px;
   height: var(--nav-height);
@@ -126,8 +169,6 @@
   backdrop-filter: blur(28px) saturate(150%);
 }
 .calendar-nav > div { flex: 1; padding: 5px; }
-.calendar-nav > button { width: var(--nav-height); }
-.calendar-nav > button svg { width: 25px; height: 25px; }
 .calendar-nav > div button {
   display: grid;
   place-content: center;
@@ -135,31 +176,37 @@
   gap: 3px;
   flex: 1;
   height: 100%;
-  font: 590 calc(11 * var(--phone-label-unit))/1.364 var(--sans);
+  font: 590 calc(13 * var(--phone-label-unit))/1.3 var(--sans);
   border-radius: 100px;
 }
 .calendar-nav > div button[aria-pressed="true"] {
-  background: #78788018;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
 }
-.calendar-month-title {
+.calendar-heading {
   display: flex;
-  height: 84px;
-  align-items: flex-start;
-  padding-top: 13px;
-  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 6px 0 16px;
 }
-.calendar-month-title h1 { flex: 1; }
-.calendar-month-title button {
-  display: grid;
-  place-items: center;
+.calendar-heading h1 {
+  font-size: clamp(30px, 8.8vw, calc(34 * var(--phone-title-unit)));
+  letter-spacing: -1px;
+}
+.calendar-heading .calendar-arrows {
+  display: flex;
+  align-items: center;
   color: var(--accent);
+  background: color-mix(in srgb, var(--text-2) 12%, transparent);
+  border-radius: 24px;
 }
-.calendar-month-title svg { stroke-width: 2.7; }
+.calendar-arrows button { display: grid; place-items: center; }
+.calendar-arrows svg { stroke-width: 2.1; }
 .calendar-month, .calendar-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-inline: calc(var(--dates-inset) - 22px);
+  margin-inline: calc(var(--dates-inset) - 16px);
   text-align: center;
 }
 .calendar-month > span, .calendar-week > span {
@@ -201,18 +248,34 @@
   background: var(--mark);
 }
 .calendar-agenda {
-  margin: 14px -2px 0;
-  padding: 21px 2px 0;
+  margin-top: 12px;
+  padding-top: 8px;
   border-top: 0.5px solid var(--line);
 }
-.calendar-agenda > div {
+.calendar-agenda .agenda-summary {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  min-height: 27px;
-  margin-bottom: 36px;
+  width: 100%;
+  text-align: left;
+  gap: 4px;
+  margin-bottom: 8px;
 }
-.calendar-agenda > div span { color: var(--text-2); font-size: calc(15 * var(--phone-label-unit)); }
+.agenda-summary strong { flex: 1; font-size: calc(17 * var(--phone-label-unit)); }
+.agenda-summary span { color: var(--text-2); font-size: calc(13 * var(--phone-label-unit)); }
+.agenda-summary svg { width: 17px; height: 17px; color: var(--text-2); }
+.calendar-agenda .agenda-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-weight: 510;
+}
+.agenda-add svg {
+  padding: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke-width: 2.5;
+}
 .phone-calendar .calendar-entry {
   position: relative;
   display: flex;
@@ -230,7 +293,7 @@
   position: absolute;
   inset: 5px auto auto 0;
   width: 4px;
-  height: 55px;
+  bottom: 14px;
   border-radius: 3px;
   background: var(--mark);
 }
@@ -241,13 +304,25 @@
   background: var(--line);
 }
 .calendar-entry div { display: grid; gap: 5px; min-width: 0; }
-.calendar-entry div:last-child { text-align: right; flex-shrink: 0; }
+.calendar-entry div:last-child { text-align: right; flex: none; max-width: 46%; }
 .calendar-entry :is(strong, span) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.calendar-entry strong { font-weight: 590; }
+.calendar-entry strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 590;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.phone-calendar :is(.agenda-summary, .calendar-entry):enabled:is(:active, [data-pac-pressed]) {
+  background: color-mix(in srgb, var(--text-2) 12%, transparent);
+  opacity: 1;
+}
 .calendar-entry time { font: 510 calc(16 * var(--phone-body-unit))/1.312 var(--sans); }
 .calendar-entry span { color: var(--text-2); font-size: calc(14 * var(--phone-label-unit)); line-height: calc(19 * var(--phone-label-unit)); }
 .calendar-entry div:last-child span { font-size: calc(15 * var(--phone-label-unit)); }
@@ -257,50 +332,49 @@
   width: 100%;
   text-align: center;
 }
-.phone-calendar button.calendar-empty { color: var(--accent); }
-.phone-calendar .upcoming-title { margin: 4px 0 41px; }
-.phone-calendar .upcoming-group { margin: 42px 0 31px; font-size: calc(22 * var(--phone-label-unit)); line-height: calc(29 * var(--phone-label-unit)); }
+
+.phone-calendar .upcoming-group { margin: 24px 0 14px; font-size: calc(17 * var(--phone-label-unit)); }
 .upcoming-group + .calendar-entry { margin-bottom: 12px; }
 
 /* Day view */
+.calendar-strip .calendar-heading { margin-inline: 16px; }
 .calendar-strip:empty { display: none; }
 .calendar-strip {
   flex: none;
   border-bottom: 0.5px solid var(--line);
 }
 .calendar-week {
-  margin: 11px var(--dates-inset) 14px;
+  margin: 8px var(--dates-inset);
 }
 .calendar-week > span { height: 26px; }
 .calendar-week button {
   justify-content: flex-start;
-  height: 62px;
-  gap: 7px;
+  height: 54px;
+  gap: 4px;
   font-weight: 590;
 }
 .calendar-week button > span { width: min(100%, 44px); }
-.calendar-week button i { background: var(--text-2); }
-.calendar-week button[aria-pressed="true"] i { background: var(--accent); }
 .all-day-list {
-  padding: 0 22px;
+  padding: 0 16px;
   max-height: min(140px, 18dvh);
   overflow: auto;
 }
 .phone-calendar[data-view="day"] .calendar-scroll {
-  padding-inline: 15px;
+  padding-inline: 16px;
   padding-top: 26px;
 }
 .calendar-timeline { position: relative; margin-bottom: 36px; }
-.timeline-hour {
+.phone-calendar .timeline-hour {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  width: 100%;
   color: var(--text-2);
   font: 400 calc(13 * var(--phone-grid-unit))/1.385 var(--sans);
-  justify-content: flex-end;
+  justify-content: space-between;
   height: var(--hour);
-  transform: translateY(-50%);
+  border-radius: 8px;
 }
+.timeline-hour:active { background: var(--panel); }
+.timeline-hour span { width: 60px; align-self: flex-start; transform: translateY(-50%); }
 .timeline-hour::after {
   content: "";
   width: calc(100% - 67px);
@@ -310,7 +384,9 @@
 .timeline-events {
   position: absolute;
   inset: 0 7px 0 74px;
+  pointer-events: none;
 }
+.timeline-events button { pointer-events: auto; }
 .phone-calendar .timeline-event {
   position: absolute;
   min-width: 0;
@@ -319,12 +395,19 @@
   flex-direction: column;
   align-items: stretch;
   text-align: left;
-  padding: 7px 8px;
+  padding: 5px 8px;
+  font-size: calc(16 * var(--phone-grid-unit));
+  container-type: size;
   background: var(--tint);
   color: var(--ink);
   border-radius: 4px 8px 8px 4px;
   border-left: 4px solid var(--mark);
   overflow: hidden;
+}
+.phone-calendar .timeline-event[data-overlap] { padding-inline: 4px; }
+.phone-calendar .timeline-event:enabled:is(:active, [data-pac-pressed]) {
+  background-image: linear-gradient(#78788026, #78788026);
+  opacity: 1;
 }
 .timeline-event strong, .timeline-event time {
   font: 590 calc(16 * var(--phone-grid-unit))/1.312 var(--sans);
@@ -334,6 +417,19 @@
 }
 .timeline-event strong:only-child { font-size: calc(15 * var(--phone-label-unit)); }
 .timeline-event time { font: 400 calc(14 * var(--phone-grid-unit))/1.357 var(--sans); margin-top: 6px; }
+/* Fixed time slots grow in minutes. Only wrap when both lines and time fit. */
+@container (min-height: 3.5em) {
+  .timeline-event strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    text-wrap: balance;
+    font-size: 0.9375em;
+    line-height: 1.25;
+  }
+  .timeline-event time { font-size: 0.8125em; line-height: 1.25; margin-top: 2px; }
+}
 @media (prefers-color-scheme: dark) {
   .phone-calendar .timeline-event {
     background: color-mix(in srgb, var(--mark) 32%, #111113);
@@ -377,11 +473,11 @@
 .phone-calendar[data-view="detail"] .calendar-scroll {
   display: flex;
   flex-direction: column;
-  padding: 43px 20px calc(var(--bottom) + 49px);
+  padding: 24px 16px calc(var(--bottom) + 24px);
 }
 .phone-calendar[data-view="detail"] .calendar-scroll > * { flex: none; }
 .detail-title {
-  margin: 0 2px 54px;
+  margin: 0 0 24px;
   padding-left: 17px;
   min-height: 120px;
   border-left: 5px solid var(--mark);
@@ -405,7 +501,6 @@
   min-height: 63px;
 }
 .detail-location svg { color: var(--accent); }
-.detail-notes { min-height: 139px; }
 .detail-notes h2 {
   margin-bottom: 13px;
   font: 510 calc(16 * var(--phone-label-unit))/1.312 var(--sans);
@@ -470,48 +565,46 @@
   border-radius: 5px;
   background: #bebec48a;
 }
-[data-phone-calendar] #editor form { padding-top: 82px; }
 [data-phone-calendar] #editor .editor-fields {
   gap: 0;
-  padding: 17px 20px calc(24px + var(--bottom));
+  padding: 6px 16px calc(24px + var(--bottom));
 }
 [data-phone-calendar] #editor .editor-fields > * { flex: none; }
-[data-phone-calendar] #editor-title {
-  position: absolute;
-  inset: 31px 64px auto;
-  font: 590 calc(18 * var(--phone-label-unit))/1.333 var(--sans);
+[data-phone-calendar] #editor #editor-title {
+  flex: none;
+  padding: 22px 16px 10px;
+  font: 590 calc(17 * var(--phone-label-unit))/1.35 var(--sans);
   text-align: center;
   outline: 0;
 }
-[data-phone-calendar] #editor footer {
-  position: absolute;
-  inset: 21px 17px auto;
-  padding: 0;
+[data-phone-calendar] #editor #form footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 12px 16px calc(12px + var(--bottom));
   border: 0;
   background: transparent;
-  justify-content: space-between;
-  pointer-events: none;
 }
 [data-phone-calendar] #editor footer :is(.spacer, #delete, #ask) { display: none; }
 [data-phone-calendar] #editor #form footer :is(#cancel, #save) {
-  display: grid;
-  pointer-events: auto;
-  place-content: center;
   flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+  max-width: 100%;
+  min-height: 44px;
+  width: fit-content;
+  padding: 0 12px;
   border: 0;
-  border-radius: 50%;
-  font-size: 0;
-  line-height: 0;
-  background: #7878801a;
+  border-radius: 24px;
+  color: var(--text);
+  background: var(--card);
+  font: 510 calc(17 * var(--phone-label-unit))/1.32 var(--sans);
 }
 [data-phone-calendar] #editor #form footer #save {
+  justify-self: end;
+  font-weight: 590;
   color: #fff;
   background: #d02e26;
 }
-[data-phone-calendar] #editor #form footer #save svg { stroke-width: 2.3; }
 [data-phone-calendar] #editor label {
   color: var(--text);
   font: 400 calc(17 * var(--phone-label-unit))/1.353 var(--sans);
@@ -539,7 +632,7 @@
 [data-phone-calendar] #editor input[name="location"] {
   border-radius: 0 0 23px 23px;
   border-top: 0.5px solid var(--line);
-  margin-bottom: 33px;
+  margin-bottom: 20px;
 }
 [data-phone-calendar] #editor .check {
   flex-direction: row-reverse;
@@ -552,7 +645,7 @@
 [data-phone-calendar] #editor input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
-  background: #cfd0d5;
+  background: color-mix(in srgb, var(--text-2) 37%, transparent);
   width: 52px;
   height: 32px;
   padding: 3px;
@@ -609,7 +702,7 @@
 }
 [data-phone-calendar] #editor .row label[data-display]:not(:focus-within) input { opacity: 0; }
 [data-phone-calendar] #editor label:has(textarea) {
-  margin-top: 39px;
+  margin-top: 18px;
   font: 400 calc(14 * var(--phone-label-unit))/1.357 var(--sans);
   text-indent: 16px;
   color: var(--text-2);
@@ -624,11 +717,13 @@
   border-radius: 23px;
   color: var(--text);
 }
-[data-phone-calendar] .calendar-hint {
-  margin: 28px 13px 0;
+[data-phone-calendar] .calendar-duration {
+  margin: 8px 16px 0;
   color: var(--text-2);
-  font: 400 calc(14 * var(--phone-label-unit))/1.429 var(--sans);
+  font: 400 calc(13 * var(--phone-label-unit))/1.4 var(--sans);
 }
+[data-phone-calendar] .calendar-duration.invalid { color: var(--danger); }
+[data-phone-calendar] .calendar-duration:empty { display: none; }
 [data-phone-calendar] #form-error {
   order: 5;
   padding: 12px;
@@ -637,46 +732,44 @@
 [data-phone-calendar] #confirm-delete {
   --card: var(--bg);
   --glass: #fafafa;
-  inset: auto 0 calc(var(--bottom) + clamp(12px, 6.7dvh, 56px));
+  inset: 0;
   width: min(370px, 90%);
   max-height: calc(100dvh - 64px - var(--bottom));
-  margin: 0 auto;
-  background: transparent;
+  margin: auto;
+  background: var(--glass);
   padding: 0;
   border: 0;
   border-radius: 28px;
   overflow-wrap: anywhere;
 }
-[data-phone-calendar] #confirm-delete form { display: flex; flex-direction: column; }
+[data-phone-calendar] #confirm-delete form {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  padding: 0 16px 12px;
+}
 [data-phone-calendar] #confirm-delete h2 {
   font: 590 calc(17 * var(--phone-label-unit))/1.353 var(--sans);
-  padding: 17px 14px 0;
-  background: var(--glass);
+  width: 100%; text-align: center; padding: 17px 0 0; margin: 0;
 }
 [data-phone-calendar] #confirm-delete p {
-  padding: 12px 14px 16px;
+  padding: 4px 0 12px; width: 100%; text-align: start;
   margin: 0;
   background: var(--glass);
   font: 400 calc(15 * var(--phone-label-unit))/1.333 var(--sans);
 }
 [data-phone-calendar] #confirm-delete button {
-  width: 100%;
-  border: none;
-  font: 590 calc(18 * var(--phone-label-unit))/1.333 var(--sans);
-  height: 60px;
+  width: auto; height: auto; max-width: 100%; padding: 8px 15px;
+  border: .5px solid var(--line);
+  font: 590 calc(15 * var(--phone-label-unit))/1.333 var(--sans);
+  min-height: 44px;
   flex: none;
   border-radius: 30px;
   background: var(--card);
   color: var(--text);
 }
 [data-phone-calendar] #confirm-delete #remove {
-  height: 67px;
-  border-top: 0.5px solid var(--line);
-  border-radius: 0 0 28px 28px;
-  background: var(--glass);
-  color: var(--danger);
+  background: #c23d38;
+  color: white;
 }
-[data-phone-calendar] #confirm-delete .ghost { order: 1; margin-top: 15px; }
 [data-phone-calendar] #toast {
   bottom: calc(var(--bottom) + var(--nav-height) + 15px);
   z-index: 1;
@@ -687,8 +780,7 @@
   [data-phone-calendar] #editor, [data-phone-calendar] #confirm-delete { --card: #242426; --glass: #29292e; }
 }
 @media (max-height: 770px) {
-  .calendar-month-title { height: 64px; padding-top: 4px; }
-  .calendar-agenda > div { margin-bottom: 18px; }
+  :root[data-phone-calendar] { --grid-row: clamp(44px, 6.65dvh, 52px); }
   .calendar-agenda { margin-top: 8px; padding-top: 14px; }
 }
 @media (max-height: 490px) {
@@ -698,8 +790,11 @@
   .calendar-week > span { height: 18px; }
   .calendar-week button { height: 46px; gap: 1px; }
   .calendar-week button > span { width: 38px; }
-  .calendar-header { height: 46px; }
-  [data-phone-calendar] #editor form { padding-top: 68px; }
+  .calendar-header { min-height: 46px; padding-block: 1px; }
+  .calendar-strip .calendar-heading { margin-block: 0; }
+  .calendar-strip .calendar-heading h1 { font-size: calc(20 * var(--phone-label-unit)); }
+  .all-day-list { max-height: 46px; }
+  [data-phone-calendar] #editor #form footer { padding-block: 12px 4px; }
   [data-phone-calendar] #editor .editor-fields { padding-top: 4px; }
   [data-phone-calendar] #editor input[name="location"] { margin-bottom: 16px; }
   [data-phone-calendar] #editor label:has(textarea) { margin-top: 16px; }
@@ -716,6 +811,18 @@
 @supports (font: -apple-system-body) {
   :root[data-phone-calendar] {
     font: -apple-system-body;
-    font-family: "PingFang SC", system-ui, sans-serif;
+    font-family: var(--sans);
   }
+}
+
+:root[data-phone-calendar] #form-error:not(:empty)::before {
+  content: ""; display: inline-block; vertical-align: middle; margin-inline: 6px 12px;
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+  box-shadow: -6px 0, 6px 0, 0 -6px, 0 6px, -4px -4px, 4px 4px, 4px -4px, -4px 4px;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: phone-status-grains 2.4s ease-in-out infinite;
+  }
+}
+@keyframes phone-status-grains {
+  50% { transform: rotate(45deg) scale(.78); opacity: .62; }
 }

@@ -63,9 +63,7 @@ export function ConnectionReadoutView(props: {
     readout.path === "direct"
       ? gt({ context: "connection path, peer to peer" })`Direct`
       : readout.path === "relay"
-        ? readout.relayRegion
-          ? gt`Relay ${{ region: readout.relayRegion }}`
-          : gt({ context: "connection path through a relay server" })`Relay`
+        ? gt`PAC Channel`
         : null;
   const detail = [path, readout.latencyMs === null ? null : `${readout.latencyMs} ms`]
     .filter((part) => part !== null)

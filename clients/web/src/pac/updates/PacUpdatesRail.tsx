@@ -9,7 +9,11 @@ import {
   LaptopIcon,
   XCircleIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { getClientSettings } from "~/hooks/useSettings";
+import { addWorkspaceToast } from "../workspace/workspaceToast";
+import { showPacSystemNotification, systemAllowed } from "../settings/notificationPrefs";
+import { announceUpdates } from "./updateNotices";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -27,7 +31,11 @@ import { cn } from "~/lib/utils";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 
 import { PacMorphIcon } from "../PacMorphIcon";
-import { UPDATE_REQUESTED, type SystemUpdatePhase } from "../settings/systemUpdate";
+import {
+  dismissSystemUpdateFailure,
+  UPDATE_REQUESTED,
+  type SystemUpdatePhase,
+} from "../settings/systemUpdate";
 import {
   systemUpdateConfirmedText,
   systemUpdateFailureText,
@@ -61,7 +69,7 @@ import { usePacUpdates } from "./usePacUpdates";
  * The rail's update notice: shown while the cloud system, this App or installed apps have a newer
  * version, it says how many and opens a list of them with one button that updates everything.
  */
-export function PacUpdatesRail() {
+export function PacUpdatesRail({ noticesOnly = false }: { noticesOnly?: boolean }) {
   const gt = useGT();
   const {
     updates,
@@ -77,7 +85,8 @@ export function PacUpdatesRail() {
     checkingCatalog,
     catalogAvailable,
     reload,
-  } = usePacUpdates();
+    environmentId,
+  } = usePacUpdates(true);
   const resolve = useMessages();
   const [openFor, setOpenFor] = useState<string | null>(null);
   const activeRun = run !== null && !run.finished;
@@ -93,6 +102,50 @@ export function PacUpdatesRail() {
   const pending = status === "pending";
   const needsApproval = status === "approval";
   const requiredOnly = updates.count === 0 && updates.appRequired !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- delivers new software offers to OS and in-app notification surfaces.
+  useEffect(() => {
+    if (
+      !environmentId ||
+      !connected ||
+      (status !== "available" && status !== "done") ||
+      openFor === source.key
+    )
+      return;
+    if (!systemAllowed(environmentId, "software-update")) return;
+    const offers = { system: updates.system, apps: catalogAvailable ? updates.apps : [] };
+    announceUpdates(source.key, offers, (versions) => {
+      const title = gt`Updates available`;
+      const description = [computerLabel, ...versions].filter(Boolean).join(" · ");
+      const open = () => {
+        if (run?.finished) clearPacUpdateRun(source.key);
+        setOpenFor(source.key);
+      };
+      if (
+        (document.hidden || !document.hasFocus()) &&
+        showPacSystemNotification(
+          { environmentId, event: "software-update" },
+          title,
+          description,
+          open,
+        )
+      )
+        return true;
+      if (document.hidden || !getClientSettings().inAppNotificationsEnabled) return false;
+      addWorkspaceToast({ title, description, actionProps: { children: gt`View`, onClick: open } });
+      return true;
+    });
+  }, [
+    environmentId,
+    connected,
+    catalogAvailable,
+    status,
+    openFor,
+    source.key,
+    updates,
+    gt,
+    computerLabel,
+    run,
+  ]);
   // The download in flight, so the rail shows how far it is without opening the dialog.
   const activeStep = activeRun
     ? run.kinds.map((kind) => run.steps[kind]).find((step) => step?.state === "running")
@@ -144,6 +197,7 @@ export function PacUpdatesRail() {
               type="button"
               aria-label={statusLabel}
               aria-haspopup="dialog"
+              hidden={noticesOnly}
               data-pac-updates=""
               onClick={() => {
                 if (!running) reload();
@@ -188,7 +242,10 @@ export function PacUpdatesRail() {
         open={openFor === source.key}
         onOpenChange={(next) => {
           setOpenFor(next ? source.key : null);
-          if (!next) clearPacUpdateRun(source.key);
+          if (!next) {
+            clearPacUpdateRun(source.key);
+            if (failed) dismissSystemUpdateFailure(source.key);
+          }
         }}
         updates={updates}
         computerLabel={computerLabel}
@@ -239,7 +296,7 @@ function RequiredAppAction({
         onClick={onClick}
       >
         {pending || checking ? <Spinner aria-hidden className="size-4" /> : null}
-        {checking ? gt`Checking…` : manual ? <T>Download PAC App</T> : gt`Check for Updates`}
+        {checking ? gt`Checking…` : manual ? <T>Download PAC</T> : gt`Check for Updates`}
       </Button>
     </>
   );
@@ -291,6 +348,12 @@ export function PacUpdatesDialog(props: {
     if (updates.apps.length > 0 || liveAppEntries.length > 0 || props.appStatusPending)
       kinds.push("apps");
     if (updates.pacApp || props.liveDesktopProgress) kinds.push("pacApp");
+  } else if (
+    !kinds.includes("system") &&
+    (systemPhase.kind === "notInstalled" || systemPhase.kind === "failed")
+  ) {
+    // ACO can fail on its own while only apps update. Closing dismisses it, so name it first.
+    kinds.unshift("system");
   }
   const restartsApp = kinds.includes("pacApp");
   const canRun = runKinds(updates).length > 0;
@@ -363,7 +426,7 @@ export function PacUpdatesDialog(props: {
         <UpdateRow
           key={kind}
           icon={<LaptopIcon />}
-          title={gt`Pac App`}
+          title={gt`PAC`}
           subtitle={gt`This device`}
           versions={updates.pacApp ? `${updates.pacApp.from} → ${updates.pacApp.to}` : null}
           note={gt`Installs last and restarts the App.`}
@@ -458,7 +521,7 @@ export function PacUpdatesDialog(props: {
               >
                 <AlertTriangleIcon aria-hidden className="mt-px size-4 shrink-0" />
                 <p>
-                  {gt`This cloud computer requires PAC App ${{ minimum: updates.appRequired.minimum }} or later. You’re using ${{ current: updates.appRequired.current }}.`}
+                  {gt`This cloud computer requires PAC ${{ minimum: updates.appRequired.minimum }} or later. You’re using ${{ current: updates.appRequired.current }}.`}
                 </p>
               </div>
             ) : null}

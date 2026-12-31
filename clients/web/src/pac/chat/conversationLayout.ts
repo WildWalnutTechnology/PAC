@@ -48,9 +48,17 @@ export function measureConversation(column: HTMLElement): ConversationLayout | n
     const range = document.createRange();
     let previous: DOMRect | null = null;
     for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const parent = node.parentElement;
+      if (parent?.closest("[hidden], .sr-only")) continue;
+      // The phone drawer temporarily hides the whole transcript from screen readers.
+      // Its painted rows still belong to this visit. Ignore decorative text inside them.
+      const hidden = parent?.closest('[aria-hidden="true"]');
       if (
-        !node.textContent?.trim() ||
-        node.parentElement?.closest('[hidden], [aria-hidden="true"], .sr-only')
+        hidden &&
+        !(
+          false
+        )
       )
         continue;
       range.selectNodeContents(node);

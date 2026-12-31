@@ -1,0 +1,40 @@
+/* Public link viewer. Colors come from the editor's own tokens. */
+.public-viewer { display: flex; flex-direction: column; height: 100%; }
+.public-viewer .canvas { position: relative; inset: auto; flex: 1; min-height: 0; }
+.public-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-separator);
+}
+.public-name { flex: 1; min-width: 0; }
+.public-name h1, .public-name small { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-name h1 { font-size: 13px; font-weight: 500; line-height: 18px; }
+.public-name small { font-size: 11px; line-height: 14px; color: var(--color-gray-2); }
+.public-bar select {
+  max-width: 40%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-control);
+  box-shadow: var(--shadow-control);
+  text-overflow: ellipsis;
+}
+.public-zoom { flex: none; display: flex; align-items: center; }
+.public-scale { all: unset; min-width: 42px; padding: 4px 0; border-radius: var(--radius-6); text-align: center; font-variant-numeric: tabular-nums; }
+.public-scale:hover { background: var(--color-ghost-hover); }
+.public-viewer :is(select, .public-scale):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+.public-message { align-items: center; justify-content: center; gap: 8px; padding: 24px; box-sizing: border-box; text-align: center; }
+.public-message h1 { margin: 0; font-size: 16px; font-weight: 600; }
+.public-message p { margin: 0; font-size: 13px; color: var(--color-gray-2); }
+@media (any-pointer: coarse) {
+  .public-bar { min-height: calc(52px + env(safe-area-inset-top)); }
+  .public-bar select { height: 36px; font-size: 16px; }
+  .public-bar :is(.icon-button, .public-scale) { min-height: 44px; min-width: 40px; box-sizing: border-box; }
+  .public-scale { display: grid; place-items: center; }
+}

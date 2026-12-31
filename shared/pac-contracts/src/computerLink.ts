@@ -9,6 +9,8 @@ import type { PacProgress } from "./system.ts";
 export const COMPUTER_LINK = {
   /** GET -> PacComputerLinkState. `?refresh=1` asks the control plane again first. */
   state: "/pac/computer-link",
+  /** GET -> { windows: PacScreenSharedWindow[] }. Titles only, never changes focus. */
+  screenWindows: "/pac/computer-link/devices/:slug/by-id/:deviceId/screen-windows",
   /** POST PacLinkProjectInput -> PacLinkedProject ; `:slug` is the device slug. */
   projects: "/pac/computer-link/devices/:slug/projects",
   /** DELETE -> { ok: true } — removes the link folder only, never anything on the device. */
@@ -134,7 +136,7 @@ export interface PacLinkedProject {
   name: string;
   /** Absolute path of the project directory on the device. */
   remotePath: string;
-  /** Absolute path of the link folder on the cloud computer: the T3 project's workspace root. */
+  /** Absolute path of the link folder, which is the project's workspace root on the cloud computer. */
   folder: string;
 }
 

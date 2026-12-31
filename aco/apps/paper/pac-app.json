@@ -1,0 +1,212 @@
+{
+  "id": "pac.paper",
+  "version": "0.5.2",
+  "appApi": 1,
+  "opens": [".fig", ".sketch", ".paper", ".pen"],
+  "description": "PAC Design 支持 Flex 和网格自动布局、组件与插槽、响应式预览、SVG 路径编辑、PAC Router 生图、Paper 着色器、动效与视频导出，Agent 可通过 MCP 编辑和检查设计。",
+  "category": "design",
+  "tags": [
+    "agent-toolbox"
+  ],
+  "ui": {
+    "title": "PAC Design",
+    "icon": "paper",
+    "entry": "/",
+    "singleWindow": true,
+    "guests": true,
+    "aliases": ["OpenPaper", "设计", "画布", "原型", "UI设计", "海报"]
+  },
+  "runtime": {
+    "image": "localhost/pac-community/paper:0.5.2",
+    "port": 8080,
+    "health": "/healthz",
+    "env": {
+      "OPENPAPER_DATA_DIR": "/data"
+    }
+  },
+  "mcp": {
+    "endpoint": "/mcp",
+    "tools": [
+      "get_design_guide",
+      "list_documents",
+      "get_document",
+      "create_document",
+      "replace_document",
+      "patch_node",
+      "upsert_node",
+      "delete_node",
+      "rename_document",
+      "delete_document",
+      "list_history",
+      "restore_revision",
+      "list_folders",
+      "get_basic_info",
+      "get_tree_summary",
+      "get_node_info",
+      "get_jsx",
+      "get_svg",
+      "get_screenshot",
+      "create_artboard",
+      "write_html",
+      "update_styles",
+      "set_text_content",
+      "apply_shader",
+      "set_motion",
+      "manage_pages",
+      "manage_components",
+      "manage_tokens",
+      "manage_comments",
+      "get_selection",
+      "review_design",
+      "auto_layout",
+      "place_image",
+      "duplicate_nodes",
+      "move_nodes",
+      "move_document"
+    ]
+  },
+  "data": {
+    "volumes": [
+      "/data"
+    ],
+    "mounts": []
+  },
+  "needs": {
+    "memory_mb": 256,
+    "network": "none",
+    "idle_stop": "30m"
+  },
+  "permissions": {
+    "get_design_guide": {
+      "effect": "read"
+    },
+    "list_documents": {
+      "effect": "read"
+    },
+    "get_document": {
+      "effect": "read"
+    },
+    "create_document": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "replace_document": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "patch_node": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "upsert_node": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "delete_node": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "rename_document": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "delete_document": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "list_history": {
+      "effect": "read"
+    },
+    "restore_revision": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "list_folders": {
+      "effect": "read"
+    },
+    "get_basic_info": {
+      "effect": "read"
+    },
+    "get_tree_summary": {
+      "effect": "read"
+    },
+    "get_node_info": {
+      "effect": "read"
+    },
+    "get_jsx": {
+      "effect": "read"
+    },
+    "get_svg": {
+      "effect": "read"
+    },
+    "get_screenshot": {
+      "effect": "read"
+    },
+    "create_artboard": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "write_html": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "update_styles": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "set_text_content": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "apply_shader": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "set_motion": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "manage_pages": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "manage_components": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "manage_tokens": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "manage_comments": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "get_selection": {
+      "effect": "read"
+    },
+    "review_design": {
+      "effect": "read"
+    },
+    "auto_layout": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "place_image": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "duplicate_nodes": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "move_nodes": {
+      "effect": "write",
+      "approval": "by-policy"
+    },
+    "move_document": {
+      "effect": "write",
+      "approval": "by-policy"
+    }
+  }
+}

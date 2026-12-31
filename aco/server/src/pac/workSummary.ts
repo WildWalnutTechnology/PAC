@@ -262,8 +262,9 @@ export const makeWorkSummarizer = Effect.fnUntraced(function* (
           return { skipped: true as const, completedAt: evidence.completedAt };
         }
         // Invalid output is retryable. Only explicit lack of evidence is a negative cache hit.
+        // The caller spaces out the retries, so tell it apart from a provider failure.
         yield* Effect.logWarning("[pac] Work summary rejected by the output checks");
-        return null;
+        return result.transcription.trim() ? { rejected: true as const } : null;
       }).pipe(
         Effect.scoped,
         Effect.timeout("45 seconds"),

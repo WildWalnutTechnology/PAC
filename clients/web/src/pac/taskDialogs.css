@@ -27,8 +27,39 @@
   :is([data-slot="dialog-popup"], [data-slot="command-dialog-popup"]):is(
     [data-pac-task-dialog],
     [data-command-palette]
+  ),
+html:root[data-pac-product][data-pac-compact][data-pac-ios="phone"]
+  :is(
+    [data-phone-dialog="card"],
+    [data-phone-dialog="page"]:has([data-phone-dialog-actions]),
+    [data-pac-phone-account-panel],
+    :is(
+        [data-phone-remote-entry="wait"],
+        [data-phone-remote-entry="approval"],
+        [data-phone-remote-entry="error"]
+      )
+      [data-entry-panel],
+    [data-slot="alert-dialog-popup"]:not([data-pac-phone-entry]),
+    [data-slot="command-dialog-popup"],
+    [data-slot="popover-positioner"]
+      [data-slot="popover-popup"]:is(
+        [data-pac-chat-sheet="model"],
+        [data-pac-chat-sheet="permissions"],
+        [data-pac-chat-sheet="project"],
+        [data-pac-chat-sheet="usage"]
+      ),
+    [data-project-answer],
+    [data-home-overlay] [data-phone-sheet],
+    [data-phone-site-sheet],
+    [data-phone-stream-sheet],
+    [data-phone-download],
+    [data-phone-remote-picker]
   ) {
-  --popover: light-dark(#fff, #28282c);
+  &[data-phone-dialog="page"] {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  --popover: var(--pac-phone-dialog-surface, light-dark(#fff, #28282c));
   --foreground: light-dark(#18181b, #f1f3f7);
   --muted-foreground: light-dark(#5f5f66, #a3a3a3);
   --primary: var(--foreground);
@@ -48,13 +79,22 @@
   background: var(--popover);
   border: none;
   border-radius: 16px;
+  &:is([data-pac-phone-account-panel], [data-entry-panel]) {
+    border-radius: 22px;
+  }
   box-shadow:
     0 0 0 1px light-dark(#14152a0d, #ffffff22),
     0 18px 46px light-dark(#2124391c, #0006),
     0 4px 10px light-dark(#2124390d, #0004);
   backdrop-filter: none;
   transition-duration: 180ms;
+}
 
+:root[data-pac-product]
+  :is([data-slot="dialog-popup"], [data-slot="command-dialog-popup"]):is(
+    [data-pac-task-dialog],
+    [data-command-palette]
+  ) {
   &[data-ending-style] {
     transition-duration: 120ms;
   }
@@ -85,7 +125,7 @@
     flex-shrink: 0;
     padding: 16px 24px;
     gap: 8px;
-    background: var(--pac-task-well);
+    background: var(--pac-phone-dialog-surface, var(--pac-task-well));
     border-top: none;
     border-end-start-radius: 16px;
     border-end-end-radius: 16px;

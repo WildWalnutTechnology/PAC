@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import manifest from "../package.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const server = join(root, "aco/server/dist/bin.mjs");
@@ -28,14 +29,17 @@ for (const key of Object.keys(env)) {
   if (/^(T3CODE_|PAC_|VITE_)/.test(key)) delete env[key];
 }
 Object.assign(env, {
+  PAC_COMMUNITY: "1",
+  PAC_COMMUNITY_ACO_VERSION: manifest.acoVersion,
+  PAC_AGENT_ENV_FILE: "",
   PAC_HOME_DIR: workspace,
   PAC_AGENT_STATE: join(data, "system"),
   PAC_APPS_CATALOG_DIR: join(root, "aco/apps"),
   PAC_APP_SDK_DIR: join(root, "aco/app-sdk"),
   PAC_PROTO_DIR: join(root, "shared/pac-proto"),
-  PAC_SKILLS_DIR: join(data, "skills"),
-  PAC_OPENMAUSBOT_DIR: join(data, "bots"),
-  PAC_CLI_DIR: join(data, "cli"),
+  PAC_SKILLS_DIR: join(root, "aco/skills"),
+  PAC_OPENMAUSBOT_DIR: join(root, ".pac-build/openmausbot"),
+  PAC_CLI_DIR: join(root, "aco/runtime/src/toolkit/cli"),
   PAC_DESKTOP_ASSETS_DIR: join(root, "shared/pac-artwork"),
   PAC_INGRESS: "0",
   T3CODE_HOME: base,

@@ -1,5 +1,5 @@
 /**
- * What ACO hands a Harness session when it starts (04 · 4.11): modules register here, T3's Codex
+ * Modules register session context at startup (04 · 4.11). The Codex
  * and Claude Code adapters read here. The adapters have no runtime context at the spawn site, so
  * the registry is process-wide; a module registers at start and disposes at stop.
  */

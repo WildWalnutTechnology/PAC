@@ -1,3 +1,4 @@
+ // PAC: full-screen recovery on the entered phone.
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -201,8 +202,10 @@ export function ThreadRouteView({
     environmentUnreachable,
   });
   // PAC: readable chats and local drafts already show connection status in the composer.
+  const reconnectId = null;
   const showConnection =
     !background &&
+    environment?.environmentId !== reconnectId &&
     environment !== null &&
     environment.connection.phase !== "connected" &&
     (environment.connection.awaitingApproval || (renderState !== "ready" && draftSession === null));

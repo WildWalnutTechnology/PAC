@@ -30,7 +30,13 @@ function measureMarquee(outer: HTMLElement) {
 function attachMarquee(outer: HTMLSpanElement | null) {
   if (!outer) return;
   const measure = () => measureMarquee(outer);
-  measure();
+  // PAC: iPhone titles start after an entrance delay. The first ResizeObserver
+  // delivery measures them together without forcing layout during each ref attach.
+  if (
+    outer.ownerDocument.documentElement.dataset.pacIos !== "phone" ||
+    typeof ResizeObserver === "undefined"
+  )
+    measure();
   const row = outer.closest("[data-sidebar-row]");
   row?.addEventListener("pointerenter", measure);
   const stopObserving = observeResize(outer, measure);

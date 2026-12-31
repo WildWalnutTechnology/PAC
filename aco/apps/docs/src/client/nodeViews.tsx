@@ -11,6 +11,7 @@ import { mayCopy } from "./clipboard.js";
 import { copyText, downloadAssetUrl, downloadUrl, openExternalUrl } from "./io.js";
 import { CALLOUT_COLORS, CODE_LANGS, EMOJI_GROUPS } from "./data.js";
 import { MermaidPreview, mediaKind } from "./widgets.js";
+import { PlantUMLPreview } from "./plantuml.js";
 import { convertMermaidBlockToBoard } from "./boardTools.js";
 
 // ---------- 表情选择器（高亮块、文档图标共用）----------
@@ -447,7 +448,7 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
   const lang = (node.attrs.language as string) || "plaintext";
   const label = CODE_LANGS.find(([k]) => k === lang)?.[1] ?? lang;
   useEffect(() => setQ(""), [langAnchor]);
-  const diagram = lang === "mermaid";
+  const diagram = lang === "mermaid" || lang === "plantuml";
   const mode = diagram ? (editor.isEditable ? diagramMode : "preview") : "code";
   const [converting, setConverting] = useState(false);
   const lineCount = useMemo(() => Math.max(1, node.textContent.split("\n").length), [node.textContent]);
@@ -528,7 +529,7 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeVi
       </div>
       {diagram && !collapsed && mode !== "code" && (
         <div className="diagram-render" contentEditable={false}>
-          <MermaidPreview code={node.textContent} />
+          {lang === "plantuml" ? <PlantUMLPreview code={node.textContent} /> : <MermaidPreview code={node.textContent} />}
         </div>
       )}
       {langAnchor && (

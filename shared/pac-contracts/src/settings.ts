@@ -47,6 +47,8 @@ export interface PacNotificationPrefsInfo extends PacNotificationPrefs {
   updatedAt: string | null;
   /** False when this computer has no route to the control plane, so it cannot send mail. */
   canSendEmail: boolean;
+  /** Personal events use this computer's mailbox. Older runtimes report only connectivity. */
+  personalEmailAvailable?: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: PacNotificationPrefs = {

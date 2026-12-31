@@ -1,6 +1,13 @@
 import { summarizeWork, workTitle } from "./spaceWorkSummary.logic";
 import { boardAt, turnKey } from "./spaceTimeline.logic";
-import type { SpaceEvent, SpaceNode, SpaceOverview } from "./spaceOverview.types";
+import type { SpaceEvent, SpaceNode, SpaceRecords } from "./spaceOverview.types";
+import {
+  pacThreadKey,
+  planPacThreadOrder,
+  type PacSidebarThread,
+  type PacThreadOrder,
+} from "../shell/workspaceSidebar.logic";
+import type { TreeMove } from "./spaceTreeEdits";
 
 // The work tree calls this group Session on every device, alongside BOTS.
 export const SPACE_SESSION_GROUP = "Session";
@@ -34,7 +41,7 @@ export function workMoments(records: readonly SpaceEvent[]) {
 
 // Retain substantive completed turns even after a follow-up replaces the
 // session preview. A registered output already owns its stop on the ruler.
-export function treeRecords(overview: SpaceOverview, records: readonly SpaceEvent[]) {
+export function treeRecords(overview: SpaceRecords, records: readonly SpaceEvent[]) {
   const turns = overview.workTurns;
   if (!turns?.length) return records;
   const existing = new Set(records.map(turnKey));
@@ -64,7 +71,7 @@ export function treeRecords(overview: SpaceOverview, records: readonly SpaceEven
 }
 
 export function workSnapshot(
-  overview: SpaceOverview,
+  overview: SpaceRecords,
   records: readonly SpaceEvent[],
   at: number | null,
   table = false,
@@ -176,3 +183,37 @@ export function workSnapshot(
 }
 
 export type WorkSnapshot = ReturnType<typeof workSnapshot>;
+
+/** Plan against the displayed siblings, including any parent changes from the computer. */
+export function planPhoneSessionOrder(
+  tree: WorkSnapshot,
+  { id, to, placement }: TreeMove,
+  threads: readonly PacSidebarThread[],
+  order: PacThreadOrder | undefined,
+) {
+  if (placement !== "above" && placement !== "below") return null;
+  const source = tree.nodes.get(id);
+  const target = tree.nodes.get(to);
+  if (!source?.threadId || !target?.threadId || source.parentSessionId !== target.parentSessionId)
+    return null;
+  const siblings = source.parentSessionId
+    ? (tree.children.get(source.parentSessionId) ?? [])
+    : tree.roots;
+  const rows = new Map<string, PacSidebarThread>(threads.map((row) => [row.id, row]));
+  const from = rows.get(source.threadId);
+  const dest = rows.get(target.threadId);
+  if (!from || !dest) return null;
+  return planPacThreadOrder({
+    threads: siblings.flatMap((row) => {
+      if (!row.threadId || row.subagent || row.archivedSession || !!row.pinned !== !!source.pinned)
+        return [];
+      const thread = rows.get(row.threadId);
+      return thread ? [thread] : [];
+    }),
+    order,
+    sourceKey: pacThreadKey(from),
+    targetKey: pacThreadKey(dest),
+    after: placement === "below",
+    pinned: source.pinned,
+  });
+}

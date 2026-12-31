@@ -45,11 +45,11 @@ function viewKey(slug: string, { display, caller }: DisplayOptions): string {
   ]);
 }
 
-function confirmationFailed(slug: string): PacHttpError {
+function confirmationFailed(slug: string, userActive = false): PacHttpError {
   return new PacHttpError(
     502,
     "snapshot_after_input_failed",
-    `设备 ${slug} 已执行输入，但未能返回确认画面。只重新截图核对，不要重复输入。`,
+    `设备 ${slug} 已执行输入，但未能返回确认画面。只重新截图核对，不要重复输入。${userActive ? "期间有人也用了键鼠，下一步前先问用户。" : ""}`,
   );
 }
 
@@ -217,7 +217,7 @@ export class ScreenActions {
         throw new PacHttpError(
           409,
           "unsupported",
-          `设备 ${slug} 的截图没有采集时间，不能安全地单独输入。请更新该设备的 PAC App。`,
+          `设备 ${slug} 的截图没有采集时间，不能安全地单独输入。请更新该设备的 PAC。`,
         );
       }
       this.invalidate(slug);
@@ -260,6 +260,8 @@ export class ScreenActions {
             `未收到设备 ${slug} 的输入结果。先重新截图核对，不要重复输入。`,
           );
         }
+        // The device checks a batch before its first event, so the picture still holds.
+        if (error.code === "invalid_argument" && this.views.get(key) === last) last.current = true;
         throw error;
       }
       const { snapshot, snapshotError, ...done } = response.reply;
@@ -282,7 +284,7 @@ export class ScreenActions {
         return { result, image };
       } catch {
         this.invalidate(slug);
-        throw confirmationFailed(slug);
+        throw confirmationFailed(slug, done.userActive === true);
       }
     });
   }

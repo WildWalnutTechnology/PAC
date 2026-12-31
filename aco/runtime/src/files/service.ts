@@ -171,6 +171,16 @@ export const sourceForCaller = (caller: PacCaller, label?: string): FileSource =
 };
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** Name order of a folder listing. Building this per comparison was most of a big listing's cost. */
+const listingOrder = new Intl.Collator("zh-Hans-CN", { numeric: true, sensitivity: "base" });
+/** Entries read before their metadata is looked up in one query; the event loop runs in between. */
+const LISTING_BATCH = 500;
+/** Kept below Node's four file threads, so a stalled disk leaves some for other requests. */
+const LISTING_LSTATS = 2;
+/** Shortest PATH_MAX of the systems PAC runs on (macOS). Longer paths fail to lstat. */
+const LISTING_MAX_PATH = 1023;
+
 const isBot = (caller?: PacCaller) => caller?.kind === "bot" || !!caller?.botId;
 
 const isErrno = (error: unknown, ...codes: string[]) =>
@@ -336,12 +346,14 @@ export class FilesService {
     rel: string,
     stat: NodeFS.Stats,
     extras: { source?: FileSource; tags?: string[] } = {},
+    recorded?: { source: string | null; tags: string | null },
   ): FileEntry {
     const name = rel === "" ? NodePath.basename(this.paths.home) : NodePath.posix.basename(rel);
     const type = stat.isSymbolicLink() ? "symlink" : stat.isDirectory() ? "dir" : "file";
     const mime = type === "file" ? mimeFor(name) : undefined;
-    const source = extras.source ?? this.sourceOf(rel);
-    const tags = extras.tags ?? this.tagsOf(rel);
+    const source =
+      extras.source ?? (recorded ? parseJson<FileSource>(recorded.source) : this.sourceOf(rel));
+    const tags = extras.tags ?? (recorded ? parseJson<string[]>(recorded.tags) : this.tagsOf(rel));
     return {
       path: rel,
       name,
@@ -500,20 +512,25 @@ export class FilesService {
     }
     if (!stat.isDirectory())
       throw new PacHttpError(400, "not_a_directory", PacHttpError.text`${rel} is not a folder.`);
-    const dirents = await NodeFS.promises.readdir(abs, { withFileTypes: true });
-    const entries: FileEntry[] = [];
-    for (const dirent of dirents) {
-      if (!input.showHidden && dirent.name.startsWith(".")) continue;
-      const childRel = rel === "" ? dirent.name : `${rel}/${dirent.name}`;
-      try {
-        const childStat = await NodeFS.promises.lstat(NodePath.join(abs, dirent.name));
-        entries.push(this.toEntry(childRel, childStat));
-      } catch {
-        // vanished between readdir and lstat
+    const all = await NodeFS.promises.readdir(abs, { withFileTypes: true });
+    const dirents = input.showHidden ? all : all.filter((dirent) => !dirent.name.startsWith("."));
+    const offset = Math.max(0, Number.parseInt(input.cursor ?? "0", 10) || 0);
+    const limit = Math.min(Math.max(1, input.limit ?? 200), 1000);
+    if (input.sort !== "mtime" && dirents.length > limit) {
+      const entries = await this.listPage(rel, abs, dirents, offset, limit);
+      if (entries) {
+        return {
+          path: rel,
+          entries,
+          ...(offset + limit < dirents.length ? { nextCursor: String(offset + limit) } : {}),
+        };
       }
     }
+    const entries = (await this.childEntries(rel, abs, dirents)).filter(
+      (entry) => entry !== undefined,
+    );
     const byName = (left: FileEntry, right: FileEntry) =>
-      left.name.localeCompare(right.name, "zh-Hans-CN", { numeric: true, sensitivity: "base" });
+      listingOrder.compare(left.name, right.name);
     if (input.sort === "mtime") {
       entries.sort((left, right) => right.mtime.localeCompare(left.mtime) || byName(left, right));
     } else {
@@ -523,14 +540,108 @@ export class FilesService {
         return leftDir - rightDir || byName(left, right);
       });
     }
-    const offset = Math.max(0, Number.parseInt(input.cursor ?? "0", 10) || 0);
-    const limit = Math.min(Math.max(1, input.limit ?? 200), 1000);
     const page = entries.slice(offset, offset + limit);
     return {
       path: rel,
       entries: page,
       ...(offset + limit < entries.length ? { nextCursor: String(offset + limit) } : {}),
     };
+  }
+
+  /**
+   * One page of a folder too big for it, reading only that page's files. Undefined when the names
+   * and types from readdir may not be the whole truth; the caller then reads every file.
+   */
+  private async listPage(
+    rel: string,
+    abs: string,
+    dirents: NodeFS.Dirent[],
+    offset: number,
+    limit: number,
+  ): Promise<FileEntry[] | undefined> {
+    // Files that never lstat are left out of a listing, which moves every later page:
+    // names that are not valid UTF-8, paths over the limit, and anything on Windows (locks).
+    if (NodePath.sep === "\\") return undefined;
+    const base = Buffer.byteLength(abs) + 1;
+    for (const { name } of dirents) {
+      if (name.includes("\uFFFD") || base + Buffer.byteLength(name) > LISTING_MAX_PATH)
+        return undefined;
+    }
+    const folders = dirents.filter((dirent) => dirent.isDirectory());
+    const byName = (left: NodeFS.Dirent, right: NodeFS.Dirent) =>
+      listingOrder.compare(left.name, right.name);
+    const page = [
+      ...folders.toSorted(byName),
+      ...dirents.filter((dirent) => !dirent.isDirectory()).sort(byName),
+    ].slice(offset, offset + limit);
+    const entries: FileEntry[] = [];
+    for (const [index, entry] of (await this.childEntries(rel, abs, page)).entries()) {
+      if (!entry || (entry.type === "dir") !== page[index]!.isDirectory()) return undefined;
+      entries.push(entry);
+    }
+    // A dead mount is a folder that does not lstat, so check the folders on other pages too.
+    const onPage = new Set(page);
+    const others = folders.filter((dirent) => !onPage.has(dirent));
+    const stats = await this.lstatChildren(abs, others);
+    return stats.every((stat) => stat?.isDirectory()) ? entries : undefined;
+  }
+
+  /** The entry of each child, in the same order; undefined for one that vanished since readdir. */
+  private async childEntries(
+    rel: string,
+    abs: string,
+    dirents: readonly NodeFS.Dirent[],
+  ): Promise<(FileEntry | undefined)[]> {
+    const entries: (FileEntry | undefined)[] = [];
+    for (let start = 0; start < dirents.length; start += LISTING_BATCH) {
+      const batch = dirents.slice(start, start + LISTING_BATCH);
+      const stats = await this.lstatChildren(abs, batch);
+      const paths = batch.map(({ name }) => (rel === "" ? name : `${rel}/${name}`));
+      const recorded = this.recordedFor(paths);
+      for (const [index, path] of paths.entries()) {
+        const stat = stats[index];
+        let entry: FileEntry | undefined;
+        try {
+          if (stat) entry = this.toEntry(path, stat, {}, recorded?.[index]);
+        } catch {
+          // no usable metadata: left out, like a file that vanished
+        }
+        entries.push(entry);
+      }
+    }
+    return entries;
+  }
+
+  private async lstatChildren(abs: string, dirents: readonly NodeFS.Dirent[]) {
+    const stats: (NodeFS.Stats | undefined)[] = Array.from({ length: dirents.length });
+    let next = 0;
+    const work = async () => {
+      while (next < dirents.length) {
+        const index = next++;
+        try {
+          stats[index] = await NodeFS.promises.lstat(NodePath.join(abs, dirents[index]!.name));
+        } catch {
+          // vanished between readdir and lstat
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: LISTING_LSTATS }, work));
+    return stats;
+  }
+
+  /** Recorded source and tags of each path, in order. Undefined: look them up one by one. */
+  private recordedFor(paths: string[]) {
+    try {
+      const rows = this.db.all<{ source: string | null; tags: string | null }>(
+        `SELECT s.source, t.tags FROM json_each(?) p
+         LEFT JOIN sources s ON s.path = p.value LEFT JOIN tags t ON t.path = p.value
+         ORDER BY p.key`,
+        JSON.stringify(paths),
+      );
+      return rows.length === paths.length ? rows : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Virtual views: recent, artifacts (会话产出), trash. */
@@ -946,7 +1057,7 @@ export class FilesService {
   /**
    * Copies the current content of a file into the version store. With
    * `dedupe`, an identical newest version is reused instead of a new copy.
-   * Files inside a code repository are versioned by Git and T3 checkpoints
+   * Files inside a code repository are versioned by Git and workspace checkpoints
    * (5.6), so `skipRepos` leaves them out.
    */
   async saveVersion(
@@ -2183,7 +2294,7 @@ export class FilesService {
           roots.push({ id: `project:${project.id}`, label: project.title, path: rel });
         }
       } catch {
-        // T3 projects unavailable: omit them
+        // Skip projects when the server cannot list them.
       }
     }
     roots.push(

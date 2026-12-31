@@ -4,7 +4,7 @@ import { FileFolderIcon } from "./FileFolderIcon";
 import { FileListGlyph } from "./FileThemeIcon";
 import { FileFormatIcon } from "./FileFormatIcon";
 /** Small pieces the 文件 page repeats: kind icons, the 来源 cell, times, tag dots, thumbnails. */
-import { FILE_ROUTES, type FileEntry, type FileSource } from "@t3tools/pac-contracts";
+import type { FileEntry, FileSource } from "@t3tools/pac-contracts";
 import { useGT, useLocale } from "gt-react";
 import {
   ArrowUpRightIcon,
@@ -28,7 +28,8 @@ import type { PacApi } from "../api";
 import { usePacApi } from "../usePacApi";
 import { FileShortcutIcon } from "./AppShortcutIcon";
 import { cachedThumbnail, watchThumbnail } from "./thumbnailReads";
-import { ContentThumb, contentThumbKind } from "./contentThumb";
+import { ContentThumb } from "./contentThumb";
+import { contentThumbKind, contentThumbWidth, thumbPath } from "./previewReads";
 import {
   isAppShortcut,
   dayStamp,
@@ -38,6 +39,8 @@ import {
   tagTone,
   type TagTone,
 } from "./files.logic";
+
+export { thumbPath } from "./previewReads";
 
 const KIND_ICON: Record<Exclude<FileKind, "folder">, typeof FileBlankIcon> = {
   sheet: SheetIcon,
@@ -346,10 +349,6 @@ function useBlobForApi(api: PacApi | null, path: string | null, cache: boolean):
   };
 }
 
-/** `version` (the file's mtime) makes a changed file a new thumbnail. */
-export const thumbPath = (path: string, size: number, version?: string) =>
-  `${FILE_ROUTES.thumb}?path=${encodeURIComponent(path)}&size=${size}${version ? `&v=${encodeURIComponent(version)}` : ""}`;
-
 /** 表格, 文档, PDF, 图片…: the file's kind in words. */
 export function useKindLabel() {
   const gt = useGT();
@@ -440,7 +439,7 @@ export function FilePreviewArt(props: {
         api={props.api}
         entry={props.entry}
         kind={content}
-        width={Math.round(props.size * 1.5)}
+        width={contentThumbWidth(props.size)}
         fallback={fallback}
       />
     );

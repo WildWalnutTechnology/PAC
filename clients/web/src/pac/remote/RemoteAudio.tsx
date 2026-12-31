@@ -5,6 +5,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { Switch } from "~/components/ui/switch";
 
 export interface RemoteAudioHandle {
+  toggle(): void;
   play(samples: Int16Array): void;
   /** Silences or restores playback here; false while no audio is shared. */
   toggleMute(): boolean;
@@ -55,23 +56,6 @@ export function RemoteAudio({
   const beforeMute = useRef(80);
   const [requested, setRequested] = useState(false);
   const [failed, setFailed] = useState(false);
-  useImperativeHandle(
-    ref,
-    () => ({
-      play(samples) {
-        player.current?.play(samples);
-      },
-      toggleMute() {
-        if (!player.current) return false;
-        const next = volume > 0 ? 0 : beforeMute.current || 80;
-        if (volume > 0) beforeMute.current = volume;
-        setVolume(next);
-        player.current.level(next / 100);
-        return true;
-      },
-    }),
-    [volume],
-  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- close the device audio output on revocation or session end
   useEffect(
     () => () => {
@@ -114,6 +98,22 @@ export function RemoteAudio({
       setFailed(true);
     }
   };
+  useImperativeHandle(ref, () => ({
+    play(samples) {
+      player.current?.play(samples);
+    },
+    toggleMute() {
+      if (!player.current) return false;
+      const next = volume > 0 ? 0 : beforeMute.current || 80;
+      if (volume > 0) beforeMute.current = volume;
+      setVolume(next);
+      player.current.level(next / 100);
+      return true;
+    },
+    toggle() {
+      void toggle(!requested);
+    },
+  }));
   return (
     <div className="basis-full space-y-2">
       <label className="flex min-h-9 items-center justify-between gap-2">

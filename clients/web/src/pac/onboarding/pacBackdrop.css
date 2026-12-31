@@ -454,36 +454,11 @@ body:has(#boot-shell[data-pac-boot-overlay]) [data-pac-workspace-reveal] {
   --pac-glitch-shade: var(--color-pac-base);
 }
 
-.pac-grid-field {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--color-pac-fg) 18%, transparent) 1px,
-      transparent 1.3px
-    )
-    center / 16px 16px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pac-grid-field[data-motion="connecting"],
-  .pac-grid-field[data-motion="scrolling"] {
-    animation: pac-grid-scroll 8s linear infinite;
-  }
-}
-
-@keyframes pac-grid-scroll {
-  to {
-    background-position: center calc(50% + 16px);
-  }
-}
-
-[data-pac-picker-glitch] .pac-grid-field {
+[data-pac-picker-glitch] .letter-glitch {
   opacity: 0.62;
 }
 
-/* Let the dot grid dissolve before it reaches the account and step controls. */
+/* Let the character field dissolve before it reaches the account and step controls. */
 [data-pac-picker-glitch]::after {
   position: absolute;
   inset: 0;

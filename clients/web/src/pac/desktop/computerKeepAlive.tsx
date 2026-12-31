@@ -102,6 +102,9 @@ function release(key: string, element: HTMLElement) {
     entry.node.style.height = `${height}px`;
   }
   parkingLot().append(entry.node);
+  // Preserve the event stream, but a pending retry must see that nobody is watching.
+  entry.props = { ...entry.props, visible: false };
+  publish();
   // Leaving hands control back, as closing the window always did, unless the same commit
   // gives the window to the next thread's panel for this desktop.
   entry.timer = window.setTimeout(() => close(key, entry), entry.holding ? 0 : PARK_MS);

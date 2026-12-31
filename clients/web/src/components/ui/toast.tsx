@@ -1,4 +1,6 @@
 import { Spinner } from "~/components/ui/spinner";
+// PAC: the native iPhone uses the same status particles for transient errors and dialogs.
+
 
 import { Toast } from "@base-ui/react/toast";
 import { msg, useGT } from "gt-react";
@@ -419,7 +421,9 @@ function ToastBodyContent({
 }: ToastBodyContentProps) {
   const additionalActions = toastData?.additionalActions ?? [];
   const secondaryActionProps = toastData?.secondaryActionProps;
-  const leadingIcon = toastData?.leadingIcon;
+  const leadingIcon =
+    toastData?.leadingIcon ??
+    ((null));
   const { className: secondaryActionClassName, ...secondaryActionRest } =
     secondaryActionProps ?? {};
 
@@ -760,7 +764,8 @@ function Toasts({ position }: { position: ToastPosition }) {
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
               />
-              <div className={toastCornerDismissClass}>
+              {/* PAC: phone notices target these two slots without searching every div. */}
+              <div className={toastCornerDismissClass} data-slot="toast-dismiss">
                 <button
                   aria-label={gt`Dismiss notification`}
                   className={toastCornerOrbClass}
@@ -774,6 +779,7 @@ function Toasts({ position }: { position: ToastPosition }) {
                 </button>
               </div>
               <Toast.Content
+                data-slot="toast-content"
                 className={cn(
                   // overflow-x:clip preserves visible vertical overflow; hidden would force overflow-y:auto
                   // and clip detail panels.

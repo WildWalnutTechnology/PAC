@@ -43,6 +43,7 @@ export function workTeamReads(api: PacApi, scope: string) {
         {},
         {
           persist: false,
+          clearOnError: true,
           reuseMs: PAC_NAVIGATION_REUSE_MS,
         },
       );

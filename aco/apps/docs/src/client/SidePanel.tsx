@@ -804,13 +804,14 @@ export function CommentsColumn({
   );
   if (!phone) return contents;
   return (
-    <Modal className="pd-sheet pd-comments" onClose={close}>
+    <Modal className="pd-sheet pd-comments" onClose={close} footer={
+      thread && (thread.private || commentApi.current?.canComment) && <button className="btn primary" onClick={() => {
+        void commentApi.current?.resolve(thread.id, true).then(close, commentError);
+      }}>{ui("解决")}</button>
+    }>
       <header className="pd-header">
         <button className="pd-circle" title={ui("关闭评论")} onClick={close}><I.close size={21} /></button>
         <strong>{commentsTitle}</strong>
-        {thread && (thread.private || commentApi.current?.canComment) && <button className="pd-circle pd-header-end pd-solve" title={ui("解决")} onClick={() => {
-          void commentApi.current?.resolve(thread.id, true).then(close, commentError);
-        }}><I.check size={21} /></button>}
       </header>
       {contents}
     </Modal>

@@ -78,7 +78,7 @@ export function desktopGuidance(tools: ReadonlySet<string>): string | undefined 
       instructions.push("Call pac_computer_snapshot to read the visible result.");
   }
   instructions.push(
-    "An explicit @ computer takes priority. Use only that target. For the user's own Mac or Windows PC use pac_link_* with its exact alias. A Local Agent on its own PAC App uses device '@local'. For deferred tools use pac_call. If access is missing, stop and explain what needs enabling.",
+    "An explicit @ computer takes priority. Use only that target. For the user's own Mac or Windows PC use pac_link_* with its exact alias. A Local Agent on its own PAC uses device '@local'. For deferred tools use pac_call. If access is missing, stop and explain what needs enabling.",
   );
   if (tools.has("pac_link_devices"))
     instructions.push(
@@ -92,6 +92,11 @@ export function desktopGuidance(tools: ReadonlySet<string>): string | undefined 
       instructions.push(
         "Batch predictable steps with pac_link_screen_input on the same device and display, snapshot:true. Verify with its image before the next batch. If screenshots require separate approval, omit snapshot and request a new image afterwards. On outcome_unknown, partial_input or snapshot_after_input_failed never repeat the batch.",
       );
+  }
+  if (tools.has("pac_link_screen_info") && tools.has("pac_link_screen_show")) {
+    instructions.push(
+      "On desktop_unavailable check pac_link_screen_info. For a locked or sleeping linked Mac, if the owner asks or previously authorized automatic unlock in this chat, call pac_link_screen_show with requestUnlock:true without asking again. The direct viewer handles first-time consent and approved automatic unlock. Never take login passwords in chat or tools. Use pac_link_screen_info with waitForUnlock:true once. Resume only after unlocked and a new full screenshot.",
+    );
   }
   instructions.push(
     "On human_control stop input and wait for handback. On control_changed or snapshot_required take a fresh screenshot before any input. Never reuse stale coordinates.",

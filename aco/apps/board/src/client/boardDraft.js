@@ -12,7 +12,7 @@ export function boardTheme(theme) {
  * save timer is often created before React has rendered the new value. Take a
  * snapshot at the change event, and only acknowledge the exact snapshot sent.
  */
-export function createBoardDraft(initial, { save, load, onSaved, onError, onConflict = undefined, delay = 500 }) {
+export function createBoardDraft(initial, { save, load, onSaved, onError, onConflict = undefined, delay = 500, previewAutosize = false }) {
   const { id } = initial;
   let version = initial.version;
   const serialize = (children, theme) => JSON.stringify({ children, theme: boardTheme(theme) });
@@ -21,6 +21,7 @@ export function createBoardDraft(initial, { save, load, onSaved, onError, onConf
   let pending = null;
   let timer;
   let disposed = false;
+  const measurements = new Map();
 
   const schedule = (ms) => {
     clearTimeout(timer);
@@ -28,6 +29,45 @@ export function createBoardDraft(initial, { save, load, onSaved, onError, onConf
       timer = setTimeout(() => { void flush().catch(onError); }, ms);
     }
   };
+
+  function update(children, theme, viewportOnly = false) {
+    if (disposed) return;
+    // A stroke elsewhere must not turn a phone's text metrics into a local
+    // edit of this shape, especially when merging another device's changes.
+    const content = measurements.size ? children.map((node) => {
+      const entry = measurements.get(node.id);
+      return entry && entry.rendered === JSON.stringify(node) ? entry.original : node;
+    }) : children;
+    const next = serialize(content, theme);
+    if (next === current) return;
+    // Plait supplies its default theme even for a board saved without one.
+    // A viewport operation may also accompany a real file import.
+    if (previewAutosize && viewportOnly && serialize(content, JSON.parse(current).theme) === current) return;
+    current = next;
+    schedule(delay);
+  }
+
+  function autosize(children, theme, measure) {
+    if (!previewAutosize) {
+      const fixed = measure(children);
+      if (fixed !== children) update(fixed, theme);
+      return fixed;
+    }
+    if (disposed || pending || current !== base) return children;
+    // Measurement mutates nested Plait objects. Give it a private copy of the
+    // committed snapshot and keep the real baseline intact for 409 merges.
+    const copy = JSON.parse(base).children;
+    const fixed = measure(copy);
+    if (fixed === copy) return children;
+    const originals = JSON.parse(base).children;
+    measurements.clear();
+    fixed.forEach((node, index) => {
+      const original = originals[index];
+      const rendered = JSON.stringify(node);
+      if (rendered !== JSON.stringify(original)) measurements.set(node.id, { rendered, original });
+    });
+    return fixed;
+  }
 
   async function drain() {
     while (!disposed && current !== base) {
@@ -67,6 +107,7 @@ export function createBoardDraft(initial, { save, load, onSaved, onError, onConf
       // ordinary save never replaces the live Plait objects or resets the viewport.
       let replacement;
       if (base !== sent) {
+        measurements.clear();
         const newer = JSON.parse(current);
         replacement = current === sent ? committed : {
           children: mergeElements(mine.children, newer.children, committed.children, drafts),
@@ -95,13 +136,8 @@ export function createBoardDraft(initial, { save, load, onSaved, onError, onConf
     id,
     get version() { return version; },
     get dirty() { return !!pending || current !== base; },
-    update(children, theme) {
-      if (disposed) return;
-      const next = serialize(children, theme);
-      if (next === current) return;
-      current = next;
-      schedule(delay);
-    },
+    update,
+    autosize,
     flush,
     dispose() {
       disposed = true;

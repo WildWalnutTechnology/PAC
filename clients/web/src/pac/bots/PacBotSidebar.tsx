@@ -1,7 +1,6 @@
 import { appUsage } from "../analytics";
 import { usePacWorkspaceId } from "../workspaceScope";
-import { BotAvatar, buddyStateOf } from "@pac/mascot";
-import { CrownIcon, UsersIcon } from "lucide-react";
+import { Portrait, BotListLabel } from "./BotListLabel";
 import { createPortal } from "react-dom";
 import { cardPosition } from "./useBotDrag";
 import { useGT } from "gt-react";
@@ -15,9 +14,8 @@ import { cn } from "~/lib/utils";
 
 import { PacSkeleton } from "../PacSkeletons";
 import { PacSidebarToolbar } from "../shell/PacSidebarToolbar";
-import { PacStatusDot } from "../shell/PacStatusDot";
-import { BotGroupAvatar } from "./BotGroupAvatar";
-import { StageButton, type StageRow } from "./BotStage";
+import { CategoryName } from "../shell/WorkCategories";
+import { BotStageGrid, StageButton, type StageRow } from "./BotStage";
 import { tellBotApp, useBotAppConnected, useBotRoster, type BotRosterItem } from "./botRoster";
 
 import { BotAddMenu, BotGroupMenu, BotSectionList, useBotSections } from "./BotSections";
@@ -27,9 +25,10 @@ export function PacBotSidebar() {
   const { toggleSidebar } = useSidebar();
   const roster = useBotRoster();
   const connected = useBotAppConnected();
-  const state = useBotSections(roster.items);
+  // Only a connected app can rename or delete a department.
+  const state = useBotSections(roster.items, undefined, connected ? roster.departments : undefined);
   const { stage } = state;
-  const { drag, floating, root, card, grid, panel, pinned } = stage;
+  const { drag, floating, root, card, pinned } = stage;
   const overStage = typeof drag?.target === "number";
   const renderRow = (item: BotRosterItem) => (
     <BotRow
@@ -64,7 +63,13 @@ export function PacBotSidebar() {
         )}
         <PacSidebarToolbar
           title={gt`BOTS`}
-          beforeSearch={<BotAddMenu state={state} newChat={newLabel} />}
+          beforeSearch={
+            <BotAddMenu
+              state={state}
+              newChat={newLabel}
+              canCreateBot={connected && roster.canCreateBot === true}
+            />
+          }
           onSearch={(event) => {
             event.currentTarget.focus();
             openCommandPalette();
@@ -87,34 +92,7 @@ export function PacBotSidebar() {
           </div>,
           document.body,
         )}
-      <div
-        data-pac-bot-stage=""
-        ref={panel}
-        style={{ height: drag?.height }}
-        className={cn(
-          "mx-2 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl",
-          stage.hasList ? "max-h-[55%]" : "max-h-[calc(100%-7rem)]",
-          overStage && "bg-sidebar-row-active",
-        )}
-      >
-        {pinned.size > 0 && (
-          <ul
-            ref={grid}
-            className="relative grid grid-cols-3 gap-x-1 gap-y-2 py-2 @[340px]:grid-cols-4"
-          >
-            {stage.tiles.map((tile) =>
-              tile ? (
-                renderRow(tile)
-              ) : (
-                <li key="gap" aria-hidden className="flex flex-col items-center gap-0.5 py-1">
-                  <span className="aspect-square w-full max-w-[68px]" />
-                  <span className="h-4" />
-                </li>
-              ),
-            )}
-          </ul>
-        )}
-      </div>
+      <BotStageGrid stage={stage} renderRow={renderRow} />
       <div
         data-bot-list=""
         className="flex min-h-0 flex-1 flex-col pac-sidebar-gutter overflow-x-hidden overflow-y-auto pb-3"
@@ -158,6 +136,28 @@ function BotRow(
       );
     tellBotApp({ type: "open", id: item.id });
   };
+  const { editing } = props.sections;
+  if (editing?.kind === "bot" && editing.id === item.id)
+    return (
+      <li className="min-w-0" data-pac-bot-row={item.id}>
+        <div
+          className={cn(
+            "flex w-full items-center rounded-pac-card",
+            tile ? "flex-col gap-0.5 py-1" : "min-h-[54px] gap-2.5 px-2",
+            props.active && "bg-sidebar-row-active",
+          )}
+        >
+          <Portrait item={item} tile={tile} />
+          <CategoryName
+            name={item.name}
+            label={gt`Name`}
+            maxLength={100}
+            tile={tile}
+            onFinish={props.sections.finish}
+          />
+        </div>
+      </li>
+    );
   return (
     <li
       className={cn(
@@ -193,6 +193,8 @@ function BotRow(
               type: "roster-menu",
               kind: item.kind,
               id: item.id,
+              // Names are typed in this list, not in the app's page.
+              names: true,
               x: event.clientX,
               y: event.clientY,
             });
@@ -225,92 +227,11 @@ function BotRow(
             <TooltipPopup>{item.name}</TooltipPopup>
           </Tooltip>
         ) : (
-          <>
-            <span className="flex min-w-0 flex-1 flex-col gap-px">
-              <span
-                className={
-                  item.unread ? "truncate text-sm font-semibold" : "truncate text-sm font-medium"
-                }
-              >
-                {props.sections.leads.has(item.id) && (
-                  <CrownIcon
-                    aria-label={gt`Supervisor`}
-                    size={14}
-                    className="mr-1 inline-block align-text-bottom text-sidebar-muted-foreground"
-                  />
-                )}
-                {item.name}
-              </span>
-              <span className="truncate text-pac-sm leading-4.5 text-sidebar-muted-foreground">
-                {item.preview ||
-                  (props.menus ? gt`No messages yet` : item.kind === "group" ? gt`Chat` : gt`Bot`)}
-              </span>
-            </span>
-            {item.busy ? (
-              <PacStatusDot status="running" />
-            ) : item.unread ? (
-              <span
-                aria-hidden
-                className="mx-0.5 size-2 shrink-0 rounded-full bg-pac-running-blue"
-              />
-            ) : null}
-          </>
+          <BotListLabel item={item} lead={props.sections.leads.has(item.id)} menus={props.menus} />
         )}
       </button>
       {!tile && <BotGroupMenu state={props.sections} item={item} />}
       <StageButton tile={tile} name={item.name} toggle={props.toggle} />
     </li>
-  );
-}
-
-function Portrait({
-  item,
-  tile,
-  floating = false,
-}: {
-  item: BotRosterItem;
-  tile: boolean;
-  floating?: boolean;
-}) {
-  const avatar = item.avatar || (item.character ? `cast:${item.character}` : null);
-  const pose = buddyStateOf(item.pose ?? (item.busy ? "running" : "idle"));
-  return (
-    <span
-      className={cn(
-        "pointer-events-none relative grid shrink-0 place-items-center text-sidebar-muted-foreground",
-        tile
-          ? "aspect-square w-full max-w-[68px] [&>:first-child]:size-full! [&>svg:first-child]:-translate-y-0.5 [&>svg:first-child]:scale-110"
-          : "size-9",
-      )}
-    >
-      {item.kind === "group" ? (
-        item.members?.length ? (
-          <BotGroupAvatar members={item.members} size={tile ? 76 : 36} />
-        ) : (
-          <span className="grid place-items-center">
-            <UsersIcon size={tile ? 38 : 22} />
-          </span>
-        )
-      ) : (
-        <BotAvatar
-          bot={{ botId: item.id, name: item.name, avatar }}
-          size={tile ? 76 : 36}
-          state={pose}
-          motion
-          interactive={!floating}
-          follow={!floating}
-          stage={tile}
-        />
-      )}
-      {tile && !floating && (item.busy || item.unread) && (
-        <span className="absolute right-0.5 bottom-0.5 grid size-3 place-items-center rounded-full bg-sidebar">
-          {item.busy ? (
-            <PacStatusDot status="running" />
-          ) : (
-            <span className="size-2.5 rounded-full bg-pac-running-blue" />
-          )}
-        </span>
-      )}
-    </span>
   );
 }

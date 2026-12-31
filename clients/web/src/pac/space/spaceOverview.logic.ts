@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { VisibleThreadListThread } from "@t3tools/client-runtime/state/thread-list";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
 import type { Bot, FileArtifact, MemoryItem, ProjectAgentState } from "@t3tools/pac-contracts";
 import { resolveWorkspaceFilePath, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { DateTime } from "effect";
@@ -13,6 +13,7 @@ import {
   resolvePacThreadModelKinds,
   resolvePacThreadStatus,
   projectListThreads,
+  type PacThreadOrder,
   type PacSidebarThread,
 } from "../shell/workspaceSidebar.logic";
 import type { PacLinkedPlace } from "../workspace/computerLink.logic";
@@ -28,6 +29,45 @@ export type SpaceCheckpoints = Pick<
   OrchestrationV2ThreadProjection,
   "checkpoints" | "checkpointScopes"
 >;
+
+/** Thread, latest run, its status, and `updatedAt` unless it is running. */
+export type SpaceRevision = readonly [ThreadId, string | null, string | null, string | null];
+
+// A capture can land long after its run settles without a new `updatedAt`. All checkpoints of a run
+// are one commit, oldest run first, so one for the latest settled run proves none is outstanding.
+// After that only a new run or a rollback changes them, and both change the revision.
+function checkpointsSettled([, runId, status]: SpaceRevision, { checkpoints }: SpaceCheckpoints) {
+  return (
+    runId !== null &&
+    (status === "completed" ||
+      status === "interrupted" ||
+      status === "failed" ||
+      status === "cancelled") &&
+    checkpoints.some(
+      (row) =>
+        row.runId === runId &&
+        (row.status === "ready" || row.status === "missing" || row.status === "error"),
+    )
+  );
+}
+
+export interface CachedCheckpoints {
+  readonly revision: string;
+  readonly value: SpaceCheckpoints;
+  readonly at: number;
+}
+
+/** Only a session whose files are all recorded stays valid past the reuse window. */
+export function reusableCheckpoints(
+  entry: CachedCheckpoints | undefined,
+  row: SpaceRevision,
+  reuseAfter: number,
+) {
+  return entry?.revision === JSON.stringify(row) &&
+    (entry.at >= reuseAfter || checkpointsSettled(row, entry.value))
+    ? entry.value
+    : undefined;
+}
 
 // Older ACO hosts return project notes in the same endpoint as EverOS episodes.
 interface ProjectNote {
@@ -59,6 +99,7 @@ function projectNote(item: MemoryItem | ProjectNote): ProjectNote {
 
 interface OverviewData extends Omit<SpaceOverviewInput, "api"> {
   readonly threads: readonly EnvironmentThreadShell[];
+  readonly threadOrder?: PacThreadOrder | undefined;
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly bots: readonly Bot[];
   readonly defaultBots: readonly Bot[];
@@ -174,6 +215,7 @@ export function buildSpaceOverview(
     input.threads.filter(
       (t) => t.environmentId === environmentId && t.projectId === projectId && !t.deletedAt,
     ),
+    input.threadOrder,
   );
   const sessions = new Set(threads.map((t) => sessionId(t.id)));
   const roots = projectSessionRoots(threads, input.delegatedUnderParent);

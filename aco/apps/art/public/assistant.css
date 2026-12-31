@@ -1,0 +1,325 @@
+.composer-tools .mode {
+  background: none;
+  color: var(--ink);
+}
+.composer-tools .mode:hover {
+  background: var(--hover);
+}
+.composer-tools .interrupt svg {
+  fill: currentColor;
+  width: 13px;
+}
+.composer-tools .provider {
+  font-size: 13px;
+  min-width: 56px;
+}
+.write-brief {
+  position: relative;
+}
+.write-brief textarea {
+  display: block;
+}
+.write-brief .tab-hint {
+  display: none;
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  right: 5px;
+  pointer-events: none;
+  color: var(--sub);
+  font-size: 14px;
+  gap: 6px;
+  align-items: center;
+}
+.write-brief textarea:placeholder-shown + .tab-hint {
+  display: flex;
+}
+.tab-hint span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tab-hint kbd {
+  margin-left: 0;
+  border: 1px solid var(--line);
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.composer .attachments {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.inline-ref,
+.skill-token,
+.sent-ref,
+.used-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 7px;
+  min-height: 24px;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 5px;
+}
+.inline-ref span,
+.user-message .sent-ref {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inline-ref img,
+.user-message .sent-ref img {
+  height: 17px;
+  width: 17px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: none;
+}
+.inline-ref button,
+.skill-token button {
+  position: static;
+  background: transparent;
+  color: inherit;
+  min-width: 17px;
+  min-height: 18px;
+}
+.inline-ref button:hover,
+.skill-token button:hover {
+  background: var(--hover);
+}
+.skill-token button svg {
+  width: 13px;
+}
+#suggestions,
+#preferences {
+  inset: auto;
+  position: fixed;
+  box-shadow:
+    0 4px 30px #0001,
+    0 1px 6px #0001;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: min(380px, calc(100vw - 16px));
+  padding: 7px;
+  margin: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+#suggestions:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+#suggestions .switch,
+#preferences .switch {
+  border-bottom: 1px solid var(--line);
+  padding: 0 8px;
+  gap: 17px;
+}
+#suggestions .switch button,
+#preferences .switch button {
+  font-size: 13px;
+  min-height: 33px;
+}
+#suggestions .switch button.active,
+#preferences .switch .active {
+  box-shadow: 0 1px currentColor;
+  border-radius: 0;
+}
+.choice-list {
+  overflow: auto;
+  max-height: 250px;
+  padding-block: 5px;
+}
+.choice-row {
+  display: flex;
+  gap: 10px;
+  padding: 6px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 48px;
+  border-radius: 8px;
+}
+.choice-row[aria-selected="true"],
+.choice-row:hover {
+  background: var(--soft);
+}
+.choice-row > span {
+  flex: 1;
+  font-size: 13px;
+}
+.choice-row > span,
+.choice-row small,
+.model-option span,
+.model-option small {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  display: block;
+}
+.choice-row > i {
+  flex: none;
+  width: 39px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+}
+.choice-row img {
+  width: 39px;
+  height: 36px;
+  object-fit: cover;
+}
+.choice-row button {
+  font-size: 12px;
+  min-height: 24px;
+  padding: 0 7px;
+  color: var(--muted);
+  visibility: hidden;
+}
+.choice-row[aria-selected="true"] button,
+.choice-row:hover button {
+  visibility: visible;
+}
+#suggestions footer,
+.choice-list p,
+#preferences p {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 8px;
+}
+#preferences {
+  width: min(328px, calc(100vw - 16px));
+  max-height: calc(100dvh - 20px);
+}
+#preferences header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 9px;
+}
+#preferences .switch {
+  margin-bottom: 6px;
+}
+#preferences > button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 8px;
+  font-size: 13px;
+}
+#preferences > button:last-child {
+  margin-top: 5px;
+}
+.model-option span {
+  flex: 1;
+}
+.model-option small {
+  margin-top: 2px;
+}
+@media (max-width: 500px) {
+  .composer-tools .provider {
+    min-width: 40px;
+    max-width: 75px;
+  }
+  .composer-tools [data-act="mention"] {
+    display: none;
+  }
+  .inline-ref span {
+    max-width: 100px;
+  }
+  .tab-hint {
+    font-size: 13px;
+  }
+}
+.command-head {
+  display: flex;
+  align-items: center;
+  padding: 2px 0 0 9px;
+  font-size: 14px;
+}
+.command-head button {
+  height: 28px;
+}
+#suggestions .choice-row[aria-selected="true"] {
+  background: var(--hover);
+}
+.thread-skill {
+  width: min(490px, 80vw);
+}
+.thread-skill > div {
+  max-height: 49dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.thread-skill label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.thread-skill label:hover {
+  background: var(--hover);
+}
+.thread-skill input {
+  accent-color: var(--ink);
+  margin: 4px 0 0;
+  flex: none;
+}
+.thread-skill label span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.thread-skill b {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+.thread-skill footer {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.thread-skill .too-long {
+  color: var(--danger);
+}
+#suggestions .switch {
+  overflow-x: auto;
+  flex: none;
+  scrollbar-width: none;
+}
+#suggestions .switch button {
+  flex-shrink: 0;
+}
+#suggestions .command-head .chat-to-skill {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#compose .model-mention {
+  max-width: 100%;
+  min-width: 0;
+}
+#compose .model-mention span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

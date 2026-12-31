@@ -4,11 +4,7 @@ import { useGT } from "gt-react";
 import { PacPageFrame, PacPageMessage } from "../PacPageFrame";
 import type { PacPageProps } from "../pages";
 import { pacPagePath } from "../pages.logic";
-import { usePaperTouch } from "../shell/pacPhone";
-import { isLibrarySection } from "../touch/navigation";
-import { DuoOverview } from "../touch/DuoWorkspace";
-import { useDuoLayout } from "../touch/useDuoLayout";
-import { TouchLibrary } from "../touch/TouchLibrary";
+
 import { selectPacComputer, usePacApi, usePacComputer } from "../usePacApi";
 import { useConnectionReadout } from "./ConnectionReadout";
 import { type DesktopPresentation, DesktopSessionSlot } from "./DesktopSessions";
@@ -23,24 +19,13 @@ type DesktopProps = PacPageProps &
 
 export function DesktopPage(props: DesktopProps) {
   const { computer } = usePacComputer();
-  const touch = usePaperTouch();
-  const duo = useDuoLayout();
+
+  const duo = null;
   if (!props.embedded && !props.miniature && props.subpath === "apps") {
     return <Navigate to={pacPagePath("create")} replace />;
   }
-  if (touch && !props.embedded && !props.miniature && isLibrarySection(props.subpath)) {
-    if (duo)
-      return duo.split ? (
-        <PacPageFrame>
-          <DuoOverview />
-        </PacPageFrame>
-      ) : null;
-    return (
-      <PacPageFrame>
-        <TouchLibrary section={props.subpath} />
-      </PacPageFrame>
-    );
-  }
+
+
   if (!computer || props.subpath === "snapshot") return <DesktopContents {...props} />;
   const place = props.miniature ? "thumbnail" : props.embedded ? "panel" : "page";
   const slot = (
@@ -83,7 +68,10 @@ export function DesktopContents({
   if (computer === null) {
     return (
       <PacPageFrame nativeCaption="always">
-        <PacPageMessage title={gt`No computer yet`} detail={gt`This computer is offline.`} />
+        <PacPageMessage
+          title={gt`No computer yet`}
+          detail={gt`Computers you add to your account show up here.`}
+        />
       </PacPageFrame>
     );
   }

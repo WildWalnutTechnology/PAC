@@ -65,7 +65,7 @@ const str = (value: unknown): string | undefined =>
 
 export function createNodesModule(moduleOptions: NodesModuleOptions = {}): PacModule {
   let node: NodeService | undefined;
-  /** Thread titles from T3's event stream, for 「谁在用」 on the device card. */
+  /** Thread titles from the server's event stream, for 「谁在用」 on the device card. */
   const threadTitles = new Map<string, string>();
   let unsubscribeThreads: (() => void) | undefined;
   /** Token for the local `pac` CLI (~/.config/pac/cli.json). */
@@ -977,7 +977,7 @@ export function createNodesModule(moduleOptions: NodesModuleOptions = {}): PacMo
         },
         {
           name: "pac_device_open_url",
-          description: "在协同设备的默认浏览器里打开一个 http(s) 网址。仅中继模式下禁用。",
+          description: "在协同设备的默认浏览器里打开一个 http(s) 网址。PAC 通道模式下禁用。",
           inputSchema: {
             type: "object",
             properties: { device: deviceProp, url: { type: "string" }, timeoutSec: timeoutProp },

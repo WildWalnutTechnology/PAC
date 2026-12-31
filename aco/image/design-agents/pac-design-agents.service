@@ -1,0 +1,14 @@
+[Unit]
+Description=Open Design access to local PAC agent CLIs
+ConditionUser=pac
+
+[Service]
+Type=simple
+ExecStart=/opt/pac/node/bin/node %h/.local/share/pac-design-agents/host.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

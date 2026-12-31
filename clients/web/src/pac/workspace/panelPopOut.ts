@@ -14,7 +14,11 @@ import { PAC_APP_IDS } from "../desktop/desktop.logic";
 import { desktopCacheOf } from "../desktop/desktopStore";
 import { openRemoteWindow } from "../remote/openRemoteScreen";
 import { pacApiFor } from "../usePacApi";
-import { APP_DESKTOP_SURFACE, DEVICE_CONTROL_SURFACE } from "./panelSurfaces";
+import {
+  APP_DESKTOP_SURFACE,
+  DEVICE_CONTROL_SURFACE,
+  PROJECT_TASKS_SURFACE,
+} from "./panelSurfaces";
 import {
   linkedDeviceByTarget,
   parseRemoteControlSurfaceTarget,
@@ -43,7 +47,7 @@ export function canPopOutPacAppSurface(
   appId: string,
   target?: string | undefined,
 ): boolean {
-  if (environmentId === null || appId === APP_DESKTOP_SURFACE) {
+  if (environmentId === null || appId === APP_DESKTOP_SURFACE || appId === PROJECT_TASKS_SURFACE) {
     return false;
   }
   if (appId === DEVICE_CONTROL_SURFACE) {

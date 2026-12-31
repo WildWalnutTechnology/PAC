@@ -17,6 +17,7 @@ import {
   type PacCliInstallPlan,
   type PacCliTool,
   type PacCliToolSource,
+  type PacCliToolUpdateResult,
   type PacCliToolsReport,
   type PacCliUpdateSource,
 } from "@t3tools/pac-contracts";
@@ -877,11 +878,18 @@ function installers(home: string, brew: string | null, npm: string | null) {
   };
 }
 
-// An unlinked package can still be present even though its command is absent from PATH.
+// An interrupted install can leave an empty directory. Only retry in place
+// when there are no files to replace. Leave linked or unreadable packages alone.
 function npmPackageExists(home: string, name: string | undefined): boolean {
-  return (
-    name !== undefined && NodeFS.existsSync(NodePath.join(home, ".local/lib/node_modules", name))
-  );
+  if (!name) return false;
+  const path = NodePath.join(home, ".local/lib/node_modules", name);
+  try {
+    const entry = NodeFS.lstatSync(path, { throwIfNoEntry: false });
+    if (!entry) return false;
+    return !entry.isDirectory() || NodeFS.readdirSync(path).length > 0;
+  } catch {
+    return true;
+  }
 }
 
 function installPlans(
@@ -911,7 +919,7 @@ function installPlans(
 export async function installCliTool(
   id: string,
   options: Pick<ScanOptions, "home" | "path" | "platform" | "run"> = {},
-): Promise<{ ok: boolean; output: string }> {
+): Promise<PacCliToolUpdateResult> {
   const home = options.home ?? NodeOS.homedir();
   const path = options.path ?? scanPath(home);
   const platform = options.platform ?? hostPlatform();
@@ -931,11 +939,15 @@ export async function installCliTool(
   if (!executable) {
     return { ok: false, output: `A writable ${manager} installation is required.` };
   }
-  if (
-    entry.commands.some((command) => findCommand(command, path)) ||
-    npmPackageExists(home, npmPackage)
-  ) {
+  if (entry.commands.some((command) => findCommand(command, path))) {
     return { ok: false, output: `${entry.name} is already installed. Check for updates instead.` };
+  }
+  if (npmPackageExists(home, npmPackage)) {
+    return {
+      ok: false,
+      installFailure: "package-present",
+      output: "The npm package directory is in use but its command is missing. Check npm and PATH.",
+    };
   }
   const run =
     options.run ??
@@ -957,15 +969,21 @@ export async function installCliTool(
       HOMEBREW_NO_INSTALL_CLEANUP: "1",
     });
   const result = await run(executable, args, { timeoutMs: 600_000 });
-  if (result.timedOut) return { ok: false, output: `${manager} timed out after 10 minutes.` };
+  if (result.timedOut)
+    return { ok: false, installFailure: "timeout", output: `${manager} timed out after 10 minutes.` };
   if (result.code === 0) return { ok: true, output: "" };
   // A package manager's diagnostic may contain authenticated URLs or registry credentials.
-  const reason = /EACCES|EPERM|permission denied|not writable/iu.test(result.output)
-    ? "Permission denied."
+  const installFailure = /EACCES|EPERM|permission denied|not writable/iu.test(result.output)
+    ? "permission"
     : /ENOTFOUND|ETIMEDOUT|ECONN|fetch failed|could not resolve|certificate/iu.test(result.output)
-      ? "Check the network connection."
-      : `Exit code: ${result.code ?? "unknown"}.`;
-  return { ok: false, output: `${manager} could not install ${entry.name}. ${reason}` };
+      ? "network"
+      : "manager";
+  const reason = {
+    permission: "Permission denied.",
+    network: "Check the network connection.",
+    manager: `Exit code: ${result.code ?? "unknown"}.`,
+  }[installFailure];
+  return { ok: false, installFailure, output: `${manager} could not install ${entry.name}. ${reason}` };
 }
 
 /** Runs the tool's upgrade (Homebrew / npm only). */
@@ -985,7 +1003,7 @@ export async function upgradeCliTool(
       HOMEBREW_NO_ENV_HINTS: "1",
     });
   if (!tool.update?.canRun || !tool.packageName) {
-    return { ok: false, output: "This tool cannot be updated from Pac." };
+    return { ok: false, output: "This tool cannot be updated from PAC." };
   }
   const npmPrefix = originOf(realPathOf(tool.path)).npmPrefix;
   const result =

@@ -7,7 +7,7 @@ import {
   PinOffIcon,
   UserPlusIcon,
 } from "lucide-react";
-import { SpaceCard, SpaceProjectTeam } from "./SpaceProjectTeam";
+import { SpaceSidebarCard, SpaceSidebarProject } from "./SpaceSidebarCard";
 
 import {
   Menu,
@@ -92,14 +92,15 @@ export function SpaceSidebar<P extends PacSidebarProject, T extends PacSidebarTh
           render={
             <button
               type="button"
-              data-pac-space-menu=""
-              className="relative grid size-7 shrink-0 place-items-center rounded-full text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground data-popup-open:bg-sidebar-row-hover"
+              data-pac-plus-btn=""
+              data-pac-plus-surface="pocket"
+              className="outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
             />
           }
         >
-          <EllipsisIcon size={16} />
+          <EllipsisIcon size={13} />
         </MenuTrigger>
-        <MenuPopup align="end" finalFocus={!groups.creating}>
+        <MenuPopup align="end" finalFocus={() => !groups.isCreating()}>
           {project && selection.onInvite && (
             <MenuItem
               onClick={() => selection.onInvite?.(project)}
@@ -171,35 +172,41 @@ export function SpaceSidebar<P extends PacSidebarProject, T extends PacSidebarTh
         {...dragProps}
       >
         {"node" in item ? (
-          <SpaceProjectTeam
+          <SpaceSidebarProject
             node={item.node}
             resolveStatus={props.resolveStatus}
-            members={selection.renderCollaborators?.(item.node.project)}
             selected={selection.selectedKey === item.key}
-            menu={menu}
+            actions={
+              <>
+                {selection.renderCollaborators?.(item.node.project)}
+                {menu}
+              </>
+            }
             onOpen={() => selection.onSelect(item.node.project)}
             onOpenBot={(id) => selection.onOpenBot?.(item.node.project, id)}
           />
         ) : (
-          <SpaceCard
-            name={item.title}
+          <SpaceSidebarCard
+            title={item.title}
             selected={selection.selectedSpaceId === item.space.id}
-            menu={menu}
             onOpen={() => selection.onOpenSpace?.(item.space.id)}
-            source={
+            detail={
               item.space.sharedFrom
                 ? [item.space.sharedFrom.computer, item.space.sharedFrom.owner]
                     .filter(Boolean)
                     .join(" · ")
                 : undefined
             }
-            members={
-              <SpaceAvatarStack
-                members={item.space.members}
-                isShared={Boolean(item.space.sharedFrom)}
-                size="xs"
-                maxVisible={3}
-              />
+            actions={
+              <>
+                <SpaceAvatarStack
+                  members={item.space.members}
+                  isShared={Boolean(item.space.sharedFrom)}
+                  size="xs"
+                  maxVisible={3}
+                />
+                {menu}
+              </>
             }
           />
         )}
@@ -237,7 +244,7 @@ export function SpaceSidebar<P extends PacSidebarProject, T extends PacSidebarTh
                 </TooltipTrigger>
                 <TooltipPopup side="bottom">{gt`New`}</TooltipPopup>
               </Tooltip>
-              <MenuPopup align="end" finalFocus={!groups.creating}>
+              <MenuPopup align="end" finalFocus={() => !groups.isCreating()}>
                 <MenuItem
                   onClick={() => create({ kind: "uncategorized", id: "work-uncategorized" })}
                 >
@@ -258,10 +265,9 @@ export function SpaceSidebar<P extends PacSidebarProject, T extends PacSidebarTh
         data-pac-drop-scroll=""
         className="pac-sidebar-gutter flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-3"
       >
-        <ul className="pac-sidebar-list-gap flex flex-col">
+        <ul className="flex flex-col">
           <WorkCategories
             anchor={anchor}
-            variant="space"
             state={groups}
             layout={sections}
             onNewWorkspace={create}
@@ -269,7 +275,7 @@ export function SpaceSidebar<P extends PacSidebarProject, T extends PacSidebarTh
             onToggleSection={(id) => setFolded(id, !props.isCollapsed(id))}
             estimateCard={(item) => ({
               title: item.title,
-              height: 72,
+              height: 56,
               active:
                 "node" in item
                   ? selection.selectedKey === item.key

@@ -60,8 +60,7 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-// PAC: phone navigation replaces the desktop breadcrumb outside inline rename.
-import { PhoneConversationHeader } from "~/pac/touch/PhoneConversation";
+
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -462,25 +461,7 @@ export const ChatHeader = memo(function ChatHeader({
     </WorkspaceBreadcrumb>
   );
   // PAC: share the live actions and title editor with desktop.
-  if (phonePanel !== undefined && renamingTitle === null) {
-    return (
-      <PhoneConversationHeader
-        title={isServerThread ? activeThreadTitle : null}
-        project={activeProject?.isScratch ? undefined : activeProjectName}
-        onTogglePanel={phonePanel}
-        parent={
-          parentThreadLink
-            ? { title: parentThreadLink.title, open: () => onOpenThread(parentThreadLink.threadId) }
-            : null
-        }
-        newThread={onNewThreadInProject}
-        settings={onOpenProjectSettings}
-        readMenu={readMenu}
-      >
-        {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
-      </PhoneConversationHeader>
-    );
-  }
+
   return (
     <div
       ref={breadcrumbContainerRef}

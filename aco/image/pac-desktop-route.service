@@ -1,0 +1,21 @@
+[Unit]
+Description=ACO desktop outbound proxy rules
+After=network.target nftables.service
+
+[Service]
+User=pac
+RuntimeDirectory=pac-desktop-route
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /opt/pac/bin/aco-desktop-route
+ExecStopPost=/usr/bin/python3 -I -B /opt/pac/bin/aco-desktop-route clear
+Restart=on-failure
+RestartSec=3s
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX AF_INET AF_INET6

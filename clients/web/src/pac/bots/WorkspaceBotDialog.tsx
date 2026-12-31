@@ -1,3 +1,5 @@
+
+import { TouchLoading } from "../cache/PhoneLoading";
 import { trackSubmission } from "../submissionAnalytics";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { SPACE, type Bot, type SpaceTeam } from "@t3tools/pac-contracts";
@@ -23,6 +25,7 @@ import {
   pacCacheKey,
   pacReadName,
 } from "../cache/pacCache";
+import { confirmedTeam } from "../shell/workspaceTeam.logic";
 import { joinSpace } from "../space/spaceAssignments";
 import { usePacApiFor } from "../usePacApi";
 import { CreateBotDialog, type CreateBotInput } from "./CreateBotDialog";
@@ -92,7 +95,7 @@ export function WorkspaceLeadDialog(props: WorkspaceDialogProps) {
   const [creating, setCreating] = useState<{ previous: string | null }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const team = roster.data;
+  const team = roster.error ? undefined : confirmedTeam(roster.data);
   const previous = team?.leadId ?? null;
   const candidates =
     list.data?.bots.filter(
@@ -129,7 +132,7 @@ export function WorkspaceLeadDialog(props: WorkspaceDialogProps) {
         if (!open && !busy) props.onClose();
       }}
     >
-      <DialogPopup data-pac-task-dialog="" className="sm:max-w-[420px]">
+      <DialogPopup aria-busy={busy} data-pac-task-dialog="" className="sm:max-w-[420px]">
         <DialogHeader>
           <DialogTitle>{previous ? gt`Change supervisor` : gt`Supervisor bot`}</DialogTitle>
           <DialogDescription>
@@ -139,7 +142,9 @@ export function WorkspaceLeadDialog(props: WorkspaceDialogProps) {
         </DialogHeader>
         <DialogPanel>
           {roster.loading ? (
-            <p role="status">{gt`Loading…`}</p>
+            <p role="status">
+              <TouchLoading />
+            </p>
           ) : unavailable ? (
             <div className="flex items-center justify-between gap-2">
               <span role="alert">{api ? gt`Refresh failed.` : gt`Not connected`}</span>
@@ -192,11 +197,9 @@ export function WorkspaceLeadDialog(props: WorkspaceDialogProps) {
         </DialogPanel>
         {!unavailable && candidates.length > 0 && (
           <DialogFooter>
-            <Button
-              variant="ghost-muted"
-              disabled={busy}
-              onClick={props.onClose}
-            >{gt`Cancel`}</Button>
+            <Button variant="ghost-muted" disabled={busy} onClick={props.onClose}>
+              {(gt`Cancel`)}
+            </Button>
             <Button
               disabled={!selected || busy || roster.loading}
               onClick={confirm}

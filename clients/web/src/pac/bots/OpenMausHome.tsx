@@ -1,8 +1,5 @@
 import { appUsage } from "../analytics";
-import { createPortal } from "react-dom";
 
-import { PhoneBotHeader, PhoneBotPending, usePhoneBotEntry } from "./PhoneBotOpening";
-import { usePhonePageBack } from "../shell/PhoneNavigation";
 import { usePacCompact } from "../shell/pacPhone";
 import { offerFrameDownload } from "../files/fileActions";
 import { useIs3DTheme } from "../themes/themeStore";
@@ -59,7 +56,7 @@ export function OpenMausHome(props: {
   const path = bot
     ? "active/" + encodeURIComponent(bot) + (thread ? "/" + encodeURIComponent(thread) : "")
     : (props.botId ?? "chats");
-  const { entry, back: returnToBots } = usePhoneBotEntry(path);
+
   const { computer } = usePacComputer();
   const environmentId = computer?.environmentId ?? null;
   const openingApi = useOpeningBotGrant(environmentId);
@@ -82,7 +79,7 @@ export function OpenMausHome(props: {
   const { resolvedTheme } = useTheme();
   // The slot can appear after the offscreen frame, once a connection is available.
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
-  const roster = !!props.sidebar || (!compact && !isMobile);
+  const roster = !!props.sidebar || ((!isMobile));
   const key = botFrameKey({ place, locale, roster });
   const frame = useBotFrame();
   const current = frame?.key === key ? frame : null;
@@ -95,9 +92,10 @@ export function OpenMausHome(props: {
     if (pane || current?.panelOpen) {
       setPane(null);
       postToBotFrame({ type: "panel", value: false });
-    } else returnToBots();
+    } else if (props.sidebar) props.sidebar.onClose();
+
   });
-  usePhonePageBack(compact ? back : null);
+
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
 
   const attachPhoneSlot = useStableCallback((node: HTMLDivElement | null) => {
@@ -131,7 +129,7 @@ export function OpenMausHome(props: {
   // A layout effect: its cleanup runs while this view is still in the page, so the frame can move out.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the app's frame, a DOM node outside React, into this view and back out
   useLayoutEffect(() => {
-    if (compact || !slot || !current?.origin) return;
+    if ((!slot) || !current?.origin) return;
     placeBotFrame(slot);
     return () => parkBotFrame(slot);
   }, [compact, slot, current?.origin]);
@@ -143,7 +141,7 @@ export function OpenMausHome(props: {
     if (!origin) return;
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== botFrameWindow()) return;
-      const editor = (compact ? surface : slot)?.querySelector("iframe");
+      const editor = ((slot))?.querySelector("iframe");
       if (editor && !editor.inert && editor.contentWindow === event.source)
         offerFrameDownload(event.data);
       const data = event.data as {
@@ -153,10 +151,7 @@ export function OpenMausHome(props: {
         value?: unknown;
       } | null;
       if (data?.source !== "pac-omb") return;
-      if (data.type === "back-to-bots" && compact && editor && !editor.inert) {
-        back();
-        return;
-      }
+
       if ((data.type === "section" && data.value === "plain") || data.type === "open-chats")
         void router.navigate({ href: paths.plain });
       if (data.type === "computer" || data.type === "memory") setPane(data.type);
@@ -193,27 +188,17 @@ export function OpenMausHome(props: {
     roster && !shown && !current?.selection && !props.botId && !bot ? environmentId : null,
   );
   const draft =
-    compact && !shown && entry && bot && thread
-      ? { id: "bot:" + bot + ":" + thread, title: entry.name || title }
-      : desktopDraft;
-  const pending = compact ? (
-    <PhoneBotPending />
-  ) : (
+    (desktopDraft);
+  const pending = ((
     <PacConversationSkeleton draftTitle={draft?.title} />
-  );
+  ));
   const tabs: BotTabLabels | null = current?.tabs ?? null;
   const inApp = shown && tabs !== null && !failed;
-  const phoneModal = compact && shown && !failed && current?.phoneModal === true;
+
   const overlays = (
     <>
       {/* Touch events in a child document do not bubble up to the phone's edge gesture. */}
-      {compact && shown && !pane && !phoneModal && (
-        <div
-          data-pac-bot-edge=""
-          aria-hidden
-          className="absolute inset-y-0 left-0 w-4 touch-pan-y"
-        />
-      )}
+
       {!shown && (
         <div className="absolute inset-0 flex overflow-hidden bg-background">{pending}</div>
       )}
@@ -222,14 +207,16 @@ export function OpenMausHome(props: {
           key={`composer:${environmentId}`}
           environmentId={environmentId}
           origin={shown ? (current?.origin ?? "") : ""}
-          covered={phoneModal}
+          covered={
+            ((false))
+          }
           draft={draft}
         />
       )}
       {shown && current?.resizablePanel && current.panelBody && !compact && (
         <BotPanelResize key={`resize:${current.selection?.id ?? "room"}`} />
       )}
-      {shown && (pane || (!compact && appPanelOpen && current?.panelBody && current.selection)) && (
+      {shown && (pane || ((appPanelOpen) && current?.panelBody && current.selection)) && (
         <BotPanel
           key={JSON.stringify([environmentId, current?.selection?.id])}
           pane={pane}
@@ -252,31 +239,13 @@ export function OpenMausHome(props: {
   // Keep the WebKit slot fixed when the inspector slides over the conversation.
   // In a hosted frame only the chat reserves the bar's space, not its full-screen panels.
   const overlayBar =
-    compact && !failed && (current?.hostBar || (!shown && window.__pacFormFactor === "phone"));
-  const inspectorReady = appPanelOpen && (!current?.phoneNavigation || current.panelMounted);
-  const phoneBar = !props.sidebar &&
-    compact &&
-    !phoneModal &&
-    (!shown || failed || (current?.hostBar ? !inspectorReady : !current?.phoneNavigation)) && (
-      <PhoneBotHeader
-        title={(shown ? current?.selection?.name : undefined) || entry?.name || title}
-        bot={(shown ? current?.selection?.id : undefined) ?? bot ?? null}
-        fromTasks={entry?.fromTasks}
-        panel={Boolean(pane || appPanelOpen)}
-        toggle={
-          shown && !failed
-            ? () => {
-                if (pane || appPanelOpen) back();
-                else postToBotFrame({ type: "panel", value: true });
-              }
-            : undefined
-        }
-      />
-    );
+    false;
+
+  const phoneBar = false;
   const content = (
     <>
       {props.supervisor}
-      {!overlayBar && phoneBar}
+      {(phoneBar)}
       {props.sidebar ? (
         <div className={cn("shrink-0", shown && !failed && "-mb-[60px]")}>
           <SupervisorHeader
@@ -289,7 +258,7 @@ export function OpenMausHome(props: {
         <div
           className="flex shrink-0 items-center border-b border-border px-3 py-1.5 *:pb-0"
           data-pac-bot-strip=""
-          hidden={compact || inApp || !isMobile}
+          hidden={(inApp) || !isMobile}
         >
           <div className="ml-auto flex items-center gap-1">
             {labels.map(({ id, label, Icon }) => (
@@ -330,22 +299,16 @@ export function OpenMausHome(props: {
         <div
           className="@container/bots relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
           data-pac-openmaus-home=""
+          data-phone-bot-inspector={
+            (undefined)
+          }
         >
           <div
-            ref={compact ? attachPhoneSlot : setSlot}
+            ref={(setSlot)}
             className="flex min-h-0 min-w-0 flex-1"
             data-pac-bot-slot=""
           />
-          {compact
-            ? surface &&
-              createPortal(
-                <>
-                  {overlays}
-                  {overlayBar && phoneBar}
-                </>,
-                surface,
-              )
-            : overlays}
+          {(overlays)}
         </div>
       )}
     </>
@@ -353,6 +316,6 @@ export function OpenMausHome(props: {
   return props.sidebar ? (
     content
   ) : (
-    <PacPageFrame className={compact ? "bg-(--pac-touch-canvas)" : ""}>{content}</PacPageFrame>
+    <PacPageFrame className={("")}>{content}</PacPageFrame>
   );
 }

@@ -1,6 +1,6 @@
 {
   "en": {
-    "title": "PAC App couldn't start",
+    "title": "PAC couldn't start",
     "retryHint": "Try loading the app again.",
     "offlineHint": "Check your network connection, then try again.",
     "retry": "Try again",
@@ -18,7 +18,7 @@
     "downloading": "Downloading update ({0}%)"
   },
   "de": {
-    "title": "PAC App konnte nicht gestartet werden",
+    "title": "PAC konnte nicht gestartet werden",
     "retryHint": "Versuche, die App erneut zu laden.",
     "offlineHint": "Prüfe deine Netzwerkverbindung und versuche es dann erneut.",
     "retry": "Erneut versuchen",
@@ -36,7 +36,7 @@
     "downloading": "Update wird heruntergeladen ({0}%)"
   },
   "es": {
-    "title": "No se pudo iniciar PAC App",
+    "title": "No se pudo iniciar PAC",
     "retryHint": "Inténtalo cargando la aplicación de nuevo.",
     "offlineHint": "Comprueba tu conexión a la red e inténtalo de nuevo.",
     "retry": "Inténtalo de nuevo",
@@ -54,7 +54,7 @@
     "downloading": "Descargando actualización ({0}%)"
   },
   "fr": {
-    "title": "PAC App n’a pas pu démarrer",
+    "title": "PAC n’a pas pu démarrer",
     "retryHint": "Essayez de charger l’application à nouveau.",
     "offlineHint": "Vérifiez votre connexion réseau, puis réessayez.",
     "retry": "Réessayer",
@@ -72,7 +72,7 @@
     "downloading": "Téléchargement de la mise à jour ({0}%)"
   },
   "ja": {
-    "title": "PAC App を起動できませんでした",
+    "title": "PAC を起動できませんでした",
     "retryHint": "アプリの読み込みを再試行してください。",
     "offlineHint": "ネットワーク接続を確認してから、再試行してください。",
     "retry": "再試行",
@@ -90,7 +90,7 @@
     "downloading": "更新をダウンロード中 ({0}%)"
   },
   "ko": {
-    "title": "PAC App을 시작할 수 없습니다",
+    "title": "PAC을 시작할 수 없습니다",
     "retryHint": "앱을 다시 로드해 보세요.",
     "offlineHint": "네트워크 연결을 확인한 후 다시 시도해 주세요.",
     "retry": "다시 시도",
@@ -108,7 +108,7 @@
     "downloading": "업데이트 다운로드 중 ({0}%)"
   },
   "pl": {
-    "title": "Nie udało się uruchomić PAC App",
+    "title": "Nie udało się uruchomić PAC",
     "retryHint": "Spróbuj ponownie załadować aplikację.",
     "offlineHint": "Sprawdź połączenie z siecią, a następnie spróbuj ponownie.",
     "retry": "Spróbuj ponownie",
@@ -126,7 +126,7 @@
     "downloading": "Pobieranie aktualizacji ({0}%)"
   },
   "pt-BR": {
-    "title": "O PAC App não pôde ser iniciado",
+    "title": "O PAC não pôde ser iniciado",
     "retryHint": "Tente carregar o aplicativo novamente.",
     "offlineHint": "Verifique sua conexão de rede e tente novamente.",
     "retry": "Tente novamente",
@@ -144,7 +144,7 @@
     "downloading": "Baixando atualização ({0}%)"
   },
   "ru": {
-    "title": "Не удалось запустить PAC App",
+    "title": "Не удалось запустить PAC",
     "retryHint": "Повторите попытку загрузки приложения.",
     "offlineHint": "Проверьте подключение к сети, затем повторите попытку.",
     "retry": "Повторить попытку",
@@ -162,7 +162,7 @@
     "downloading": "Скачивание обновления ({0}%)"
   },
   "sv": {
-    "title": "PAC App kunde inte starta",
+    "title": "PAC kunde inte starta",
     "retryHint": "Försök att ladda appen igen.",
     "offlineHint": "Kontrollera din nätverksanslutning och försök sedan igen.",
     "retry": "Försök igen",
@@ -180,7 +180,7 @@
     "downloading": "Hämtar uppdatering ({0}%)"
   },
   "zh": {
-    "title": "PAC App 启动失败",
+    "title": "PAC 启动失败",
     "retryHint": "请重新加载应用。",
     "offlineHint": "请检查网络连接，然后重试。",
     "retry": "重试",

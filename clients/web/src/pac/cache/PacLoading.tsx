@@ -4,8 +4,8 @@ import { createContext, type ReactNode, use, useState } from "react";
 import { cn } from "~/lib/utils";
 
 import { ThemeLogo } from "../shell/ThemeLogo";
+
 import "../shell/pacLogo.css";
-import "./pacLoading.css";
 
 /**
  * How the computer a part of the page reads from is reachable. A loader that sits under an
@@ -22,13 +22,16 @@ const LOADER_WIDTH = { sm: 34, md: 56, lg: 84, xl: 112 } as const;
  * saved copy exists the page shows that instead and only `PacSyncBar` moves.
  */
 export function PacLoader(props: {
+  /** First load of a page or its main pane. Rows, thumbnails and actions stay compact. */
+  readonly page?: boolean;
   readonly size?: keyof typeof LOADER_WIDTH;
   readonly label?: ReactNode;
   readonly className?: string;
 }) {
   const gt = useGT();
   const link = use(PacLinkContext);
-  const width = LOADER_WIDTH[props.size ?? "md"];
+  const page = props.page && false;
+  const width = LOADER_WIDTH[((props.size ?? "md"))];
   if (link === "offline") {
     return (
       <p
@@ -46,7 +49,10 @@ export function PacLoader(props: {
       className={cn("inline-flex flex-col items-center gap-3", props.className)}
     >
       <ThemeLogo data-pac-loader="" width={width}>
-        <span aria-hidden data-pac-loader-light="" />
+        <span
+          aria-hidden
+          data-pac-loader-light=""
+        />
       </ThemeLogo>
       {props.label ? <span className="text-sm text-muted-foreground">{props.label}</span> : null}
     </span>
@@ -55,18 +61,24 @@ export function PacLoader(props: {
 
 /** `PacLoader` in the middle of a block of the given padding. */
 export function PacLoaderBlock(props: {
+  readonly page?: boolean;
   readonly size?: keyof typeof LOADER_WIDTH;
   readonly className?: string;
 }) {
+  const page = !!props.page && false;
   return (
-    <div className={cn("flex justify-center py-10", props.className)}>
-      <PacLoader {...(props.size ? { size: props.size } : {})} />
+    <div
+      className={cn("flex justify-center py-10", false, props.className)}
+    >
+      <PacLoader page={page} {...(props.size ? { size: props.size } : {})} />
     </div>
   );
 }
 
 /** The light along the top edge of a page while newer content is on its way. */
 export function PacSyncBar(props: { readonly active: boolean }) {
+  // A background refresh shouldn't cover the phone header or replay a loading mark.
+
   return (
     <div aria-hidden data-pac-sync={props.active ? "on" : "off"}>
       <span />
@@ -80,6 +92,7 @@ const ROW_WIDTHS = ["62%", "44%", "71%", "38%", "55%", "48%"];
 export function PacSkeletonRows(props: { readonly rows?: number; readonly className?: string }) {
   const gt = useGT();
   const link = use(PacLinkContext);
+
   if (link === "offline") return <PacLoader className={cn("mx-auto py-4", props.className)} />;
   return (
     <div

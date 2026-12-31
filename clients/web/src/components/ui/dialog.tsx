@@ -115,6 +115,8 @@ function DialogBackdrop({
         className,
       )}
       data-slot="dialog-backdrop"
+      // PAC: media uses its own full-contrast viewer backdrop.
+      data-media-backdrop={variant === "media" ? "" : undefined}
       {...props}
     />
   );
@@ -182,6 +184,10 @@ function DialogPopup({
           className,
         )}
         data-slot="dialog-popup"
+        // PAC: keep the PC form, focus handling and action order. Full pages and media own their layout.
+        data-phone-dialog={
+          (undefined)
+        }
         initialFocus={initialFocus}
         finalFocus={fallbackFinalFocus}
         render={renderRetainedPopup}
@@ -190,6 +196,9 @@ function DialogPopup({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
+            data-pac-dialog-dismiss={
+              (undefined)
+            }
             aria-label={gt({ context: "button, closes the dialog" })`Close`}
             className="absolute end-2 top-2"
             render={<Button size={closeButtonSize} variant="ghost" />}

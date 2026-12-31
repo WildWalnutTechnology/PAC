@@ -39,7 +39,7 @@ import { dispatchReview, dispatchSeparately, documentTasks, findState, revealPos
 import { I } from "./icons.js";
 import { Avatar, Menu, Popover, promptDialog, relTime, toast, MOD, hmTime, type MenuEntry } from "./ui.js";
 import { WhoAvatar, DocByline, whoName } from "./agents.js";
-import { COVER_PRESETS, EMOJI_GROUPS, coverStyle } from "./data.js";
+import { COVER_ART, COVER_PRESETS, EMOJI_GROUPS, coverStyle } from "./data.js";
 
 export interface DocActions {
   recordVisit: (id: string) => void;
@@ -319,6 +319,7 @@ export function DocPage({
     if (!editor) return;
     return attachClipboard(editor, {
       allowed: () => access?.can.copy ?? true,
+      markdownTitle: access?.can.export ? doc.title : null,
       deny: () => deny(doc.id, "copy", access),
       allowMapTransfer: (action) => {
         if (!access) {
@@ -330,7 +331,7 @@ export function DocPage({
         return false;
       },
     });
-  }, [editor, access, doc.id]);
+  }, [editor, access, doc.id, doc.title]);
   useEffect(() => {
     if (!access || access.can.export) return;
     const key = (e: KeyboardEvent) => {
@@ -547,7 +548,7 @@ export function DocPage({
     if (!reading && !doc.icon) phoneItems.push({ label: ui("添加图标"), icon: <I.smile />,
       onClick: () => actions.update(doc.id, { icon: randomOf(EMOJI_GROUPS[0].list) }) });
     if (!reading && !doc.cover) phoneItems.push({ label: ui("添加封面"), icon: <I.image />,
-      onClick: () => actions.update(doc.id, { cover: randomOf(COVER_PRESETS.map((_, i) => `gradient:${i}`)), coverY: 50 }) });
+      onClick: () => actions.update(doc.id, { cover: randomOf(COVER_ART).cover, coverY: 50 }) });
     if (suggestions.length) phoneItems.push({ label: ui("查看修订（{0}）", suggestions.length), icon: <I.suggest />,
       onClick: () => setSuggestAnchor({ el: more, id: null }) });
     phoneItems.push({ label: ui("展开侧边栏"), icon: <I.sidebar />, onClick: onExpandSidebar }, "-");
@@ -735,7 +736,13 @@ export function DocPage({
           <button className="icon-btn open-library" title={ui("展开侧边栏")} onClick={onExpandSidebar}><I.sidebar /></button>
         )}
         {phone ? (
-          <button className="icon-btn" title={ui("文档目录")} onClick={(e) => setTocMenu(e.currentTarget)}><I.toc size={22} /></button>
+          <>
+            <button className="icon-btn" title={ui("文档目录")} onClick={(e) => setTocMenu(e.currentTarget)}><I.toc size={22} /></button>
+            {!GUEST && <button className="pd-button pd-mode" onClick={(e) => setModeMenu(e.currentTarget)}>
+              {reading ? ui("阅读") : suggesting ? ui("修订") : ui("编辑")}<I.chevronDown size={14} />
+            </button>}
+            <span className="pd-status" role="status">{status === "saving" && ui("保存中")}</span>
+          </>
         ) : <nav className="crumbs">
           <div className="crumb-current">
             <span className="crumb-title" title={doc.title}>{doc.title || ui("未命名文档")}</span>
@@ -807,8 +814,8 @@ export function DocPage({
           <span className="bar-user"><WhoAvatar who={visitor} size={30} /></span>
         </div>
       </header>
-      {phone && (status !== "saved" || suggesting) && <div role="status" className={`pd-status ${status}`}>
-        {status === "offline" ? GUEST ? ui("连接中断，正在重试") : ui("已离线，改动会在重连后同步") : status === "saving" ? ui("保存中…") : ui("修订模式")}
+      {phone && status === "offline" && <div role="status" className={`pd-status ${status}`}>
+        {GUEST ? ui("连接中断，正在重试") : ui("已离线，改动会在重连后同步")}
       </div>}
 
       <div className="doc-main">
@@ -989,7 +996,7 @@ export function DocPage({
       {tocMenu && !phone && <Popover anchor={tocMenu} placement="bottom-end" className="toc-popup" onClose={() => setTocMenu(null)}>
         <Outline editor={editor} title={doc.title} items={outline} scrollerRef={scrollerRef} numbered={numbered} onClose={() => setTocMenu(null)} onJump={() => setTocMenu(null)} />
       </Popover>}
-      {modeMenu && <Menu anchor={modeMenu} placement="bottom-end" onClose={() => setModeMenu(null)} items={[
+      {modeMenu && <Menu phoneTitle={phone ? ui("切换文档模式") : undefined} anchor={modeMenu} placement="bottom-end" onClose={() => setModeMenu(null)} items={[
         { label: ui("编辑"), icon: <I.edit />, checked: !reading && !suggesting, disabled: viewOnly, hint: viewOnly ? ui("无编辑权限") : undefined, onClick: () => { setSuggesting(false); setReading(false); } },
         { label: ui("修订"), icon: <I.suggest />, hint: viewOnly ? ui("无编辑权限") : ui("修改作为建议"), disabled: viewOnly, checked: !reading && suggesting, onClick: () => { setSuggesting(true); setReading(false); } },
         { label: ui("阅读"), icon: <I.doc />, checked: reading, onClick: () => setReading(true) },
@@ -1028,7 +1035,7 @@ export function DocPage({
           />
         </Popover>
       )}
-      {more && <Menu anchor={more} items={moreItems} onClose={() => setMore(null)} placement="bottom-end" />}
+      {more && <Menu phoneTitle={phone ? doc.title || ui("未命名文档") : undefined} anchor={more} items={moreItems} onClose={() => setMore(null)} placement="bottom-end" />}
       {dialog === "info" && <DocInfoModal doc={doc} editor={editor} commentCount={threads.length} onClose={() => setDialog(null)} />}
       {ownerDialog === "perms" && access && <PermissionsModal doc={doc} settings={access} onChange={setAccess} onClose={() => setOwnerDialog(null)} />}
       {ownerDialog === "transfer" && <TransferOwnerModal doc={doc} owner={access?.owner ?? null} onClose={() => setOwnerDialog(null)} />}
@@ -1310,7 +1317,7 @@ function CoverPicker({ current, onPick, onRemove }: {
   const [tab, setTab] = useState<"official" | "upload">("official");
   const [busy, setBusy] = useState(false);
   const pickRandom = () => {
-    const pool = COVER_PRESETS.map((_, i) => `gradient:${i}`);
+    const pool = [...COVER_ART.map((a) => a.cover), ...COVER_PRESETS.map((_, i) => `gradient:${i}`)];
     const choices = pool.length > 1 ? pool.filter((c) => c !== current) : pool;
     onPick(choices[Math.floor(Math.random() * choices.length)]);
   };
@@ -1336,6 +1343,13 @@ function CoverPicker({ current, onPick, onRemove }: {
       </div>
       {tab === "official" ? (
         <>
+          <div className="palette-title">{ui("精选封面")}</div>
+          <div className="cover-grid cover-art">
+            {COVER_ART.map(({ cover, title, thumbnail }) => (
+              <button key={cover} title={title} aria-label={title} aria-pressed={current === cover}
+                onClick={() => onPick(cover)} style={{ backgroundImage: `url("${thumbnail}")` }} />
+            ))}
+          </div>
           <div className="palette-title">{ui("渐变")}</div>
           <div className="cover-grid">
             {COVER_PRESETS.map((c, i) => (
@@ -1442,7 +1456,7 @@ function DocHeader({ doc, reading, canShare, onUpdate, editor, phone, taskButton
           </button>
         )}
         {!doc.cover && (
-          <button onClick={() => onUpdate({ cover: randomOf(COVER_PRESETS.map((_, i) => `gradient:${i}`)), coverY: 50 })}>
+          <button onClick={() => onUpdate({ cover: randomOf(COVER_ART).cover, coverY: 50 })}>
             <I.image size={14} /> {ui("添加封面")}
           </button>
         )}
@@ -1498,7 +1512,7 @@ function DocHeader({ doc, reading, canShare, onUpdate, editor, phone, taskButton
               if (!event.nativeEvent.isTrusted) return;
               const host = createPacAppBridge({ appId: "pac.docs" });
               try {
-                if (!host.openSource(source)) toast(ui("无法打开来源，请在 PAC App 中重试"));
+                if (!host.openSource(source)) toast(ui("无法打开来源，请在 PAC 中重试"));
               } finally {
                 host.dispose();
               }

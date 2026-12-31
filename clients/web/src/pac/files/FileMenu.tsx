@@ -43,11 +43,14 @@ import {
 } from "~/components/ui/menu";
 
 import { PacPlaceIcon } from "../workspace/PlaceIcon";
-import { usePacCompact } from "../shell/pacPhone";
+
 import type { PacFilesUploadSource } from "./attachSources.logic";
 import { useFavoriteFolders } from "./useFavoriteFolders";
 import { useTags } from "./useFilesData";
 import { PhoneFileArt } from "./PhoneFileArt";
+
+
+import { useFileParentLabel } from "./labels";
 
 export interface MenuTarget {
   readonly entry: FileEntry;
@@ -65,12 +68,15 @@ function FileMenuContents({
   preview: FileEntry | null;
   children: ReactNode;
 }) {
+  const parentLabel = useFileParentLabel();
   if (!preview) return children;
   return (
     <>
       <div data-file-context-preview="" aria-hidden="true">
         <PhoneFileArt entry={preview} large />
-        <span className="max-w-full truncate">{preview.name}</span>
+        {((
+          <span className="max-w-full truncate">{preview.name}</span>
+        ))}
       </div>
       <div data-file-context-actions="" role="group" aria-label={preview.name} tabIndex={0}>
         {children}
@@ -108,7 +114,8 @@ export function FileMenu(props: {
   readonly onTrash: (entries: ReadonlyArray<FileEntry>) => void;
 }) {
   const gt = useGT();
-  const phone = usePacCompact();
+
+
   const entry = props.target?.entry ?? null;
   const isFile = entry !== null && entry.type !== "dir";
   const openWith = useFileOpenWith(entry, props.hasDesktop);
@@ -136,11 +143,11 @@ export function FileMenu(props: {
 
   // Pa3 13.01 keeps the single-file menu short. Native sharing, links and
   // downloads stay available together without changing bulk or desktop actions.
-  const groupSharing = phone && isFile && !many;
+  const groupSharing = false;
   const shareLink = isFile && (
     <MenuItem onClick={close(() => props.onShare(entry))}>
       <Share2Icon />
-      <MenuItemLabel>{groupSharing ? gt`Create link` : gt`Share…`}</MenuItemLabel>
+      <MenuItemLabel>{(gt`Share…`)}</MenuItemLabel>
     </MenuItem>
   );
   const nativeShare = isFile && window.__pacExportFile && (
@@ -183,7 +190,7 @@ export function FileMenu(props: {
         <MenuPopup
           anchor={pointAnchor(props.target.point)}
           data-pac-files-menu="context"
-          data-file-preview-menu={phone && !many ? "" : undefined}
+          data-file-preview-menu={(undefined)}
           side="bottom"
           align="start"
           sideOffset={2}
@@ -191,7 +198,7 @@ export function FileMenu(props: {
           // Rename puts focus in the row; closing the menu must not take it back.
           finalFocus={false}
         >
-          <FileMenuContents preview={phone && !many ? entry : null}>
+          <FileMenuContents preview={(null)}>
             {!many ? (
               <>
                 <MenuItem onClick={close(() => props.onOpen(entry))}>
@@ -201,13 +208,8 @@ export function FileMenu(props: {
                   </MenuItemLabel>
                   <MenuShortcut>↵</MenuShortcut>
                 </MenuItem>
-                {phone && canPreview && (
-                  <MenuItem onClick={close(() => props.onPreview(entry))}>
-                    <EyeIcon />
-                    <MenuItemLabel>{gt`Quick Look`}</MenuItemLabel>
-                  </MenuItem>
-                )}
-                {!groupSharing && nativeShare}
+
+                {(nativeShare)}
                 {isFile && (!window.__pacExportFile || apps.length > 0) ? (
                   <MenuItem
                     onClick={close(() => props.onOpenInNewTab(entry, apps[0]?.appId ?? null))}
@@ -241,18 +243,18 @@ export function FileMenu(props: {
                     </MenuItemLabel>
                   </MenuItem>
                 ) : null}
-                {(!phone && canPreview) || apps.length > 0 ? (
+                {((canPreview)) || apps.length > 0 ? (
                   <MenuSub>
                     <MenuSubTrigger>
                       <LayoutGridIcon />
                       <T>Open with</T>
                     </MenuSubTrigger>
-                    <MenuSubPopup className="min-w-56">
-                      {!phone && canPreview ? (
+                    <MenuSubPopup data-pac-file-submenu="" className="min-w-56">
+                      {(canPreview) ? (
                         <MenuItem onClick={close(() => props.onPreview(entry))}>
                           <EyeIcon />
                           <MenuItemLabel>
-                            <T>Preview in Pac</T>
+                            <T>Preview in PAC</T>
                           </MenuItemLabel>
                         </MenuItem>
                       ) : null}
@@ -270,7 +272,7 @@ export function FileMenu(props: {
                 ) : null}
               </>
             ) : null}
-            {!groupSharing && exportActions}
+            {(exportActions)}
             <MenuSeparator />
             {!many ? (
               <>
@@ -294,10 +296,11 @@ export function FileMenu(props: {
                     <TagIcon />
                     <T>Add tag</T>
                   </MenuSubTrigger>
-                  <MenuSubPopup className="min-w-44">
+                  <MenuSubPopup data-pac-file-submenu="" data-pac-file-tags="" className="min-w-44">
                     {tagNames.map((tag) => (
                       <MenuCheckboxItem
                         key={tag}
+                        indicatorPlacement={("start")}
                         checked={tags.includes(tag)}
                         onCheckedChange={(checked) =>
                           props.onTagsChange(
@@ -312,25 +315,14 @@ export function FileMenu(props: {
                     ))}
                     {tagNames.length > 0 ? <MenuSeparator /> : null}
                     <MenuItem onClick={close(() => props.onNewTag(entry))}>
+
                       <MenuItemLabel>{gt`New tag…`}</MenuItemLabel>
                     </MenuItem>
                   </MenuSubPopup>
                 </MenuSub>
-                {groupSharing ? (
-                  <MenuSub>
-                    <MenuSubTrigger>
-                      <Share2Icon />
-                      <MenuItemLabel>{gt`Share…`}</MenuItemLabel>
-                    </MenuSubTrigger>
-                    <MenuSubPopup className="min-w-52" data-pac-file-sharing="">
-                      {shareLink}
-                      {nativeShare}
-                      {exportActions}
-                    </MenuSubPopup>
-                  </MenuSub>
-                ) : (
+                {((
                   shareLink
-                )}
+                ))}
                 <MenuItem onClick={close(() => props.onCopyPath(entry))}>
                   <CopyIcon />
                   <MenuItemLabel>
@@ -383,7 +375,7 @@ export function FolderMenu(props: {
       {props.point ? (
         <MenuPopup
           anchor={pointAnchor(props.point)}
-          // On a phone a long-press menu is an action sheet above the tab bar (pacPhone.css).
+          // On a phone a long-press menu is an action sheet above the tab bar.
           data-pac-files-menu="context"
           side="bottom"
           align="start"

@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "O PAC se conecta a dispositivos na rede local para usar ambientes remotos e executar comandos de terminais e agentes de programação.";
+"NSCalendarsUsageDescription" = "Os comandos que você executa no PAC podem precisar de acesso aos seus calendários.";
+"NSCalendarsFullAccessUsageDescription" = "Os comandos que você executa no PAC podem precisar ler e gravar eventos nos seus calendários.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Os comandos que você executa no PAC podem precisar adicionar eventos aos seus calendários.";
+"NSScreenCaptureUsageDescription" = "O PAC captura a janela ativa quando você usa o atalho de captura de janela.";
+"NSCameraUsageDescription" = "O PAC permite que comandos executados por terminais e agentes de programação usem a câmera.";
+"NSMicrophoneUsageDescription" = "O PAC permite que comandos executados por terminais e agentes de programação usem o microfone.";
+"NSAppleEventsUsageDescription" = "O PAC permite que comandos executados por terminais e agentes de programação controlem outros apps.";
+"NSSpeechRecognitionUsageDescription" = "Ao selecionar Apple Speech, o PAC transcreve seu ditado neste Mac.";
+"NSAudioCaptureUsageDescription" = "O PAC usa o áudio do sistema para animar a linha do tempo do chat.";

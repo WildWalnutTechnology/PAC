@@ -7,9 +7,28 @@
    Only loops are listed. An animation that ends marks an arrival or a change of state, and
    holding it could leave content on its first, invisible frame. Loaders are left running too:
    a frozen loader reads as a hang. */
+[data-pac-offscreen][data-work-mark],
+[data-pac-offscreen][data-pac-space-running]::before,
+[data-pac-offscreen][data-pac-space-running]::after,
 :root[data-pac-window-resting] [data-pac-status="running"] > span,
+:root[data-pac-window-resting] [data-pac-space-running]::before,
+:root[data-pac-window-resting] [data-pac-space-running]::after,
+:root[data-pac-window-resting] [data-pac-space-count="running"]::before,
+:root[data-pac-window-resting] [data-work-avatar] [data-work-mark],
+:root[data-pac-window-resting] [data-work-lead]:not([data-moving]) [data-lead-actor],
+:root[data-pac-window-resting] [data-pac-command="running"] [data-command-mark],
+:root[data-pac-window-resting]
+  .pac-skin-avatar[data-motion]:is(
+    [data-state="thinking"],
+    [data-state="running"],
+    [data-state="computerRunning"],
+    [data-state="controllingComputer"]
+  )
+  > img,
+:root[data-pac-window-resting] .pac-skin-avatar[data-motion][data-state="needYou"]::after,
 :root[data-pac-window-resting] .pac-thread-background::after,
 :root[data-pac-window-resting] [data-pac-logo-light],
+:root[data-pac-window-resting] [data-work-mark],
 :root[data-pac-window-resting] [data-pac-composer-rim],
 :root[data-pac-window-resting] [data-pac-reply-tail] .chat-markdown::after,
 :root[data-pac-window-resting] [data-pac-reply-tail] .chat-markdown *::after {

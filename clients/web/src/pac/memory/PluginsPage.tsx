@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useAiosVisitField } from "./phoneAiosVisit";
 import { useGT } from "gt-react";
 import { ExtensionIcon } from "../settings/ExtensionIcon";
 import { PuzzleIcon, RefreshCwIcon } from "lucide-react";
-import { useState } from "react";
 
 import { Input } from "~/components/ui/input";
 import { isPacApiError } from "../api";
@@ -22,7 +22,7 @@ import {
   SettingsPageBody,
 } from "../settings/ui";
 import { usePacComputer } from "../usePacApi";
-import { PhoneAiosSearch, PhoneMemoryChrome } from "./PhoneMemoryChrome";
+
 import type { AiosInventory } from "./useAiosInventory";
 
 const hosts = ["codex", "grok", "claude"] as const;
@@ -52,7 +52,7 @@ export function PluginsPage({ report }: { readonly report: AiosInventory["plugin
   const gt = useGT();
   const compact = usePacCompact();
   const { computer } = usePacComputer();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useAiosVisitField("pluginQuery", "");
   const term = query.toLowerCase().trim();
   const plugins = report.data?.plugins.filter((plugin) =>
     [plugin.id, plugin.name, HARNESS_SOURCE_NAMES[plugin.source]].some((name) =>
@@ -74,62 +74,7 @@ export function PluginsPage({ report }: { readonly report: AiosInventory["plugin
   );
   const hint = gt`Manage plugins in Codex or Grok with /plugins or in Claude Code with /plugin, then refresh this list.`;
   const empty = term ? gt`No matching plugins` : gt`No plugins detected on this computer.`;
-  if (compact)
-    return (
-      <PhoneMemoryChrome
-        page="plugins"
-        title={gt`Manage plugins`}
-        standalone
-        actions={
-          <button
-            type="button"
-            data-pac-phone-circle=""
-            aria-label={gt`Refresh`}
-            disabled={report.loading}
-            onClick={report.reload}
-          >
-            <RefreshCwIcon size={20} strokeWidth={1.7} />
-          </button>
-        }
-      >
-        {unsupported ? <PluginUpgrade /> : status}
-        {!unsupported && plugins && (
-          <>
-            <PhoneAiosSearch label={gt`Search plugins`} value={query} onChange={setQuery} />
-            {hosts.map((source) => {
-              const group = plugins.filter((plugin) => plugin.source === source);
-              if (!group.length) return null;
-              return (
-                <section key={source} data-aios-host="">
-                  <header>
-                    <h2>{HARNESS_SOURCE_NAMES[source]}</h2>
-                    <PluginCommand source={source} />
-                  </header>
-                  {group.map((plugin) => (
-                    <article key={plugin.id}>
-                      <ExtensionIcon kind="plugin" id={plugin.id} size="lg" />
-                      <div className="min-w-0 wrap-anywhere">
-                        <h3>{plugin.name}</h3>
-                        <p>{[plugin.id, plugin.version].filter(Boolean).join(" · ")}</p>
-                        <p data-enabled={plugin.enabled}>
-                          {[
-                            plugin.projectOnly && gt`Project only`,
-                            plugin.enabled ? gt`On` : gt`Off`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                    </article>
-                  ))}
-                </section>
-              );
-            })}
-            <p data-aios-caption="">{plugins.length ? hint : empty}</p>
-          </>
-        )}
-      </PhoneMemoryChrome>
-    );
+
   return (
     <SettingsPageBody
       title={gt`Plugins`}

@@ -110,7 +110,7 @@ export function createEnvironmentModule(options: { run?: Run; ttlMs?: number } =
       {
         name: "pac_system_doctor",
         description:
-          "Run fresh ACO module, storage, local Docker engine and desktop dependency checks. No personal data or screen is returned. Live desktop tests are available to the user in PAC App or pac doctor --desktop.",
+          "Run fresh ACO module, storage, local Docker engine and desktop dependency checks. No personal data or screen is returned. Live desktop tests are available to the user in PAC or pac doctor --desktop.",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
         readOnly: true,
         approval: "never",

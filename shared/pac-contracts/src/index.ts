@@ -6,6 +6,7 @@
 export * from "./common.ts";
 export * from "./locale.ts";
 export * from "./system.ts";
+export * from "./activity.ts";
 export * from "./files.ts";
 export * from "./nativeDesktopApps.ts";
 export * from "./apps.ts";
@@ -20,6 +21,7 @@ export * from "./toolkit.ts";
 export * from "./memory.ts";
 export * from "./llm.ts";
 export * from "./appImages.ts";
+export * from "./appArt.ts";
 export * from "./packs.ts";
 export * from "./connection.ts";
 export * from "./onboarding.ts";

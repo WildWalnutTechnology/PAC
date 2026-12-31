@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   NOTIFICATIONS,
+  inQuietHours,
   normalizeNotificationPrefs,
   notificationAllowed,
   type PacNotificationEvent,
@@ -18,10 +19,14 @@ export const notificationPrefsKey = (id: EnvironmentId) =>
   pacCacheKey(id, pacReadName(NOTIFICATIONS.preferences));
 
 // Notifications can arrive while the connection gate has no workspace mounted.
-function systemAllowed(environmentId: EnvironmentId, event: PacNotificationEvent): boolean {
+export function systemAllowed(
+  environmentId: EnvironmentId,
+  event: PacNotificationEvent | "software-update",
+): boolean {
   const prefs = normalizeNotificationPrefs(
     pacCache.read(notificationPrefsKey(environmentId))?.data,
   );
+  if (event === "software-update") return !inQuietHours(prefs, new Date());
   return notificationAllowed(prefs, event, "system", new Date());
 }
 
@@ -43,19 +48,21 @@ export function guideNotificationMode(environmentId: EnvironmentId, failed: bool
 
 /** Subscription and outage alerts stay visible across workspaces. */
 export function showPacSystemNotification(
-  source: "subscription" | { environmentId: EnvironmentId; event: PacNotificationEvent },
+  source:
+    | "subscription"
+    | { environmentId: EnvironmentId; event: PacNotificationEvent | "software-update" },
   title: string,
   body: string,
   /** What a click opens, after the window comes to the front. */
   onClick?: () => void,
-): void {
-  if (source !== "subscription" && !systemAllowed(source.environmentId, source.event)) return;
+): boolean {
+  if (source !== "subscription" && !systemAllowed(source.environmentId, source.event)) return false;
   if (
     !hasDesktopNotifications(getClientSettings().notificationMode) ||
     typeof Notification === "undefined" ||
     Notification.permission !== "granted"
   )
-    return;
+    return false;
   try {
     const tag =
       source === "subscription"
@@ -75,7 +82,9 @@ export function showPacSystemNotification(
       void window.desktopBridge?.revealWindow().catch(() => undefined);
       onClick?.();
     });
+    return true;
   } catch {
     // Some browsers expose Notification but reject desktop presentation.
+    return false;
   }
 }

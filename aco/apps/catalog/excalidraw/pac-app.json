@@ -1,0 +1,32 @@
+{
+  "id": "catalog.excalidraw",
+  "version": "2026.12.31",
+  "minAcoVersion": "0.5.48",
+  "description": "手绘风格的白板，画草图、流程图和架构图。",
+  "category": "design",
+  "tags": [
+    "agent-toolbox",
+    "self-hosted"
+  ],
+  "homepage": "https://excalidraw.com",
+  "source": "https://github.com/excalidraw/excalidraw",
+  "license": "MIT",
+  "ui": {
+    "title": "Excalidraw",
+    "icon": "pen-tool",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/excalidraw:2026.12.31",
+    "port": 80,
+    "health": "/"
+  },
+  "data": {
+    "volumes": []
+  },
+  "needs": {
+    "memory_mb": 128,
+    "network": "none",
+    "idle_stop": "30m"
+  }
+}

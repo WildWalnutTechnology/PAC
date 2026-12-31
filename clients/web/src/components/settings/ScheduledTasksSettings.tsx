@@ -1,3 +1,6 @@
+// PAC: share the iPhone state artwork without changing desktop task flows.
+
+
 // PAC: measure user submissions after permission checks and confirmation.
 import { measureAutomation } from "~/pac/automationAnalytics";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -8,24 +11,7 @@ import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-sett
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
-import {
-  AlarmClockIcon,
-  ArrowRightIcon,
-  CalendarClockIcon,
-  ChevronDownIcon,
-  Clock3Icon,
-  CopyIcon,
-  FlaskConicalIcon,
-  InboxIcon,
-  MessageSquareIcon,
-  MoreHorizontalIcon,
-  PackageIcon,
-  PencilIcon,
-  PlayIcon,
-  GitBranchIcon,
-  PlusIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { AlarmClockIcon, ArrowRightIcon, CalendarClockIcon, ChevronDownIcon, Clock3Icon, CopyIcon, FlaskConicalIcon, InboxIcon, MessageSquareIcon, MoreHorizontalIcon, PackageIcon, PencilIcon, PlayIcon, GitBranchIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import type {
   EnvironmentId,
@@ -1166,6 +1152,7 @@ function WebhookDeliveriesDialog({
   readonly onClose: () => void;
 }) {
   const messages = useMessages();
+
   const gt = useGT();
   const deliveriesQuery = useEnvironmentQuery(
     serverEnvironment.scheduledTaskWebhookDeliveries({
@@ -1214,11 +1201,19 @@ function WebhookDeliveriesDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          {selectedId !== null && selected === null && selectedQuery.error === null ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              <T>Loading delivery…</T>
-            </p>
+          {error ? (
+            ((
+              <p className="text-sm text-destructive">{error}</p>
+            ))
+          ) : null}
+          {(selectedId !== null &&
+            selected === null &&
+            selectedQuery.error === null ? (
+            ((
+              <p className="text-sm text-muted-foreground" role="status">
+                <T>Loading delivery…</T>
+              </p>
+            ))
           ) : selected ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -1275,13 +1270,17 @@ function WebhookDeliveriesDialog({
               </DeliveryBlock>
             </div>
           ) : selectedId !== null ? null : deliveries === null ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              <T>Loading deliveries…</T>
-            </p>
+            ((
+              <p className="text-sm text-muted-foreground" role="status">
+                <T>Loading deliveries…</T>
+              </p>
+            ))
           ) : deliveries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <T>No requests yet.</T>
-            </p>
+            ((
+              <p className="text-sm text-muted-foreground">
+                <T>No requests yet.</T>
+              </p>
+            ))
           ) : (
             <ul className="divide-y divide-border">
               {deliveries.map((delivery) => (
@@ -1320,7 +1319,7 @@ function WebhookDeliveriesDialog({
                 </li>
               ))}
             </ul>
-          )}
+          ))}
         </DialogPanel>
         <DialogFooter>
           {selectedId !== null ? (
@@ -1334,6 +1333,7 @@ function WebhookDeliveriesDialog({
               disabled={deliveriesQuery.isPending}
               onClick={deliveriesQuery.refresh}
             >
+
               <T>Refresh</T>
             </Button>
           )}
@@ -2702,6 +2702,7 @@ function ScheduledTaskEditorForm({
           }
           onClick={() => void submit()}
         >
+
           {draft.editingId ? gt`Save task` : gt`Create task`}
         </Button>
       </DialogFooter>

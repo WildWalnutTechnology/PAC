@@ -14,7 +14,9 @@ import { agentSetupNotice } from "~/pac/harness/agentAccess.logic";
 import { pacProviderLabel } from "~/pac/website"; // PAC: display name only, keep model IDs intact.
 import { isPacProduct } from "~/pac/product"; // PAC: show the account and action the user can take.
 import { PacSettingsControls } from "~/pac/settings/controlsContext";
-import { PhoneModelContext, phoneModelListHeight } from "~/pac/touch/phoneModelContext";
+
+import { phoneComposerModel } from "~/pac/touch/phoneComposerModel";
+import { phoneModelListHeight } from "~/pac/touch/phoneModelContext";
 import { agentLink } from "~/pac/settings/agentTargets.logic";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
@@ -261,6 +263,8 @@ function ModelPickerProviderNotices({
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  // PAC: Keep the phone catalog's empty state inside the combobox's results region.
+  const phone = false && window.__pacFormFactor === "phone";
   return (
     <>
       {setupEntries.length > 0 ? (
@@ -291,7 +295,9 @@ function ModelPickerProviderNotices({
           })}
         </div>
       ) : (
-        <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
+        <ComboboxEmpty className="empty:h-0">
+          {(emptyLabel)}
+        </ComboboxEmpty>
       )}
       {updateRequiredNotices.map(({ instanceId, notice, canUpdateInSettings }) => (
         <p
@@ -441,7 +447,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onOpenProviderSetup,
   } = props;
   const pacSettings = useContext(PacSettingsControls);
-  const phone = useContext(PhoneModelContext);
+  const phone = false;
   const [searchQuery, setSearchQuery] = useState("");
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
@@ -1470,7 +1476,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       ) : null
                     }
                     modelLogo={model.modelLogo}
-                    name={model.name}
+                    name={
+                      phone ? (phoneComposerModel(model.slug)?.label ?? model.name) : model.name
+                    }
                     subProvider={model.subProvider && pacProviderLabel(model.subProvider)}
                     instanceId={model.instanceId}
                     driverKind={model.driverKind}

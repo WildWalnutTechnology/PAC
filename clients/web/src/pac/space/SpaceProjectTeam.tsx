@@ -7,6 +7,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "~/components/ui/tooltip";
 import { useProjectTeam } from "../shell/WorkProjectBots";
 import { PacModelIcon } from "../shell/PacSidebarVisuals";
+import { pauseOffscreenLoop } from "../shell/windowRest";
 import {
   resolvePacModelKindFromText,
   type PacProjectNode,
@@ -40,7 +41,7 @@ export function SpaceCard(
       data-pac-space-selected={props.selected ? "true" : undefined}
       className="isolate flex min-w-0 flex-col gap-1 px-3 py-2"
     >
-      {props.running && <span aria-hidden data-pac-space-running="" />}
+      {props.running && <span ref={pauseOffscreenLoop} aria-hidden data-pac-space-running="" />}
       <div className="flex min-w-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger
@@ -73,7 +74,7 @@ export function useSpaceTeam<P extends PacSidebarProject, T extends PacSidebarTh
   readonly node: PacProjectNode<P, T>;
 }) {
   const { project, allThreads } = props.node;
-  const { bots, team } = useProjectTeam(project);
+  const { bots, retry, role, team } = useProjectTeam(project);
   const running =
     props.node.computer?.phase === "connected" &&
     (bots.some((bot) => !bot.paused && bot.activity?.status === "running") ||
@@ -89,11 +90,12 @@ export function useSpaceTeam<P extends PacSidebarProject, T extends PacSidebarTh
     const name = value?.trim();
     if (name && !models.has(name.toLowerCase())) models.set(name.toLowerCase(), name);
   }
-  return { bots, models, running, leadId: team?.leadId ?? undefined };
+  return { bots, models, retry, role, running, leadId: team?.leadId ?? undefined };
 }
 
 export function SpaceProjectTeam<P extends PacSidebarProject, T extends PacSidebarThread>(
   props: CardActions & {
+    readonly phoneDrawer?: boolean;
     readonly resolveStatus: (thread: T) => PacThreadStatus;
     readonly node: PacProjectNode<P, T>;
     readonly onOpenBot: (id: string) => void;
@@ -116,7 +118,10 @@ export function SpaceProjectTeam<P extends PacSidebarProject, T extends PacSideb
       running={running}
     >
       {(bots.length > 0 || first) && (
-        <div className="flex min-w-0 items-center gap-2 text-xs text-sidebar-muted-foreground">
+        <div
+          data-phone-space-team={props.phoneDrawer ? "" : undefined}
+          className="flex min-w-0 items-center gap-2 text-xs text-sidebar-muted-foreground"
+        >
           {bots.length > 0 && (
             <div className="flex shrink-0 items-center">
               {bots.slice(0, botLimit).map((bot) => (
@@ -131,7 +136,12 @@ export function SpaceProjectTeam<P extends PacSidebarProject, T extends PacSideb
                       />
                     }
                   >
-                    <BotAvatar bot={bot} state={projectBotState(bot)} size={20} motion={false} />
+                    <BotAvatar
+                      bot={bot}
+                      state={projectBotState(bot)}
+                      size={props.phoneDrawer ? 32 : 20}
+                      motion={false}
+                    />
                   </TooltipTrigger>
                   <TooltipPopup>{bot.name}</TooltipPopup>
                 </Tooltip>
@@ -149,7 +159,12 @@ export function SpaceProjectTeam<P extends PacSidebarProject, T extends PacSideb
                   >
                     +{bots.length - botLimit}
                   </PopoverTrigger>
-                  <PopoverPopup padding="compact" align="start" width="sm">
+                  <PopoverPopup
+                    padding="compact"
+                    align={props.phoneDrawer ? "end" : "start"}
+                    width="sm"
+                    touchBackdrop={!!props.phoneDrawer}
+                  >
                     <div className="max-h-64 overflow-y-auto">
                       {bots.slice(botLimit).map((bot) => (
                         <button
@@ -179,13 +194,21 @@ export function SpaceProjectTeam<P extends PacSidebarProject, T extends PacSideb
                   />
                 }
               >
-                <PacModelIcon kind={resolvePacModelKindFromText([first])} size={13} />
+                <PacModelIcon
+                  kind={resolvePacModelKindFromText([first])}
+                  size={props.phoneDrawer ? 15 : 13}
+                />
                 <span className="truncate">{first}</span>
                 {names.length > 1 && (
                   <span className="shrink-0 tabular-nums">+{names.length - 1}</span>
                 )}
               </PopoverTrigger>
-              <PopoverPopup padding="compact" align="start" width="sm">
+              <PopoverPopup
+                padding="compact"
+                align={props.phoneDrawer ? "end" : "start"}
+                width="sm"
+                touchBackdrop={!!props.phoneDrawer}
+              >
                 <ul className="max-h-64 overflow-y-auto overscroll-contain">
                   {names.map((name) => (
                     <li key={name} className="flex min-h-8 items-center gap-2 py-1 text-sm">

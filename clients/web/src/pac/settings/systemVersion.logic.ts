@@ -1,5 +1,5 @@
 /** 实例概览 · 系统版本: which runtime release runs, what the latest one brings, and the update watch. */
-import type { PacRuntimeReleases } from "@t3tools/pac-bridge";
+import type { PacAccountComputer, PacRuntimeReleases } from "@t3tools/pac-bridge";
 import type { PacRuntimeUpdateError, PacRuntimeUpdateFailure } from "@t3tools/pac-contracts";
 
 export type PacRuntimeRelease = PacRuntimeReleases["releases"][number];
@@ -18,6 +18,24 @@ export function compareVersions(a: string, b: string): number {
     if (diff !== 0) return diff > 0 ? 1 : -1;
   }
   return 0;
+}
+
+/** What a computer installs next: on the development channel that is the newer development build. */
+export function channelReleases(
+  computer: Pick<PacAccountComputer, "runtimeChannel"> | null,
+  runtime: PacRuntimeReleases | null | undefined,
+): PacRuntimeReleases | null | undefined {
+  const dev = runtime?.dev;
+  if (computer?.runtimeChannel !== "dev" || !runtime || !dev?.latest) return runtime;
+  if (runtime.latest !== null && compareVersions(dev.latest, runtime.latest) <= 0) return runtime;
+  const added = new Set(dev.releases.map((release) => release.version));
+  return {
+    latest: dev.latest,
+    releases: [
+      ...dev.releases,
+      ...runtime.releases.filter((release) => !added.has(release.version)),
+    ],
+  };
 }
 
 export type SystemVersionStatus = "up-to-date" | "available" | "unknown";

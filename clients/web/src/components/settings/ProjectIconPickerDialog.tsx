@@ -533,7 +533,7 @@ function ProjectIconPickerBody({
         <Button variant="outline" onClick={onClose}>
           <T>Cancel</T>
         </Button>
-        <Button onClick={save} disabled={!icon}>
+        <Button data-phone-save-icon="" onClick={save} disabled={!icon}>
           <T>Save icon</T>
         </Button>
       </DialogFooter>

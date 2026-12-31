@@ -32,8 +32,9 @@ import { usePacComputers } from "./useComputers";
 import { useOpenPacDevice } from "./useOpenPacDevice";
 import { pacDeviceHost, type PacWorkPlace } from "./workPlaces.logic";
 import { isBotProject } from "../bots/botProjects.logic";
+
 import { usePacCompact } from "../shell/pacPhone";
-import { PhoneChatSheetHeading } from "../touch/PhoneChatSheets";
+
 
 /**
  * The new-session composer's target as one control: first the computer (a cloud computer or one
@@ -54,6 +55,7 @@ export function PacDraftTargetPickers(props: {
   const gt = useGT();
   const menuProps = useComposerMenuProps();
   const compact = usePacCompact();
+
   const [open, setOpen] = useState(false);
   const places = usePacWorkPlaces(open, environmentId);
   const links = usePacComputerLinks();
@@ -220,11 +222,11 @@ export function PacDraftTargetPickers(props: {
         side="top"
         padding="none"
         className="w-[34rem] max-w-[calc(100vw-2rem)]"
-        data-pac-chat-sheet={compact ? "project" : undefined}
+        data-pac-chat-sheet={(undefined)}
         touchBackdrop={compact}
         {...menuProps}
       >
-        {compact && <PhoneChatSheetHeading title={gt`Select a project`} close={close} />}
+
         <div
           className="flex max-h-[min(24rem,var(--available-height,24rem))] min-h-0 flex-col sm:flex-row"
           data-pac-place-project-popup
@@ -235,9 +237,11 @@ export function PacDraftTargetPickers(props: {
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 pb-1.5">
               {places.length === 0 ? (
-                <div className="px-2 py-3 text-muted-foreground text-xs">
-                  <T>Looking for your computers…</T>
-                </div>
+                ((
+                  <div className="px-2 py-3 text-muted-foreground text-xs">
+                    <T>Looking for your computers…</T>
+                  </div>
+                ))
               ) : null}
               {places.map((place) => (
                 <PlaceRow
@@ -267,9 +271,11 @@ export function PacDraftTargetPickers(props: {
               ) : null}
             </div>
             {shownPlace === null ? null : !shownPlace.available ? (
-              <div className="px-3 py-3 text-muted-foreground text-xs">
-                <T>This computer cannot take work right now.</T>
-              </div>
+              ((
+                <div className="px-3 py-3 text-muted-foreground text-xs">
+                  <T>This computer cannot take work right now.</T>
+                </div>
+              ))
             ) : (
               <>
                 {(byPlace.get(shownPlace.key)?.length ?? 0) > 6 ? (
@@ -331,9 +337,11 @@ export function PacDraftTargetPickers(props: {
                     />
                   ))}
                   {search !== "" && shownProjects.length === 0 ? (
-                    <div className="px-2 py-2 text-muted-foreground text-xs">
-                      <T>No matching projects.</T>
-                    </div>
+                    ((
+                      <div className="px-2 py-2 text-muted-foreground text-xs">
+                        <T>No matching projects.</T>
+                      </div>
+                    ))
                   ) : null}
                   <div className="mt-1 border-border border-t pt-1">
                     <OptionRow

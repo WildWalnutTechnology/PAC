@@ -8,7 +8,7 @@ import { hostArch, hostPlatform } from "./util.ts";
 const requireForNodePty = NodeModule.createRequire(import.meta.url);
 let helperChecked = false;
 
-/** node-pty, loaded the way T3's terminal loads it (apps/server/src/terminal/NodePtyAdapter.ts). */
+/** node-pty, loaded as in the server terminal (aco/server/src/terminal/NodePtyAdapter.ts). */
 export function nodePtySpawn(
   file: string,
   args: readonly string[],
@@ -27,7 +27,7 @@ export function nodePtySpawn(
         if (NodeFS.existsSync(helper)) NodeFS.chmodSync(helper, 0o755);
       }
     } catch {
-      // T3's terminal does the same; a missing helper fails the spawn below with its own error.
+      // The server terminal handles this the same way. The spawn below reports a missing helper.
     }
   }
   return pty.spawn(file, [...args], { name: "xterm-256color", ...options });

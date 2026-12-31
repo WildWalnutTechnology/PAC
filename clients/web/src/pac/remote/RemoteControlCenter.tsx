@@ -187,7 +187,7 @@ export function RemoteControlCenter(props: {
                 <input
                   type="checkbox"
                   className="size-4 accent-foreground"
-                  checked={prefs.lockOnEnd}
+                  checked={state.host.lockOnEnd || prefs.lockOnEnd}
                   onChange={(event) => update({ lockOnEnd: event.currentTarget.checked })}
                 />
               </label>

@@ -666,7 +666,10 @@ export function PacMacFolderBrowser(props: {
 
       {/* Go to Folder Input Bar (⌘⇧G) */}
       {pathBarOpen ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/35 px-3 py-2">
+        <div
+          data-pac-folder-bar=""
+          className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/35 px-3 py-2"
+        >
           <span className="shrink-0 text-xs font-medium text-muted-foreground">
             <T>Go to folder:</T>
           </span>
@@ -1032,7 +1035,10 @@ export function PacMacFolderBrowser(props: {
       </div>
 
       {/* Finder Path Bar */}
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/25 px-3 text-xs">
+      <div
+        data-pac-folder-bar=""
+        className="flex h-9 shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/25 px-3 text-xs"
+      >
         <nav
           aria-label={gt`Folder path`}
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"

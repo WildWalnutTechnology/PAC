@@ -460,7 +460,12 @@ export class FileSkillStore implements SkillStore {
     const folder = NodePath.join(this.dirOf(targetUri), name);
     if (!NodeFS.existsSync(folder)) return false;
     NodeFS.mkdirSync(NodePath.dirname(parked), { recursive: true });
-    NodeFS.rmSync(parked, { recursive: true, force: true });
+    if (NodeFS.lstatSync(parked, { throwIfNoEntry: false }))
+      throw new PacHttpError(
+        409,
+        "skill_exists",
+        "A parked copy already exists. Both copies have been kept.",
+      );
     NodeFS.renameSync(folder, parked);
     return true;
   }
@@ -470,16 +475,28 @@ export class FileSkillStore implements SkillStore {
     targetUri?: string,
   ): Promise<{ name: string; uri: string } | undefined> {
     const parked = this.parkedFolder(name, targetUri);
-    if (!NodeFS.existsSync(NodePath.join(parked, "SKILL.md"))) return undefined;
     const folder = NodePath.join(this.dirOf(targetUri), name);
+    if (NodeFS.lstatSync(folder, { throwIfNoEntry: false }))
+      throw new PacHttpError(
+        409,
+        "skill_exists",
+        "Move the conflicting folder before restoring. Both copies have been kept.",
+      );
+    if (!NodeFS.existsSync(NodePath.join(parked, "SKILL.md"))) return undefined;
     NodeFS.mkdirSync(NodePath.dirname(folder), { recursive: true });
-    NodeFS.rmSync(folder, { recursive: true, force: true });
     NodeFS.renameSync(parked, folder);
     return { name, uri: folder };
   }
 
   async dropParkedSkill(name: string, targetUri?: string): Promise<void> {
-    NodeFS.rmSync(this.parkedFolder(name, targetUri), { recursive: true, force: true });
+    const parked = this.parkedFolder(name, targetUri);
+    if (NodeFS.lstatSync(NodePath.join(this.dirOf(targetUri), name), { throwIfNoEntry: false }))
+      throw new PacHttpError(
+        409,
+        "skill_exists",
+        "Move the conflicting folder before deleting the disabled skill.",
+      );
+    NodeFS.rmSync(parked, { recursive: true, force: true });
   }
 
   /** Reads a file inside one of the skill folders (e.g. `<folder>/SKILL.md`). */

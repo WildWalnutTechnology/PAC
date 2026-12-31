@@ -1,4 +1,4 @@
-import type { SpaceEvent, SpaceNode, SpaceOverview, WorkTurn } from "./spaceOverview.types";
+import type { SpaceEvent, SpaceNode, SpaceRecords, WorkTurn } from "./spaceOverview.types";
 import type { WorkDecision } from "./spaceWorkDecisions.logic";
 import { turnKey } from "./spaceTimeline.logic";
 import {
@@ -18,7 +18,7 @@ function endOf(moment: WorkMoment, turn: WorkTurn | undefined) {
   return completed !== undefined && completed > moment.time ? completed : moment.time;
 }
 
-export function workClock(overview: SpaceOverview, records: readonly SpaceEvent[]) {
+export function workClock(overview: SpaceRecords, records: readonly SpaceEvent[]) {
   const turns = new Map(overview.workTurns?.map((turn) => [keyOf(turn), turn]));
   const times = workMoments(records).map((moment) => endOf(moment, turns.get(moment.key)));
   return { moments: [...new Set(times)].sort((a, b) => a - b) };
@@ -39,7 +39,7 @@ interface PeriodRun {
 
 function groupModels(
   runs: ReadonlyMap<string, PeriodRun>,
-  overview: SpaceOverview,
+  overview: SpaceRecords,
   nodes: WorkSnapshot["nodes"],
 ) {
   const sessions = new Map(
@@ -109,7 +109,7 @@ interface PeriodFile {
 // Each boundary belongs to the interval ending there. Include turns that have
 // no tick of their own (e.g. a branch), once per session/run, never per artifact.
 export function workPeriod(
-  overview: SpaceOverview,
+  overview: SpaceRecords,
   nodes: WorkSnapshot["nodes"],
   work: WorkSnapshot["work"],
   moments: readonly number[],

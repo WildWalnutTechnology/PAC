@@ -2,9 +2,9 @@ import { appUsage } from "../analytics";
 import { part, plural } from "gt-react";
 /**
  * Install and sign in one Harness CLI on a computer (onboarding Harness step, 设置 · Harness CLI).
- * Device and paste logins run the CLI's own login on the computer (apps/server/src/pac/harness)
- * and show its link and code here; menu-driven logins open T3's terminal on the computer with the
- * command typed and a line saying what to do; providers with T3's own sign-in use T3's section.
+ * Device and paste logins run on the computer (`aco/runtime/src/harness`) and show their
+ * link and code here. Menu-driven logins open a terminal with the command and instructions.
+ * Providers with built-in sign-in use ProviderSetupSection.
  */
 import { useAtomValue } from "@effect/atom-react";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";

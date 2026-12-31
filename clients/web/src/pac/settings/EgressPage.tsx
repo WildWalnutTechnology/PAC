@@ -18,10 +18,10 @@ import { Spinner } from "~/components/ui/spinner";
 
 import { isPacApiError, type PacApi } from "../api";
 import { useApiGet } from "../desktop/useApiGet";
-import { isPacPhoneDevice } from "../shell/pacPhone";
+
 import type { ConnectionTone } from "../desktop/desktop.logic";
-import { PhoneEgress } from "./PhoneEgress";
-import { usePhoneNetworkRefresh } from "./PhoneNetwork";
+
+
 import { ComputerRequirement } from "./ComputerRequirement";
 import {
   InfoCallout,
@@ -255,34 +255,6 @@ export default function EgressPage({ api, isLocal, clientTone, onEgressChanged }
     stopping: gt`Switching the tunnel off…`,
   };
 
-  usePhoneNetworkRefresh(() => {
-    if (!busy && !status.refreshing) status.reload();
-  });
-  if (isPacPhoneDevice() && !isLocal && !tooOld && !status.error && data?.installed) {
-    return (
-      <PhoneEgress
-        clientTone={clientTone}
-        status={state.label}
-        phase={phaseLabel[phase]}
-        data={data}
-        running={running}
-        config={config}
-        saved={saved}
-        setConfig={setConfig}
-        template={() => setConfig(EGRESS_TEMPLATE)}
-        save={save}
-        enable={turnOn}
-        disable={turnOff}
-        verify={verify}
-        check={checkExit}
-        showLogs={showLogs}
-        exit={exit}
-        notice={notice}
-        error={error}
-        logs={logs}
-      />
-    );
-  }
   return (
     <>
       <p className="text-sm leading-5.5 text-muted-foreground">

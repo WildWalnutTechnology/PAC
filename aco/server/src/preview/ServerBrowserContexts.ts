@@ -348,6 +348,25 @@ export class ServerBrowserContexts {
     return this.retire(this.browser);
   }
 
+  // PAC: a profile's own Chrome has no timer, so it ends only when the user closes the dev browser.
+  /** Closes every Chrome without a page. True when another page keeps one open. */
+  async releaseUnused() {
+    for (const [key, pending] of this.contexts) {
+      const context = await pending.catch(() => undefined);
+      if (!context || this.ownsSharedContext(context) || context.pages().length > 0) continue;
+      if (this.closing || this.contexts.get(key) !== pending) continue;
+      this.contexts.delete(key);
+      await context.close().catch(constVoid);
+    }
+    await this.releaseIdleBrowser();
+    return this.hasChrome();
+  }
+
+  // PAC: for the list of what runs on the computer.
+  hasChrome() {
+    return this.contexts.size > 0 || this.browser !== undefined;
+  }
+
   private async retire(launched: Promise<Browser>) {
     const browser = await launched.catch(() => undefined);
     if (!browser || this.closing || this.browser !== launched || this.pendingSharedContexts > 0)

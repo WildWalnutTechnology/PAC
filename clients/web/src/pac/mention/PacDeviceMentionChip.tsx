@@ -1,5 +1,7 @@
 import { appName } from "../appNames";
 import {
+  PAC_BOT_MENTION_KIND,
+  parseBotMention,
   PAC_THEME_MENTION_ID,
   PAC_THEME_MENTION_KIND,
   PAC_APP_MENTION_KIND,
@@ -13,7 +15,7 @@ import {
   pacDeviceMentionId,
   pacDeviceMentionSlug,
 } from "@t3tools/pac-contracts";
-import { PaletteIcon } from "lucide-react";
+import { BotIcon, PaletteIcon } from "lucide-react";
 import { themeCommand } from "../themes/themeCommand";
 import { useGT } from "gt-react";
 import type { ReactElement } from "react";
@@ -30,8 +32,14 @@ import { DesktopGlyph } from "../desktop/glyphs";
 import { usePacComputerLinks } from "../workspace/useComputerLink";
 import { PacOsIcon, PacPlaceIcon } from "../workspace/PlaceIcon";
 
-/** The prompt text a PAC @ pick puts in place of `@query`; null for upstream items. */
+/** A PAC pick replaces the typed query. Native commands and skills have their own handlers. */
 export function pacMentionReplacement(item: ComposerCommandItem): string | null {
+  if (item.type === "pac-bot" && parseBotMention(item.id))
+    return `${formatInlineContextReference({ kind: PAC_BOT_MENTION_KIND, contextId: item.id, label: item.label })} `;
+  if (item.type === "pac-capability") {
+    // A catalog key isn't a provider slash command. Keep it readable on older ACO versions too.
+    return `${item.kind === "mcp" ? "MCP" : "Skill"} ${JSON.stringify(item.key)} `;
+  }
   if (item.type === "pac-theme") return `${themeCommand(item.label)} `;
   if (item.type === "pac-device") {
     const contextId = pacDeviceMentionId(item.slug, item.deviceId);
@@ -169,7 +177,7 @@ function PacAppMentionChip(props: {
         {appId === PAC_CREATE_APP_ID
           ? gt`Describe the app you want to build in this workspace.`
           : appId === PAC_APP_IDS.computer
-            ? gt`Agent computer`
+            ? gt`Agent computer · VNC`
             : gt`The Agent uses this app on the cloud computer`}
       </TooltipPopup>
     </Tooltip>
@@ -186,6 +194,17 @@ export function pacContextReferenceChip(input: {
   readonly label: string;
   readonly copyMarkdown?: string | undefined;
 }): ReactElement | null {
+  if (input.kind === PAC_BOT_MENTION_KIND && parseBotMention(input.contextId ?? ""))
+    return (
+      <ContextChip
+        kind="environment"
+        aria-label={input.label}
+        data-markdown-copy={input.copyMarkdown}
+      >
+        <BotIcon aria-hidden size={14} />
+        <ContextChipLabel>@{input.label}</ContextChipLabel>
+      </ContextChip>
+    );
   if (input.kind === PAC_THEME_MENTION_KIND && input.contextId === PAC_THEME_MENTION_ID) {
     return (
       <ContextChip

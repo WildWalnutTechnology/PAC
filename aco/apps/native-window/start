@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+if [ "$(id -u)" = 0 ]; then
+  exec setpriv --reuid=pac --regid=pac --init-groups "$0"
+fi
+export HOME=/config
+export XDG_RUNTIME_DIR="/tmp/pac-runtime-$(id -u)"
+export DISPLAY=:100
+case "${PAC_APP_LANG:-}" in
+  en_US.UTF-8|de_DE.UTF-8|es_ES.UTF-8|fr_FR.UTF-8|ja_JP.UTF-8|ko_KR.UTF-8|pl_PL.UTF-8|pt_BR.UTF-8|ru_RU.UTF-8|sv_SE.UTF-8|zh_CN.UTF-8)
+    LANG="$PAC_APP_LANG" ;;
+  *) LANG=en_US.UTF-8 ;;
+esac
+export LANG
+export LANGUAGE="${LANG%.*}:${LANG%%_*}"
+umask 077
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.xpra" "$HOME/.config/openbox"
+chmod 700 "$XDG_RUNTIME_DIR"
+cp /opt/pac-window/openbox.xml "$HOME/.config/openbox/pac.xml"
+if ! getent passwd "$(id -u)" >/dev/null; then
+  cp /etc/passwd "$XDG_RUNTIME_DIR/passwd"
+  printf 'pacuser:x:%s:%s:PAC:/config:/bin/sh\n' "$(id -u)" "$(id -g)" >> "$XDG_RUNTIME_DIR/passwd"
+  export NSS_WRAPPER_PASSWD="$XDG_RUNTIME_DIR/passwd" NSS_WRAPPER_GROUP=/etc/group
+  export LD_PRELOAD="$(find /usr/lib -name libnss_wrapper.so -print -quit)"
+fi
+# dbus-run-session gives VLC's one-instance control and the desktop the same bus.
+stop() {
+  if [ "$PAC_PROGRAM" = everything ] && [ -f /config/Everything/everything.exe ]; then
+    timeout 5 /usr/lib/wine/wine64 /config/Everything/everything.exe -quit || true
+  else
+    window=$(wmctrl -lx | awk 'tolower($3) == "vlc.vlc" { print $1; exit }')
+    if [ -n "$window" ]; then wmctrl -ic "$window" || true; fi
+  fi
+  xpra stop "$DISPLAY" --socket-dir="$XDG_RUNTIME_DIR" >/dev/null 2>&1 || true
+}
+trap stop TERM INT
+dbus-run-session -- /opt/pac-window/session &
+session=$!
+wait "$session" || wait "$session"

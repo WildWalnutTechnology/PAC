@@ -19,7 +19,7 @@ export interface MobileHistoryRow {
   readonly expiresAt: string;
 }
 
-/** Installation and node IDs are presentation hints only. T3 owns each grant and its lifetime. */
+/** Installation and node IDs are presentation hints only. The server owns each grant and its lifetime. */
 export function makeMobileHistory(sql: SqlClient.SqlClient) {
   let initialized = false;
   const ensureTable = Effect.fnUntraced(function* () {
@@ -107,7 +107,7 @@ export function makeMobileHistory(sql: SqlClient.SqlClient) {
 
   const forget = Effect.fn("pac.mobileHistory.forget")(function* (sessionId: string) {
     yield* ensureTable();
-    // T3 can still list the session, and account discovery can independently list its node.
+    // The server can still list the session, and account discovery can independently list its node.
     // Retain only those two keys to suppress both sources.
     yield* sql`
       INSERT INTO pac_mobile_sessions (session_id, forgotten) VALUES (${sessionId}, 1)

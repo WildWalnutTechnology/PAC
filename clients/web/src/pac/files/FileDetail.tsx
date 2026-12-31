@@ -11,26 +11,18 @@ import {
   type FileVersion,
 } from "@t3tools/pac-contracts";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import {
-  BotIcon,
-  ChevronLeftIcon,
-  DownloadIcon,
-  EllipsisIcon,
-  Maximize2Icon,
-  PlusIcon,
-  XIcon,
-} from "lucide-react";
+import { BotIcon, DownloadIcon, EllipsisIcon, Maximize2Icon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
 
 import { PacRightPanel } from "../PacPageFrame";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { usePacApi, usePacResource } from "../usePacApi";
 import { runOp } from "./fileActions";
 import { FilePreview, previewTooBig } from "./FilePreview";
-import { PhoneFileArt } from "./PhoneFileArt";
+
 import { fileDisplayName, formatSize, parentPath, totalSize } from "./files.logic";
 import { useLocationLabel } from "./labels";
 import {
@@ -66,7 +58,7 @@ export function FileDetail(props: {
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const phone = usePacCompact();
+
   const api = usePacApi();
   const { entry } = props;
   const isFolder = entry.type === "dir";
@@ -122,32 +114,9 @@ export function FileDetail(props: {
       defaultWidth={380}
       minWidth={260}
       resizeKey="pac_files_detail_width"
-      className={cn(phone && "w-full! border-l-0 [&_[data-pac-right-panel-resize]]:hidden")}
+      className={cn(false)}
     >
-      {phone ? (
-        <header data-pac-phone-files-header="" data-pac-files-inspector="">
-          <button
-            type="button"
-            data-pac-phone-circle=""
-            aria-label={gt`Close details`}
-            onClick={props.onClose}
-          >
-            <ChevronLeftIcon size={22} />
-          </button>
-          <h2 className="flex-1 text-center">{gt`File details`}</h2>
-          <button
-            type="button"
-            data-pac-phone-circle=""
-            aria-label={gt`More actions`}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              props.onMenu({ x: rect.left, y: rect.bottom });
-            }}
-          >
-            <EllipsisIcon size={23} />
-          </button>
-        </header>
-      ) : (
+      {((
         <header className="flex shrink-0 items-start gap-2.5 px-4 pt-3.5 pb-3">
           <KindIcon entry={entry} size={18} className="mt-0.5" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -171,26 +140,12 @@ export function FileDetail(props: {
             <XIcon size={14} />
           </button>
         </header>
-      )}
+      ))}
       <div
-        data-pac-files-info={phone ? "" : undefined}
+        data-pac-files-info={(undefined)}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-5"
       >
-        {phone ? (
-          <button type="button" data-pac-files-info-title="" onClick={props.onOpen}>
-            <PhoneFileArt entry={entry} large />
-            <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-              <span className="line-clamp-2 text-xl font-semibold wrap-anywhere">
-                {fileDisplayName(entry)}
-              </span>
-              <span className="text-base text-muted-foreground">
-                {[kindLabel(entry), isFolder ? contains : formatSize(entry.size)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </span>
-          </button>
-        ) : isFolder ? null : (
+        {(isFolder ? null : (
           <div
             className={cn(
               "group relative shrink-0 overflow-hidden rounded-xl border border-border bg-card",
@@ -222,9 +177,9 @@ export function FileDetail(props: {
               </button>
             ) : null}
           </div>
-        )}
+        ))}
         <div
-          data-pac-files-info-actions={phone ? "" : undefined}
+          data-pac-files-info-actions={(undefined)}
           className="@container/file-actions flex shrink-0 items-center gap-2 pointer-coarse:[&>button]:h-11 pointer-coarse:[&>button[aria-label]]:w-11 pointer-coarse:[&>button>svg]:size-4"
         >
           {!isFolder && app ? (
@@ -262,7 +217,7 @@ export function FileDetail(props: {
               <BotIcon size={14} />
             </button>
           ) : null}
-          {!phone && (
+          {((
             <button
               type="button"
               aria-label={gt`More actions`}
@@ -274,7 +229,7 @@ export function FileDetail(props: {
             >
               <EllipsisIcon size={14} />
             </button>
-          )}
+          ))}
         </div>
 
         <section className="flex shrink-0 flex-col gap-2.5">

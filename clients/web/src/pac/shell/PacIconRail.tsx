@@ -1,34 +1,50 @@
+import { isCommunity } from "../community";
+import { RunningApps } from "../activity/RunningApps";
 import { DownloadManager } from "./DownloadManager";
-import { ViewCapture } from "../touch/ViewCapture";
-import { TouchDock } from "../touch/TouchDock";
+
+
 import type { DockSection } from "../touch/TouchIcon";
 import { VirtualDesktopPicker } from "../desktop/VirtualDesktopPicker";
 import { useDesktopAppearanceKey } from "../desktop/desktopStore";
 import { DesktopWallpaper } from "../desktop/DesktopWallpaper";
 import { useDesktopAppearance } from "../desktop/appearanceStore";
 import { PacDesktopShortcuts } from "~/pac/desktop/DesktopShortcuts";
+import { BorderBeam } from "border-beam";
 import { useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
   type ReactNode,
   startTransition,
   use,
+  useEffect,
   useOptimistic,
-  useState,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
+import { useRenderedAppearance } from "~/hooks/useTheme";
+import {
+  type DocumentActivity,
+  getDocumentActivity,
+  subscribeDocumentActivity,
+} from "~/lib/documentActivity";
 import { cn } from "~/lib/utils";
 
+import { usePacSnapshot } from "../account/pacAccountStore";
 import { PacUpdatesRail } from "../updates/PacUpdatesRail";
 import type { PacRailDestination } from "../pages.logic";
 import { PAC_SPACE_NAME, usePacSpaceEnabled } from "../spaceFeature";
 import { usePacComputer } from "../usePacApi";
+import { usePageIntent } from "../usePageIntent";
+import { pacDeviceBlocker } from "../workspace/computerLink.logic";
+import { usePacComputerLinks } from "../workspace/useComputerLink";
 import { ThemedRailIcon } from "../themes/ThemeIconImage";
 import { PacSettingsButton } from "./PacSettingsButton";
+import { PacAccountMenu } from "./PacAccountMenu";
 import { PacBadgeCounts } from "./PacNavigationBadges";
 import { beginRailVisit } from "./chatNavigation";
 import { PacRailButton } from "./PacRailButton";
@@ -37,8 +53,10 @@ import "../pacMotion.css";
 import {
   ApplicationsIcon,
   BotsRailIcon,
+  ComputerLinkIcon,
   ExploreRailIcon,
   FilesIcon,
+  PlusIcon,
   SpaceRailIcon,
   WorkspaceRailIcon,
 } from "./icons";
@@ -56,7 +74,27 @@ function DesktopRailWallpaper() {
   );
 }
 
-/** Primary navigation, pinned shortcuts and settings. */
+/** Two turns of the beam's four-second sweep. */
+const BEAM_GREETING_MS = 8000;
+
+/**
+ * Whether the Computers beam greets whoever just came back to the window. Its gradients are parsed
+ * again every frame: left running it took half a GPU core and grew the renderer to 2 GB.
+ */
+function useBeamGreeting(activity: DocumentActivity): boolean {
+  const watched = activity.visible && activity.focused;
+  // The snapshot is a new object each time the window is hidden, shown, focused or left.
+  const [greeted, setGreeted] = useState<DocumentActivity | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer ends the greeting of this look at the window
+  useEffect(() => {
+    if (!watched) return;
+    const timer = window.setTimeout(() => setGreeted(activity), BEAM_GREETING_MS);
+    return () => window.clearTimeout(timer);
+  }, [activity, watched]);
+  return watched && greeted !== activity;
+}
+
+/** Primary navigation, pinned shortcuts and account controls. */
 interface RailProps {
   /** Leaves room for the macOS window buttons, which sit over the rail's top. */
   readonly windowControlsInset: boolean;
@@ -191,16 +229,42 @@ function PrimaryRail(props: Pick<RailProps, "active" | "onNavigate" | "onWarm" |
 
 export function PacIconRail(props: RailProps) {
   const gt = useGT();
+  const appearance = useRenderedAppearance();
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const localNode = usePacSnapshot()?.deviceNode;
+  const { computers } = usePacComputer();
   const showDesktopWallpaper = props.active === "desktop" && props.sideDock === undefined;
+  const links = usePacComputerLinks();
+  const localControlReady =
+    localNode?.state === "connected" &&
+    localNode.cloudControl.enabled &&
+    localNode.cloudControl.listening &&
+    localNode.cloudControl.authorizedComputers.length > 0;
+  const hasRemoteControl =
+    localControlReady ||
+    computers.some((computer) => {
+      const link = links[computer.environmentId];
+      return (
+        computer.status === "online" &&
+        link?.available === true &&
+        link.devices.some(
+          (device) => device.hostname !== localNode?.hostname && pacDeviceBlocker(device) === null,
+        )
+      );
+    });
+  const ComputersIcon = hasRemoteControl ? ComputerLinkIcon : PlusIcon;
+  const computersIntent = usePageIntent(() => props.onWarm?.("computers"));
   const activity = useSyncExternalStore(
     subscribeDocumentActivity,
     getDocumentActivity,
     getDocumentActivity,
   );
   const { focused, visible } = activity;
+  const beamGreeting = useBeamGreeting(activity);
+  const [beamPointed, setBeamPointed] = useState(false);
   return (
     <nav
-      aria-label={gt`Pac sections`}
+      aria-label={gt`PAC sections`}
       data-pac-icon-rail=""
       data-pac-desktop-rail={props.active === "desktop" ? "" : undefined}
       className={cn(
@@ -228,10 +292,42 @@ export function PacIconRail(props: RailProps) {
         >
           <PacStatusLogo />
         </div>
+        {!isCommunity && (<div className="mb-2 flex shrink-0 justify-center">
+          <Tooltip>
+            <BorderBeam
+              size="md"
+              colorVariant="ocean"
+              theme={appearance}
+              brightness={1.8}
+              duration={4}
+              glowSize={0.65}
+              active={!reducedMotion && focused && visible && (beamGreeting || beamPointed)}
+              onPointerEnter={() => setBeamPointed(true)}
+              onPointerLeave={() => setBeamPointed(false)}
+            >
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`Computers`}
+                    aria-current={props.active === "computers" ? "page" : undefined}
+                    data-pac-computers-button=""
+                    onClick={() => void props.onNavigate("computers")}
+                    {...computersIntent}
+                    className="grid size-10 shrink-0 place-items-center rounded-lg bg-pac-ink text-pac-fg outline-none transition-colors backdrop-filter-none hover:bg-secondary aria-[current=page]:bg-sidebar-row-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus motion-reduce:transition-none light:bg-sidebar-control-surface light:text-sidebar-muted-foreground light:hover:bg-sidebar-row-hover light:hover:text-sidebar-foreground light:aria-[current=page]:bg-sidebar-row-active light:aria-[current=page]:text-sidebar-foreground"
+                  >
+                    <ThemedRailIcon slot="computers" size={21}>
+                      <ComputersIcon size={21} />
+                    </ThemedRailIcon>
+                  </button>
+                }
+              />
+            </BorderBeam>
+            <TooltipPopup side="right">{gt`Computers`}</TooltipPopup>
+          </Tooltip>
+        </div>)}
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&>*]:self-center">
-          {props.sideDock !== undefined && (
-            <TouchDock side={props.sideDock} counts={use(PacBadgeCounts)} />
-          )}
+
           <PrimaryRail {...props} />
           <div className="mt-3 flex w-full flex-col items-center gap-1 border-t border-sidebar-border py-3">
             <VirtualDesktopPicker
@@ -242,16 +338,17 @@ export function PacIconRail(props: RailProps) {
             <PacDesktopShortcuts onOpenMemory={() => void props.onNavigate("memory")} />
           </div>
         </div>
+        <RunningApps />
         {/* Pending updates of the cloud system, this App and the apps, with one-click update; sits just above the quota divider. */}
-        <ViewCapture placement="rail" />
-        <PacUpdatesRail />
+
+        {!isCommunity && <PacUpdatesRail />}
         {props.quota && <DownloadManager />}
         <div className="mt-2 flex shrink-0 flex-col items-center gap-1 border-t border-sidebar-border pt-2">
-          {props.quota}
-          <PacSettingsButton
+          {!isCommunity && props.quota}
+          {isCommunity ? <PacSettingsButton settingsActive={props.active === "settings"} onOpenSettings={() => props.onNavigate("settings")} /> : <PacAccountMenu
             settingsActive={props.active === "settings"}
             onOpenSettings={() => props.onNavigate("settings")}
-          />
+          />}
         </div>
       </div>
     </nav>

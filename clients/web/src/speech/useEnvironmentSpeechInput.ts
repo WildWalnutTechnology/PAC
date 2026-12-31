@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+// PAC: Phone controls require a configured speech destination.
+
 import {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,
@@ -224,6 +226,8 @@ const selectLevel = (activity: VoiceInputSessionActivity) => activity.level;
 export function useEnvironmentSpeechInput(input: HookInput) {
   const m = useStableCallback(useMessages());
   const navigate = useNavigate();
+  // PAC: observe a denied system permission without prompting for audio.
+
   const [rawAudioChoice, setRawAudioChoice] = useRawAudioChoice();
   const destination = useVoiceTranscriptionDestination();
   const prepared = destination.prepared;
@@ -738,6 +742,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   return {
     available:
       (rawAudio || destinationReady) &&
+      // PAC: A failed status probe cannot make a phone microphone usable.
+      (true) &&
       !busyElsewhere &&
       typeof navigator !== "undefined" &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&

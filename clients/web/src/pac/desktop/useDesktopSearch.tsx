@@ -17,7 +17,7 @@ import {
   SettingsIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { buildThreadRouteParams } from "~/threadRoutes";
+import { navigateToThread } from "../touch/phoneThreadVisit";
 import { isPacApiError, type PacApi } from "../api";
 import { pacPagePath } from "../pages.logic";
 import { agentLink } from "../settings/agentTargets.logic";
@@ -145,11 +145,7 @@ export function useDesktopSearch(
       title: thread.title,
       category: gt`Chats`,
       icon: <MessagesSquareIcon />,
-      open: () =>
-        void router.navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
-        }),
+      open: () => void navigateToThread(router, scopeThreadRef(thread.environmentId, thread.id)),
     });
   }
   // Only PAC destinations. The full settings row index subscribes to other environments.

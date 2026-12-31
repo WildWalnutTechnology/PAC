@@ -1,0 +1,11 @@
+{
+  "name": "pac-openmausbot-runtime",
+  "version": "0.1.213",
+  "private": true,
+  "dependencies": {
+    "openmausbot": "0.1.213"
+  },
+  "optionalDependencies": {
+    "node-linux-x64": "24.24.0"
+  }
+}

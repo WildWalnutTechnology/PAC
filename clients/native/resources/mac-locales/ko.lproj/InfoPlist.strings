@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC은 원격 환경을 사용하거나 터미널과 코딩 에이전트가 명령을 실행할 때 로컬 네트워크의 기기에 연결합니다.";
+"NSCalendarsUsageDescription" = "PAC에서 실행하는 명령에 캘린더 접근 권한이 필요할 수 있습니다.";
+"NSCalendarsFullAccessUsageDescription" = "PAC에서 실행하는 명령이 캘린더 일정을 읽고 쓸 수 있어야 할 수 있습니다.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "PAC에서 실행하는 명령이 캘린더에 일정을 추가해야 할 수 있습니다.";
+"NSScreenCaptureUsageDescription" = "윈도우 캡처 단축키를 사용하면 PAC이 활성 윈도우를 캡처합니다.";
+"NSCameraUsageDescription" = "PAC은 터미널과 코딩 에이전트가 실행하는 명령이 카메라를 사용하도록 허용합니다.";
+"NSMicrophoneUsageDescription" = "PAC은 터미널과 코딩 에이전트가 실행하는 명령이 마이크를 사용하도록 허용합니다.";
+"NSAppleEventsUsageDescription" = "PAC은 터미널과 코딩 에이전트가 실행하는 명령이 다른 앱을 제어하도록 허용합니다.";
+"NSSpeechRecognitionUsageDescription" = "Apple Speech를 선택하면 PAC은 이 Mac에서 음성을 텍스트로 변환합니다.";
+"NSAudioCaptureUsageDescription" = "PAC은 시스템 오디오에 맞춰 채팅 타임라인을 움직입니다.";

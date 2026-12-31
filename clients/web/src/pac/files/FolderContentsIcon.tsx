@@ -5,8 +5,8 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 
 import { pacCacheKey, pacReadName, usePacCached } from "../cache/pacCache";
 import { FileFolderIcon } from "./FileFolderIcon";
-import { usePacCompact } from "../shell/pacPhone";
-import { PhoneFolderArt } from "./PhoneFileArt";
+
+
 import { fileKind, folderListingQuery, type FileKind } from "./files.logic";
 import { FolderCardGlyph } from "./FolderCardGlyph";
 import imageSample from "./folder-image.jpg";
@@ -125,27 +125,9 @@ export function FolderPreview(props: {
   iconRef?: React.Ref<HTMLDivElement>;
 }) {
   const gt = useGT();
-  const phone = usePacCompact();
+
   const { entries, iconRef } = props;
-  if (phone) {
-    return (
-      <>
-        <div
-          ref={iconRef}
-          data-file-grid-icon=""
-          className="flex max-w-full items-center justify-center"
-        >
-          <PhoneFolderArt name={props.name} />
-        </div>
-        {props.nameSlot ?? <FileGridName name={props.name} />}
-        {entries && props.complete && (
-          <span data-pac-files-caption="">
-            {gt`${plural({ count: entries.length }, { "=1": "1 item", other: part`${{ count: entries.length }} items` })}`}
-          </span>
-        )}
-      </>
-    );
-  }
+
   const files = entries === undefined ? [] : representativeFiles(entries);
   const onlySubfolders = files.length === 1 && files[0]?.kind === "folder";
   const classified = files.filter(({ kind }) => kind !== "folder");

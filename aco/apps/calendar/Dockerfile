@@ -1,7 +1,7 @@
 # Build from the repo root (the SDK comes in through a named build context):
-#   docker build --build-context sdk=aco/app-sdk -t localhost/pac-community/calendar:dev aco/apps/calendar
+#   docker build --build-context sdk=aco/app-sdk -t pac/calendar:dev aco/apps/calendar
 FROM node:22-alpine
-ENV NODE_ENV=production PORT=8080 PAC_LISTEN_HOST=0.0.0.0 PAC_DATA_DIR=/data
+ENV NODE_ENV=production PORT=8080 PAC_DATA_DIR=/data
 WORKDIR /app
 COPY --from=sdk package.json /app/node_modules/@t3tools/pac-app-sdk/package.json
 COPY --from=sdk src /app/node_modules/@t3tools/pac-app-sdk/src

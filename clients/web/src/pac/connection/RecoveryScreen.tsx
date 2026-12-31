@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ReactNode, useRef } from "react";
 import { useRenderedAppearance } from "~/hooks/useTheme";
+import { loadRecoveryArtwork } from "./recoveryAssets";
 import "./recoveryScreen.css";
 
-const RecoveryArtwork = lazy(() => import("./RecoveryArtwork"));
+const RecoveryArtwork = lazy(() => loadRecoveryArtwork());
 
 export function RecoveryScreen({
   children,

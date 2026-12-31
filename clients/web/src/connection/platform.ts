@@ -46,16 +46,20 @@ import { FetchHttpClient } from "effect/http";
 
 import { APP_VERSION } from "../branding";
 // PAC: share the check within one authorized connection attempt.
-import { isPacComputerAlias } from "../pac/connection/computerSync.logic";
+import {
+  activeSshDiagnostic,
+  isPacComputerAlias,
+  localSshProblem,
+} from "../pac/connection/computerSync.logic";
 import {
   makePhoneRequestHandoff,
   makePhoneRetryHint,
   openPhoneSession,
   phoneNetworkStatus,
-  phoneRetryStep,
   waitForPhoneReplyPause,
   watchPhoneConnectionPath,
 } from "../pac/connection/phoneRecovery"; // PAC: recover the active phone session.
+import { retryBackoffStep } from "../pac/connection/visibleRetry"; // PAC: cap a visible window's wait.
 import { rememberSshSession, takeInitialSession } from "../pac/connection/initialSshSession";
 import { isBotReload, prepareBotSession } from "../pac/bots/botSession";
 import { pacRemoteWindowEnvironmentId } from "../pac/remote/remoteBoot";
@@ -92,7 +96,7 @@ function currentNetworkStatus(): "unknown" | "offline" | "online" {
 
 const layerConnectivity = Connectivity.layer({
   status: Effect.suspend(() => phoneNetworkStatus(currentNetworkStatus())), // PAC: confirm stale iOS offline reports.
-  retryBackoffStep: phoneRetryStep, // PAC: the iPhone in front of the user.
+  retryBackoffStep, // PAC: the iPhone in front of the user, and a visible window's own server.
   awaitRetryHint: makePhoneRetryHint(), // PAC: wake a sleeping retry on phone navigation.
   awaitReplyPause: waitForPhoneReplyPause, // PAC: probe interrupted streaming replies.
   allowRequestHandoff: makePhoneRequestHandoff(), // PAC: keep a stalled session until the next is ready.
@@ -225,8 +229,23 @@ export function currentClientMetadata() {
   });
 }
 
-function sshPreparationError(cause: unknown) {
-  const message = cause instanceof Error ? cause.message : String(cause);
+function sshPreparationError(cause: unknown, target?: DesktopSshEnvironmentTarget) {
+  const raw = cause instanceof Error ? cause.message : String(cause);
+  // PAC: only diagnose local OpenSSH setup while opening a managed tunnel.
+  const managed = target && isPacComputerAlias(target.alias);
+  const message = managed ? activeSshDiagnostic(raw) : raw;
+  if (managed) {
+    const detail = localSshProblem(message);
+    if (detail)
+      return new ConnectionBlockedError({ reason: "configuration", hop: "device", detail });
+    if (/\b(?:ENETUNREACH|ENETDOWN|WSAENETUNREACH|network is unreachable)\b/iu.test(message)) {
+      return new ConnectionTransientError({
+        reason: "network",
+        hop: "device",
+        ...translatableDetail(msg("Check your internet connection, then try again.")),
+      });
+    }
+  }
   // PAC: a revoked mobile login needs a new sign-in, including after a tunnel restart.
   if (message.startsWith("[pac_mobile_revoked]")) {
     return new ConnectionBlockedError({
@@ -305,7 +324,7 @@ const ensureDesktopSshEnvironment = (
       }, forget);
       return setup.promise;
     },
-    catch: sshPreparationError,
+    catch: (cause) => sshPreparationError(cause, target),
   });
 
 export const provisionDesktopSshEnvironment = Effect.fn(
@@ -437,7 +456,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
             issuePairingToken: false,
             readInitialDescriptor: true,
           }),
-        catch: sshPreparationError,
+        catch: (cause) => sshPreparationError(cause, input.target),
       });
       // Check identity before sending saved credentials or pairing.
       const { descriptor, at, fromForward } = yield* readSshIdentity(bridge, bootstrap);

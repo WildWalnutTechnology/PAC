@@ -85,7 +85,26 @@ export interface WebLogoutResult {
 const webPagePath =
   /^\/(?:(?:chat|files|bots|apps|tasks)\/?|pac\/(?:bots|files|desktop|settings|onboarding|space|memory|computers|create)(?:\/[^?#]*)?)?$/;
 const webId = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const webThreadPath = new RegExp("^/(?:draft|" + webId + ")/" + webId + "$", "i");
+const webThreadPath = new RegExp("^/(?:draft|(?:threads/)?" + webId + ")/" + webId + "$", "i");
+
+export const PAC_APP_ORIGIN = "pac://app";
+
+/** Only a copied thread may reach the router through this OS link. Keep both IDs encoded. */
+export function pacThreadAppPath(value: string): string | null {
+  const match = /^pac(?:-dev)?:\/\/app\/threads\/([a-zA-Z0-9_%-]+)\/([a-zA-Z0-9_%-]+)$/u.exec(
+    value,
+  );
+  if (!match || value.length > 4096) return null;
+  try {
+    for (const part of match.slice(1)) {
+      const id = decodeURIComponent(part);
+      if (id === "." || id === ".." || /[\x00-\x1f\x7f]/u.test(id)) return null;
+    }
+    return "/threads/" + match[1] + "/" + match[2];
+  } catch {
+    return null;
+  }
+}
 const webPageQuery =
   /^(?:q|view|path|tab|name|title|target|space(?:Project|Review|Card|View|Collection|Search|Folder|Invite|Issue|Pull))$/;
 
