@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import type { DesktopSshPasswordPromptRequest } from "@t3tools/contracts";
@@ -229,7 +231,7 @@ function ActiveSshPasswordPrompt({
         </DialogPanel>
         <DialogFooter>
           <Button disabled={isResponding} type="button" variant="outline" onClick={cancelPrompt}>
-            {isExpired ? gt`Dismiss` : gt`Cancel`}
+            {isExpired ? gt`Dismiss` : (gt`Cancel`)}
           </Button>
           <Button disabled={isResponding || isExpired} form={formId} type="submit">
             <T>Continue</T>

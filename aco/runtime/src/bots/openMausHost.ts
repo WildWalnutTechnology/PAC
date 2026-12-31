@@ -9,6 +9,7 @@ import * as NodeTimersPromises from "node:timers/promises";
 import type { PermissionMode } from "@t3tools/pac-contracts";
 
 import { locatePacAssetDir } from "../assets.ts";
+import { modelManifestSource } from "../modelManifestSource.ts";
 import { buildEnvironment } from "../harness/buildEnvironment.ts";
 import type { VaultAccess } from "../secrets/homeVaultAccess.ts";
 import { cpuCeiling, memoryCeilingBytes } from "../system/container.ts";
@@ -345,6 +346,11 @@ export class OpenMausHost {
         CLAUDE_CONFIG_DIR: claudeHome ?? NodePath.join(data, "inactive-claude"),
         PAC_OMB_SPACE_TURNS: this.config.personal && this.config.spaceTurn ? "1" : undefined,
         PAC_OMB_PACLI_STATE: this.config.personal ? t3StateDir : undefined,
+        PAC_MODEL_MANIFEST_URL: this.config.personal
+          ? modelManifestSource(
+              this.config.env?.PAC_MODEL_MANIFEST_URL ?? process.env.PAC_MODEL_MANIFEST_URL,
+            )
+          : undefined,
         OMB_DATA_DIR: data,
         OMB_SKILLS_DIR: NodePath.join(root, "skills"),
         OMB_PORT: String(port),

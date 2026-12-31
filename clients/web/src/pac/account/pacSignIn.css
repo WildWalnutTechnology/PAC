@@ -41,8 +41,8 @@
   mask-composite: intersect;
 }
 
-/* The reflection mask is transparent above 53%; omit that part of the grid. */
-[data-pac-sign-in-ambient] > .pac-grid-field {
+/* The reflection mask is transparent above 53%; skip those shader pixels. */
+[data-pac-sign-in-ambient] > .letter-glitch {
   position: absolute;
   inset: 53% 0 0;
   height: auto;
@@ -120,6 +120,13 @@
   align-self: start;
   margin-top: clamp(30px, calc(22dvh - 70px), 102px);
   padding-bottom: 24px;
+}
+
+/* While the browser is open the code field is the way back in: keep it on screen in a short window. */
+@media (max-height: 700px) {
+  [data-pac-sign-in-action]:has(form) {
+    margin-top: 30px;
+  }
 }
 
 [data-pac-sign-in-button-light] {

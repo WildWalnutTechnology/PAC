@@ -1,3 +1,5 @@
+
+
 import { trackSubmission } from "../submissionAnalytics";
 import {
   PORTABILITY,
@@ -123,11 +125,12 @@ function ConfirmAction(props: {
                   maxLength={256}
                   onChange={(event) => setRepeat(event.target.value)}
                 />
-                {repeat && password !== repeat && (
+                {(repeat) && password !== repeat && (
                   <InlineError error={gt`Passwords do not match.`} />
                 )}
               </label>
             )}
+
           </div>
         )}
         <AlertDialogFooter variant="bare">

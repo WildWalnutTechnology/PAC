@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -116,6 +118,7 @@ export function PullRequestThreadDialog({
       : getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const terminology = sourceControlPresentation.terminology;
   const term = changeRequestTermKind(terminology);
+
   const SourceControlIcon = sourceControlPresentation.Icon;
 
   const parsedReference = parsePullRequestReference(reference);
@@ -229,6 +232,14 @@ export function PullRequestThreadDialog({
     (checkoutError?.target === checkoutTarget ? checkoutError.message : null) ??
     (!isResolving && resolvedPullRequest === null ? pullRequestResolution.error : null);
 
+  const resolvingLabel = gt`Resolving ${select(
+    { term },
+    {
+      mr: "merge request",
+      cr: "change request",
+      other: "pull request",
+    },
+  )}...`;
   return (
     <Dialog
       open={open}
@@ -249,26 +260,26 @@ export function PullRequestThreadDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center">
-            <SourceControlIcon className="me-2 size-4" />
-            {gt`Checkout ${select(
+          <DialogTitle className={cn("flex items-center", false)}>
+            <SourceControlIcon className={("me-2 size-4")} />
+            <span>{gt`Checkout ${select(
               { term },
               {
                 mr: "merge request",
                 cr: "change request",
                 other: "pull request",
               },
-            )}`}
+            )}`}</span>
           </DialogTitle>
           <DialogDescription>
-            {gt`Resolve a ${{ provider: sourceControlPresentation.providerName }} ${select(
-              { term },
-              {
-                mr: "merge request",
-                cr: "change request",
-                other: "pull request",
-              },
-            )}, then create the draft thread in the main repo or in a dedicated worktree.`}
+            {(gt`Resolve a ${{ provider: sourceControlPresentation.providerName }} ${select(
+                  { term },
+                  {
+                    mr: "merge request",
+                    cr: "change request",
+                    other: "pull request",
+                  },
+                )}, then create the draft thread in the main repo or in a dedicated worktree.`)}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -340,20 +351,19 @@ export function PullRequestThreadDialog({
           ) : null}
 
           {isResolving ? (
-            <div className="flex items-center gap-2 text-muted-foreground text-xs">
-              <Spinner size="sm" />
-              {gt`Resolving ${select(
-                { term },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )}...`}
-            </div>
+            ((
+              <div className="flex items-center gap-2 text-muted-foreground text-xs">
+                <Spinner size="sm" />
+                {resolvingLabel}
+              </div>
+            ))
           ) : null}
 
-          {errorMessage ? <p className="text-destructive text-xs">{errorMessage}</p> : null}
+          {errorMessage ? (
+            ((
+              <p className="text-destructive text-xs">{errorMessage}</p>
+            ))
+          ) : null}
         </DialogPanel>
         <DialogFooter>
           <Button
@@ -363,7 +373,7 @@ export function PullRequestThreadDialog({
             onClick={() => onOpenChange(false)}
             disabled={preparePullRequestThreadAction.isPending}
           >
-            {gt`Cancel`}
+            {(gt`Cancel`)}
           </Button>
           <Button
             type="button"

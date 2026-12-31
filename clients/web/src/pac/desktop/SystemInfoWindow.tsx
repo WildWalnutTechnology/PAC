@@ -1,3 +1,4 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -23,8 +24,6 @@ import {
 } from "@t3tools/pac-contracts";
 import { part, plural, T, useGT, useLocale } from "gt-react";
 import {
-  CheckIcon,
-  CopyIcon,
   ActivityIcon,
   BoxesIcon,
   ChevronRightIcon,
@@ -80,8 +79,8 @@ import {
 import { type CleanupMode, SystemCleanup } from "./SystemCleanup";
 import { SystemSoftware } from "./SystemSoftware";
 import { ProcessorDetails, SystemControls, systemPanel } from "./SystemControls";
-import { SystemPhone } from "./SystemPhone";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
+
+
 import { useApiGet } from "./useApiGet";
 import { egressPlace } from "./widgets.logic";
 
@@ -109,8 +108,8 @@ export function SystemInfoWindow(props: {
   const gt = useGT();
   const locale = useLocale();
   const entryTitle = useEntryTitle();
-  const touch = usePaperTouch();
-  const phone = usePacCompact();
+
+
   const [freshFiles, setFreshFiles] = useState(false);
   const [copied, setCopied] = useState(false);
   const [picker, setPicker] = useState<{ api: PacApi; mode: CleanupMode } | null>(null);
@@ -276,6 +275,7 @@ export function SystemInfoWindow(props: {
         refreshResources();
         capabilities.reload();
       }}
+      onOpenComputer={() => props.onOpenApp(PAC_APP_IDS.computer, entryTitle("computer", null))}
     />
   );
   const cleanupPanel =
@@ -297,7 +297,7 @@ export function SystemInfoWindow(props: {
     >
       <div className="@container mx-auto w-full max-w-5xl px-4 pt-6 pb-12 @2xl/window:px-8">
         <div className="flex flex-col gap-4">
-          {!phone && (
+          {((
             <header className="mb-2 flex flex-wrap items-center justify-between gap-1.5 @md:gap-4">
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <div className="hidden shrink-0 @sm:block">
@@ -306,7 +306,7 @@ export function SystemInfoWindow(props: {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 @md:gap-3">
                     <h2 className="truncate text-xl font-semibold tracking-tight @sm:text-2xl">
-                      {touch ? gt`System information` : title}
+                      {(title)}
                     </h2>
                     <span
                       className={cn(
@@ -326,7 +326,7 @@ export function SystemInfoWindow(props: {
                   </div>
                   {info ? (
                     <p className="mt-1 text-xs text-muted-foreground @md:text-pac-sm">
-                      {touch && <span className="block truncate">{title}</span>}
+
                       <span className="inline-block">
                         {[info.os.name, info.os.arch].filter(Boolean).join(" · ")}
                       </span>
@@ -344,7 +344,7 @@ export function SystemInfoWindow(props: {
                   onClick={copySummary}
                   aria-label={copied ? gt`Copied` : gt`Copy summary`}
                 >
-                  {copied ? <CheckIcon /> : <CopyIcon />}
+                  <PacMorphIcon name={copied ? "check" : "copy"} />
                   <span className="hidden @2xl:inline">
                     {copied ? gt`Copied` : gt`Copy summary`}
                   </span>
@@ -364,7 +364,7 @@ export function SystemInfoWindow(props: {
                 </Button>
               </div>
             </header>
-          )}
+          ))}
 
           {liveInfo.error ? (
             <p role="alert" className="rounded-lg bg-pac-warn/8 p-3 text-pac-sm text-pac-warn-text">
@@ -406,7 +406,7 @@ export function SystemInfoWindow(props: {
                   <SystemHistory api={props.api} canSend={!terminalDenied} />
                 </section>
               ) : null}
-              {!phone && softwarePanel}
+              {(softwarePanel)}
               <div
                 className={cn(
                   "grid items-start gap-4",
@@ -474,6 +474,18 @@ export function SystemInfoWindow(props: {
                       {info && info.cpu.scope !== "container" ? (
                         <p className="text-xs text-muted-foreground tabular-nums">{gt`Load ${{ load: formatLoadAverage(info.cpu.loadAverage) }}`}</p>
                       ) : null}
+                      {props.apps.some(({ id }) => id === PAC_APP_IDS.activity) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            props.onOpenApp(PAC_APP_IDS.activity, entryTitle("activity", null))
+                          }
+                        >
+                          {entryTitle("activity", null)}
+                          <ChevronRightIcon className="size-3.5" />
+                        </Button>
+                      )}
                       {processes.length > PROCESS_PREVIEW_COUNT ? (
                         <Button
                           size="sm"
@@ -693,6 +705,18 @@ export function SystemInfoWindow(props: {
                 <SectionCard
                   title={gt`Network & connectivity`}
                   icon={<NetworkIcon className="size-4 text-muted-foreground" />}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() =>
+                        props.onOpenApp(PAC_APP_IDS.network, entryTitle("network", null))
+                      }
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground"
+                    >
+                      {entryTitle("network", null)}
+                      <ChevronRightIcon aria-hidden className="size-3" />
+                    </button>
+                  }
                 >
                   <KeyValues>
                     <KV
@@ -701,9 +725,7 @@ export function SystemInfoWindow(props: {
                         props.readout.path === "direct"
                           ? gt`Direct · peer to peer`
                           : props.readout.path === "relay"
-                            ? props.readout.relayRegion
-                              ? gt`Through relay ${{ region: props.readout.relayRegion }}`
-                              : gt`Through a relay`
+                            ? gt`Via PAC Channel`
                             : gt`Not reported in this window`
                       }
                     />
@@ -834,42 +856,13 @@ export function SystemInfoWindow(props: {
           )}
         </div>
       </div>
-      {!phone && cleanupPanel}
+      {(cleanupPanel)}
       {online ? null : (
         <WindowCover title={gt`Offline`} detail={gt`This window updates when you reconnect.`} />
       )}
     </div>
   );
-  if (!phone) return diagnostics;
-  return (
-    <SystemPhone
-      key={props.api ? clientId(props.api) : "offline"}
-      api={props.api}
-      visible={props.visible}
-      title={title}
-      loading={loading}
-      failed={!!liveInfo.error}
-      readOnly={readOnly}
-      info={info}
-      details={details}
-      memory={memory}
-      mem={mem}
-      apps={props.apps}
-      storage={storage.data ?? null}
-      storageFailed={!!storage.error}
-      readout={props.readout}
-      copied={copied}
-      refreshing={refreshing}
-      refresh={refreshAll}
-      copy={copySummary}
-      onCleanup={(mode) => {
-        if (props.api && !readOnly) setPicker({ api: props.api, mode });
-      }}
-      cleanup={cleanupPanel}
-      software={softwarePanel}
-      hardware={diagnostics}
-    />
-  );
+  return diagnostics;
 }
 
 function SystemDoctor({ api }: { readonly api: PacApi }) {

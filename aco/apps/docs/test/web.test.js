@@ -1,4 +1,4 @@
-// 第三批飞书文档功能：网页链接卡片 / 订阅号文章卡片、剪存、版本管理、linkCard markdown 往返。
+// 第三批飞书文档功能：网页链接卡片 / 订阅号文章卡片、剪存、版本管理、词典解析、linkCard markdown 往返。
 // 不访问外网：网页用本机临时 HTTP 服务提供，服务端用 PAC_DOCS_ALLOW_PRIVATE_FETCH=1 放开本机地址。
 
 import { test, before, after } from "node:test";
@@ -14,6 +14,7 @@ import { startLocalApp, stop } from "../../../app-sdk/test/local-app.js";
 import { schema } from "../src/shared/schema.js";
 import { markdownToJson, jsonToMarkdown } from "../src/shared/markdown.js";
 import { readCard, extractArticle, fetchPage } from "../src/server/web.js";
+import { parseEnglish, parseWiki, parseBaike } from "../src/server/dict.js";
 import { uploadImageAsset } from "../src/server/mcp.js";
 import { readFile, mkdir } from "node:fs/promises";
 
@@ -227,6 +228,23 @@ test("高亮块里段落后接列表、代码块：markdown 往返不粘连", ()
   assert.equal(jsonToMarkdown(json).trim(), md);
 });
 
+test("词典解析：英文释义合并词性、取音标和发音；百科摘要跳过消歧义页", () => {
+  const en = parseEnglish([
+    { word: "run", phonetic: "", phonetics: [{ text: "/rʌn/" }, { audio: "https://a/run.mp3" }], meanings: [{ partOfSpeech: "verb", definitions: [{ definition: "move fast", example: "I run." }] }] },
+    { word: "run", meanings: [{ partOfSpeech: "verb", definitions: [{ definition: "operate" }] }, { partOfSpeech: "noun", definitions: [{ definition: "an act of running" }] }] },
+  ]);
+  assert.equal(en.phonetic, "/rʌn/");
+  assert.equal(en.audio, "https://a/run.mp3");
+  assert.deepEqual(en.meanings.map((m) => [m.pos, m.defs.length]), [["verb", 2], ["noun", 1]]);
+  assert.equal(parseEnglish({ title: "No Definitions Found" }), null);
+  assert.equal(parseWiki({ type: "disambiguation", extract: "x" }, "zh"), null);
+  const w = parseWiki({ type: "standard", title: "飞书", description: "协作平台", extract: "飞书是……", content_urls: { desktop: { page: "https://zh.wikipedia.org/wiki/飞书" } } }, "zh");
+  assert.equal(w.title, "飞书");
+  assert.equal(w.url, "https://zh.wikipedia.org/wiki/飞书");
+  assert.equal(parseBaike({}), null);
+  const b = parseBaike({ title: "飞书", desc: "一站式企业沟通与协作平台", abstract: "飞书是……", url: "http://baike.baidu.com/item/x/1" });
+  assert.deepEqual(b, { title: "飞书", description: "一站式企业沟通与协作平台", extract: "飞书是……", url: "https://baike.baidu.com/item/x/1" });
+});
 
 test("快捷方式：添加到别的文件夹、同位置和重复被拒、搜索不重复、原文档删除后失效", async () => {
   const folder = await ok("api/docs", { method: "POST", body: { title: "共享资料" } });

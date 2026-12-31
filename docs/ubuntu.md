@@ -1,6 +1,6 @@
 # 在 Debian 或 Ubuntu 上准备 ACO
 
-以下命令适用于 Debian 13 和 [Ubuntu Server 24.04 LTS](https://ubuntu.com/about/release-cycle)，假设使用 x86_64、Bash 和可用的 SSH 连接。Debian 13 上已实测前两节的构建依赖和 Node.js 安装。最低配置为 4 核 CPU 和 8 GB 内存。编译时请先停下自己的重负载任务，预留约 20 GB 可用磁盘，另外为项目、容器和备份留空间。
+以下命令适用于 Debian 13 和 [Ubuntu Server 24.04 LTS](https://ubuntu.com/about/release-cycle)，假设使用 x86_64、Bash 和可用的 SSH 连接。最低配置为 4 核 CPU 和 8 GB 内存。编译时请先停下自己的重负载任务，预留约 20 GB 可用磁盘，另外为项目、容器和备份留空间。
 
 ## 1. 安装系统依赖
 
@@ -8,7 +8,7 @@
 
 ```sh
 sudo apt update
-sudo apt install -y git ca-certificates curl xz-utils python3 build-essential openssh-server
+sudo apt install -y git ca-certificates curl xz-utils python3 build-essential libatomic1 openssh-server
 ```
 
 只需要允许受信任的 SSH 连接。不要开放 13773 和 3774。请使用专用服务器或虚拟机。能打开工作区的人可以通过终端读取和修改该系统用户能够访问的文件。
@@ -92,3 +92,41 @@ loginctl enable-linger "$USER"
 最后一条命令让该用户的服务在注销后继续运行，可能需要管理员协助。看到 `active` 后，回到[本地 App 步骤](../README.zh-CN.md#本地构建-pac-app)。断开 SSH 隧道后，本机暂时无法访问，服务器上的进程仍可继续。服务器重启、任务等待授权、模型额度耗尽等情形仍可能中断任务。
 
 遇到问题请先检查 `systemctl --user status pac-community.service` 和 `journalctl --user -u pac-community.service -n 50`。不要公开完整日志。更换 Node.js 安装位置时，同步更新单元中的 ExecStart 和 PATH，然后重新加载和重启服务。
+
+## 4. 可选的 BOT 工具
+
+建议在专用 x86_64 Linux 主机上预留额外构建空间。Debian 或 Ubuntu 管理员可以用 `sudo apt install bubblewrap` 安装 Bubblewrap。运行 ACO 的普通用户需要能使用用户命名空间。构建脚本会在安装依赖前先检查。检查未通过时，请选择兼容的主机，保留系统保护。
+
+在云端以运行 ACO 的普通用户执行以下命令。缺少 Corepack 时，先把它安装到项目的 `.pac-build/`，只在当前终端追加工具路径，保留已安装的 pnpm。
+
+```bash
+cd "$HOME/PAC"
+if ! command -v corepack >/dev/null; then
+  npm install --prefix "$PWD/.pac-build/bot-tools" corepack &&
+    export PATH="$PATH:$PWD/.pac-build/bot-tools/node_modules/.bin"
+fi
+corepack --version
+pnpm build:bots
+```
+
+[构建脚本](../tools/build-bots.sh)会核对固定版本的子模块，在 `.pac-build/openmausbot/` 中准备服务和界面。目标已存在时会停止。升级前先等任务结束，停止 ACO，将原目录移到备份位置。构建完成后重启 ACO、配置模型，先验证一轮对话再开启定时任务。要回退时，先停服，移开新目录，恢复之前的目录再启动。
+
+## 5. 让 BOT 使用模型工具
+
+如果 BOT 需要使用 CLI 账号，请在共享工作区之外为它设置专用的模型配置目录。BOT 会消耗该账号的额度，只授权你愿意让它使用的账号。用运行 ACO 的普通用户登录 SSH，在准备进行模型授权的终端中执行以下命令。只需登录要使用的工具。
+
+```sh
+export CODEX_HOME="$HOME/.local/share/pac-models/codex"
+export CLAUDE_CONFIG_DIR="$HOME/.local/share/pac-models/claude"
+(umask 077 && mkdir -p "$CODEX_HOME" "$CLAUDE_CONFIG_DIR")
+```
+
+在同一个终端中按[模型登录步骤](../README.zh-CN.md#第一次使用-agent)完成授权。不要把已有登录文件复制到 `workspace/`。从同一终端启动 ACO，或给 ACO 的运行环境配置相同的变量。如果使用 systemd 用户服务，运行 `systemctl --user edit pac-community.service`，在覆盖配置中加入以下内容。
+
+```ini
+[Service]
+Environment=CODEX_HOME=%h/.local/share/pac-models/codex
+Environment=CLAUDE_CONFIG_DIR=%h/.local/share/pac-models/claude
+```
+
+等当前工作结束后执行 `systemctl --user restart pac-community.service`。刷新模型状态，向一个 BOT 发送一条简短消息。若仍需登录，检查终端与服务使用的用户、配置路径和 CLI 是否一致。换 SSH 会话后，先重新导出相同的变量再执行 CLI 命令。不要分享授权链接或登录文件。

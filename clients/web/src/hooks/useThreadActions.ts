@@ -775,12 +775,13 @@ export function useThreadActions() {
     if (canDeleteWorktree && localApi && !automaticWorktreeCleanup) {
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(
-          [
-            m(msg("This thread is the only one linked to this worktree:")),
-            displayWorktreePath ?? orphanedWorktreePath,
-            "",
-            m(msg("Delete the worktree too?")),
-          ].join("\n"),
+          // PAC: keep the path with the warning and give the phone alert its own title.
+          ([
+                m(msg("This thread is the only one linked to this worktree:")),
+                displayWorktreePath ?? orphanedWorktreePath,
+                "",
+                m(msg("Delete the worktree too?")),
+              ].join("\n")),
           { variant: "destructive" },
         ),
       );

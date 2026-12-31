@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC łączy się z urządzeniami w sieci lokalnej na potrzeby środowisk zdalnych i poleceń wykonywanych przez terminale oraz agentów programistycznych.";
+"NSCalendarsUsageDescription" = "Polecenia uruchamiane w PAC mogą wymagać dostępu do kalendarzy.";
+"NSCalendarsFullAccessUsageDescription" = "Polecenia uruchamiane w PAC mogą wymagać odczytu i zapisu wydarzeń w kalendarzach.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Polecenia uruchamiane w PAC mogą wymagać dodawania wydarzeń do kalendarzy.";
+"NSScreenCaptureUsageDescription" = "Po użyciu skrótu do przechwytywania okna PAC wykonuje zrzut aktywnego okna.";
+"NSCameraUsageDescription" = "PAC pozwala poleceniom uruchamianym przez terminale i agentów programistycznych korzystać z kamery.";
+"NSMicrophoneUsageDescription" = "PAC pozwala poleceniom uruchamianym przez terminale i agentów programistycznych korzystać z mikrofonu.";
+"NSAppleEventsUsageDescription" = "PAC pozwala poleceniom uruchamianym przez terminale i agentów programistycznych sterować innymi aplikacjami.";
+"NSSpeechRecognitionUsageDescription" = "Po wybraniu Apple Speech PAC zamienia dyktowaną treść na tekst na tym Macu.";
+"NSAudioCaptureUsageDescription" = "PAC wykorzystuje dźwięk systemowy do animowania osi czasu czatu.";

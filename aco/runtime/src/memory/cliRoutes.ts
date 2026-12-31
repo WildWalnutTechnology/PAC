@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- plain path checks on project folders, outside Effect.
 /**
  * Memory for this computer's command line (`pacli`, token in ~/.config/pac/cli.json). A terminal
- * session has no T3 thread, so it names its working folder instead: inside a project it reads and
+ * session has no workspace thread, so it names its working folder. Inside a project it reads and
  * writes that project's memory, elsewhere only the personal profile. The same privacy rules as a
  * thread apply: a request that declines memory or carries a credential reads and writes nothing.
  */

@@ -1,0 +1,349 @@
+--- a/addons/selkies-web-core/selkies-ws-core.js
++++ b/addons/selkies-web-core/selkies-ws-core.js
+@@ -120,6 +120,7 @@
+   digestedPayload
+ } from './lib/clipboard-sync.js';
+ import { ClipboardWorkerBridge, sendClipboardChunked } from './lib/clipboard-worker-bridge.js';
++import { streamText, statusText, disconnectText } from './lib/pac-language.js';
+ import { streamDensity as streamDensityOf, autoScalingDpi, resolutionScalingDpi, publishedScale } from './lib/stream-density.js';
+ import {
+   createFileUploader
+@@ -1818,7 +1819,7 @@
+ const updateStatusDisplay = () => {
+   if (statusDisplayElement) {
+     const _statusText = loadingText || status;
+-    statusDisplayElement.textContent = _statusText ? _statusText.charAt(0).toUpperCase() + _statusText.slice(1) : _statusText;
++    statusDisplayElement.textContent = statusText(_statusText);
+   }
+ };
+
+@@ -3642,7 +3643,7 @@
+     codecRefusalHeld = { encoder: currentEncoderMode, fullcolor: video_fullcolor };
+     console.error(`This session streams ${label}, which this browser cannot decode.`);
+     if (statusDisplayElement) {
+-        statusDisplayElement.textContent = `Error: This session streams ${displayLabel(codec)} video, which this browser cannot decode.`;
++        statusDisplayElement.textContent = streamText('unsupported', {codec: displayLabel(codec)});
+         statusDisplayElement.classList.remove('hidden');
+     }
+ }
+@@ -4193,7 +4194,7 @@
+   statusDisplayElement = document.createElement('div');
+   statusDisplayElement.id = 'status-display';
+   statusDisplayElement.className = 'status-bar';
+-  statusDisplayElement.textContent = 'Connecting...';
++  statusDisplayElement.textContent = streamText('connecting');
+   videoContainer.appendChild(statusDisplayElement);
+   overlayInput = document.createElement('input');
+   overlayInput.type = 'search';
+@@ -4294,7 +4295,7 @@
+
+   playButtonElement = document.createElement('button');
+   playButtonElement.id = 'playButton';
+-  playButtonElement.textContent = 'Play Stream';
++  playButtonElement.textContent = streamText('play');
+   videoContainer.appendChild(playButtonElement);
+   playButtonElement.classList.add('hidden');
+   statusDisplayElement.classList.remove('hidden');
+@@ -7876,7 +7877,7 @@
+     // Before the probes below: the server's MODE, and what follows it, can land while they
+     // run, and the status they leave must stand.
+     status = 'connected_waiting_mode';
+-    loadingText = 'Connection established. Waiting for server mode...';
++    loadingText = streamText('connected_waiting_mode');
+     updateStatusDisplay();
+     await settleFullColorSupport();
+     await settleTenBitSupport();
+@@ -8217,7 +8218,7 @@
+                 sharedDecoderUnavailableNoticed = true;
+                 console.error('Shared viewing needs WebCodecs VideoDecoder, which this browser lacks.');
+                 if (statusDisplayElement) {
+-                    statusDisplayElement.textContent = 'This browser cannot decode the shared stream (no WebCodecs).';
++                    statusDisplayElement.textContent = streamText('webcodecs');
+                     statusDisplayElement.classList.remove('hidden');
+                 }
+             }
+@@ -8429,7 +8430,7 @@
+             websocket.close();
+         }
+         if (statusDisplayElement) {
+-            statusDisplayElement.textContent = `Connection Terminated: ${reason}`;
++            statusDisplayElement.textContent = disconnectText(reason, 'terminated');
+             statusDisplayElement.classList.remove('hidden');
+         }
+         return;
+@@ -8551,7 +8552,7 @@
+         clientMode = 'websockets';
+         console.log('[websockets] Switched to websockets mode.');
+         status = 'initializing';
+-        loadingText = 'Initializing WebSocket mode...';
++        loadingText = streamText('websocket');
+         updateStatusDisplay();
+
+         if (!isTokenAuthMode) {
+@@ -8636,7 +8637,7 @@
+               }
+             }
+         }
+-        loadingText = 'Waiting for stream...';
++        loadingText = streamText('waiting');
+         updateStatusDisplay();
+         initializationComplete = true;
+         streamStats.subscribe();
+@@ -8675,7 +8676,7 @@
+               if (displayId !== 'primary' && obj.settings.second_screen && obj.settings.second_screen.value === false) {
+                   console.error("The server reports no second display is available. This client will not function.");
+                   if (statusDisplayElement) {
+-                      statusDisplayElement.textContent = 'Error: A second display is not available on this server.';
++                      statusDisplayElement.textContent = streamText('secondDisplay');
+                       statusDisplayElement.classList.remove('hidden');
+                   }
+                   if (websocket) {
+@@ -9161,7 +9162,7 @@
+   const onSocketError = (event) => {
+     console.error('[websockets] Error:', event);
+     status = 'error';
+-    loadingText = 'WebSocket connection error.';
++    loadingText = streamText('websocketError');
+     updateStatusDisplay();
+     if (metricsIntervalId) {
+       clearInterval(metricsIntervalId);
+@@ -9201,7 +9202,7 @@
+     if (event.code === 4001) {
+         console.error("Server rejected connection: Invalid token. Disabling reconnect.");
+         stopReconnecting();
+-        loadingText = 'Connection Failed: Invalid Token';
++        loadingText = streamText('invalid');
+         updateStatusDisplay();
+         return;
+     } else if (event.code === 4002) {
+@@ -9217,8 +9218,8 @@
+     status = 'disconnected';
+     modeSinceOpen = false;
+     loadingText = superseded
+-      ? 'Session opened elsewhere. Reload this page to take over.'
+-      : 'WebSocket disconnected. Attempting to reconnect...';
++      ? streamText('superseded')
++      : streamText('reconnecting');
+     updateStatusDisplay();
+     if (metricsIntervalId) {
+       clearInterval(metricsIntervalId);
+@@ -10261,7 +10262,7 @@
+     postSidebarButtonUpdate();
+   } catch (error) {
+     console.error('Failed to start microphone capture:', error);
+-    if (!askedByServer && !pending.withdrawn) alert(`Microphone error: ${error.name} - ${error.message}`);
++    if (!askedByServer && !pending.withdrawn) alert(streamText('microphone', {details: `${error.name} - ${error.message}`}));
+     else if (isCaptureRefusal(error)) micDemandRefused = true;
+     stopMicrophoneCapture();
+     // A refused request leaves the stop above nothing to release.
+@@ -10381,7 +10382,7 @@
+     },
+     onError: (error) => {
+       console.error('Webcam capture error:', error);
+-      if (!askedByServer) alert(`Webcam error: ${error.name || 'Error'} - ${error.message || error}`);
++      if (!askedByServer) alert(streamText('webcam', {details: `${error.name || 'Error'} - ${error.message || error}`}));
+       else if (isCaptureRefusal(error)) webcamDemandRefused = true;
+       stopWebcamCapture();
+     },
+@@ -10460,7 +10461,7 @@
+   loadingText = '';
+   streamStarted = false;
+   inputInitialized = false;
+-  if (statusDisplayElement) statusDisplayElement.textContent = 'Connecting...';
++  if (statusDisplayElement) statusDisplayElement.textContent = streamText('connecting');
+   if (statusDisplayElement) statusDisplayElement.classList.remove('hidden');
+   if (playButtonElement) playButtonElement.classList.remove('hidden');
+   if (overlayInput) overlayInput.style.cursor = 'auto';
+@@ -10638,7 +10639,7 @@
+     if (isSharedMode) {
+         console.log("Shared client fallback: Reloading page to re-sync with the stream.");
+         if (statusDisplayElement) {
+-            statusDisplayElement.textContent = 'A video error occurred. Reloading to re-sync with the stream...';
++            statusDisplayElement.textContent = streamText('sync');
+             statusDisplayElement.classList.remove('hidden');
+         }
+     } else {
+@@ -10660,7 +10661,7 @@
+         holdCrashSafeSettings(why);
+         console.log(`Primary client fallback, ${why}: this tab reloads on safe defaults${encoder ? ` and the ${encoder} encoder` : ''}.`);
+         if (statusDisplayElement) {
+-            statusDisplayElement.textContent = 'A critical video error occurred. Resetting to default settings and reloading...';
++            statusDisplayElement.textContent = streamText('critical');
+             statusDisplayElement.classList.remove('hidden');
+         }
+     }
+@@ -10681,7 +10682,7 @@
+     if (!window.isSecureContext) {
+         console.error("FATAL: Not in a secure context. WebCodecs require HTTPS.");
+         if (statusDisplayElement) {
+-            statusDisplayElement.textContent = 'Error: This application requires a secure connection (HTTPS). Please check the URL.';
++            statusDisplayElement.textContent = streamText('https');
+             statusDisplayElement.classList.remove('hidden');
+         }
+         if (playButtonElement) playButtonElement.classList.add('hidden');
+--- a/addons/selkies-web-core/selkies-wr-core.js
++++ b/addons/selkies-web-core/selkies-wr-core.js
+@@ -84,6 +84,7 @@
+ import { WebRTCClient } from "./lib/webrtc";
+ import { WebRTCSignaling } from "./lib/signaling";
+ import { Input } from "./lib/input";
++import { streamText, statusText, disconnectText } from './lib/pac-language.js';
+ import { streamDensity as streamDensityOf, autoScalingDpi, resolutionScalingDpi, publishedScale } from "./lib/stream-density.js";
+ import { createClipboardSync, createClipboardGestures, createDeferredClipboardWriter, createIncomingClipboard, createLocalClipboardSender, createTaggedClipboardFetch, clipboardPreviewMessage, reencodeBlobAsPng, localClipboardBlocker, digestedPayload } from "./lib/clipboard-sync.js";
+ import { createFileUploader } from "./lib/file-upload.js";
+@@ -1031,7 +1032,7 @@
+ 	 */
+ 	function updateStatusDisplay() {
+ 		if (statusDisplayElement && !videoDeclined) {
+-			statusDisplayElement.textContent = status ? status.charAt(0).toUpperCase() + status.slice(1) : status;
++			statusDisplayElement.textContent = statusText(status);
+ 			if (status == 'connected') {
+ 				statusDisplayElement.classList.add("hidden");
+ 				if (playButtonElement && showStart) {
+@@ -2967,14 +2968,14 @@
+
+ 			playButtonElement = document.createElement('button');
+ 			playButtonElement.id = 'playButton';
+-			playButtonElement.textContent = 'Play Stream';
++			playButtonElement.textContent = streamText('play');
+ 			playButtonElement.classList.add('hidden');
+ 			playButtonElement.addEventListener("click", playStream);
+
+ 			statusDisplayElement = document.createElement('div');
+ 			statusDisplayElement.id = 'status-display';
+ 			statusDisplayElement.className = 'status-bar';
+-			statusDisplayElement.textContent = 'Connecting...';
++			statusDisplayElement.textContent = streamText('connecting');
+
+ 			// Editable: the overlay hosts IME composition, and no browser activates an IME on a
+ 			// read-only input.
+@@ -3271,7 +3272,7 @@
+ 			 */
+ 			signaling.onshowalert = (msg) => {
+ 				fatalConnectionHalt = true;
+-				alert("Disconnected: " + msg + " Please try again.");
++				alert(disconnectText(msg, 'disconnect'));
+ 			}
+
+ 			webrtc.onstatus = (message) => {
+@@ -3510,7 +3511,7 @@
+ 					videoDeclined = true;
+ 					console.error(`This session streams ${codec}, which this browser cannot decode.`);
+ 					if (statusDisplayElement) {
+-						statusDisplayElement.textContent = `Error: This session streams ${displayLabel(codec)} video, which this browser cannot decode.`;
++						statusDisplayElement.textContent = streamText('unsupported', {codec: displayLabel(codec)});
+ 						statusDisplayElement.classList.remove('hidden');
+ 					}
+ 					return;
+--- a/addons/selkies-dashboard/src/i18n.ts
++++ b/addons/selkies-dashboard/src/i18n.ts
+@@ -6,12 +6,13 @@
+
+ /**
+  * The translator: one dictionary per locale (`translations.ts`), the locale
+- * resolved once at module load from `navigator.language`, and English as the
++ * resolved from the PAC launch URL or browser language, and English as the
+  * fallback for a key the locale lacks. A key no dictionary has is returned as
+  * written, or as the literal a caller passes in place of its variables, so a
+  * misspelled key shows its English text rather than nothing.
+  * @module
+  */
++import { launchLanguage } from "../../selkies-web-core/lib/pac-language.js";
+-import { translations, type Dictionary } from "./translations.ts";
++import { translations, pacLabels, type Dictionary } from "./translations.ts";
+
+ /**
+@@ -30,7 +31,11 @@
+     return parts[0];
+ }
+
+-const locale = resolveLocale((typeof navigator !== "undefined" && navigator.language) || "en");
++const locale = resolveLocale(launchLanguage);
++if (typeof document !== "undefined") {
++    document.documentElement.lang = launchLanguage.replace(/_/g, "-");
++    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
++}
+ const dict: Dictionary = translations[locale] || translations.en;
+
+ /** Resolves a dotted key against a dictionary, a string or nothing. */
+@@ -59,7 +64,8 @@
+ export function t(key: string, vars?: Record<string, unknown> | string): string {
+     const literal = typeof vars === "string" ? vars : null;
+     const values = typeof vars === "string" ? undefined : vars;
+-    const hit = lookup(dict, key) ?? lookup(translations.en, key);
++    const label = pacLabels[locale]?.[key];
++    const hit = typeof label === "string" ? label : lookup(dict, key) ?? lookup(translations.en, key);
+     if (hit !== undefined) return interpolate(hit, values);
+     console.warn(`Translation key not found: ${key}`);
+     return literal ?? key;
+--- a/addons/selkies-dashboard/src/components/ui/dialog.tsx
++++ b/addons/selkies-dashboard/src/components/ui/dialog.tsx
+@@ -4,6 +4,7 @@
+
+ import { Button } from "@/components/ui/button"
+ import { XIcon } from "lucide-react"
++import { t } from "../../i18n"
+
+ function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+   return <DialogPrimitive.Root data-slot="dialog" {...props} />
+@@ -70,7 +71,7 @@
+           >
+             <XIcon
+             />
+-            <span className="sr-only">Close</span>
++            <span className="sr-only">{t("common.close")}</span>
+           </DialogPrimitive.Close>
+         )}
+       </DialogPrimitive.Popup>
+--- a/addons/selkies-dashboard/src/components/ui/switch.tsx
++++ b/addons/selkies-dashboard/src/components/ui/switch.tsx
+@@ -12,6 +12,7 @@
+ }) {
+   return (
+     <SwitchPrimitive.Root
++      dir="ltr"
+       data-slot="switch"
+       data-size={size}
+       className={cn(
+--- a/addons/selkies-dashboard/src/panels/controls.tsx
++++ b/addons/selkies-dashboard/src/panels/controls.tsx
+@@ -133,6 +133,7 @@
+   return (
+     <input
+       type="range"
++      dir="ltr"
+       {...props}
+       min={min}
+       max={max}
+--- a/addons/selkies-web-core/lib/util.js
++++ b/addons/selkies-web-core/lib/util.js
+@@ -75,10 +75,10 @@
+  * Human-readable names for the wire values surfaced in UIs (transport modes,
+  * encoders, rate-control modes). The raw values are what the server APIs
+  * speak and stay untouched; unknown values fall through unchanged so new wire
+- * values render as-is. Locale-invariant technical terms, so they live here
+- * once rather than in every dashboard's translation dictionaries.
++ * values render as-is. Localize the explanations, keeping codec names intact.
+  */
++import { streamText } from "./pac-language.js";
+ export const DISPLAY_LABELS = {
+     websockets: "WebSockets",
+     webrtc: "WebRTC",
+     h264enc: "H.264",
+@@ -87,11 +87,11 @@
+     vp8enc: "VP8",
+     vp9enc: "VP9",
+     av1enc: "AV1",
+-    "h264enc-striped": "H.264 (Striped)",
+-    jpeg: "JPEG (Striped)",
+-    cbr: "CBR (Constant Bitrate)",
+-    crf: "CRF (Constant Quality)",
+-    auto: "Auto",
++    "h264enc-striped": streamText("striped", { codec: "H.264" }),
++    jpeg: streamText("striped", { codec: "JPEG" }),
++    cbr: streamText("cbr"),
++    crf: streamText("crf"),
++    auto: streamText("auto"),
+     h264: "H.264",
+     h265: "H.265",
+     vp8: "VP8",

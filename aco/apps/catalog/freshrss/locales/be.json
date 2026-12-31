@@ -1,0 +1,13 @@
+{
+  "conf.reading.title_opens_website": "Пры націсканні на загаловак адкрываць артыкул на зыходным сайце",
+  "conf.sharing.deprecated": "Гэты сэрвіс састарэў і будзе выдалены з FreshRSS у <a href=\"https://freshrss.github.io/FreshRSS/en/users/08_sharing_services.html\" title=\"Адкрыць дакументацыю, каб даведацца больш\" target=\"_blank\">будучым выпуску</a>.",
+  "gen.action.demote": "Забраць правы адміністратара",
+  "gen.action.empty": "Ачысціць",
+  "gen.action.promote": "Зрабіць адміністратарам",
+  "gen.action.purge": "Выдаліць усе артыкулы",
+  "gen.action.read_in_freshrss": "Чытаць у FreshRSS",
+  "gen.short.damn": "Памылка",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Ужываць выбраны крытэрый, нават калі ў стужцы ёсць паўторныя артыкулы.\">Замацаваць крытэрый</span>",
+  "sub.feed.websub_pending": "Падпіска на WebSub аформлена. Чакаем першае апавяшчэнне.",
+  "user.password.provided_password_too_long": "Уведзены пароль занадта доўгі."
+}

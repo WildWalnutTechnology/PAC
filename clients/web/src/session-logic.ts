@@ -24,7 +24,7 @@ import {
   pacBrandDynamicToolTitle,
   pacBrandToolSource,
   pacBrandToolText,
-} from "./pac/i18nBrand"; // PAC: no T3 name on tool sources, titles, or approvals.
+} from "./pac/i18nBrand"; // PAC: keep tool sources, titles, and approvals consistent.
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
@@ -376,7 +376,7 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
   }
 }
 
-// PAC: tool sources named after the T3 server ("已使用 T3 Code 集成") read "PAC Tool".
+// PAC: show the built-in MCP integration as "PAC Tool" in activity.
 function pacToolActivityPresentation(item: OrchestrationV2TurnItem) {
   const presentation = extractToolActivityPresentation(item);
   if (!presentation.toolSource || !isPacProduct()) return presentation;

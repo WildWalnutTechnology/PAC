@@ -3,6 +3,7 @@ import { calendarError, ui, uiLocale, translateShell } from "./i18n.js";
 // path form /pac/app/<id>/.
 import { createPhoneCalendar, isPhoneCalendar } from "./phone.js";
 import { createPacAppBridge } from "./pac-bridge.js";
+import { createWorkView } from "./work.js";
 translateShell();
 const host = window.parent !== window ? createPacAppBridge({ appId: "pac.calendar" }) : null;
 const api = (path) => new URL(path, document.baseURI).toString();
@@ -12,7 +13,9 @@ const weekday = new Intl.DateTimeFormat(uiLocale, { weekday: "narrow" });
 const WEEKDAYS = Array.from({ length: 7 }, (_, n) => weekday.format(new Date(2024, 0, 1 + n)));
 const isPhone = isPhoneCalendar(
   navigator.userAgent,
-  matchMedia("(any-pointer: coarse) and (max-device-width: 540px)").matches,
+  matchMedia("(any-pointer: coarse)").matches,
+  new URLSearchParams(location.search).get("pac_layout"),
+  typeof screen === "undefined" ? Infinity : Math.min(screen.width, screen.height),
 );
 const compact = isPhone ? matchMedia("all") : matchMedia(
   "(any-pointer: coarse) and (max-width: 767px), (any-pointer: coarse) and (max-height: 450px)",
@@ -126,15 +129,36 @@ function gridDays(month, trim = false) {
 let latestLoad = 0;
 async function load() {
   const sequence = ++latestLoad;
+  void work.refresh();
+  phone?.loadStatus("loading");
+  try {
+    await loadEvents(sequence);
+  } catch (error) {
+    if (phone) {
+      if (sequence !== latestLoad) return;
+      phone.loadStatus("failed");
+      syncStatus(ui("没有连上"));
+      return;
+    }
+    throw error;
+  }
+}
+
+async function loadEvents(sequence) {
   const days = gridDays(state.month);
   const from = days[0];
   const to = nextDay(days[41]);
   const now = new Date();
   const [range, upcoming] = await Promise.all([
-    request(`api/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`),
-    request(`api/events?from=${encodeURIComponent(now.toISOString())}&limit=12`),
+    request(`api/events?calendar=1&from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`),
+    request(`api/events?calendar=1&from=${encodeURIComponent(now.toISOString())}&limit=12`),
   ]);
   if (sequence !== latestLoad) return;
+  if (phone) {
+    if (!Array.isArray(range.events) || !Array.isArray(upcoming.events)) throw new Error(ui("无法读取日程"));
+    state.loadedMonth = state.month.getTime();
+    phone.loadStatus("loaded");
+  }
   state.events = range.events;
   state.upcoming = upcoming.events;
   if (phone) await phone.refreshDetail();
@@ -180,6 +204,7 @@ function render() {
       const chip = document.createElement("button");
       chip.className = event.allDay ? "chip all-day" : "chip";
       chip.textContent = event.allDay ? event.title : `${timeLabel(eventStart(event))} ${event.title}`;
+      if (event.assignee || event.prUrl) chip.textContent = work.badge(event) + " " + chip.textContent;
       chip.addEventListener("click", () => openEditor(event));
       cell.append(chip);
     }
@@ -280,11 +305,12 @@ function fitEditor() {
 }
 
 let editorSession = 0;
-function openEditor(event, day) {
+function openEditor(event, day, selectedHour, category) {
   editorSession++;
   state.editing = event;
   const form = $("form");
   form.reset();
+  work.prepare(form, event, category);
   $("form-error").hidden = true;
   $("editor-title").textContent = event ? ui("编辑日程") : ui("新建日程");
   $("delete").hidden = !event;
@@ -296,14 +322,14 @@ function openEditor(event, day) {
     const now = new Date();
     const today = compact.matches && dateKey(start) === dateKey(now);
     const hour = today ? Math.min(now.getHours() + 1, 23) : 9;
-    start.setHours(day ? hour : now.getHours() + 1, 0, 0, 0);
+    start.setHours(selectedHour ?? (day ? hour : now.getHours() + 1), 0, 0, 0);
   }
   const end = event ? eventEnd(event) : new Date(start.getTime() + 3_600_000);
   form.title.value = event?.title ?? "";
-  form.allDay.checked = event?.allDay === true;
+  form.allDay.checked = event?.allDay === true || !!category;
   form.start.type = form.end.type = form.allDay.checked ? "date" : "datetime-local";
-  form.start.value = event?.allDay ? event.start : localInput(start);
-  form.end.value = event?.allDay ? (event.end ?? "") : event?.end || !event ? localInput(end) : "";
+  form.start.value = form.allDay.checked ? event?.start ?? dateKey(start) : localInput(start);
+  form.end.value = category ? "" : event?.allDay ? (event.end ?? "") : event?.end || !event ? localInput(end) : "";
   form.start.dataset.time = "09:00";
   form.end.dataset.time = "10:00";
   form.location.value = event?.location ?? "";
@@ -315,7 +341,8 @@ function openEditor(event, day) {
   phone?.displayDates();
   $("editor").showModal();
   $("editor").querySelector(".editor-fields").scrollTop = 0;
-  if (!compact.matches || !event) form.title.focus();
+  if (phone && event) $("editor-title").focus();
+  else if (!compact.matches || !event) form.title.focus();
   fitEditor();
 }
 
@@ -337,6 +364,7 @@ function formBody() {
     return allDay ? value.slice(0, 10) : new Date(value).toISOString();
   };
   return {
+    ...work.fields(form, state.editing),
     title: form.title.value,
     allDay,
     start: time(form.start.value),
@@ -348,6 +376,7 @@ function formBody() {
 
 function save(event) {
   event.preventDefault();
+  if (phone && !phone.validateEditor()) return;
   const body = formBody();
   if (state.editing) {
     return writeEvent(`api/events/${state.editing.id}`, {
@@ -399,6 +428,10 @@ async function writeEvent(path, init) {
       editorError(error);
       return;
     }
+    if (phone) {
+      editorError(new Error(ui("这条日程刚被改过。请先复制要保留的修改，再取消编辑查看最新日程。")));
+      return;
+    }
     editor.close();
     toast(ui("这条日程刚被改过，已显示最新内容。"));
   } finally {
@@ -413,6 +446,7 @@ function follow() {
   source.addEventListener("error", () => syncStatus(ui("正在重新连接…")));
   for (const kind of ["created", "updated", "deleted"]) {
     source.addEventListener(kind, () => {
+      if (work.importing) return;
       if ($("editor").open) host?.reportContext({});
       void load().catch(() => undefined);
     });
@@ -498,6 +532,8 @@ async function openInitialEvent() {
     toast(error.status === 404 ? ui("这条日程已取消或不存在。") : error.message);
   }
 }
+const work = createWorkView({ request, openEditor, dateKey, localDate, toast, uiLocale,
+  reload: () => load().catch(syncError), isPhone });
 const phone = isPhone ? createPhoneCalendar({
   host, state, request, toast, openEditor, selectDay, moveMonth, askEvent,
   refresh: () => void load().catch(syncError),
@@ -506,5 +542,5 @@ const phone = isPhone ? createPhoneCalendar({
   },
 }) : null;
 updateLayout();
-load().then(openInitialEvent).catch(syncError);
+load().then(openInitialEvent).catch(syncError).finally(() => phone?.initialVisitComplete());
 follow();

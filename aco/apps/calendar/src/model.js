@@ -75,13 +75,26 @@ export function normalizeEvent(input) {
   };
   const location = optionalText(input.location, "location", MAX_TITLE);
   const notes = optionalText(input.notes, "notes", MAX_TEXT);
+  if (input.assignee != null) {
+    if (!["me", "agent"].includes(input.assignee)) throw new InputError("assignee 要写 me 或 agent");
+    event.assignee = input.assignee;
+    if (input.completedAt != null) event.completedAt = normalizeTime(input.completedAt, false, "completedAt");
+  } else if (input.completedAt != null) {
+    throw new InputError("完成待办需要指定负责人");
+  }
+  if (input.prUrl != null) {
+    const match = typeof input.prUrl === "string" &&
+      /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/([1-9]\d*)\/?(?:[?#].*)?$/i.exec(input.prUrl.trim());
+    if (!match || event.assignee) throw new InputError("请单独记录 GitHub PR 链接");
+    event.prUrl = ("https://github.com/" + match.slice(1, 3).join("/") + "/pull/" + match[3]).toLowerCase();
+  }
   if (location) event.location = location;
   if (notes) event.notes = notes;
   if (end && endMs(event) < startMs(event)) throw new InputError("结束时间早于开始时间");
   return event;
 }
 
-const EDITABLE = ["title", "start", "end", "allDay", "location", "notes"];
+const EDITABLE = ["title", "start", "end", "allDay", "location", "notes", "assignee", "completedAt", "prUrl"];
 
 /** The current event with the fields of `patch` applied (null clears end, location, notes). */
 export function mergeEvent(current, patch) {
@@ -129,6 +142,9 @@ export function publicEvent(doc) {
     allDay: allDay === true,
     ...(location ? { location } : {}),
     ...(notes ? { notes } : {}),
+    ...(doc.assignee ? { assignee: doc.assignee } : {}),
+    ...(doc.completedAt ? { completedAt: doc.completedAt } : {}),
+    ...(doc.prUrl ? { prUrl: doc.prUrl } : {}),
     version,
     updatedAt,
     ...(updatedBy ? { updatedBy } : {}),

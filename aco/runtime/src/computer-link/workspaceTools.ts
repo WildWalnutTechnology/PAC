@@ -442,9 +442,9 @@ export class DeviceWorkspaceService {
   private readonly projectDirs = new Map<string, string>();
   private launches = 0;
 
-  constructor(wsRpc?: WsRpcClientPool) {
+  constructor(wsRpc?: WsRpcClientPool, dataDir?: string) {
     this.wsRpc = wsRpc ?? new WsRpcClientPool();
-    this.syncEngine = new WorkspaceSyncEngine(this.wsRpc);
+    this.syncEngine = new WorkspaceSyncEngine(this.wsRpc, dataDir);
   }
 
   close(): void {

@@ -1,38 +1,17 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import "./expandedComposer.css";
 
 import { collapseShownMarkdownSource } from "@t3tools/client-runtime/composer-editor/markdown-source";
 import { MARKDOWN_SOURCE_MARK } from "@t3tools/client-runtime/composer-editor/rich-text";
 import { isActive, useEditorState, type CanCommands, type Editor } from "@tiptap/react";
-import {
-  BoldIcon,
-  CheckIcon,
-  EllipsisIcon,
-  CodeIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  ItalicIcon,
-  ListChecksIcon,
-  ListIcon,
-  ListOrderedIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-  MinusIcon,
-  PilcrowIcon,
-  QuoteIcon,
-  Redo2Icon,
-  SquareCodeIcon,
-  StrikethroughIcon,
-  Undo2Icon,
-  XIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { BoldIcon, CodeIcon, Heading1Icon, Heading2Icon, Heading3Icon, ItalicIcon, ListChecksIcon, ListIcon, ListOrderedIcon, MinusIcon, PilcrowIcon, QuoteIcon, Redo2Icon, SquareCodeIcon, StrikethroughIcon, Undo2Icon, type LucideIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useState, type RefObject } from "react";
 
 import type { ComposerPromptEditorHandle } from "~/components/ComposerPromptEditorTiptap";
-import { Dialog, DialogPopup, DialogTitle } from "~/components/ui/dialog";
+
 import { usePacCompact } from "../shell/pacPhone";
+
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 
 /** Keep Enter for new lines while writing a longer message. */
@@ -89,33 +68,13 @@ export function PacComposerExpandButton({
 }) {
   const gt = useGT();
   const compact = usePacCompact();
+  const duo = null;
   const label = expanded ? gt`Collapse composer` : gt`Expand composer`;
-  const Icon = expanded ? Minimize2Icon : Maximize2Icon;
-  if (phonePage && expanded && compact) {
-    return (
-      <div data-pac-phone-edit-title="">
-        <button
-          type="button"
-          aria-label={label}
-          data-pac-composer-expand="true"
-          aria-expanded
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onToggle}
-        >
-          <Icon size={20} strokeWidth={1.75} />
-        </button>
-        <h2>{gt`Edit message`}</h2>
-        <button
-          type="button"
-          aria-label={gt`Done`}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onToggle}
-        >
-          <CheckIcon size={23} />
-        </button>
-      </div>
-    );
-  }
+  // Only a split device has a dedicated pane for the editor.
+  const useEditorPane = false;
+  const icon =
+    (expanded ? "minimize" : "maximize");
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -129,7 +88,7 @@ export function PacComposerExpandButton({
             onPointerDown={(event) => event.preventDefault()}
             onClick={onToggle}
           >
-            <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
+            <PacMorphIcon name={icon} size={(14)} />
           </button>
         }
       />
@@ -172,9 +131,6 @@ function formattingState(editor: Editor) {
   }
   return state;
 }
-
-const phoneFormats = new Set(["bold", "italic", "bullet", "code"]);
-const phonePageFormats = new Set(["undo", "redo", "h1", "bold", "italic", "task", "code"]);
 
 export function PacComposerFormatToolbar({
   editor,
@@ -336,91 +292,6 @@ export function PacComposerFormatToolbar({
       );
     },
   });
-
-  if (compact) {
-    const visible = phonePage ? phonePageFormats : phoneFormats;
-    const controls = visibleGroups.flatMap((group, index) =>
-      group.map((action, i) => ({ action, ...buttons[index]![i]! })),
-    );
-    const rich = Boolean(editor.schema.nodes.heading);
-    const button = ({ action, enabled, active }: (typeof controls)[number], row = false) => (
-      <button
-        key={action.key}
-        type="button"
-        aria-label={action.label}
-        aria-pressed={active}
-        data-pac-composer-toolbar-button={action.key}
-        data-active={active || undefined}
-        disabled={!enabled}
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          action.run(editor);
-          if (action.key !== "undo" && action.key !== "redo") setMore(false);
-        }}
-      >
-        <action.icon size={19} strokeWidth={1.85} aria-hidden />
-        {row && <span>{action.label}</span>}
-        {row && active && <CheckIcon aria-hidden size={21} />}
-      </button>
-    );
-    return (
-      <div role="toolbar" aria-label={gt`Formatting`} data-pac-composer-toolbar="phone">
-        <div data-pac-format-primary="">
-          {controls
-            .filter(({ action }) => !rich || visible.has(action.key))
-            .map((item) => button(item))}
-          {rich && (
-            <button
-              type="button"
-              aria-label={gt`More`}
-              aria-expanded={more}
-              data-pac-composer-toolbar-button="more"
-              data-active={more || undefined}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => setMore(!more)}
-            >
-              <EllipsisIcon size={20} aria-hidden />
-            </button>
-          )}
-        </div>
-        {rich && phonePage && (
-          <Dialog open={more} onOpenChange={setMore}>
-            <DialogPopup data-phone-format-sheet="" showCloseButton={false} finalFocus={false}>
-              <header>
-                <button
-                  type="button"
-                  data-pac-phone-circle=""
-                  aria-label={gt`Close`}
-                  onClick={() => setMore(false)}
-                >
-                  <XIcon size={21} aria-hidden />
-                </button>
-                <DialogTitle>{gt`Format`}</DialogTitle>
-              </header>
-              <div data-pac-format-options="">
-                {[
-                  ["paragraph", "h1", "h2", "h3"],
-                  ["bullet", "ordered", "task", "quote", "codeBlock", "rule", "strike"],
-                ].map((keys) => (
-                  <div key={keys[0]}>
-                    {keys.map((key) => {
-                      const item = controls.find(({ action }) => action.key === key);
-                      return item ? button(item, true) : null;
-                    })}
-                  </div>
-                ))}
-              </div>
-            </DialogPopup>
-          </Dialog>
-        )}
-        {rich && more && !phonePage && (
-          <div data-pac-format-options="">
-            {controls.filter(({ action }) => !visible.has(action.key)).map((item) => button(item))}
-          </div>
-        )}
-      </div>
-    );
-  }
 
   return (
     <div role="toolbar" aria-label={gt`Formatting`} data-pac-composer-toolbar="true">

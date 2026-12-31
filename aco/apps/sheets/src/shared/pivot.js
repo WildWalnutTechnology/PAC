@@ -2,6 +2,7 @@
 // 排序与筛选、计算字段）。结果写到透视表所在的工作表里。
 //
 // pivot = {
+//   locale: "zh",                          创建时的语言；旧表默认中文
 //   source: { sheet, range },               第一行是字段名
 //   rows: [列号...], cols: [列号...],         非负数是绝对列号，负数是分组字段，计算字段用 "calc:名称"
 //   values: [{ col, agg, show, name }],      agg 见 AGGS；show 见 SHOWS；name 可重命名
@@ -13,6 +14,7 @@
 //   at: "A1"
 // }
 
+import { pivotColumnName, pivotDate, pivotLabels, pivotMetric, pivotSubtotal } from "./pivotLabels.js";
 import { calculatedExpressionError, evaluateWorkbook, formatRange, indexToCol, isFormulaCell, parseRange, parseRef, refName } from "./formula.js";
 import { formatCell, serialToDate } from "./format.js";
 import { matchesCriteria, prepareCondition } from "./filter.js";
@@ -48,13 +50,12 @@ export const SHOWS = {
   index: "指数",
 };
 
-const BLANK = "（空白）";
 const collator = new Intl.Collator("zh-Hans-CN", { numeric: true });
 
 // 手动顺序没有包含的新成员在界面和 Excel 缓存中必须按同一规则排列。
-export function comparePivotLabels(a, b, valueA, valueB) {
+export function comparePivotLabels(a, b, valueA, valueB, blank = "（空白）") {
   if (a === b) return 0;
-  if (a === BLANK || b === BLANK) return a === BLANK ? 1 : -1;
+  if (a === blank || b === blank) return a === blank ? 1 : -1;
   if (typeof valueA === "number" && typeof valueB === "number" && valueA !== valueB) return valueA - valueB;
   return collator.compare(a, b) || (a < b ? -1 : 1);
 }
@@ -113,12 +114,12 @@ function aggregate(list, agg) {
 }
 
 /** 源区域的字段：[{ col, name }] */
-export function pivotFields(source, srcSheet, values) {
+export function pivotFields(source, srcSheet, values, locale = "zh") {
   const b = parseRange(source.range);
   const out = [];
   for (let c = b.c0; c <= b.c1; c++) {
     const v = values[refName(c, b.r0)];
-    out.push({ col: c, name: v === null || v === undefined || v === "" ? `列${c - b.c0 + 1}` : String(v) });
+    out.push({ col: c, name: v === null || v === undefined || v === "" ? pivotColumnName(locale, c - b.c0 + 1) : String(v) });
   }
   return out;
 }
@@ -142,7 +143,7 @@ function sourceRows(pivot, b, values, nfOf, skip) {
   }
   const key = (rec, col, grouped = true) => {
     const raw = pivotColumn(pivot, col);
-    return keyFor(rec[raw] ?? null, nfOf(raw), grouped ? pivot.fieldOpts?.[col] : undefined, grouped ? labels.get(col) : undefined);
+    return keyFor(rec[raw] ?? null, nfOf(raw), grouped ? pivot.fieldOpts?.[col] : undefined, grouped ? labels.get(col) : undefined, pivot.locale);
   };
   const criteria = [];
   for (const [col, items] of Object.entries(pivot.filters ?? {})) {
@@ -179,21 +180,10 @@ export function pivotFilterOptions(pivot, sheet, values, col, grouped = true) {
 }
 
 /** 字段值 -> 分组后的标签和排序键（日期分组、数值区间分组、元素分组） */
-function keyFor(v, nf, opt, labels) {
-  if (opt?.date && typeof v === "number") {
-    const d = serialToDate(v);
-    const y = d.getUTCFullYear();
-    const m = d.getUTCMonth() + 1;
-    switch (opt.date) {
-      case "year": return { label: `${y}年`, sort: y };
-      case "quarter": return { label: `${y}年第${Math.ceil(m / 3)}季度`, sort: y * 10 + Math.ceil(m / 3) };
-      case "month": return { label: `${m}月`, sort: m };
-      case "yearMonth": return { label: `${y}年${m}月`, sort: y * 100 + m };
-      default: return { label: `${y}/${m}/${d.getUTCDate()}`, sort: Math.floor(v) };
-    }
-  }
+function keyFor(v, nf, opt, labels, locale) {
+  if (opt?.date && typeof v === "number") return pivotDate(locale, opt.date, serialToDate(v), v);
   if (opt?.num && typeof v === "number") return groupInterval(v, opt.num, opt.sourceCol !== undefined);
-  const t = text(v, nf) || BLANK;
+  const t = text(v, nf) || pivotLabels(locale).blank;
   if (labels?.has(t)) return { label: labels.get(t), sort: null };
   return { label: t, sort: typeof v === "number" ? v : null };
 }
@@ -276,13 +266,14 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
   if (!/^\$?[a-z]{1,3}\$?[1-9]\d{0,5}(:\$?[a-z]{1,3}\$?[1-9]\d{0,5})?$/i.test(pivot.source?.range)) invalid("数据透视表源范围不正确");
   const b = parseRange(pivot.source.range);
   if (b.c1 >= MAX_COLS || b.r1 >= MAX_ROWS) invalid("数据透视表源范围超出工作表上限");
-  const fields = pivotFields(pivot.source, srcSheet, values);
+  const labels = pivotLabels(pivot.locale);
+  const fields = pivotFields(pivot.source, srcSheet, values, pivot.locale);
   // 更换数据源与正式写入之间可能有协作者插入、移动或重命名列。不能把旧的对应关系套到新列上。
   if (expectedHeaders !== undefined && (!Array.isArray(expectedHeaders) || fields.length !== expectedHeaders.length ||
       fields.some((f, i) => f.name !== expectedHeaders[i]))) invalid("数据源列标题已变化，请重新匹配字段");
   const calcs = pivot.calc ?? [];
   const name = (c) => c < 0 ? pivot.fieldOpts[c].name :
-    typeof c === "string" && c.startsWith("calc:") ? c.slice(5) : fields.find((f) => f.col === c)?.name ?? `列${Number(c) + 1}`;
+    typeof c === "string" && c.startsWith("calc:") ? c.slice(5) : fields.find((f) => f.col === c)?.name ?? pivotColumnName(pivot.locale, Number(c) + 1);
   const nfOf = (c) => srcSheet.styles?.[refName(c, b.r0 + 1)]?.nf;
   const at = pivot.at ? parseRef(pivot.at) : { col: 0, row: 0 };
   const rowsF = pivot.rows ?? [];
@@ -305,7 +296,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
   }
   if (!valsF.length) {
     const ref = refName(at.col, at.row);
-    const hint = rowsF.length || colsF.length ? "请在「值」中添加要汇总的字段" : "在右侧选择行、列和值字段，生成数据透视表";
+    const hint = rowsF.length || colsF.length ? labels.valueHint : labels.hint;
     return { cells: { [ref]: hint }, styles: { [ref]: { fc: "#8f959e" } }, rows: 1, cols: 1 };
   }
 
@@ -329,7 +320,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
       if (nativeLabels) nativeLabels.set(key, cols.map((c, i) => {
         const v = rec[c];
         if (c < 0 || fo[c]?.groups || fo[c]?.date || fo[c]?.num) return;
-        if (v == null && key[i] === BLANK && typeof disp.emptyLabel === "string") return disp.emptyLabel;
+        if (v == null && key[i] === labels.blank && typeof disp.emptyLabel === "string") return disp.emptyLabel;
         if (disp.typedLabels && (Number.isFinite(v) && String(v) === key[i] ||
             typeof v === "boolean" && String(v).toUpperCase() === key[i])) return v;
       }));
@@ -423,7 +414,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
           d = (value(x.key.slice(0, i + 1)) ?? -Infinity) - (value(y.key.slice(0, i + 1)) ?? -Infinity);
         }
         // 不同父级即使总额相同，也得先按父级标签排好，不能让子级交错、反复插入小计。
-        if (!d) d = comparePivotLabels(a, b, x.sort[i], y.sort[i]);
+        if (!d) d = comparePivotLabels(a, b, x.sort[i], y.sort[i], labels.blank);
         return opt?.order === "desc" ? -d : d;
       }
       return 0;
@@ -463,7 +454,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
     if (present) cells[ref] = v;
     if (st) styles[ref] = st;
   };
-  const valLabel = (v) => v.name || (vfn(v) ? name(v.col) : `${AGGS[v.agg] ?? "求和"}项:${name(v.col)}`);
+  const valLabel = (v) => v.name || (vfn(v) ? name(v.col) : pivotMetric(pivot.locale, v.agg, name(v.col)));
   // 没有源格式时用常规格式（整数不带小数点）
   const valNf = (v) => {
     if (v.show === "index") return "0.00";
@@ -491,7 +482,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
   };
 
   const { first, vertical, colStep, rowStep, colHeader } = pivotOffsets(pivot);
-  const totalLabel = typeof disp.totalLabel === "string" && disp.totalLabel || "总计";
+  const totalLabel = typeof disp.totalLabel === "string" && disp.totalLabel || labels.total;
   const headerRows = pivotHeaderRows(pivot);
   const width = first + colStep * colKeys.length;
   const height = headerRows + rowStep * rowKeys.length;
@@ -499,12 +490,12 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
   budget.check(width * height);
   if (colsF.length) {
     for (let level = 0; level < headerRows - 1; level++) {
-      const label = level === 0 && !vertical ? (valsF.length > 1 ? "值" : valLabel(valsF[0])) : null;
+      const label = level === 0 && !vertical ? (valsF.length > 1 ? labels.value : valLabel(valsF[0])) : null;
       for (let i = 0; i < first; i++) put(i, level, i === 0 ? label : null, HEAD);
     }
   }
   rowsF.forEach((c, i) => put(i, headerRows - 1, name(c), HEAD));
-  if (vertical) put(first - 1, headerRows - 1, typeof disp.valueLabel === "string" ? disp.valueLabel : "值", HEAD);
+  if (vertical) put(first - 1, headerRows - 1, typeof disp.valueLabel === "string" ? disp.valueLabel : labels.value, HEAD);
   else if (!rowsF.length) put(0, headerRows - 1, "", HEAD);
 
   const writeLabels = (key, prev, count, repeat, draw) => {
@@ -512,7 +503,7 @@ function buildPivot(pivot, srcSheet, values, expectedHeaders, inspect = undefine
       for (let i = 0; i < count; i++) draw(i, i === 0 ? totalLabel : null, TOTAL);
     } else if (key.length < count) {
       const index = key.length - 1;
-      for (let i = index; i < count; i++) draw(i, i === index ? `${key[i]} 汇总` : null, SUB);
+      for (let i = index; i < count; i++) draw(i, i === index ? pivotSubtotal(pivot.locale, key[i]) : null, SUB);
     } else {
       let same = !repeat && !!prev;
       key.forEach((k, i) => {

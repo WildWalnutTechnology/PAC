@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers -- Local event storage and sampling live with the system module.
 import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import {
   PAC_RUNTIME_UPDATE_ERRORS,
   PAC_SYSTEM_EVENT_KINDS,
@@ -44,6 +45,56 @@ export function systemEvent(value: unknown): PacSystemEvent | undefined {
   };
 }
 
+function readUpdates(file: string, history: PacEventHistory) {
+  let fd: number | undefined;
+  try {
+    fd = NodeFS.openSync(
+      file,
+      NodeFS.constants.O_RDONLY | NodeFS.constants.O_NOFOLLOW | NodeFS.constants.O_NONBLOCK,
+    );
+    const stat = NodeFS.fstatSync(fd);
+    if (!stat.isFile() || stat.size > 128 * 1024) {
+      history.incomplete = true;
+      return;
+    }
+    const bytes = Buffer.alloc(stat.size);
+    if (NodeFS.readSync(fd, bytes, 0, stat.size, 0) !== stat.size) {
+      history.incomplete = true;
+      return;
+    }
+    for (const line of bytes.toString("utf8").split("\n").filter(Boolean).slice(-256)) {
+      try {
+        const event = systemEvent(JSON.parse(line));
+        if (event?.kind === "update") history.events.push(event);
+        else history.incomplete = true;
+      } catch {
+        history.incomplete = true;
+      }
+    }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") history.incomplete = true;
+  } finally {
+    if (fd !== undefined) NodeFS.closeSync(fd);
+  }
+}
+
+/** Both sources are in append order. Compare only their tails, so an earlier, fast clock
+ * cannot push a newly appended failure out of the visible window after a correction. */
+function mergeRecent(runtime: PacSystemEvent[], updates: PacSystemEvent[], limit: number) {
+  const ceiling = new Date().toISOString();
+  const events: PacSystemEvent[] = [];
+  while (events.length < limit) {
+    const a = runtime.at(-1);
+    const b = updates.at(-1);
+    if (!a && !b) break;
+    // Prefer an entry within the current clock over one still dated in the future.
+    const useRuntime =
+      a && (!b || (a.at > ceiling !== b.at > ceiling ? a.at <= ceiling : a.at > b.at));
+    events.push((useRuntime ? runtime : updates).pop()!);
+  }
+  return events.reverse();
+}
+
 export function monitorMemory(record: (kind: PacSystemEventKind) => void) {
   let low = false;
   return (free: number, total: number) => {
@@ -65,6 +116,10 @@ export function createSystemEvents(
   let db: PacDb | undefined;
   let incomplete = false;
   let closed = false;
+  const file = NodePath.join(
+    process.env.PAC_AGENT_STATE ?? "/var/lib/pac-agent",
+    "runtime-history.jsonl",
+  );
   const record = (kind: PacSystemEventKind) => {
     if (closed || !db || !PAC_SYSTEM_EVENT_KINDS.includes(kind)) return;
     try {
@@ -146,7 +201,8 @@ export function createSystemEvents(
       } catch {
         history.incomplete = true;
       }
-      history.events = limit > 0 ? runtime.slice(-limit) : [];
+      readUpdates(file, history);
+      history.events = mergeRecent(runtime, history.events, limit);
       return history;
     },
     stop() {

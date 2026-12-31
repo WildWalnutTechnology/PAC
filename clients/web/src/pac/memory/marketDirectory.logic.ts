@@ -1,5 +1,10 @@
 import { MCP_SERVER_PRESETS, marketRepository } from "@t3tools/pac-contracts";
-import { nativePlugins, pluginDescription, type NativePlugin } from "./nativePlugins.logic";
+import {
+  grokOnly,
+  nativePlugins,
+  pluginDescription,
+  type NativePlugin,
+} from "./nativePlugins.logic";
 import {
   RECOMMENDED_COUNT,
   RECOMMENDED_PRESETS,
@@ -234,7 +239,7 @@ export function marketDirectory(entries: CuratedExtension[], stars: Record<strin
   }
   const listings: MarketItem[] = [
     ...apps.map((app) => byKey.get(app.key) ?? app),
-    ...nativePlugins.filter((entry) => !connections.has(entry.key)),
+    ...nativePlugins.filter((entry) => !connections.has(entry.key) && !grokOnly(entry)),
     // The reviewed here.now publisher ships a standalone Skill. Its Cursor
     // manifest is not a valid Grok package. Never make this exception by title.
     ...entries.filter(
@@ -399,7 +404,8 @@ export function marketResults(
     kind === "plugin"
       ? nativePlugins.filter(
           (item) =>
-            topic === "all" || topicFor(directory.connections.get(item.key) ?? item) === topic,
+            (directory.connections.has(item.key) || !grokOnly(item)) &&
+            (topic === "all" || topicFor(directory.connections.get(item.key) ?? item) === topic),
         )
       : topic === "all"
         ? directory.listings

@@ -1,3 +1,4 @@
+
 import { appUsage } from "../analytics";
 import { trackSubmission } from "../submissionAnalytics";
 import { fileTagLabel } from "./fileColorTags";
@@ -5,14 +6,7 @@ import { PacSearchInput } from "../PacSearchInput";
 import { PillButton } from "../settings/ui";
 import { pacPillStyles } from "../onboarding/pacPillStyles";
 import { PacNavigationButtons } from "../shell/PacSidebarToolbar";
-import { usePacCompact } from "../shell/pacPhone";
-import { usePhonePageBack } from "../shell/PhoneNavigation";
-import {
-  PhoneFilesHeader,
-  PhoneSelectionBar,
-  PhoneSelectionActions,
-  PhoneSearchOptions,
-} from "./PhoneFilesHeader";
+
 /** The 文件 page's content: header, the listing of a folder or view, search, details. */
 import {
   FILE_ROUTES,
@@ -26,15 +20,7 @@ import {
 } from "@t3tools/pac-contracts";
 import { useRouter } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import {
-  ChevronRightIcon,
-  FolderUpIcon,
-  Loader2Icon,
-  MonitorSmartphoneIcon,
-  PlusIcon,
-  Trash2Icon,
-  UploadIcon,
-} from "lucide-react";
+import { ChevronRightIcon, FolderUpIcon, Loader2Icon, MonitorSmartphoneIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -60,13 +46,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { usePacSnapshot } from "../account/pacAccountStore";
 import type { PacApi } from "../api";
-import {
-  PAC_NAVIGATION_REUSE_MS,
-  pacCache,
-  pacCacheKey,
-  pacReadName,
-  prefetchPacRead,
-} from "../cache/pacCache";
+import { pacCache, pacCacheKey, pacReadName, prefetchPacRead } from "../cache/pacCache";
 import { openDesktopWindow } from "../desktop/desktopStore";
 import { openAppShortcut } from "../desktop/openDesktopApp";
 import { pacPagePath } from "../pages.logic";
@@ -80,7 +60,8 @@ import { pacFilesUploadSources, type PacFilesUploadSource } from "./attachSource
 import { DeviceUploadDialog } from "./DeviceUploadDialog";
 import { SearchResults } from "./SearchResults";
 import { dropTarget, endDrag, useDragStore } from "./dragMove";
-import { PhoneFileNameDialog } from "./PhoneFileNameDialog";
+
+
 import { ConfirmDialog, MoveDialog, NewTagDialog } from "./FileDialogs";
 import { FileDetail } from "./FileDetail";
 import { FileMenu, FolderMenu, type MenuTarget } from "./FileMenu";
@@ -96,6 +77,7 @@ import {
   downloadEntry,
   installedAppFor,
   openInBrowserTab,
+  openOnComputer,
   runOp,
 } from "./fileActions";
 import {
@@ -180,9 +162,13 @@ function readFolderAhead(api: PacApi, scope: string, path: string): void {
   const saved = pacCache.read(key);
   if (folderReadsInFlight.has(key) || (saved && Date.now() - saved.at < 15_000)) return;
   folderReadsInFlight.add(key);
-  void prefetchPacRead(api, scope, FILES.list, query).finally(() =>
-    folderReadsInFlight.delete(key),
-  );
+  void prefetchPacRead(
+    api,
+    scope,
+    FILES.list,
+    query,
+    ({}),
+  ).finally(() => folderReadsInFlight.delete(key));
 }
 
 /** Keep only visits to the current computer in the page's back / forward buttons. */
@@ -220,7 +206,9 @@ export function FilesBrowser(props: {
   readonly initialReveal?: string | undefined;
   readonly windowControls?: ReactNode;
   readonly windowNavigation?: { back: (() => void) | null; forward: (() => void) | null };
-  /** The full-screen Browse tab on a phone, or the desktop column. */
+  readonly phoneFiles?: boolean;
+  readonly hasFileParent?: boolean;
+  readonly hasFileForward?: boolean;
   readonly onPlaces?: (() => void) | undefined;
   readonly location: FilesLocation;
   readonly search: FilesSearch;
@@ -239,17 +227,17 @@ export function FilesBrowser(props: {
   const rootLabel = useRootLabel();
   const { location, search, onSearchInputMount } = props;
   // A phone gets the iOS Files header (PhoneFilesHeader) in place of the desktop toolbar.
-  const phone = usePacCompact();
+
   const [artifactsSince] = useState(() => weekAgoIso(thisHour(Date.now())));
   const [searchHere, setSearchHere] = useState(false);
   const [searchTag, setSearchTag] = useState<string | null>(null);
-  const here = phone && location.kind === "folder" ? location.path : "";
+  const here = ("");
   const listing = useListing(
     location,
     artifactsSince,
     search.q,
     (searchHere && here) || props.appRoot,
-    phone ? searchTag : null,
+    (null),
   );
   usePacWorkPlaces(false);
   const links = usePacComputerLinks();
@@ -258,7 +246,7 @@ export function FilesBrowser(props: {
   const nodeDevices = usePacResource<{ devices: FileDeviceRoot[] }>(
     hasNodes ? FILE_ROUTES.devices : null,
     // Recents and the destination folder share upload sources on this connection.
-    phone ? { reuseMs: PAC_NAVIGATION_REUSE_MS, revalidateOnReuse: true } : undefined,
+    (undefined),
   );
   const uploadSources = pacFilesUploadSources({
     currentEnvironmentId: environmentId,
@@ -295,7 +283,7 @@ export function FilesBrowser(props: {
     readonly paths: ReadonlySet<string>;
     readonly listed: ReadonlyArray<FileEntry> | undefined;
   } | null>(null);
-  const sortKey = phone ? PHONE_SORT_KEY : SORT_KEY;
+  const sortKey = (SORT_KEY);
   const folderSort = useFolderSort((state) => state[sortKey]);
   const [viewSort, setViewSort] = useState<FileSort | null>(null);
   const uploadSession = uploadsFor(environmentId);
@@ -353,7 +341,10 @@ export function FilesBrowser(props: {
   const inFolder = location.kind === "folder";
   const uploadFolder = inFolder ? location.path : DEFAULT_FOLDER;
   // Views (recent, tags…) come in their own order; a folder keeps the order last chosen.
-  const sort = search.q ? (phone ? viewSort : null) : inFolder ? folderSort : viewSort;
+  const sort = search.q ? ((null)) : inFolder ? folderSort : viewSort;
+  // Separate per-computer visits, including scoped searches and list/grid geometry.
+  const visitKey =
+    (null);
   const gone = leaving !== null && leaving.listed === listing.entries ? leaving.paths : null;
   const patchedListing = applyOptimisticFilePatches(listing.entries ?? [], optimisticPatches);
   const entries = sortEntries(
@@ -425,6 +416,10 @@ export function FilesBrowser(props: {
           api,
           key: computer.environmentId,
           onCreateApp: creator.start,
+          onOpenPerformance: () => {
+            if (!moves.isCurrent()) return;
+            void router.navigate({ to: pacPagePath("settings", "performance") });
+          },
           onOpenMemory: () => {
             if (!moves.isCurrent()) return;
             void router.navigate({ to: pacPagePath("memory") });
@@ -491,6 +486,13 @@ export function FilesBrowser(props: {
       ]);
     };
     void open().catch(fail(gt`Could not open the file`));
+  };
+  const openOnAgentComputer = (entry: FileEntry) => {
+    if (!api) return;
+    void Promise.all([
+      openOnComputer(api, { path: entry.path, with: "computer" }),
+      !props.windowNavigation && router.navigate({ to: pacPagePath("desktop") }),
+    ]).catch(fail(gt`Could not open the file`));
   };
   const openInNewTab = (entry: FileEntry, appId: string | null) => {
     if (!api || entry.type === "dir" || !moves.isCurrent()) return;
@@ -607,7 +609,7 @@ export function FilesBrowser(props: {
       fail(gt`Could not change tags`),
     );
   };
-  const newFolder = () => (phone ? setCreating(true) : makeFolder(gt`Untitled folder`));
+  const newFolder = () => ((makeFolder(gt`Untitled folder`)));
   const makeFolder = (name: string) => {
     if (!api || !inFolder) return;
     const baseListing = listing.entries;
@@ -621,7 +623,7 @@ export function FilesBrowser(props: {
             { id: patchId, fromPath: null, entry, baseListing, settled: true },
           ]);
           setSelection({ paths: new Set([entry.path]), anchor: entry.path });
-          if (!phone) setRenaming(entry.path);
+          setRenaming(entry.path);
         }
         listing.reload();
       },
@@ -810,27 +812,9 @@ export function FilesBrowser(props: {
   })();
 
   /** The screen's name as plain text, for the phone's large title. */
-  const titleText =
-    location.kind === "folder"
-      ? (() => {
-          const crumbs = breadcrumb(location.path, props.roots);
-          const last = crumbs[crumbs.length - 1];
-          return last
-            ? last.root
-              ? rootLabel(last.root)
-              : (last.name ?? computerLabel)
-            : computerLabel;
-        })()
-      : location.kind === "trash"
-        ? gt`Recently Deleted`
-        : location.kind === "recent"
-          ? gt`Recents`
-          : location.kind === "shares"
-            ? gt({ context: "Files tab" })`Shared`
-            : location.kind === "artifacts"
-              ? gt`New this week`
-              : fileTagLabel(location.tag, gt);
 
+  const pathItems =
+    (undefined);
   const isTrash = location.kind === "trash" && !search.q;
   const trashEntriesShown = isTrash
     ? (listing.entries ?? []).filter((entry) =>
@@ -842,8 +826,8 @@ export function FilesBrowser(props: {
 
   const showListingTools = !search.q && location.kind !== "shares" && !isTrash;
   const filterOptions = useFileFilterOptions();
-  const phoneDetail = phone && showDetail;
-  const selecting = phone && showListingTools && selectingAt === href;
+
+  const selecting = false;
   const finishSelection = () => {
     setSelectingAt(null);
     setSelection(EMPTY_SELECTION);
@@ -852,131 +836,27 @@ export function FilesBrowser(props: {
   const back =
     props.windowNavigation?.back ??
     (!props.windowNavigation && canGoBack(history) ? () => router.history.back() : props.onPlaces);
+
   const cancelSearch = () => props.onGo(location);
-  const editing = phone && renaming ? entries.find((entry) => entry.path === renaming) : null;
+  const editing = (null);
   const closeNameDialog = () => {
     setCreating(false);
     setRenaming(null);
   };
-  const phoneBack = () => {
-    if (menu) return () => setMenu(null);
-    if (folderMenu) return () => setFolderMenu(null);
-    if (creating || editing) return closeNameDialog;
-    if (tagging) return () => setTagging(null);
-    if (purging) return () => setPurging(null);
-    if (confirmEmpty) return () => setConfirmEmpty(false);
-    if (restoreIds.length) return () => setRestoreIds([]);
-    if (isTrash && searchTrash)
-      return () => {
-        setSearchTrash(false);
-        setTrashFilter("");
-      };
-    if (moving) return () => setMoving(null);
-    if (sharing) return () => setSharing(null);
-    if (preview) return () => setPreview(null);
-    if (phoneDetail) return closeDetail;
-    if (selecting) return finishSelection;
-    if (search.q) return cancelSearch;
-    return location.kind === "recent" || location.kind === "shares" ? null : (back ?? null);
-  };
-  usePhonePageBack(phone ? phoneBack() : null);
+
+
+  const trashActions = false;
 
   return (
     <div
+      data-iphone-files={(undefined)}
       data-pac-file-screen={
-        phone ? (phoneDetail ? "details" : selecting ? "selection" : location.kind) : undefined
+        (undefined)
       }
       className="@container/files flex h-full min-h-0 min-w-0 flex-1 flex-col"
       {...dragHandlers}
     >
-      {phoneDetail ? null : selecting ? (
-        <PhoneSelectionBar
-          count={selected.length}
-          onSelectAll={() => setSelection({ paths: new Set(order), anchor: order[0] ?? null })}
-          onDone={finishSelection}
-        />
-      ) : phone ? (
-        <PhoneFilesHeader
-          title={titleText}
-          back={location.kind === "recent" || location.kind === "shares" ? null : (back ?? null)}
-          viewMode={showListingTools ? viewMode : null}
-          onViewMode={setViewMode}
-          sort={sort}
-          onSort={showListingTools ? changeSort : undefined}
-          onSelect={
-            showListingTools && entries.length > 0
-              ? () => {
-                  setSelection(EMPTY_SELECTION);
-                  setDetailPath(null);
-                  setSelectingAt(href);
-                }
-              : undefined
-          }
-          filter={showListingTools ? filter : null}
-          filterOptions={filterOptions}
-          onFilter={setFilter}
-          {...((location.kind === "shares" && !search.q) || (isTrash && !searchTrash)
-            ? {}
-            : {
-                search: isTrash
-                  ? {
-                      value: trashFilter,
-                      label: gt`Search the Trash`,
-                      onChange: setTrashFilter,
-                      onCancel: () => {
-                        setSearchTrash(false);
-                        setTrashFilter("");
-                      },
-                      onInputMount: onSearchInputMount,
-                    }
-                  : {
-                      value: searchText,
-                      label: gt`Search files…`,
-                      placeholder:
-                        inFolder && !search.q ? gt`Search “${{ name: titleText }}”` : gt`Search`,
-                      onChange: setSearchText,
-                      onSubmit: submitSearch,
-                      onInputMount: onSearchInputMount,
-                      onCancel: search.q ? cancelSearch : undefined,
-                    },
-              })}
-          menuActions={
-            isTrash
-              ? [{ label: gt`Search the Trash`, run: () => setSearchTrash(true) }]
-              : location.kind === "recent"
-                ? [{ label: gt`Upload to Documents`, run: () => filePicker.current?.click() }]
-                : []
-          }
-          actions={
-            inFolder
-              ? [
-                  { label: gt`New folder`, run: newFolder },
-                  { label: gt`Upload`, run: () => filePicker.current?.click() },
-                  { label: gt`Upload folder…`, run: () => folderPicker.current?.click() },
-                  ...uploadSources.map((source) => ({
-                    label: gt`Upload from ${{ name: source.name }}`,
-                    run: () => setDeviceUploadSource(source),
-                  })),
-                ]
-              : []
-          }
-        >
-          {search.q && (
-            <PhoneSearchOptions
-              scope={here && here !== props.appRoot ? titleText : null}
-              searchHere={searchHere}
-              onScope={setSearchHere}
-              tag={searchTag}
-              onTag={setSearchTag}
-              sort={sort}
-              onSort={changeSort}
-              filter={filter}
-              options={filterOptions}
-              onFilter={setFilter}
-            />
-          )}
-        </PhoneFilesHeader>
-      ) : (
+      {((((
         <header
           data-pac-section-header={props.windowNavigation ? undefined : ""}
           className={cn(
@@ -1200,7 +1080,7 @@ export function FilesBrowser(props: {
             )}
           </div>
         </header>
-      )}
+      ))))}
       <input
         ref={filePicker}
         type="file"
@@ -1230,17 +1110,18 @@ export function FilesBrowser(props: {
           }}
           className={cn(
             "relative min-w-0 flex-1 flex-col outline-none",
-            phoneDetail ? "hidden" : "flex",
+            ("flex"),
           )}
         >
           {search.q ? (
             <SearchResults
+              onRetry={listing.reload}
               results={entries}
               error={listing.error}
               loading={listing.loading}
               now={now}
               roots={props.roots}
-              renaming={phone ? null : renaming}
+              renaming={(renaming)}
               onOpen={openEntry}
               onMenu={(entry, point) => {
                 setSelection({ paths: new Set([entry.path]), anchor: entry.path });
@@ -1252,7 +1133,11 @@ export function FilesBrowser(props: {
             <SharesView
               now={now}
               onReveal={reveal}
-              onBrowse={props.onPlaces ?? (() => props.onGo({ kind: "recent" }))}
+              onBrowse={
+                props.phoneFiles
+                  ? () => props.onGo({ kind: "folder", path: "" })
+                  : (props.onPlaces ?? (() => props.onGo({ kind: "recent" })))
+              }
             />
           ) : isTrash ? (
             <TrashTable
@@ -1279,6 +1164,9 @@ export function FilesBrowser(props: {
             <>
               {viewMode === "list" ? (
                 <FileList
+                  showParent={false}
+                  key={visitKey}
+                  visitKey={visitKey}
                   entries={entries}
                   sort={sort}
                   onSort={changeSort}
@@ -1290,7 +1178,7 @@ export function FilesBrowser(props: {
                   onHoverFolder={(entry) => readAhead(entry.path)}
                   selection={current}
                   selecting={selecting}
-                  renaming={phone ? null : renaming}
+                  renaming={(renaming)}
                   now={now}
                   loading={listing.entries === undefined && listing.error === null && api !== null}
                   error={listing.error}
@@ -1311,6 +1199,8 @@ export function FilesBrowser(props: {
                 />
               ) : (
                 <FileGrid
+                  key={visitKey}
+                  visitKey={visitKey}
                   fileCount={files.length}
                   scope={computer?.environmentId ?? null}
                   entries={entries}
@@ -1322,7 +1212,7 @@ export function FilesBrowser(props: {
                   onHoverFolder={(entry) => readAhead(entry.path)}
                   selection={current}
                   selecting={selecting}
-                  renaming={phone ? null : renaming}
+                  renaming={(renaming)}
                   now={now}
                   loading={listing.entries === undefined && listing.error === null && api !== null}
                   error={listing.error}
@@ -1371,31 +1261,7 @@ export function FilesBrowser(props: {
         ) : null}
       </div>
 
-      {phone && isTrash && (
-        <div data-pac-files-trash-actions="">
-          <button
-            type="button"
-            disabled={
-              !listing.entries?.some((entry) => entry.trashId) || !!trashPurge || !!trashFilter
-            }
-            onClick={() =>
-              setRestoreIds(
-                (listing.entries ?? []).flatMap((entry) => (entry.trashId ? [entry.trashId] : [])),
-              )
-            }
-          >
-            {gt`Restore all`}
-          </button>
-          <button
-            type="button"
-            aria-label={gt`Empty Trash`}
-            disabled={!listing.entries?.length || !!trashPurge || !!trashFilter}
-            onClick={() => setConfirmEmpty(true)}
-          >
-            {trashPurge?.mode === "empty" ? gt`Emptying…` : gt`Delete all`}
-          </button>
-        </div>
-      )}
+      {(trashActions)}
       {restoreIds.length > 0 && (
         <ConfirmDialog
           restore
@@ -1409,20 +1275,7 @@ export function FilesBrowser(props: {
           }}
         />
       )}
-      {selecting && !phoneDetail && (
-        <PhoneSelectionActions
-          disabled={selected.length === 0}
-          onShare={single?.type === "file" ? () => setSharing(single) : null}
-          onMove={() => setMoving(selected)}
-          onTrash={() => {
-            trash(selected);
-            finishSelection();
-          }}
-          onMenu={(point) => {
-            if (selected[0]) setMenu({ entry: selected[0], point });
-          }}
-        />
-      )}
+
       <FileMenu
         target={menu}
         selected={selected}
@@ -1437,10 +1290,7 @@ export function FilesBrowser(props: {
         onDownload={download}
         onSendToBot={hasBots ? setSendingToBot : null}
         onRename={(entry) => {
-          if (phone) {
-            setDetailPath(null);
-            setSelectingAt(null);
-          }
+
           setRenaming(entry.path);
         }}
         onMove={(targets) => setMoving(targets)}
@@ -1485,19 +1335,7 @@ export function FilesBrowser(props: {
           event.target.value = "";
         }}
       />
-      {phone && (creating || editing) && (
-        <PhoneFileNameDialog
-          entry={editing ?? null}
-          onClose={closeNameDialog}
-          onSubmit={(name) => {
-            if (editing) void rename(editing, name);
-            else {
-              setCreating(false);
-              makeFolder(name);
-            }
-          }}
-        />
-      )}
+
       {sharing ? <ShareDialog entry={sharing} onClose={() => setSharing(null)} /> : null}
       {sendingToBot ? (
         <SendToBotDialog
@@ -1556,6 +1394,10 @@ export function FilesBrowser(props: {
           onOpenWith={(entry, appId) => {
             setPreview(null);
             openWithApp(entry, appId);
+          }}
+          onOpenOnComputer={(entry) => {
+            setPreview(null);
+            openOnAgentComputer(entry);
           }}
         />
       ) : null}
@@ -1726,6 +1568,7 @@ function EmptyListing(props: { readonly location: FilesLocation; readonly filter
           : props.location.kind === "shares"
             ? ""
             : gt`No files with this tag.`;
+
   return <p className="px-6 py-16 text-center text-sm text-muted-foreground">{text}</p>;
 }
 

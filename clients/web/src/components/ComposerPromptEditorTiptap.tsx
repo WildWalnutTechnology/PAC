@@ -1774,6 +1774,8 @@ function ComposerPromptEditorTiptapInner(
           },
         },
         handleKeyDown: (view, event) => {
+          // PAC: a space can commit an IME candidate even when the browser omits isComposing.
+          if (event.key === " " && view.composing) return false;
           if (isTimelineScrollKey(event.key)) {
             const { onPageScrollKeyDown, onPageScrollRelease } = readCallbacks();
             const key = getTimelinePageScrollKey({

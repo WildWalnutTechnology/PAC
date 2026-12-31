@@ -1,0 +1,29 @@
+{
+  "name": "@pac-apps/art",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "PAC_ART_LOCAL=1 PAC_DATA_DIR=./.data PORT=3831 node src/server.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/selfie_segmentation": "0.1.1675465747",
+    "@t3tools/pac-app-sdk": "file:../../app-sdk",
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "lucide": "0.564.0",
+    "mediabunny": "1.66.8",
+    "pdfjs-dist": "6.4.299",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.1"
+  }
+}

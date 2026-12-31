@@ -36,7 +36,10 @@ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRu
   readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunQuiet"> | undefined;
 };
 
-export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
+export type ThreadListRowStatusInput = ThreadListStatusInput &
+  ThreadUnseenCompletionInput & {
+    readonly settledAt?: string | null | undefined;
+  };
 
 export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolean {
   const completedAt = thread.latestRun?.completedAt;
@@ -109,11 +112,13 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
-/** Row status: a failure the user has already opened settles to ready, like Done. */
+/** Row status: a failure or usage limit the user has already opened settles to ready, like Done. */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   const status = resolveThreadListStatus(thread);
   // A runtime failure without a failed run has nothing to date it, so it stays.
-  if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
+  if ((status !== "failed" && status !== "limited") || thread.latestRun?.status !== "failed") {
+    return status;
+  }
   return hasUnseenRunFailure(thread) ? status : "ready";
 }
 

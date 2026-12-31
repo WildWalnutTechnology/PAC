@@ -1,27 +1,23 @@
+
+import { usePhoneDrag } from "../touch/usePhoneDrag";
+import { GripVerticalIcon } from "lucide-react";
+
+import { pacCache } from "../cache/pacCache";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+
 import { RenameInput } from "./RenameInput";
 import { usePacApi } from "../usePacApi";
-import { FileFormatIcon, FileGridPalette } from "./FileFormatIcon";
+import { FileGridPalette } from "./FileFormatIcon";
 import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
 import { FileFolderIcon } from "./FileFolderIcon";
-import { PhoneFileArt } from "./PhoneFileArt";
+
+
 import { FolderContentsIcon } from "./FolderContentsIcon";
 /** The listing in its two looks (list, grid) and the 回收站 table. */
 import type { FileEntry, FileRoot } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronRightIcon,
-  CircleCheckIcon,
-  CircleIcon,
-  ClockIcon,
-  EllipsisIcon,
-  Loader2Icon,
-  RotateCcwIcon,
-} from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, CircleCheckIcon, CircleIcon, ClockIcon, Loader2Icon, RotateCcwIcon } from "lucide-react";
 import {
   Activity,
   createContext,
@@ -56,15 +52,7 @@ import {
   type Selection,
   type SortKey,
 } from "./files.logic";
-import {
-  FileGridName,
-  FileTagDot,
-  FilePreviewArt,
-  KindIcon,
-  SourceText,
-  useDayStampFormatter,
-  AgentMark,
-} from "./parts";
+import { FileGridName, FilePreviewArt, KindIcon, SourceText, useDayStampFormatter, AgentMark } from "./parts";
 
 type Modifiers = { readonly toggle?: boolean; readonly range?: boolean };
 
@@ -77,11 +65,44 @@ interface UploadingRow {
   readonly loaded: number;
 }
 
+function FileGrip({ entry, list }: { entry: FileEntry; list: ListProps }) {
+  const gt = useGT();
+  const drag = usePhoneDrag();
+  const entries = list.dragged(entry);
+  const folder = (path: string) =>
+    list.entries.find((item) => item.path === path && item.type === "dir");
+  return (
+    <button
+      type="button"
+      className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground"
+      aria-label={gt`Move` + " · " + entry.name}
+      {...drag(
+        entry.path,
+        "[data-pac-files-list],[data-pac-files-grid]",
+        "data-pac-file-drop-directory",
+        (path) => !!folder(path) && moveBlocked(entries, path) === null,
+        (path) => {
+          const target = folder(path);
+          if (target) list.onMoveInto(entries, target);
+        },
+      )}
+      onClick={(event) => {
+        event.stopPropagation();
+        const { left, bottom } = event.currentTarget.getBoundingClientRect();
+        list.onMenu(entry, { x: left, y: bottom });
+      }}
+    >
+      <GripVerticalIcon size={20} />
+    </button>
+  );
+}
 interface ListProps {
+  readonly visitKey?: string | null;
   readonly entries: ReadonlyArray<FileEntry>;
   readonly uploading: ReadonlyArray<UploadingRow>;
   readonly selection: Selection;
   readonly selecting?: boolean;
+  readonly showParent?: boolean;
   readonly now: number;
   readonly loading: boolean;
   readonly error: PacApiError | null;
@@ -116,8 +137,12 @@ function ListState(props: {
   readonly children: ReactNode;
 }) {
   if (props.error) {
+
     return (
-      <div className="flex flex-col items-center gap-3 px-6 py-16 text-center text-sm text-muted-foreground">
+      <div
+        role="alert"
+        className="flex flex-col items-center gap-3 px-6 py-16 text-center text-sm text-muted-foreground"
+      >
         <p>{props.error.message}</p>
         <button
           type="button"
@@ -157,6 +182,10 @@ function useEntryHandlers(props: ListProps) {
         draggable: draggable && !props.selecting,
         "data-pac-file-drop-directory": isFolder ? entry.path : undefined,
         ...bind(entry, draggable),
+        onPointerDown: (event: React.PointerEvent) => {
+          const menuButton = (event.target as Element).closest("[data-file-item-menu]");
+          bind(entry, draggable && !menuButton).onPointerDown(event);
+        },
         onClick: (event: MouseEvent) => {
           if (props.selecting) {
             props.onSelect(entry, { toggle: true });
@@ -164,13 +193,11 @@ function useEntryHandlers(props: ListProps) {
           }
           const modifiers = modifiersOf(event);
           props.onSelect(entry, modifiers);
-          const tap = pointerType.current === "touch" || pointerType.current === "pen";
-          if (draggable && (compact || (touch && tap)) && !modifiers.toggle && !modifiers.range) {
-            props.onOpen(entry);
-          }
+
+
         },
         onDoubleClick: () => {
-          if (draggable && !compact && (!touch || pointerType.current === "mouse"))
+          if (draggable && !compact && (true))
             props.onOpen(entry);
         },
         onDragStart: (event: DragEvent) => {
@@ -187,6 +214,10 @@ function useEntryHandlers(props: ListProps) {
                 (entries) => props.onMoveInto(entries, entry),
                 (transfer) => props.onUploadInto(transfer, entry),
               ),
+              // A pan produces pointercancel, so scrolling through folders does not start reads.
+              onPointerUpCapture: (event: React.PointerEvent) => {
+
+              },
               onMouseEnter: () => {
                 hover.current = setTimeout(() => props.onHoverFolder(entry), 120);
               },
@@ -243,7 +274,31 @@ function useFileWindow(
   const windowed = props.entries.length + leadingItems > 60;
   const list = useRef<LegendListRef>(null);
   const host = useRef<HTMLDivElement>(null);
-  const nativeOffset = useRef(0);
+  const { visitKey } = props;
+  const [savedTop] = useState(() => {
+    const top = visitKey ? pacCache.read(visitKey)?.data : null;
+    return typeof top === "number" && Number.isFinite(top) && top > 0 ? top : 0;
+  });
+  const nativeOffset = useRef(savedTop);
+  const ready = !props.loading && !props.error;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observe both native and virtual list viewports for this visit only
+  useLayoutEffect(() => {
+    const element = host.current;
+    if (!visitKey || !element || !ready) return;
+    if (!windowed && nativeOffset.current > 0)
+      element.scrollTo({ top: nativeOffset.current, behavior: "instant" });
+    const remember = (event: Event) => {
+      const viewport = windowed ? list.current?.getScrollableNode() : element;
+      if (viewport && event.target === viewport && viewport.clientHeight)
+        nativeOffset.current = Math.max(0, viewport.scrollTop);
+    };
+    element.addEventListener("scroll", remember, true);
+    return () => {
+      element.removeEventListener("scroll", remember, true);
+      if (nativeOffset.current !== savedTop)
+        pacCache.write(visitKey, nativeOffset.current, { persist: false });
+    };
+  }, [ready, savedTop, visitKey, windowed]);
   const visible = use(FileWindowVisible);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moving the desktop between slots resets DOM scroll. LegendList already tracks its offset, smaller folders scroll the host directly.
   useLayoutEffect(() => {
@@ -251,7 +306,7 @@ function useFileWindow(
     const viewport = windowed ? list.current?.getScrollableNode() : host.current;
     if (!viewport) return;
     const top = list.current?.getState().scroll ?? nativeOffset.current;
-    if (top > 0) viewport.scrollTop = top;
+    if (top > 0) viewport.scrollTo({ top, behavior: "instant" });
     if (windowed) return;
     const remember = () => {
       nativeOffset.current = viewport.scrollTop;
@@ -271,7 +326,9 @@ function useFileWindow(
   const options = windowed
     ? {
         ref: list,
-        initialScrollIndex: Math.max(0, targetIndex),
+        ...(visitKey && targetIndex < 0
+          ? { initialScrollOffset: savedTop }
+          : { initialScrollIndex: Math.max(0, targetIndex) }),
         ...(props.renaming && targetIndex >= 0 ? { alwaysRender: { indices: [targetIndex] } } : {}),
       }
     : null;
@@ -288,6 +345,7 @@ export function FileList(
 ) {
   const gt = useGT();
   const phone = usePacCompact();
+  const iphone = false;
   const formatDay = useDayStampFormatter(props.now, phone);
   const entryProps = useEntryHandlers(props);
   const touch = usePaperTouch();
@@ -307,7 +365,7 @@ export function FileList(
         {...handlers}
         className={cn(
           "flex h-11 cursor-default items-center gap-3 rounded-md px-3 text-sm select-none @max-[449px]/files:h-15 @max-[449px]/files:rounded-none @max-[449px]/files:border-b @max-[449px]/files:border-foreground/6 @max-[449px]/files:text-base",
-          touch ? "min-h-12" : "@min-[600px]/files:h-9",
+          ("@min-[600px]/files:h-9"),
           dropping
             ? "bg-info/15 ring-2 ring-info/70 ring-inset"
             : selected
@@ -317,17 +375,9 @@ export function FileList(
         )}
       >
         <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-2.5">
-          {phone ? (
-            <span data-pac-files-thumbnail="">
-              <PhoneFileArt entry={entry} />
-            </span>
-          ) : touch && entry.type === "file" && !isAppShortcut(entry) ? (
-            <span className="grid w-8 shrink-0 place-items-center" data-pac-touch-format="">
-              <FileFormatIcon entry={entry} size={31} />
-            </span>
-          ) : (
+          {(((
             <KindIcon entry={entry} />
-          )}
+          )))}
           {renaming ? (
             <RenameInput
               name={fileDisplayName(entry)}
@@ -336,11 +386,13 @@ export function FileList(
             />
           ) : (
             <span className="flex min-w-0 flex-col">
-              <span className="truncate">{fileDisplayName(entry)}</span>
+              {((
+                <span className="truncate">{fileDisplayName(entry)}</span>
+              ))}
               {/* A phone shows the details under the name, as iOS Files does. */}
               <span className="hidden truncate text-xs text-muted-foreground tabular-nums @max-[449px]/files:block">
                 {[
-                  touch && !phone && parentLabel(entry.path),
+                  false,
                   stamp,
                   entry.type === "file" && formatSize(entry.size),
                 ]
@@ -365,16 +417,17 @@ export function FileList(
         >
           {entry.type === "dir" ? "–" : formatSize(entry.size)}
         </span>
-        {phone && entry.tags?.[0] && <FileTagDot name={entry.tags[0]} />}
+
+
         {props.selecting ? (
           <FileSelectionMark selected={selected} />
-        ) : entry.type === "dir" ? (
+        ) : (entry.type === "dir" ? (
           <ChevronRightIcon
             aria-hidden
             size={18}
             className="hidden shrink-0 text-muted-foreground/60 @max-[449px]/files:block"
           />
-        ) : null}
+        ) : null)}
       </div>
     );
   };
@@ -385,11 +438,11 @@ export function FileList(
       className="relative flex h-9 items-center gap-3 overflow-hidden rounded-md px-3 text-sm text-muted-foreground"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
-        {row.folder ? (
+        {(row.folder ? (
           <FileFolderIcon size={16} className="shrink-0" />
         ) : (
           <KindIcon entry={{ name: row.name, type: "file" }} />
-        )}
+        ))}
         <span className="truncate">{row.name}</span>
       </span>
       <span className="w-[150px] shrink-0 text-xs max-[599px]:w-auto">
@@ -409,7 +462,7 @@ export function FileList(
   const { host, windowed } = useFileWindow(props);
   return (
     <div
-      data-pac-files-list={phone ? "" : undefined}
+      data-pac-files-list={(undefined)}
       className="flex min-h-0 flex-1 flex-col px-3"
       role="grid"
       aria-multiselectable
@@ -451,7 +504,7 @@ export function FileList(
       <div
         ref={host}
         role="rowgroup"
-        tabIndex={phone && !windowed ? 0 : undefined}
+        tabIndex={(undefined)}
         className={cn("min-h-0 flex-1", windowed ? "overflow-hidden" : "overflow-y-auto pt-1 pb-6")}
         onClick={(event) => {
           if (
@@ -470,14 +523,14 @@ export function FileList(
           {windowed ? (
             <LegendList<FileEntry>
               role="rowgroup"
-              tabIndex={phone ? 0 : undefined}
+              tabIndex={(undefined)}
               {...windowed}
               data={props.entries}
               keyExtractor={(entry) => entry.path}
               renderItem={({ item, index }) => renderRow(item, index)}
               extraData={renderRow}
               ListHeaderComponent={uploads.length ? <>{uploads}</> : null}
-              estimatedItemSize={phone ? 70 : touch ? 48 : 36}
+              estimatedItemSize={((36))}
               drawDistance={180}
               recycleItems={false}
               style={{ paddingTop: 4, paddingBottom: 24 }}
@@ -515,6 +568,7 @@ function FileSelectionMark({ selected }: { readonly selected: boolean }) {
 
 export function GridSkeleton() {
   const gt = useGT();
+
   return (
     <div
       role="status"
@@ -570,7 +624,7 @@ export function FileGridRows<T>({
   const phone = usePacCompact();
   // Measure the empty grid first. Guessing a column count moves previews to
   // different row parents after layout, remounting their icons and observers.
-  const [widthColumns, setWidthColumns] = useState(measureFirst ? 0 : phone ? 3 : 1);
+  const [widthColumns, setWidthColumns] = useState(measureFirst ? 0 : (1));
   const columns = list ? 1 : widthColumns;
   const rowCount = columns ? Math.ceil(items.length / columns) : 0;
   const grid = useRef<HTMLDivElement>(null);
@@ -653,6 +707,7 @@ export function FileGrid(
       className="flex min-w-0 flex-col items-center gap-2 p-1 text-center text-muted-foreground"
     >
       <div className="relative grid size-20 max-w-full place-items-center">
+
         <span className="text-sm tabular-nums">{`${percentOf(row)}%`}</span>
         <span
           aria-hidden
@@ -706,15 +761,7 @@ export function FileGrid(
             onVisible={props.onHoverFolder}
             nameSlot={renameInput}
           />
-        ) : phone ? (
-          <>
-            <div data-file-grid-icon="">
-              <PhoneFileArt entry={entry} large />
-            </div>
-            {renameInput ?? <FileGridName name={fileDisplayName(entry)} />}
-            <span data-pac-files-caption="">{formatDay(entry.mtime)}</span>
-          </>
-        ) : (
+        ) : ((
           <>
             <div
               data-file-grid-icon=""
@@ -726,7 +773,8 @@ export function FileGrid(
             </div>
             {renameInput ?? <FileGridName name={fileDisplayName(entry)} />}
           </>
-        )}
+        ))}
+
         {props.selecting && (
           <span className="absolute top-1 right-1 rounded-full bg-background">
             <FileSelectionMark selected={selected} />
@@ -758,8 +806,8 @@ export function FileGrid(
   return (
     <div
       ref={host}
-      tabIndex={phone && !windowed ? 0 : undefined}
-      data-pac-files-grid={phone ? "" : undefined}
+      tabIndex={(undefined)}
+      data-pac-files-grid={(undefined)}
       className={cn(
         "min-h-0 flex-1 px-6 @max-[449px]/files:px-4",
         windowed ? "overflow-hidden" : "overflow-y-auto pt-1 pb-6",
@@ -786,7 +834,7 @@ export function FileGrid(
           <FileGridPalette count={props.fileCount}>
             {windowed && viewport ? (
               <LegendList<number>
-                tabIndex={phone ? 0 : undefined}
+                tabIndex={(undefined)}
                 aria-label={gt`Files`}
                 {...windowed}
                 role="grid"
@@ -804,7 +852,7 @@ export function FileGrid(
                   if (width > 0 && height > 0 && columnsForWidth(width, phone) !== columns)
                     setViewport({ width, height });
                 }}
-                estimatedItemSize={phone ? 185 : 174}
+                estimatedItemSize={(174)}
                 drawDistance={160}
                 maintainScrollAtEnd={{ animated: false, on: { itemLayout: true } }}
                 maintainScrollAtEndThreshold={0.01}
@@ -856,6 +904,7 @@ export function TrashTable(props: {
   const phone = usePacCompact();
   const formatDay = useDayStampFormatter(props.now);
   const where = useLocationLabel(props.roots);
+  const iphone = false;
   const bytes = props.total.reduce((sum, entry) => sum + entry.size, 0);
   const purge = props.purgeProgress ?? null;
   const purgePercent =
@@ -865,7 +914,10 @@ export function TrashTable(props: {
     return days <= 1 ? formatDay(iso) : gt`${{ count: days }} days ago`;
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-3 pt-3">
+    <div
+      data-phone-trash={(undefined)}
+      className="flex min-h-0 flex-1 flex-col px-3 pt-3"
+    >
       {purge ? (
         <div
           aria-live="polite"
@@ -909,9 +961,7 @@ export function TrashTable(props: {
             />
           </div>
         </div>
-      ) : phone ? (
-        <p className="mb-5 px-2 text-sm text-muted-foreground">{gt`Items are permanently deleted after 30 days.`}</p>
-      ) : (
+      ) : (((
         <div className="mx-0 mb-2 flex h-10 shrink-0 items-center gap-2.5 rounded-lg border border-border px-3 text-xs text-muted-foreground @max-[759px]/files:grid @max-[759px]/files:h-auto @max-[759px]/files:grid-cols-[auto_1fr] @max-[759px]/files:gap-y-1 @max-[759px]/files:py-2">
           <ClockIcon aria-hidden size={14} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate @max-[759px]/files:whitespace-normal">
@@ -924,7 +974,7 @@ export function TrashTable(props: {
             {gt`${{ count: props.total.length }} items • ${{ size: formatSize(bytes) }} in total`}
           </span>
         </div>
-      )}
+      )))}
       <div className="flex h-8 shrink-0 items-center gap-3 border-b border-border px-3 text-xs text-muted-foreground @max-[759px]/files:hidden">
         <span className="min-w-0 flex-1">
           <T>Name</T>
@@ -942,79 +992,22 @@ export function TrashTable(props: {
           <T>Kept</T>
         </span>
       </div>
-      <div tabIndex={phone ? 0 : undefined} className="min-h-0 flex-1 overflow-y-auto pt-1 pb-6">
+      <div tabIndex={(undefined)} className="min-h-0 flex-1 overflow-y-auto pt-1 pb-6">
         <ListState
           loading={props.loading}
           error={props.error}
           skeleton={<PacFileRowsSkeleton />}
           onRetry={props.onRetry}
         >
-          {props.entries.length === 0 ? (
-            <p className="px-6 py-16 text-center text-sm text-muted-foreground">
-              <T>The Trash is empty.</T>
-            </p>
+          {(props.entries.length === 0 ? (
+            <p className="px-6 py-16 text-center text-sm text-muted-foreground">{gt`The Trash is empty.`}</p>
           ) : (
             props.entries.map((entry) => {
               const left = entry.purgeAt ? daysLeft(entry.purgeAt, props.now) : null;
               const agent = isAgentSource(entry.source);
               const isCurrent = Boolean(entry.trashId && purge?.currentId === entry.trashId);
               const isPurged = Boolean(entry.trashId && purge?.purgedIds.has(entry.trashId));
-              if (phone)
-                return (
-                  <div
-                    key={entry.trashId}
-                    data-pac-files-trash-row=""
-                    data-purging={isCurrent ? "active" : isPurged ? "done" : undefined}
-                  >
-                    <span data-pac-files-thumbnail="">
-                      <PhoneFileArt entry={{ name: entry.name, type: entry.type }} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{fileDisplayName(entry)}</span>
-                      <span className="block truncate text-sm text-muted-foreground">
-                        {left !== null
-                          ? gt`${{ count: left }} days left`
-                          : where(parentPath(entry.path))}
-                      </span>
-                    </span>
-                    {!purge && (
-                      <>
-                        <button
-                          type="button"
-                          aria-label={gt`Restore`}
-                          disabled={!entry.trashId}
-                          className="grid size-11 place-items-center"
-                          onClick={() => props.onRestore(entry)}
-                        >
-                          <RotateCcwIcon size={19} />
-                        </button>
-                        <Menu>
-                          <MenuTrigger
-                            render={
-                              <button
-                                type="button"
-                                disabled={!entry.trashId}
-                                aria-label={gt`More actions`}
-                                className="grid size-11 place-items-center"
-                              />
-                            }
-                          >
-                            <EllipsisIcon size={21} />
-                          </MenuTrigger>
-                          <MenuPopup data-pac-files-menu="" align="end">
-                            <MenuItem
-                              onClick={() => props.onRestore(entry)}
-                            >{gt`Restore`}</MenuItem>
-                            <MenuItem
-                              variant="destructive"
-                              onClick={() => props.onPurge(entry)}
-                            >{gt`Delete forever`}</MenuItem>
-                          </MenuPopup>
-                        </Menu>
-                      </>
-                    )}
-                  </div>
-                );
+
               return (
                 <div
                   key={entry.trashId}
@@ -1103,7 +1096,7 @@ export function TrashTable(props: {
                 </div>
               );
             })
-          )}
+          ))}
         </ListState>
       </div>
     </div>

@@ -312,16 +312,17 @@
         transition: none;
       }
     }
+    /* Check the parent before looking for a chevron in the subtree. */
     :is(
       [data-timeline-row-kind="turn-fold"] button,
-      [aria-expanded] > *:has([data-pac-disclosure])
+      :is([aria-expanded] > *):has([data-pac-disclosure])
     ) {
       transform-origin: center;
       transition: scale 80ms ease-out;
     }
     :is(
       [data-timeline-row-kind="turn-fold"] button:active,
-      [aria-expanded]:active > *:has([data-pac-disclosure])
+      :is([aria-expanded]:active > *):has([data-pac-disclosure])
     ) {
       scale: 0.98;
     }

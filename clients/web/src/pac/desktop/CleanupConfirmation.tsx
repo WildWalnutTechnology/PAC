@@ -1,5 +1,6 @@
+
 import { useGT } from "gt-react";
-import { TriangleAlertIcon, XIcon } from "lucide-react";
+
 import { useRef, type ReactNode } from "react";
 import {
   AlertDialog,
@@ -14,7 +15,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 import { formatBytes } from "~/lib/formatBytes";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { careGroups, defaultSelection, totalBytes, type CareItem } from "./care.logic";
 
 interface ConfirmationProps {
@@ -33,7 +34,7 @@ export function CleanupConfirmation(
 ) {
   const gt = useGT();
   const cancel = useRef<HTMLButtonElement>(null);
-  const phone = usePacCompact();
+
   return (
     <AlertDialog
       open
@@ -44,28 +45,19 @@ export function CleanupConfirmation(
       <AlertDialogPopup
         initialFocus={cancel}
         className="max-w-[400px]"
-        data-phone-cleanup-confirm={phone ? "" : undefined}
+        data-phone-cleanup-confirm={(undefined)}
       >
         <AlertDialogHeader className="text-left">
-          {phone && (
-            <button
-              type="button"
-              aria-label={gt`Close`}
-              disabled={props.busy}
-              onClick={props.onCancel}
-            >
-              <XIcon size={20} aria-hidden />
-            </button>
-          )}
+
           <AlertDialogTitle>{props.title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {phone && <TriangleAlertIcon aria-hidden size={23} className="mb-3 text-pac-warn" />}
+
             {props.description}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter variant="bare">
           <Button ref={cancel} variant="outline" disabled={props.busy} onClick={props.onCancel}>
-            {gt`Cancel`}
+            {(gt`Cancel`)}
           </Button>
           <Button
             variant="destructive-outline"
@@ -101,7 +93,7 @@ export function CleanupItems(props: {
 }) {
   const gt = useGT();
   const groupLabel: Record<CareItem["group"], string> = {
-    pac: gt`Pac data`,
+    pac: gt`PAC data`,
     docker: gt`Container images`,
     cache: gt`Caches`,
     build: gt`Build output`,

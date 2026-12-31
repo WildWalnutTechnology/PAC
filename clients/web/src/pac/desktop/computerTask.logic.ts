@@ -23,7 +23,7 @@ export function drivingThreadId(
   return null;
 }
 
-/** The fields of a T3 turn item this panel reads. */
+/** The fields of a turn item this panel reads. */
 export interface TaskTurnItem {
   readonly id: string;
   readonly type: string;
@@ -64,7 +64,7 @@ const RUNNING_RUN = new Set(["preparing", "queued", "starting", "running", "wait
 const RUNNING_ITEM = new Set(["pending", "running", "waiting"]);
 const FAILED_ITEM = new Set(["failed", "cancelled", "interrupted"]);
 
-/** preview_* (T3's browser tools) and pac_computer_* (direct, or through pac_call). */
+/** preview_* (the browser tools) and pac_computer_* (direct, or through pac_call). */
 export function computerToolName(item: TaskTurnItem): string | null {
   const name = item.toolName ?? "";
   const direct = /(?:^|__|\.)((?:preview|pac_computer)_[a-z_]+)$/.exec(name);

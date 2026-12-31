@@ -1,5 +1,5 @@
 # Build from the repo root (the SDK comes in through a named build context):
-#   docker build --build-context sdk=aco/app-sdk --build-context pac-mindmap=aco/apps/mindmap -t localhost/pac-community/docs:dev aco/apps/docs
+#   docker build --build-context sdk=aco/app-sdk --build-context pac-mindmap=aco/apps/mindmap -t pac/docs:dev aco/apps/docs
 
 # 依赖里 SDK 是 file:../../app-sdk，所以构建上下文摆成
 # /repo/aco/{app-sdk, apps/docs} 让 file: 路径能解到。
@@ -25,7 +25,7 @@ RUN --mount=type=cache,id=pac-docs-build,target=/repo/aco/apps/docs/node_modules
     NODE_COMPILE_CACHE=/repo/aco/apps/docs/node_modules/.cache/node npm run build
 
 FROM node:22-alpine
-ENV NODE_ENV=production PORT=8080 PAC_LISTEN_HOST=0.0.0.0 PAC_DATA_DIR=/data
+ENV NODE_ENV=production PORT=8080 PAC_DATA_DIR=/data
 WORKDIR /app
 COPY --from=production-deps /repo/aco/apps/docs/node_modules ./node_modules
 RUN rm -f node_modules/@t3tools/pac-app-sdk

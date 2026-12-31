@@ -1,3 +1,5 @@
+
+
 import { useGT, useLocale } from "gt-react";
 import {
   ChevronDownIcon,
@@ -37,7 +39,7 @@ import {
 import { randomUUID } from "~/lib/utils";
 import { assignmentPreview, spaceOwners } from "./spaceAssignments";
 import { PacMorphIcon } from "../PacMorphIcon";
-import { pacProjectKey } from "../shell/workspaceSidebar.logic";
+import { pacProjectKey, type PacThreadOrder } from "../shell/workspaceSidebar.logic";
 import { Button } from "~/components/ui/button";
 import {
   Menu,
@@ -125,6 +127,7 @@ type Prompt = {
   turns?: Awaited<ReturnType<TreeActions["turns"]>>;
 };
 const dragType = "application/x-pac-space-session";
+type TreeEdit = { layout: TreeLayout; order: PacThreadOrder | undefined };
 
 export function useSpaceTreeEditor(
   base: WorkSnapshot,
@@ -134,7 +137,7 @@ export function useSpaceTreeEditor(
   reveal: (id: string) => void,
   focusTree: () => void,
   canWrite = true,
-  mode?: { folded?: ReadonlySet<string> | undefined; enter: () => void },
+  mode?: { inlineMenu?: boolean; folded?: ReadonlySet<string> | undefined; enter: () => void },
 ) {
   const gt = useGT();
   // Read-only projects still share the current team and layout. Replay has no live project.
@@ -144,9 +147,12 @@ export function useSpaceTreeEditor(
     initialLayout,
     TreeLayout,
   );
-  const [history, setHistory] = useState<{ after: string; past: TreeLayout[] }>();
+  const phoneOrder = actions && overview.phoneOrder;
+  const current = { layout, order: phoneOrder?.current };
+  const [history, setHistory] = useState<{ after: string; past: TreeEdit[] }>();
+  const historyKey = (edit: TreeEdit) => JSON.stringify([project?.key, edit]);
   // An external reorder supersedes the old undo stack.
-  const past = actions && history?.after === JSON.stringify(layout) ? history.past : [];
+  const past = actions && history && history.after === historyKey(current) ? history.past : [];
   const [selected, setSelected] = useState(new Set<string>());
   const anchor = useRef<string | undefined>(undefined);
   function clearSelection() {
@@ -196,18 +202,23 @@ export function useSpaceTreeEditor(
   if (chosen.length !== selected.size) setSelected(new Set(chosen.map((node) => node.id)));
   const all = visible.length > 0 && chosen.length === visible.length;
   const archived = [...tree.nodes.values()].filter((n) => n.archivedSession);
+  const commit = (next: TreeEdit, previous: TreeEdit[]) => {
+    setHistory({ after: historyKey(next), past: previous });
+    // Undo may hold a previous decode of the same value. Keep local positions out of tree writes.
+    if (JSON.stringify(next.layout) !== JSON.stringify(layout)) save(next.layout);
+    if (JSON.stringify(next.order) !== JSON.stringify(current.order)) phoneOrder?.save(next.order);
+  };
   const undo = () => {
     const previous = past.at(-1);
-    if (previous) {
-      save(previous);
-      setHistory({ after: JSON.stringify(previous), past: past.slice(0, -1) });
-    }
+    if (previous) commit(previous, past.slice(0, -1));
   };
+  const sessionMove = (move: TreeMove, next = layout) =>
+    phoneOrder?.plan(next.parents === layout.parents ? tree : arrangeTree(base, next), move);
   const change = (move: TreeMove) => {
     const next = moveInTree(layout, tree, move);
-    if (next === layout) return;
-    setHistory({ after: JSON.stringify(next), past: [...past.slice(-39), layout] });
-    save(next);
+    const order = sessionMove(move, next);
+    if (next === layout && !order) return;
+    commit({ layout: next, order: order ?? current.order }, [...past.slice(-39), current]);
     focusTree();
     if (move.placement === "inside") reveal(move.to);
   };
@@ -235,7 +246,7 @@ export function useSpaceTreeEditor(
                 ? "below"
                 : "inside",
     };
-    if (moveInTree(layout, tree, move) !== layout) return move;
+    if (moveInTree(layout, tree, move) !== layout || sessionMove(move)) return move;
   };
   const drop = (node?: SpaceNode) => ({
     "data-tree-drop": over && over.to === (node?.id ?? "") ? over.placement : undefined,
@@ -278,14 +289,14 @@ export function useSpaceTreeEditor(
     if (!moving) return;
     let card: HTMLElement | null = null;
     const reset = () => {
-      card?.removeAttribute("data-tree-destination");
+      card?.removeAttribute("data-pac-drop-active");
       card = null;
     };
     const handle = (event: globalThis.DragEvent) => {
       if (!event.dataTransfer?.types.includes(dragType)) return;
       const next =
         event.target instanceof Element
-          ? event.target.closest<HTMLElement>("[data-pac-space-card][data-pac-project-key]")
+          ? event.target.closest<HTMLElement>("[data-pac-folder-card][data-pac-project-key]")
           : null;
       if (card !== next) reset();
       if (!next) return;
@@ -294,7 +305,7 @@ export function useSpaceTreeEditor(
       event.stopPropagation();
       event.preventDefault();
       card = next;
-      card.dataset.treeDestination = "";
+      card.dataset.pacDropActive = "true";
       event.dataTransfer.dropEffect = "move";
       if (event.type === "drop") {
         reset();
@@ -317,12 +328,20 @@ export function useSpaceTreeEditor(
     string,
     { previous: SpaceNode | undefined; next: SpaceNode | undefined }
   >();
-  // Only Bots have a manual order. Sessions list by time.
   if (actions) {
-    const siblings = tree.bots.filter((n) => !leadId || n.botId !== leadId);
-    siblings.forEach((n, i) =>
-      neighbors.set(n.id, { previous: siblings[i - 1], next: siblings[i + 1] }),
-    );
+    const addGroup = (siblings: readonly SpaceNode[]) => {
+      siblings.forEach((n, i) =>
+        neighbors.set(n.id, { previous: siblings[i - 1], next: siblings[i + 1] }),
+      );
+    };
+    addGroup(tree.bots.filter((n) => !leadId || n.botId !== leadId));
+    if (phoneOrder) {
+      for (const group of [tree.roots, ...tree.children.values()]) {
+        const rows = group.filter((n) => n.threadId && !n.subagent && !n.archivedSession);
+        addGroup(rows.filter((n) => n.pinned));
+        addGroup(rows.filter((n) => !n.pinned));
+      }
+    }
   }
   function row(n: SpaceNode) {
     const { previous, next } = neighbors.get(n.id) ?? {};
@@ -378,7 +397,11 @@ export function useSpaceTreeEditor(
             e.preventDefault();
             edit(n);
           }
-          if (n.botId && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          if (
+            (n.botId || previous || next) &&
+            e.altKey &&
+            (e.key === "ArrowUp" || e.key === "ArrowDown")
+          ) {
             e.preventDefault();
             shift(e.key === "ArrowUp");
           }
@@ -508,13 +531,13 @@ export function useSpaceTreeEditor(
                 <MenuItem onClick={() => actions.open(n)}>
                   <MessageSquareIcon />
                   {gt`Open conversation`}
-                  <MenuShortcut>↵</MenuShortcut>
+                  {!mode?.inlineMenu && <MenuShortcut>↵</MenuShortcut>}
                 </MenuItem>
               )}
               <MenuItem onClick={() => edit(n)}>
                 <PacMorphIcon name="type" />
                 {gt`Rename`}
-                <MenuShortcut>F2</MenuShortcut>
+                {!mode?.inlineMenu && <MenuShortcut>F2</MenuShortcut>}
               </MenuItem>
               {!n.botId && (
                 <MenuItem
@@ -527,24 +550,26 @@ export function useSpaceTreeEditor(
                 </MenuItem>
               )}
               {!isLead && (previous || next) && (
-                <MenuSub>
-                  <MenuSubTrigger delay={200}>
-                    <ArrowUpDownIcon />
-                    {gt`Reorder`}
-                  </MenuSubTrigger>
-                  <MenuSubPopup data-tree-menu="sub">
-                    <MenuItem disabled={!previous} onClick={() => shift(true)}>
-                      <ArrowUpIcon />
-                      {gt`Move up`}
-                      <MenuShortcut>⌥ ↑</MenuShortcut>
-                    </MenuItem>
-                    <MenuItem disabled={!next} onClick={() => shift(false)}>
-                      <ArrowDownIcon />
-                      {gt`Move down`}
-                      <MenuShortcut>⌥ ↓</MenuShortcut>
-                    </MenuItem>
-                  </MenuSubPopup>
-                </MenuSub>
+                <TreeSubmenu
+                  inline={mode?.inlineMenu === true}
+                  trigger={
+                    <>
+                      <ArrowUpDownIcon />
+                      {gt`Reorder`}
+                    </>
+                  }
+                >
+                  <MenuItem disabled={!previous} onClick={() => shift(true)}>
+                    <ArrowUpIcon />
+                    {gt`Move up`}
+                    {!mode?.inlineMenu && <MenuShortcut>⌥ ↑</MenuShortcut>}
+                  </MenuItem>
+                  <MenuItem disabled={!next} onClick={() => shift(false)}>
+                    <ArrowDownIcon />
+                    {gt`Move down`}
+                    {!mode?.inlineMenu && <MenuShortcut>⌥ ↓</MenuShortcut>}
+                  </MenuItem>
+                </TreeSubmenu>
               )}
               <MenuSeparator />
               {n.botId ? (
@@ -572,28 +597,30 @@ export function useSpaceTreeEditor(
                 </>
               ) : (
                 <>
-                  <MenuSub>
-                    <MenuSubTrigger delay={200}>
-                      <GitBranchIcon />
-                      {gt`Branches`}
-                    </MenuSubTrigger>
-                    <MenuSubPopup data-tree-menu="sub">
-                      <MenuItem onClick={() => show("fork")}>
-                        <GitForkIcon />
-                        {gt`Create fork`}
-                      </MenuItem>
-                      <MenuItem onClick={() => show("parent")}>
+                  <TreeSubmenu
+                    inline={mode?.inlineMenu === true}
+                    trigger={
+                      <>
                         <GitBranchIcon />
-                        {n.parentSessionId ? gt`Change parent` : gt`Make a branch`}
+                        {gt`Branches`}
+                      </>
+                    }
+                  >
+                    <MenuItem onClick={() => show("fork")}>
+                      <GitForkIcon />
+                      {gt`Create fork`}
+                    </MenuItem>
+                    <MenuItem onClick={() => show("parent")}>
+                      <GitBranchIcon />
+                      {n.parentSessionId ? gt`Change parent` : gt`Make a branch`}
+                    </MenuItem>
+                    {n.parentSessionId && (
+                      <MenuItem onClick={() => change({ id: n.id, to: "", placement: "root" })}>
+                        <ArrowUpToLineIcon />
+                        {gt`Move to top level`}
                       </MenuItem>
-                      {n.parentSessionId && (
-                        <MenuItem onClick={() => change({ id: n.id, to: "", placement: "root" })}>
-                          <ArrowUpToLineIcon />
-                          {gt`Move to top level`}
-                        </MenuItem>
-                      )}
-                    </MenuSubPopup>
-                  </MenuSub>
+                    )}
+                  </TreeSubmenu>
                   <MenuItem onClick={() => show("merge")}>
                     <CombineIcon />
                     {gt`Merge into…`}
@@ -1153,11 +1180,12 @@ function TreeDialog({
           ))}
         </div>
       )}
-      {error && (
-        <p className="text-pac-bad-text" role="alert">
-          {error}
-        </p>
-      )}
+      {error &&
+        (((
+          <p className="text-pac-bad-text" role="alert">
+            {error}
+          </p>
+        )))}
     </>
   );
   const successor = replacing && !!others.length && (
@@ -1195,12 +1223,9 @@ function TreeDialog({
                   : gt`Confirm`;
   const buttons = (
     <>
-      <Button
-        data-tree-cancel=""
-        variant="outline"
-        disabled={busy}
-        onClick={() => close(false)}
-      >{gt`Cancel`}</Button>
+      <Button data-tree-cancel="" variant="outline" disabled={busy} onClick={() => close(false)}>
+        {(gt`Cancel`)}
+      </Button>
       <Button
         data-tree-submit=""
         variant={destructive ? "destructive" : "default"}
@@ -1367,5 +1392,24 @@ function TreeDialog({
         <DialogFooter variant="bare">{buttons}</DialogFooter>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+// UIKit reads the currently mounted menu only. Keep child actions in this menu on phones.
+function TreeSubmenu({
+  inline,
+  trigger,
+  children,
+}: {
+  inline: boolean;
+  trigger: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (inline) return <>{children}</>;
+  return (
+    <MenuSub>
+      <MenuSubTrigger delay={200}>{trigger}</MenuSubTrigger>
+      <MenuSubPopup data-tree-menu="sub">{children}</MenuSubPopup>
+    </MenuSub>
   );
 }

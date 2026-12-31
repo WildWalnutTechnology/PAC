@@ -68,6 +68,7 @@ export function useWorkMap(
   const saved = cached && cached.at >= openedAt - PAC_NAVIGATION_REUSE_MS ? cached.data : undefined;
   const writes = useRef(0);
   const [lastEdit, setLastEdit] = useState(0);
+  const [unavailable, setUnavailable] = useState<string>();
   // The server already knows the full project. Treat the first complete directory as
   // a baseline, not a new session every time a page of older threads arrives.
   const request = JSON.stringify([key, overview.generation ?? 0]);
@@ -116,8 +117,10 @@ export function useWorkMap(
       window.clearTimeout(timeout);
     }
     function finish() {
-      if (live() && latest && previous?.data !== latest)
-        pacCache.write(key, latest, { persist: false });
+      if (live()) {
+        if (!latest) setUnavailable(request);
+        else if (previous?.data !== latest) pacCache.write(key, latest, { persist: false });
+      }
       cancel();
     }
     const timeout = window.setTimeout(finish, 12000);
@@ -153,6 +156,7 @@ export function useWorkMap(
   }
   const map = historical ? undefined : (saved ?? undefined);
   return {
+    pending: !historical && saved === undefined && unavailable !== request,
     supported: saved?.version === WORK_SUMMARY_VERSION,
     map,
     correct: canWrite && map ? correct : undefined,

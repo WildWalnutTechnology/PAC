@@ -6,6 +6,7 @@ import * as NodeOS from "node:os";
 import {
   PAC_PROTOCOL_VERSION,
   SYSTEM,
+  type PacStopBrowserResult,
   type PacStopProcessesRequest,
   type PacSystemInfo,
 } from "@t3tools/pac-contracts";
@@ -19,14 +20,23 @@ import {
   PacHttpError,
   readBoundedJson,
   readJson,
+  requireString,
 } from "../util.ts";
+import {
+  activityReporter,
+  activitySources,
+  desktopScopes,
+  runningDesktops,
+  stopContainer,
+} from "./activity.ts";
 import { cpuPercent, readCpuTimes, type CpuTimes } from "./cpu.ts";
 import { computerCgroup, containerCpuReader, containerMemory } from "./container.ts";
 import { detailsReporter } from "./details.ts";
 import { startDiskProtection } from "./diskBudget.ts";
+import { energyPolicy } from "./energy.ts";
 import { createSystemEvents, type SystemEvents } from "./events.ts";
 import { eventAccess } from "./eventAccess.ts";
-import { memoryReporter } from "./memory.ts";
+import { freeMemory, memoryReporter } from "./memory.ts";
 import { optimizationBusy, WorkComputerOptimizer } from "./optimization.ts";
 import { stopProcesses } from "./processes.ts";
 import { DesktopSoftware } from "./software.ts";
@@ -94,6 +104,7 @@ export function createSystemModule(
   const containerCpu = containerCpuReader();
   let name: string | undefined;
   const memory = memoryReporter();
+  let activity: ReturnType<typeof activityReporter> | undefined;
   let storage: ReturnType<typeof storageReporter> | undefined;
   let details: ReturnType<typeof detailsReporter> | undefined;
   let protection: ReturnType<typeof startDiskProtection> | undefined;
@@ -105,15 +116,16 @@ export function createSystemModule(
     const current = readCpuTimes(cpus);
     // The first call has no earlier sample; since-boot averages are the honest fallback.
     const group = await computerCgroup();
-    const [scopedCpu, scopedMemory, disk] = await Promise.all([
+    const [scopedCpu, scopedMemory, disk, free] = await Promise.all([
       group && containerCpu(group, cpus.length),
       group && containerMemory(group),
       diskOf(ctx.homeDir),
+      freeMemory(),
     ]);
     const percent = scopedCpu?.percent ?? cpuPercent(lastCpu ?? { busy: 0, total: 0 }, current);
     lastCpu = current;
     const totalMemory = scopedMemory?.totalBytes ?? NodeOS.totalmem();
-    const usedMemory = totalMemory - (scopedMemory?.availableBytes ?? NodeOS.freemem());
+    const usedMemory = totalMemory - (scopedMemory?.availableBytes ?? free);
     const [one = 0, five = 0, fifteen = 0] = NodeOS.loadavg();
     name ??= osName();
     return {
@@ -159,6 +171,7 @@ export function createSystemModule(
     },
     drain: () => optimizer.drain(),
     stop: async () => {
+      access?.clear();
       access = undefined;
       events?.stop();
       events = undefined;
@@ -240,12 +253,71 @@ export function createSystemModule(
             throw new PacHttpError(
               400,
               "invalid_argument",
-              "A process name, PIDs and matching start identities are required. Update PAC App and scan again.",
+              "A process name, PIDs and matching start identities are required. Update PAC and scan again.",
             );
           }
           return json(
-            await stopProcesses({ name: body.name, pids, startIds, force: body.force === true }),
+            await stopProcesses(
+              { name: body.name, pids, startIds, force: body.force === true },
+              { desktops: desktopScopes(await runningDesktops(ctx)) },
+            ),
           );
+        },
+      },
+      {
+        method: "GET",
+        path: SYSTEM.activity,
+        auth: "session",
+        handle: async (_request, { url }) => {
+          activity ??= activityReporter(activitySources(ctx));
+          const report = await activity({
+            windows: url.searchParams.get("windows") === "1",
+            programs: url.searchParams.get("programs") === "1",
+          });
+          const energy = energyPolicy(ctx);
+          return json(
+            energy ? { ...report, energyMode: energy.mode, idleSleepMs: energy.override } : report,
+            200,
+            { "cache-control": "private, no-store" },
+          );
+        },
+      },
+      {
+        method: "POST",
+        path: SYSTEM.setEnergyMode,
+        auth: "terminal",
+        handle: async (request, { url }) => {
+          const body = await readBoundedJson(request, 1024);
+          if (
+            url.search ||
+            !isRecord(body) ||
+            Object.keys(body).length !== 1 ||
+            (body.mode !== "eco" && body.mode !== "performance")
+          )
+            throw new PacHttpError(400, "invalid_argument", "Expected eco or performance mode.");
+          const energy = energyPolicy(ctx);
+          if (!energy) throw new PacHttpError(503, "unavailable", "Energy settings unavailable.");
+          energy.save(body.mode);
+          await ctx.t3?.setAgentPerformanceMode?.(energy.mode === "performance");
+          return json({ mode: energy.mode });
+        },
+      },
+      {
+        method: "POST",
+        path: SYSTEM.stopContainer,
+        auth: "terminal",
+        handle: async (request) => {
+          const body = await readBoundedJson(request, 1024);
+          await stopContainer(ctx, requireString(isRecord(body) ? body : {}, "name"));
+          return json({ ok: true });
+        },
+      },
+      {
+        method: "POST",
+        path: SYSTEM.stopBrowser,
+        handle: async () => {
+          const inUse = (await ctx.t3?.stopDevBrowser?.()) ?? false;
+          return json({ inUse } satisfies PacStopBrowserResult);
         },
       },
       {

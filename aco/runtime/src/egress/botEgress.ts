@@ -30,7 +30,7 @@ export interface BotEgressOptions {
 /** No proxy listens here: a Harness whose proxy is not ready gets refused instead of leaking. */
 const CLOSED_PROXY_PORT = 9;
 
-/** Loopback names that must not go through the proxy (the T3 server, local previews). */
+/** Loopback names that must not go through the proxy (the local server, local previews). */
 const NO_PROXY = "localhost,127.0.0.1,::1,.localhost";
 
 /** Proxy variables for a command-line program, upper and lower case (tools read either). */

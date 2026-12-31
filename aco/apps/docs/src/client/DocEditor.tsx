@@ -1372,8 +1372,9 @@ function TextToolbar({ editor, reading, docId, onComment, helpers, touchTools }:
           {controls}
           <TouchHistory editor={editor} />
           {$from.depth > 0 && <FormatButton k="block" title={ui("内容块菜单")} icon={<I.drag />} run={(el) => setPop({ kind: "block", el })} />}
-          <button className="tb-btn touch-done" title={ui("收起键盘")} onClick={() => editor.commands.blur()}>{ui("完成")}</button>
         </div>
+        <button className="tb-btn touch-done" title={ui("收起键盘")} onMouseDown={(event) => event.preventDefault()}
+          onClick={() => { setPop(null); editor.commands.blur(); }}>{ui("完成")}</button>
         {pop?.kind === "insert" && (
             <PhoneInsertMenu items={insertItems(helpers)} onClose={() => setPop(null)} onPick={(item) => {
               if (editor.isEditable) insertAtCursor(editor, item);

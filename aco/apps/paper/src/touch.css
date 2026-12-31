@@ -1,0 +1,315 @@
+/* Touch controls stay outside the artwork. Keep node fonts and dimensions intact. */
+.touch-edit-actions, .tool-btn.touch-insert, .touch-pen-actions,
+.rich-text-bar .touch-done, .touch-page-actions, .touch-multiple, .touch-menu-dismiss { display: none; }
+
+@media (any-pointer: coarse) {
+  .app { --bar-height: 48px; --rail-width: 46px; }
+  /* Only the camera moves the artwork. Native caret scrolling would shift the HUD and hit targets. */
+  .canvas, .workspace { overflow: clip; }
+  .touch-edit-actions { display: contents; }
+  .touch-pen-actions {
+    position: fixed;
+    top: calc(var(--bar-height) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    border-radius: 14px;
+    box-shadow: var(--popup-shadow);
+    background: var(--color-panel);
+  }
+  .tool-btn { width: 44px; height: 44px; touch-action: manipulation; }
+  .tool-btn:disabled { opacity: .35; }
+  .shape-more {
+    position: relative;
+    opacity: 1;
+    width: 44px;
+    height: 32px;
+    margin-top: -3px;
+    border-radius: 8px;
+  }
+  .shape-more svg { width: 14px; height: 14px; }
+  .tab { height: 44px; font-size: 13px; border-radius: 10px; }
+  .tab-close { opacity: 1; width: 44px; height: 44px; margin-right: -8px; }
+  .new-tab { width: 44px; box-sizing: border-box; justify-content: center; }
+  .fb-search, .fb-nav, .fb-head .fb-primary { min-height: 44px; border-radius: 10px; }
+  .fb-head .fb-primary { font-size: 14px; padding-inline: 12px; }
+  .fb-side { overflow: auto; }
+  .fb-nav-list { flex: 1 0 auto; }
+  .fb-sort svg { opacity: 1; }
+  .fb-view { width: 88px; height: 44px; }
+  .fb-item .fb-more, .fb-files .icon-button { opacity: 1; width: 44px; height: 44px; color: var(--color-gray-2); }
+  .grid .fb-more { top: 6px; right: 2px; }
+  .grid .fb-name, .grid .fb-time { padding-right: 44px; }
+  .fb-items.grid .fb-item { grid-template-columns: minmax(0, 1fr); }
+  .list .fb-item { grid-template-columns: 72px minmax(0, 1fr) auto 44px; }
+  .fb-time { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .fb-files .icon-button { top: 0; }
+  .fb-files .fb-nav { padding-right: 44px; }
+  .chip-field { min-height: 36px; }
+  .menu-item { height: auto; min-height: 44px; font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+  /* Dismissing a menu must not also place a shape on the canvas. */
+  .touch-menu-dismiss { display: block; position: fixed; inset: 0; z-index: 79; background: #0001; border: 0; }
+  :is(.inspector,.left-panel,.file-browser,.tab-bar,.menu-popup,.hotkeys-overlay,.color-pop,.comment-pop)
+  :is(input:not([type="range"]),textarea,select) { font-size: 16px; }
+  .node-text.is-editing [contenteditable] { user-select: text; -webkit-user-select: text; }
+  .rich-text-bar :is(button,.rich-color) {
+    flex: none;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    font-size: 15px;
+  }
+  .rich-text-bar .touch-done { display: inline-flex; color: var(--accent); }
+  .rich-text-bar { height: 48px; max-width: 100%; overflow-x: auto; }
+  .comment-actions button { min-height: 36px; font-size: 13px; }
+  .comment-pin { width: 34px; height: 34px; }
+  .touch-comment {
+    position: fixed;
+    z-index: 50;
+    inset: auto auto max(12px, env(safe-area-inset-bottom, 0px)) 50%;
+    transform: translateX(-50%);
+    width: min(400px, 94vw);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    border-radius: 14px;
+    padding-right: 56px;
+  }
+  .touch-comment .icon-button { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; color: var(--accent); }
+  .touch-comment textarea { resize: none; min-height: 54px; }
+}
+
+@media (any-pointer: coarse) and (max-width: 959px) {
+  :root:has(.app[data-theme='light']) {
+    --color-panel: #f6f6f7;
+    --color-control: #fff;
+    --color-gray-1: #0a0a0c;
+    --color-gray-2: #666a73;
+    --color-gray-3: #666a73;
+    --color-separator: rgba(10, 25, 45, .09);
+  }
+  :root:has(.app[data-theme='dark']) {
+    --color-panel: #101115;
+    --color-root: #1c1e24;
+    --color-control: #1c1e24;
+    --color-gray-1: #f8f8fa;
+    --color-gray-2: #adb0ba;
+    --color-gray-3: #adb0ba;
+    --color-separator: rgba(255, 255, 255, .12);
+    --color-menu: rgba(28, 30, 36, .95);
+  }
+  .app {
+    --rw: min(336px, 88vw);
+    --lw: min(300px, 86vw);
+    --tools-height: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+  .app:has(.compact-toggles) .tab-bar { right: 92px; padding-inline: 6px; }
+  .toast {
+    bottom: calc(var(--tools-height) + 10px);
+    width: max-content;
+    max-width: 92vw;
+    white-space: normal;
+    height: auto;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  :is(.inspector-scroll, .left-body, .layer-scroll, .color-pop, .fb-body) { scroll-padding-block: 14px; }
+  .compact-toggles { width: 92px; gap: 0; padding-inline: 2px; }
+  .compact-toggles .icon-button { width: 44px; height: 44px; }
+  .compact-toggles .icon-button[aria-pressed="true"], .touch-multiple[aria-pressed="true"] {
+    background: var(--color-chip-selected);
+    color: var(--text);
+    border-radius: 11px;
+  }
+  .tab-bar { scroll-padding-inline: 54px; overscroll-behavior-x: contain; }
+  .tab-bar:has(.file-tab) :is(.home-tab, .new-tab) {
+    position: sticky;
+    z-index: 1;
+    width: 44px;
+    justify-content: center;
+    box-sizing: border-box;
+    background: var(--color-panel);
+    border-radius: 0;
+    box-shadow: 0 0 0 6px var(--color-panel);
+  }
+  .tab-bar .home-tab { left: 0; }
+  .tab-bar .new-tab { right: 0; }
+  .tab-bar:has(.file-tab) :is(.home-tab, .new-tab):active { background: var(--color-ghost-pressed); }
+  .tab-bar:has(.file-tab) .home-tab span { display: none; }
+  .file-tab { box-sizing: border-box; max-width: min(210px, 100vw - 200px); gap: 4px; }
+  .tab-rename-input { min-width: 0; height: 36px; }
+  .tab-divider { margin: 0; }
+
+  /* A full-width canvas and a single reachable row, even when the keyboard opens. */
+  .app:not([data-ui='hidden']) .workspace { inset: var(--bar-height) 0 var(--tools-height); }
+  .app .tool-rail, .app[data-left='collapsed'] .tool-rail, .app .rich-text-bar {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    height: var(--tools-height);
+    max-height: none;
+    transform: none;
+    gap: 0;
+    padding: 0 4px env(safe-area-inset-bottom, 0px);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-evenly;
+    overflow: auto hidden;
+    border: 0;
+    border-top: 1px solid var(--color-separator);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--color-panel);
+  }
+  .tool-rail .rail-sep, .rich-text-bar .rich-sep, .app:has(.canvas.is-editing) .tool-rail { display: none; }
+  .tool-rail .shape-group { display: flex; }
+  .shape-more { width: 36px; height: 44px; margin: 0; }
+  .rich-text-bar .touch-done { position: sticky; right: 0; background: var(--color-panel); }
+  .inspector { border-radius: 16px 0 0 16px; }
+  .left-panel { border-radius: 0 16px 16px 0; }
+  .compact-dismiss { background: #0002; }
+  .doc-header { height: 48px; }
+  .doc-header .icon-button, .pages-add, .touch-page-actions, .touch-multiple {
+    display: flex; width: 44px; height: 44px;
+  }
+  .left-controls { padding: 8px; }
+  .left-choices { display: flex; gap: 4px; }
+  .left-choices .toggle-group { flex: 1; }
+  .left-controls .toggle-group, .search-chip { height: 44px; }
+  .pages-head { flex-basis: 44px; }
+  .pages-resize { display: none; }
+  .layer-row, .page-row { font-size: 14px; height: 44px; padding-right: 4px; }
+  .layer-caret, .layer-eye { height: 44px; flex-basis: 36px; opacity: 1; }
+  .layer-eye svg { width: 16px; height: 16px; }
+  .layer-rename, .page-rename { height: 36px; }
+  .layer-scroll, .left-body, .fb-nav-list { overscroll-behavior: contain; }
+  .frame-panel summary, .preset-row { min-height: 44px; font-size: 14px; }
+  .panel-head { gap: 6px; }
+  .zoom-head, .share-group button, .inspector-action, .section-title, .inspector .toggle-group,
+  .align-bar .mini-icon, .inspector .chip-field { min-height: 44px; }
+  .share-group button:last-child { width: 44px; }
+  .inspector .section-title > .icon-button, .extra-style > .icon-button { width: 44px; height: 44px; }
+  .extra-style .chip-input { font-size: 16px; }
+  .field-grid .extra-style .chip-label { font-size: 13px; }
+  .compact-paint { grid-template-columns: minmax(0, 1fr) 44px 44px; }
+  .compact-paint .icon-button { width: 44px; height: 44px; }
+  .compact-paint .swatch, .swatch { width: 24px; height: 24px; }
+  .align-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dimension-menu, .section-menu, .clip-row, .layout-subhead { min-height: 40px; }
+  .radius-range { height: 20px; }
+  .radius-range::-webkit-slider-thumb { width: 26px; height: 20px; }
+  .color-pop { scroll-padding-top: 48px; border-radius: 14px; }
+  .color-pop-tabs { position: sticky; top: 0; z-index: 1; background: var(--color-panel); }
+  .color-pop-tabs .icon-button { width: 36px; height: 40px; }
+  .color-pop-tabs, .color-pop-tabs [role='tab'] { min-height: 40px; }
+  .color-sliders { grid-template-columns: minmax(0, 1fr) 24px 24px; }
+  .color-sliders input[type='range'] { width: 24px; }
+  .color-sliders input[type='range']::-webkit-slider-thumb { width: 22px; height: 10px; }
+  .color-values { grid-template-rows: 44px 20px repeat(3, 56px) 36px; }
+  .color-numbers { grid-template-columns: minmax(0, 1fr) 36px; grid-template-rows: 36px auto; }
+  .color-numbers .icon-button { width: 36px; height: 36px; }
+  .color-swatch-dot { width: 32px; height: 32px; }
+  .hotkeys-panel { max-width: 94vw; }
+  .hotkeys-head { padding: 4px 8px 4px 14px; }
+  .hotkeys-search { min-width: 0; height: 36px; }
+  .hotkeys-close { flex: none; width: 44px; height: 44px; }
+  .shaders-cats { flex-wrap: nowrap; overflow-x: auto; flex: none; }
+  .shaders-cat { flex: none; padding: 10px 14px; font-size: 13px; }
+  .history-body { min-height: 0; grid-template-columns: minmax(144px, 35%) minmax(0, 1fr); }
+  .history-page-row { overflow-wrap: anywhere; }
+  .html-modal-foot { flex-wrap: wrap; align-items: center; padding: 10px 0; }
+  .html-preview-meta { flex: auto; }
+  .ghost-button, .cmd-row { min-height: 40px; box-sizing: border-box; }
+}
+
+@media (any-pointer: coarse) and (max-width: 719px) {
+  /* The add menu keeps every drawing tool available without a hidden scroll tail. */
+  .tool-rail .shape-more, .tool-rail > [data-tool]:not([data-tool="select"],[data-tool="text"]) { display: none; }
+  .tool-rail .touch-insert { display: flex; }
+  .file-browser {
+    grid-template-areas: 'brand search' 'nav nav' 'files files' 'footer footer';
+    grid-template-rows: 44px max-content minmax(0, 1fr) 44px;
+    grid-template-columns: auto minmax(0, 1fr);
+    overflow-y: auto;
+    padding-top: 8px;
+  }
+  .fb-side { display: contents; }
+  .fb-brand { grid-area: brand; height: 44px; margin: 0 4px 0 8px; }
+  .fb-brand > svg { display: block; }
+  .fb-search { grid-area: search; margin: 0 12px 0 0; }
+  .fb-workspace { display: none; }
+  .fb-nav-list {
+    grid-area: nav;
+    display: flex;
+    gap: 4px;
+    overflow: auto hidden;
+    scroll-padding-inline: 12px;
+    scrollbar-width: none;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-separator);
+  }
+  .fb-nav-list > * { flex: none; }
+  .fb-nav { width: auto; margin: 0; }
+  .fb-nav[aria-current] { font-weight: 600; }
+  .fb-nav[aria-current] svg { color: currentColor; }
+  .fb-nav-list button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .fb-nav-list button:active { background: var(--color-ghost-pressed); }
+  .fb-folder { margin: 0; }
+  .fb-folder .fb-nav { max-width: 60vw; }
+  .fb-folder .fb-edit { width: 160px; height: 40px; }
+  .fb-body { grid-area: files; padding: 14px clamp(14px, 4vw, 20px); }
+  .fb-item .fb-more svg { width: 18px; height: 18px; }
+  .fb-side .left-footer { grid-area: footer; flex-direction: row; align-items: center; padding: 0 16px; gap: 20px; }
+  .fb-side .left-footer > :is(a,button) { line-height: 44px; }
+  .fb-head { gap: 6px; margin-bottom: 16px; flex-wrap: nowrap; }
+  .fb-head h1 { width: auto; font-size: 22px; }
+  .fb-head .fb-view { margin-right: 0; }
+  .fb-sort { min-height: 44px; }
+  .fb-items.grid { gap: 14px; }
+  .fb-item, button.fb-item { border-radius: 14px; font-size: 14px; }
+  .list .fb-item { grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 0 10px; }
+  .list .fb-name, .list .fb-time, .list .fb-edit { grid-column: 2; }
+  .list .fb-thumb { display: block; width: 64px; grid-area: 1 / 1 / 3; }
+  .list .fb-more { grid-area: 1 / 3 / 3; }
+
+  .hotkeys-grid { grid-template-columns: minmax(0, 1fr); }
+  .shaders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .history-preview { max-height: 34vh; }
+  .html-preview-meta { width: 100%; }
+}
+
+@media (any-pointer: coarse) and (max-width: 519px) {
+  .fb-nav-list { gap: 2px; padding: 8px; }
+  .fb-nav-list > :is(.fb-nav, .fb-files) { flex: 1 0 auto; }
+  .fb-nav-list .fb-nav {
+    min-width: 44px; height: 52px; padding-inline: 4px;
+    flex-direction: column; justify-content: center; gap: 3px;
+    font-size: 12px; line-height: 16px;
+  }
+  .fb-nav-list .fb-nav svg { width: 18px; height: 18px; }
+  .fb-files { display: flex; align-items: center; }
+  .fb-files .fb-nav { flex: 1; }
+  .fb-files .icon-button { position: static; flex: none; border-radius: 12px; background: var(--color-panel); }
+  .fb-folder { align-self: center; }
+  .fb-head .fb-view { flex: none; }
+}
+
+@media (any-pointer: coarse) and (max-width: 359px) {
+  .file-tab > svg { display: none; }
+  .fb-head h1 { font-size: 18px; }
+  .fb-head .fb-primary { padding-inline: 8px; }
+  .tool-rail .tool-btn, .rich-text-bar :is(button,.rich-color) { width: calc((100vw - 8px) / 8); }
+}
+
+@media (any-pointer: coarse) and (max-width: 719px) and (max-height: 480px) {
+  .file-browser { grid-template-rows: 44px max-content max-content 44px; }
+  .fb-body { overflow: visible; }
+}
+
+@media (any-pointer: coarse) and (max-width: 959px) and (max-height: 480px) {
+  /* One scroll area, so layers and page names remain reachable in landscape. */
+  .left-body { overflow-y: auto; }
+  .left-body .layer-scroll { flex: 1 0 auto; overflow: visible; }
+  .app:has(.canvas.is-editing) .workspace { top: 0; }
+  .app:has(.canvas.is-editing) :is(.tab-bar, .compact-toggles) { display: none; }
+}

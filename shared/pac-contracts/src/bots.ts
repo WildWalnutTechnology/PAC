@@ -359,7 +359,7 @@ export interface ChannelMessage {
   /** The delivery that produced this result, including failures before a thread was created. */
   deliveryId?: string;
   attachments?: Attachment[];
-  /** link to the T3 thread / turn that produced it ("查看过程") */
+  /** link to the thread or turn that produced it ("查看过程") */
   threadRef?: { deliveryId?: string; threadId: string; turnId?: string; projectId?: string };
   card?: {
     kind:
@@ -470,7 +470,7 @@ export interface Delivery {
   cancelRequested?: boolean;
   /** ACO has been unable to verify the current execution for at least 30 seconds. */
   statusUnconfirmed?: boolean;
-  /** T3 has accepted this run but the thread is still occupied by another turn. */
+  /** The server has accepted this run but the thread is still occupied by another turn. */
   runQueued?: boolean;
   /** A follow-up claimed by a specific run may still get its own turn from the provider. */
   steerTargetId?: string;
@@ -680,9 +680,9 @@ export const BOTS_EXTRA = {
   /** GET -> Channel : the bot's own direct channel (created on first use) */
   channel: (botId: string) => `/pac/bots/${encodeURIComponent(botId)}/channel`,
   read: (botId: string) => `/pac/bots/${encodeURIComponent(botId)}/read`, // POST { messageId }
-  /** GET -> { sessions: BotBoundSession[] } : T3 threads bound to this bot across channels & runs */
+  /** GET -> { sessions: BotBoundSession[] } : workspace threads bound to this bot across channels & runs */
   sessions: (botId: string) => `/pac/bots/${encodeURIComponent(botId)}/sessions`,
-  /** GET -> { sessions: BotBoundSession[] } : T3 threads bound to any member inside a channel */
+  /** GET -> { sessions: BotBoundSession[] } : workspace threads bound to any member inside a channel */
   channelSessions: (channelId: string) => `/pac/channels/${encodeURIComponent(channelId)}/sessions`,
   /** GET ?path=<relative> -> BotLibrary : files in the bot's working folder (资料库) */
   library: (botId: string) => `/pac/bots/${encodeURIComponent(botId)}/library`,
@@ -893,7 +893,7 @@ export interface BotsSettings {
   nativeApprovals?: boolean;
   /** The computer's ceiling set in PAC (Bot 页 → 设置). */
   maxPermissionMode: PermissionMode;
-  /** The administrator's T3 policy ceiling, when one is installed. */
+  /** The administrator's policy ceiling, when one is installed. */
   systemCeiling?: PermissionMode;
   /** The stricter of the two: no bot runs above it. */
   effectiveCeiling: PermissionMode;
@@ -932,7 +932,7 @@ export interface ApprovalCardData {
   requestId: string;
   threadId: string;
   deliveryId?: string;
-  /** command, file_change, user_input, ... (T3 request kind) */
+  /** command, file_change, user_input, ... (server request kind) */
   requestKind: string;
   title?: string;
   prompt?: string;
@@ -955,10 +955,10 @@ export interface ApprovalResponse {
 
 /** One step of a run as the Bot page shows it: a thought, a tool call or a changed file. */
 export interface ProgressStep {
-  /** The T3 timeline item id; a step that is still going is updated in place. */
+  /** The timeline item ID. A running step is updated in place. */
   id: string;
   kind: "thinking" | "tool" | "file";
-  /** T3 item type (reasoning, command_execution, file_change, web_search, ...). */
+  /** Timeline item type (reasoning, command_execution, file_change, web_search, ...). */
   type: string;
   label: string;
   /** thinking: what the model thought (tail kept); tool: the first lines of input / output. */

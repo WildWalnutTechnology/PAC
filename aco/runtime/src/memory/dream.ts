@@ -11,7 +11,7 @@ type Source = Omit<
   idleSince(cutoff: number): Promise<boolean>;
 };
 
-function nightAt(now: number, timeZone: string) {
+function localTime(now: number, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     year: "numeric",
     month: "2-digit",
@@ -22,11 +22,12 @@ function nightAt(now: number, timeZone: string) {
   }).formatToParts(now);
   const value = (key: string) => parts.find((p) => p.type === key)?.value;
   const hour = Number(value("hour"));
-  return hour >= 1 && hour < 6 ? [value("year"), value("month"), value("day")].join("-") : null;
+  return { hour, date: [value("year"), value("month"), value("day")].join("-") };
 }
 
 export class MemoryDream {
   private running = false;
+  private deferred: "idle" | "retry" | undefined;
   private readonly db: PacDb;
   private readonly now: () => number;
 
@@ -49,42 +50,69 @@ export class MemoryDream {
     return {
       timeZone: this.timeZone(),
       running: this.running,
+      ...(!this.running && this.deferred ? { deferred: this.deferred } : {}),
       ...(row ? { last: { ...row, updated: row.updated === 1 } } : {}),
     };
   }
 
-  async run(source: Source) {
+  async run(source: Source, manual = false) {
     if (this.running || !source.enabled()) return;
     const zone = this.timeZone();
     const now = this.now();
-    const night = nightAt(now, zone);
+    const { date, hour } = localTime(now, zone);
+    // A manual pass keeps the last successful report visible until it commits.
+    const night = manual ? date + "/manual" : date;
     if (
-      !night ||
-      this.db.get(
-        "SELECT 1 FROM memory_dream WHERE night=? AND (finished IS NOT NULL OR retry_at>?)",
-        night,
-        now,
-      )
+      !manual &&
+      (hour < 1 ||
+        this.db.get("SELECT 1 FROM memory_dream WHERE night=? AND finished IS NOT NULL", date))
     )
       return;
+    if (
+      !manual &&
+      this.db.get("SELECT 1 FROM memory_dream WHERE finished IS NULL AND retry_at>?", now)
+    ) {
+      this.deferred = "retry";
+      return;
+    }
 
     const enabled = () =>
-      source.enabled() && this.timeZone() === zone && nightAt(this.now(), zone) === night;
-    const idle = () => source.idleSince(this.now() - QUIET_MS);
-    if (!(await idle()) || this.running || !enabled()) return;
+      source.enabled() &&
+      this.timeZone() === zone &&
+      (manual || localTime(this.now(), zone).date === date);
+    // Prefer a quiet machine. From 03:00 to 06:00 use already digested
+    // episodes even on a busy machine. Daytime catch-up requires idle time.
+    const idle = async () => {
+      if (manual) return true;
+      const check = this.now();
+      const { hour } = localTime(check, zone);
+      return (hour >= 3 && hour < 6) || source.idleSince(check - QUIET_MS);
+    };
+    if (!manual && !(await idle())) {
+      if (!this.running) this.deferred = "idle";
+      return;
+    }
+    if (this.running || !enabled()) return;
+    if (
+      !manual &&
+      this.db.get("SELECT 1 FROM memory_dream WHERE night=? AND finished IS NOT NULL", date)
+    )
+      return;
     // A restart or failed model request can resume this pass. Do not repeatedly
     // spend credit on a broken batch every time the five-minute timer fires.
     const claim = this.db.run(
       `INSERT INTO memory_dream(night,retry_at,started) VALUES (?,?,?)
        ON CONFLICT(night) DO UPDATE SET retry_at=excluded.retry_at
-       WHERE finished IS NULL AND retry_at<=?`,
+       WHERE finished IS NULL AND (retry_at<=? OR ?=1)`,
       night,
       now + QUIET_MS,
       now,
       now,
+      manual ? 1 : 0,
     );
     if (!Number(claim.changes)) return;
     this.running = true;
+    this.deferred = "retry";
     try {
       // On the very first pass, keep the 24-hour lookback anchored to the
       // first claim even if the comparison is resumed on another night.
@@ -152,7 +180,9 @@ export class MemoryDream {
             night,
           );
           this.db.run("DELETE FROM memory_dream WHERE night<>?", night);
+          if (manual) this.db.run("UPDATE memory_dream SET night=? WHERE night=?", date, night);
         });
+        this.deferred = undefined;
       }
     } finally {
       this.running = false;

@@ -1,0 +1,13 @@
+{
+  "admin.stats.entry_per_day_of_week": "By day of the week (average: %.2f articles)",
+  "admin.stats.entry_per_hour": "By hour (average: %.2f articles)",
+  "admin.stats.entry_per_month": "By month (average: %.2f articles)",
+  "admin.stats.entry_repartition": "Article distribution",
+  "admin.stats.repartition": "Article distribution: %s",
+  "gen.action.demote": "Revoke admin rights",
+  "gen.action.promote": "Make admin",
+  "gen.action.purge": "Delete all articles",
+  "gen.short.damn": "Error",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Keep the selected rule even if the feed contains duplicate articles.\">Lock selection</span>",
+  "sub.menu.stats.repartition": "Article distribution"
+}

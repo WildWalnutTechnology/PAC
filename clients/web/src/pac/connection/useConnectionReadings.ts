@@ -51,6 +51,7 @@ export function useConnectionReadings(recovery: ComputerRecoveryParts | null) {
           : gt`Checking status…`;
   return {
     meters,
+    metrics,
     recent,
     sample,
     heartbeat,

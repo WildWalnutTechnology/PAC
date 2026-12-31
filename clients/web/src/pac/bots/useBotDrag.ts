@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 
-type Drop = number | string | null;
+type Drop = number | string | { pair: string } | null;
 type Drag = { id: string; target: Drop; x: number; y: number; height: number | undefined };
 
 function slotAt(stage: HTMLElement, x: number, y: number) {
@@ -27,6 +27,7 @@ export function cardPosition(x: number, y: number) {
 export function useBotDrag(
   resolve: (id: string, section: string | undefined) => string | null,
   commit: (id: string, target: NonNullable<Drop>) => void,
+  onTouchLift?: () => void,
 ) {
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -48,6 +49,7 @@ export function useBotDrag(
     let x = clientX;
     let y = clientY;
     let active = false;
+    let moved = false;
     let target: Drop = null;
     let frame = 0;
     let edge: HTMLElement | null = null;
@@ -56,6 +58,22 @@ export function useBotDrag(
     let maxStageScroll = 0;
     const listeners = new AbortController();
     const options = { signal: listeners.signal, capture: true };
+    const feedback = event.pointerType === "touch" ? onTouchLift : undefined;
+    // A stationary hold previews the pickup. Only movement can choose a drop target.
+    const hold = feedback ? window.setTimeout(lift, 350) : undefined;
+
+    function lift() {
+      if (!sidebar || active) return;
+      clearTimeout(hold);
+      const stage = sidebar.querySelector("[data-pac-bot-stage]");
+      height = stage?.getBoundingClientRect().height;
+      if (stage) maxStageScroll = stage.scrollHeight - stage.clientHeight;
+      suppressClick.current = true;
+      sidebar.setPointerCapture(pointerId);
+      active = true;
+      setDrag({ id, target: null, x, y, height });
+      feedback?.();
+    }
 
     function update() {
       cancelAnimationFrame(frame);
@@ -66,9 +84,19 @@ export function useBotDrag(
       let next: Drop = null;
       let scrolling = false;
       if (area && sidebar?.contains(area)) {
-        next = !area.hasAttribute("data-bot-list")
-          ? slotAt(area, x, y)
-          : destination(id, hit?.closest<HTMLElement>("[data-bot-section]")?.dataset.botSection);
+        if (!area.hasAttribute("data-bot-list")) {
+          next = slotAt(area, x, y);
+        } else {
+          const pair = hit?.closest<HTMLElement>("[data-bot-pair]")?.dataset.botPair;
+          if (pair && pair !== id) {
+            next = target && typeof target === "object" && target.pair === pair ? target : { pair };
+          } else {
+            next = destination(
+              id,
+              hit?.closest<HTMLElement>("[data-bot-section]")?.dataset.botSection,
+            );
+          }
+        }
         const bounds = area.getBoundingClientRect();
         const dy = Math.max(0, y - bounds.bottom + 24) - Math.max(0, bounds.top + 24 - y);
         const limit = area.hasAttribute("data-pac-bot-stage")
@@ -93,12 +121,12 @@ export function useBotDrag(
         }
       }
       if (!scrolling) edge = null;
-      if (!active || next !== target) setDrag({ id, target: next, x, y, height });
+      if (next !== target) setDrag({ id, target: next, x, y, height });
       target = next;
-      active = true;
       if (card.current) card.current.style.transform = cardPosition(x, y);
     }
     function stop() {
+      clearTimeout(hold);
       listeners.abort();
       cancelAnimationFrame(frame);
       cancel.current = null;
@@ -112,15 +140,10 @@ export function useBotDrag(
         if (e.pointerId !== pointerId) return;
         x = e.clientX;
         y = e.clientY;
-        if (!active) {
+        if (!moved) {
           if (Math.hypot(x - clientX, y - clientY) < 6) return;
-          const stage = sidebar.querySelector("[data-pac-bot-stage]");
-          height = stage?.getBoundingClientRect().height;
-          if (stage) maxStageScroll = stage.scrollHeight - stage.clientHeight;
-          // Escape can release capture directly over the original button.
-          // Keep that pointer's trailing click from opening its conversation.
-          suppressClick.current = true;
-          sidebar.setPointerCapture(pointerId);
+          moved = true;
+          lift();
         }
         e.preventDefault();
         update();
@@ -131,13 +154,17 @@ export function useBotDrag(
       "pointerup",
       (e) => {
         if (e.pointerId !== pointerId) return;
-        if (active) {
+        if (moved) {
           x = e.clientX;
           y = e.clientY;
           update();
         }
         stop();
-        if (target !== null) drop(id, target);
+        if (target === null) return;
+        drop(id, target);
+        // A new group appears first. Show its heading without moving keyboard focus.
+        if (typeof target === "object")
+          sidebar.querySelector("[data-bot-list]")?.scrollTo({ top: 0 });
       },
       options,
     );

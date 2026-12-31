@@ -1,9 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Finds the installed Google Chrome on disk.
 /**
- * Mount point for T3's server desktop (src/preview/ServerDesktop.ts): the PAC
- * settings that change how the Agent 电脑 starts (7.9 分辨率, 7.7 用哪个 Chrome).
- * The computer module sets them; ServerDesktop reads them each time it starts
- * the desktop. Without PAC the defaults below are T3's own.
+ * The computer service sets the options for Agent 电脑 (7.9 分辨率, 7.7 用哪个 Chrome).
+ * The desktop reads them on startup and uses its defaults for unset options.
  */
 import * as NodeFS from "node:fs";
 
@@ -34,7 +32,7 @@ export const screenArgument = (fallback: string): string =>
   current ? `${current.width}x${current.height}x24` : fallback;
 
 /**
- * Chrome's first window: left/top margins as in T3's 1600x900 layout, leaving
+ * Chrome's first window keeps the upstream 1600x900 left and top margins, leaving
  * room for the dock at the bottom.
  */
 export function chromeWindowFlags(fallback: { position: string; size: string }): {

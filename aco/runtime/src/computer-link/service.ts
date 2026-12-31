@@ -29,13 +29,16 @@ import {
   type PacLinkedProject,
   type PacLinkProjectInput,
   type PacNodeUpdateResult,
+  type PacProgress,
   type PacScreenDirectTicket,
   type PacWakeResult,
 } from "@t3tools/pac-contracts";
 
+import { createTransferMeter } from "../apps/transferMeter.ts";
 import type { IngressConfig } from "../ingress/client.ts";
 import type { PacLogger } from "../module.ts";
 import { hostPlatform, isRecord, PacHttpError, randomId } from "../util.ts";
+import { runAppUpdate } from "./appUpdate.ts";
 import {
   CloudLinkError,
   CloudLinkGate,
@@ -45,6 +48,7 @@ import {
   type CloudComputer,
   type CloudLinkSnapshot,
 } from "./cloudLinks.ts";
+import { RemoteHash, remoteHashWorthwhile, spawnRemoteHash } from "./remoteHash.ts";
 import { startDeviceTerminal, type DeviceTerminal, type TerminalTarget } from "./deviceTerminal.ts";
 import {
   directTicketPayload,
@@ -82,7 +86,19 @@ import {
   withManagedBlock,
   withoutManagedBlock,
 } from "./render.ts";
-import { nodeCommandLine, nodeSummary, parseNodeVersionLine } from "./nodeUpdate.ts";
+import {
+  compareNodeVersions,
+  legacyUpdateCommandLine,
+  nodeAssetName,
+  nodeCommandLine,
+  type NodeManifest,
+  nodeSummary,
+  nodeUpdateCommandLine,
+  nodeUpdateRefusal,
+  parseNodeUpdateReply,
+  parseNodeVersionLine,
+  verifyNodeManifest,
+} from "./nodeUpdate.ts";
 import {
   parseScreenReply,
   screenAdvice,
@@ -157,10 +173,19 @@ export interface ComputerLinkOptions {
   run?: LinkCommandRunner;
   /** Whether the cloud pac-node's SOCKS port accepts a connection. */
   probeSocks?: (address: string) => Promise<boolean>;
+  /** Invalidate device lookups when a new reverse channel prompted an account refresh. */
+  onGatewayRefresh?: () => void;
+  /** Seam for tests: the public halves of the pac-node release keys. */
+  nodeReleaseKeys?: readonly string[];
+  /** Seam for tests: how long and how often a device is asked for its version after an update. */
+  nodeRestartWaitMs?: number;
+  nodeRestartPollMs?: number;
   /** Seam for tests: the clock that paces and bounds waiting for a device (App updates). */
   clock?: { now(): number; sleep(ms: number): Promise<void> };
   /** Seam for tests: `ssh -s <device> sftp`. */
   spawnSftp?: (host: string, options?: readonly string[]) => SftpTransport;
+  /** Seam for tests: `ssh <device>` running the hash script of a resumed download. */
+  spawnRemoteHash?: typeof spawnRemoteHash;
   /** The ACO's own port. Without it other cloud computers of the account cannot be let in. */
   serverPort?: number;
   /** Seam for tests: the cloud link gate's port, which both computers must agree on. */
@@ -172,6 +197,9 @@ export interface ComputerLinkOptions {
 const DEFAULT_OUTPUT = 200_000;
 export const FILE_LIMIT = 1_000_000;
 const SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"] as const;
+/** A pac-node program is 30 to 50 MB; more than this is not one. */
+const NODE_PROGRAM_LIMIT = 300 * 1024 * 1024;
+const NODE_PUSH_TIMEOUT_MS = 20 * 60_000;
 /** How long a `screen info` answer decides the protocol of the next session. */
 const SCREEN_INFO_TTL_MS = 60_000;
 /** Only the window opened by this click may take its own probe once, during bootstrap. */
@@ -183,6 +211,17 @@ interface NetworkPeer {
   ip: string | null;
   mobile?: boolean;
 }
+
+interface NodeRelease {
+  manifest: NodeManifest;
+  manifestRaw: Buffer;
+  signature: string;
+  /** The program for one platform, checked against the manifest. */
+  program: string;
+  sha256: string;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const runCommand: LinkCommandRunner = (command, args, options = {}) =>
   new Promise((resolve) => {
@@ -595,6 +634,8 @@ export class ComputerLinkService {
   private readonly cloudTunnels: CloudLinkTunnels;
   private readonly cloudGate: CloudLinkGate | undefined;
   private tail: Promise<void> = Promise.resolve();
+  private socketWatch: NodeFS.FSWatcher | undefined;
+  private socketTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly terminals = new Map<DeviceTerminal, TerminalTarget>();
   private readonly fileSessions = new Map<SftpClient, TerminalTarget>();
   private readonly shares = new ScreenShareRelays();
@@ -605,8 +646,11 @@ export class ComputerLinkService {
   >();
   private stopped = false;
   readonly agentScreen = new ScreenActions((...args) => this.screenRequest(...args));
+  /** One update per device at a time. */
+  private readonly nodeUpdates = new Map<string, Promise<PacNodeUpdateResult>>();
   private nextWakeAt = 0;
   private waking = false;
+  private readonly appUpdates = new Map<string, Promise<PacAppUpdateResult>>();
   /** In-flight device node or remote PAC App update progress, by device slug. */
   private readonly deviceUpdateProgress = new Map<string, PacDeviceUpdateProgress>();
   /** Uploads that started and are not finished yet, by device and the path the client uses. */
@@ -680,9 +724,65 @@ export class ComputerLinkService {
     return next;
   }
 
+  private stopSocketWatch() {
+    this.socketWatch?.close();
+    this.socketWatch = undefined;
+    if (this.socketTimer) clearTimeout(this.socketTimer);
+    this.socketTimer = undefined;
+  }
+
+  // SSH can recreate a reverse socket just after a poll removed its alias. The socket
+  // is only a wakeup: sync() still obtains all permissions and host keys from the account.
+  private watchGatewaySockets() {
+    const refreshed = this.options.onGatewayRefresh;
+    if (this.snapshot?.mode !== "gateway") {
+      this.stopSocketWatch();
+      return;
+    }
+    if (!refreshed || this.socketWatch || this.stopped || hostPlatform() === "win32") return;
+    try {
+      const watcher = NodeFS.watch(this.sshDir, { persistent: false }, (_event, name) => {
+        if (this.socketTimer || !name || !/^tnd_[a-f0-9]{24}\.sock$/u.test(name)) return;
+        try {
+          if (!NodeFS.lstatSync(NodePath.join(this.sshDir, name)).isSocket()) return;
+        } catch {
+          return;
+        }
+        // Coalesce simultaneous reconnects and keep at most one refresh behind an ongoing sync.
+        this.socketTimer = setTimeout(() => {
+          void this.tail.then(async () => {
+            if (this.socketWatch !== watcher) return;
+            this.socketTimer = undefined;
+            await this.sync();
+            if (this.socketWatch === watcher) refreshed();
+          });
+        }, 500);
+        this.socketTimer.unref?.();
+      });
+      this.socketWatch = watcher;
+      watcher.on("error", () => this.stopSocketWatch());
+    } catch {
+      // Periodic sync still works and will retry setting up the watcher.
+    }
+  }
+
   /** Omitting publicKey is a read-only query. Only the normal sync should register keys. */
-  private async deviceAccess(_config: IngressConfig, _publicKey?: string): Promise<unknown> {
-    throw new PacHttpError(503, "not_configured", "Managed device links are unavailable.");
+  private async deviceAccess(config: IngressConfig, publicKey?: string): Promise<unknown> {
+    const response = await this.fetch(
+      new URL("/api/runtime/device-access", config.controlPlaneUrl),
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          serverId: config.serverId,
+          publicKey,
+          ...(publicKey && this.cloudGate ? { cloudLinks: 1 } : {}),
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) throw new Error(`control plane answered ${response.status}`);
+    return response.json();
   }
 
   private async syncNow(): Promise<void> {
@@ -696,6 +796,7 @@ export class ComputerLinkService {
         }),
       );
       const body = await this.deviceAccess(config, publicKey);
+      if (this.stopped) return;
       // A key file that cannot be read or written must not hold back the user's own devices.
       await this.syncCloudLinks(parseCloudLinks(body)).catch((error: unknown) =>
         log.warn("pac.computer-link: applying the cloud links failed, will retry", {
@@ -703,6 +804,7 @@ export class ComputerLinkService {
         }),
       );
       const next = parseSnapshot(body);
+      if (this.stopped) return;
       if (this.snapshot?.mode !== next.mode || this.snapshot.cloudName !== next.cloudName) {
         this.screenInfos.clear();
         this.agentScreen.forget();
@@ -717,6 +819,7 @@ export class ComputerLinkService {
         }
       }
       this.snapshot = next;
+      this.watchGatewaySockets();
       this.reconcileScreenShares(this.snapshot.devices);
       this.reconcile(this.snapshot);
     } catch (error) {
@@ -763,11 +866,11 @@ export class ComputerLinkService {
     if (computer.unavailable === "unsupported")
       throw new CloudLinkError(`「${computer.name}」的 ACO 还不支持云电脑互联，请先更新它的 ACO。`);
     if (computer.unavailable === "relay-only")
-      throw new CloudLinkError(`「${computer.name}」开着「仅中继」，不能和其他云电脑互联。`);
+      throw new CloudLinkError(`「${computer.name}」开着「PAC 通道」，不能和其他云电脑互联。`);
     if (computer.unavailable === "self-relay-only")
-      throw new CloudLinkError("这台云电脑开着「仅中继」，不能和其他云电脑互联。");
+      throw new CloudLinkError("这台云电脑开着「PAC 通道」，不能和其他云电脑互联。");
     if (!computer.authorized)
-      throw new CloudLinkError(`还没有授权连接「${computer.name}」，请在 PAC App 里授权。`);
+      throw new CloudLinkError(`还没有授权连接「${computer.name}」，请在 PAC 里授权。`);
     return this.cloudTunnels.open(id);
   }
 
@@ -811,11 +914,21 @@ export class ComputerLinkService {
   }
 
   private async revokeCloudLink(
-    _config: IngressConfig,
-    _target: string,
-    _grant: unknown,
+    config: IngressConfig,
+    target: string,
+    grant: unknown,
   ): Promise<void> {
-    throw new PacHttpError(503, "not_configured", "Managed device links are unavailable.");
+    const response = await this.fetch(
+      new URL("/api/runtime/cloud-link/revoke", config.controlPlaneUrl),
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ serverId: config.serverId, target, grant }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) throw new Error(`control plane answered ${response.status} to a revocation`);
+    await response.body?.cancel();
   }
 
   private async ensureKey(): Promise<string> {
@@ -1270,7 +1383,7 @@ export class ComputerLinkService {
         throw new PacHttpError(
           403,
           "device_unavailable",
-          "本机会话不可用。请在这台电脑的 PAC App 登录并启用本地 Agent。",
+          "本机会话不可用。请在这台电脑的 PAC 登录并启用本地 Agent。",
         );
       }
       // Fail closed during logout and while a revocation is being written. The helper
@@ -1279,7 +1392,7 @@ export class ComputerLinkService {
         throw new PacHttpError(
           403,
           "screen_control_off",
-          "本机未允许屏幕与键鼠操作。请用户在 PAC App 的「这台设备」里开启。",
+          "本机未允许屏幕与键鼠操作。请用户在 PAC 的「这台设备」里开启。",
         );
       }
       return { local, target: JSON.stringify([record.deviceId, record.installId]) };
@@ -1536,6 +1649,26 @@ export class ComputerLinkService {
     return { device: checked, target };
   }
 
+  /** Read just the picker metadata after checking this exact device's current permissions. */
+  async screenWindows(slug: string, id: string) {
+    const { target } = await this.screenOpening(slug, id, "control");
+    if (!target) throw new PacHttpError(403, "screen_unavailable", "当前设备不可控制。");
+    const binding = this.screenBinding(slug, "windows");
+    if (!sameScreenDevice(binding.device, target)) {
+      throw new PacHttpError(409, "device_changed", "设备已变更，请重新选择。");
+    }
+    const info = await this.cachedScreenInfo(target);
+    if (!shareInfo(info)?.window) {
+      throw new PacHttpError(409, "window_share_unsupported", "当前设备不支持共享单个窗口。");
+    }
+    const { reply } = await this.screenRequest(slug, "windows", [], {
+      expected: binding.target,
+      timeoutMs: 20_000,
+      maxOutput: 2_000_000,
+    });
+    return listedWindows(reply);
+  }
+
   async openScreenShare(admission: ShareAdmission): Promise<{
     child: ScreenShareProcess;
     session: ScreenShareSession;
@@ -1564,7 +1697,7 @@ export class ComputerLinkService {
       throw new PacHttpError(
         409,
         "window_share_unsupported",
-        "这台设备的 PAC App 还不能只共享一个窗口，请先更新它的 PAC App。",
+        "这台设备的 PAC 还不能只共享一个窗口，请先更新它的 PAC。",
       );
     }
     const chosen = negotiatedShareOptions(current.os, share, options);
@@ -1657,6 +1790,7 @@ export class ComputerLinkService {
 
   stopScreenSessions() {
     this.stopped = true;
+    this.stopSocketWatch();
     this.cloudTunnels.stop();
     this.cloudGate?.stop();
     this.reconcileScreenShares([]);
@@ -1834,17 +1968,56 @@ export class ComputerLinkService {
   }
 
   /** Displays, the device's screen switch and the macOS permissions of its pac-node. */
-  async screenInfo(slug: string) {
+  async screenInfo(slug: string, waitForUnlock = false) {
     const device = slug === PAC_LOCAL_SCREEN_DEVICE ? undefined : await this.device(slug);
-    const probe = this.screen(slug, "info", [], { timeoutMs: 20_000 });
-    if (device) this.rememberScreenInfo(device, probe);
-    const info = await probe;
-    const summary = screenSummary(info);
+    const pending = this.screenRequest(slug, "info", [], { timeoutMs: 20_000 });
+    if (device && !waitForUnlock)
+      this.rememberScreenInfo(
+        device,
+        pending.then(({ reply }) => reply),
+      );
+    const probe = await pending;
+    let info = probe.reply;
+    let summary = screenSummary(info);
+    const platform = info.platform ?? device?.os;
+    const blocked =
+      platform === "darwin" && (info.desktopState === "locked" || info.desktopState === "asleep");
+    if (blocked || info.desktopState === "unavailable" || waitForUnlock) {
+      this.agentScreen.invalidate(slug);
+    }
+    // Only a fresh report from a capable linked Mac enables the bounded wait.
+    // Never let a replaced alias pick up a pending request.
+    if (
+      waitForUnlock &&
+      device?.os === "darwin" &&
+      blocked &&
+      summary.canInput &&
+      summary.canSnapshot
+    ) {
+      const result = await this.screenRequest(slug, "info", ["--wait-unlock"], {
+        expected: probe.target,
+        timeoutMs: 55_000,
+      });
+      info = result.reply;
+      summary = screenSummary(info);
+    }
+    if (device && waitForUnlock) this.rememberScreenInfo(device, Promise.resolve(info));
+    const unavailable =
+      platform === "darwin" && info.desktopState !== undefined && info.desktopState !== "unlocked";
     return {
       ...info,
       device: slug,
       ...summary,
-      advice: screenAdvice(slug, summary, info.platform ?? device?.os),
+      // The live control panel can still connect while Agent input is paused.
+      ...(unavailable ? { canSnapshot: false, canInput: false } : {}),
+      advice:
+        waitForUnlock &&
+        platform === "darwin" &&
+        summary.canInput &&
+        summary.canSnapshot &&
+        info.desktopState !== "unlocked"
+          ? "未能确认这台 Mac 已解锁。请停止操作并告知用户，不要自动重试。"
+          : screenAdvice(slug, summary, platform, info.desktopState),
     };
   }
 
@@ -1924,12 +2097,28 @@ export class ComputerLinkService {
    * conversation (pac_link_screen_show). The App opens the panel when it sees the call; the
    * device owner's sharing consent and permissions still apply when it connects.
    */
-  async screenShow(slug: string, window?: string) {
+  async screenShow(slug: string, window?: string, requestUnlock = false) {
     if (slug === PAC_LOCAL_SCREEN_DEVICE) {
-      throw new PacHttpError(400, "invalid_device", "这台 PAC App 自己的屏幕不需要在侧栏里显示。");
+      throw new PacHttpError(400, "invalid_device", "这台设备自己的屏幕不需要在 PAC 侧栏里显示。");
     }
     const device = await this.device(slug);
-    const info = await this.cachedScreenInfo(device);
+    if (requestUnlock && (window !== undefined || device.os !== "darwin")) {
+      throw new PacHttpError(400, "unlock_unavailable", "只支持已连接的 Mac 整屏控制。");
+    }
+    const info: Record<string, unknown> = requestUnlock
+      ? await this.screenInfo(slug)
+      : await this.cachedScreenInfo(device);
+    if (requestUnlock) {
+      checkScreenDispatch(slug, device.id);
+      if (
+        !sameScreenDevice(
+          this.snapshot?.devices.find((entry) => entry.slug === slug),
+          device,
+        )
+      ) {
+        throw new PacHttpError(409, "device_changed", "操作期间设备发生变更。请重新确认目标。");
+      }
+    }
     const summary = screenSummary(info);
     const share = shareInfo(info);
     if (!summary.supported || !summary.enabled || !summary.screenRecording || !share) {
@@ -1947,12 +2136,29 @@ export class ComputerLinkService {
       );
     }
     const shown = { device: slug, deviceId: device.id, name: device.name, shown: true };
+    if (requestUnlock) {
+      const unlockRequested =
+        summary.accessibility &&
+        share.protocol === 2 &&
+        share.direct &&
+        (info.desktopState === "locked" || info.desktopState === "asleep");
+      const advice = unlockRequested
+        ? "已向直连控制端请求解锁。已有本对话授权时会自动提交，不要再次询问。首次由用户在控制端输入并选择是否授权。用 pac_link_screen_info 的 waitForUnlock 核实结果。"
+        : !summary.accessibility ||
+            info.desktopState === "unlocked" ||
+            info.desktopState === "unavailable"
+          ? info.advice
+          : info.desktopState === undefined
+            ? "这台 Mac 没有报告桌面状态，请确认设备上的 PAC App 已更新。本次未请求解锁。"
+            : "此连接不支持直连解锁。请用户自行解锁，不要重试或索取密码。";
+      return { ...shown, unlockRequested, desktopState: info.desktopState, advice };
+    }
     if (window === undefined) return shown;
     if (share.window !== true) {
       throw new PacHttpError(
         409,
         "window_share_unsupported",
-        `设备 ${slug} 的 PAC App 还不能只共享一个窗口，请先用 pac_link_app_update 更新它；或者不带 window 显示整个屏幕。`,
+        `设备 ${slug} 的 PAC 还不能只共享一个窗口，请先用 pac_link_app_update 更新它；或者不带 window 显示整个屏幕。`,
       );
     }
     const windows = listedWindows(
@@ -2002,8 +2208,263 @@ export class ComputerLinkService {
     return Object.fromEntries(this.deviceUpdateProgress);
   }
 
-  async updateNode(_slug: string): Promise<PacNodeUpdateResult> {
-    throw new PacHttpError(503, "not_configured", "Managed device updates are unavailable.");
+  /** Downloads one program of a release from the control plane, once, and checks it. */
+  private async nodeRelease(
+    version: string,
+    platform: string,
+    onProgress: (progress: PacProgress) => void = () => {},
+  ): Promise<NodeRelease> {
+    const { config } = this.options;
+    if (!config) throw new PacHttpError(503, "not_configured", "这台云电脑没有连到账户。");
+    const asset = nodeAssetName(platform);
+    const base = new URL(`/runtime/node-${encodeURIComponent(version)}/`, config.controlPlaneUrl);
+    const get = async (name: string, timeoutMs: number): Promise<Response> => {
+      const response = await this.fetch(new URL(name, base), {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        throw new PacHttpError(
+          502,
+          "node_release_unavailable",
+          PacHttpError.text`下载 pac-node ${version} 的 ${name} 失败（${response.status}）。`,
+        );
+      }
+      return response;
+    };
+    const manifestRaw = Buffer.from(await (await get("manifest.json", 30_000)).arrayBuffer());
+    const signature = await (await get("manifest.sig", 30_000)).text();
+    const manifest = verifyNodeManifest(manifestRaw, signature, this.options.nodeReleaseKeys);
+    if (!manifest || manifest.version !== version) {
+      throw new PacHttpError(
+        502,
+        "node_release_unsigned",
+        PacHttpError.text`pac-node ${version} 的发布清单核对不上 PAC 的发布签名，没有下发。`,
+      );
+    }
+    const sha256 = manifest.files[asset];
+    if (!sha256) {
+      throw new PacHttpError(
+        409,
+        "node_release_no_build",
+        PacHttpError.text`pac-node ${version} 没有给 ${platform} 准备程序。`,
+      );
+    }
+    const dir = NodePath.join(this.options.dataDir, "computer-link", `node-${version}`);
+    NodeFS.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const program = NodePath.join(dir, asset);
+    const sumOf = (file: string): Promise<string | null> =>
+      new Promise((resolve) => {
+        const hash = NodeCrypto.createHash("sha256");
+        NodeFS.createReadStream(file)
+          .on("data", (chunk) => hash.update(chunk))
+          .on("error", () => resolve(null))
+          .on("end", () => resolve(hash.digest("hex")));
+      });
+    if ((await sumOf(program)) !== sha256) {
+      const response = await get(asset, 10 * 60_000);
+      const headerLength = Number(response.headers.get("content-length") ?? "");
+      const total = Number.isFinite(headerLength) && headerLength > 0 ? headerLength : undefined;
+      onProgress({ phase: "downloading", transferred: 0, ...(total ? { total } : {}) });
+      let bytes: Buffer;
+      if (response.body) {
+        const meter = createTransferMeter({ ...(total ? { total } : {}), report: onProgress });
+        const chunks: Buffer[] = [];
+        let size = 0;
+        const reader = response.body.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.length;
+            if (size > NODE_PROGRAM_LIMIT) {
+              throw new PacHttpError(
+                502,
+                "node_release_unavailable",
+                PacHttpError.text`${asset} 大得不像一个程序。`,
+              );
+            }
+            meter.add(value.length);
+            chunks.push(Buffer.from(value));
+          }
+        } finally {
+          await reader.cancel().catch(() => undefined);
+        }
+        meter.flush();
+        bytes = Buffer.concat(chunks, size);
+      } else {
+        bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.length > NODE_PROGRAM_LIMIT) {
+          throw new PacHttpError(
+            502,
+            "node_release_unavailable",
+            PacHttpError.text`${asset} 大得不像一个程序。`,
+          );
+        }
+      }
+      onProgress({ phase: "verifying" });
+      const temporary = `${program}.${randomId(6)}.tmp`;
+      NodeFS.writeFileSync(temporary, bytes, { mode: 0o600 });
+      NodeFS.renameSync(temporary, program);
+      if ((await sumOf(program)) !== sha256) {
+        NodeFS.rmSync(program, { force: true });
+        throw new PacHttpError(
+          502,
+          "node_release_unsigned",
+          PacHttpError.text`下载到的 ${asset} 和签过名的清单对不上，没有下发。`,
+        );
+      }
+    }
+    return { manifest, manifestRaw, signature, program, sha256 };
+  }
+
+  /**
+   * Brings the pac-node of one device to the version the account publishes: the program goes to
+   * the device over ssh, the device checks the release signature, swaps its program and restarts
+   * (and goes back by itself when the new version does not stay up). Resolves once the device
+   * answers with the new version, or says why it does not.
+   */
+  updateNode(slug: string): Promise<PacNodeUpdateResult> {
+    const running = this.nodeUpdates.get(slug);
+    if (running) return running;
+    this.deviceUpdateProgress.set(slug, { kind: "node", progress: { phase: "preparing" } });
+    const update = this.updateNodeNow(slug).finally(() => {
+      this.nodeUpdates.delete(slug);
+      this.deviceUpdateProgress.delete(slug);
+    });
+    this.nodeUpdates.set(slug, update);
+    return update;
+  }
+
+  private async updateNodeNow(slug: string): Promise<PacNodeUpdateResult> {
+    const device = await this.device(slug);
+    if (device.appManaged === undefined) {
+      throw new PacHttpError(
+        409,
+        "node_management_unknown",
+        "控制面未返回设备的安装方式，无法确认是否支持独立更新。",
+      );
+    }
+    if (device.appManaged) {
+      throw new PacHttpError(
+        409,
+        "node_follows_app",
+        `设备 ${slug} 上的 pac-node 由 PAC 提供，会随 PAC 一起更新：用 pac_link_app_update 叫那台设备上的 App 更新。`,
+      );
+    }
+    const requireDesktopApp = () =>
+      new PacHttpError(
+        409,
+        "desktop_app_required",
+        "独立节点更新仅适用于 Linux 服务器。请在这台设备上安装 PAC。",
+      );
+    if (device.os !== "linux") throw requireDesktopApp();
+    const latest = this.snapshot?.latestNodeVersion ?? null;
+    if (!latest) {
+      throw new PacHttpError(
+        409,
+        "node_release_unknown",
+        "账户还没有告诉这台云电脑现在发布的 pac-node 是哪个版本，稍后再试。",
+      );
+    }
+    const before = await this.nodeAnswer(device, 20_000);
+    if (!before) {
+      throw new PacHttpError(
+        502,
+        "device_unreachable",
+        PacHttpError.text`问不到设备 ${slug} 的 pac-node：它不在线、没有允许云电脑控制，或者版本太旧（要在那台电脑上重新安装一次）。`,
+      );
+    }
+    if (!before.platform.startsWith("linux/")) throw requireDesktopApp();
+    if (compareNodeVersions(before.version, latest) >= 0) {
+      return {
+        device: slug,
+        state: "current",
+        from: before.version,
+        to: before.version,
+        message: `设备 ${slug} 的 pac-node 已经是 ${before.version}，不用更新。`,
+      };
+    }
+    const setNodeProgress = (progress: PacProgress) =>
+      this.deviceUpdateProgress.set(slug, { kind: "node", progress, version: latest });
+    const release = await this.nodeRelease(latest, before.platform, setNodeProgress);
+    setNodeProgress({ phase: "installing" });
+    const failed = (message: string): PacNodeUpdateResult => ({
+      device: slug,
+      state: "failed",
+      from: before.version,
+      to: latest,
+      message,
+    });
+    const push = (command: string) =>
+      this.run("ssh", [...SSH_OPTIONS, slug, command], {
+        inputFile: release.program,
+        timeoutMs: NODE_PUSH_TIMEOUT_MS,
+      });
+    let result = await push(
+      nodeUpdateCommandLine(device.os, release.manifestRaw, release.signature),
+    );
+    let reply = parseNodeUpdateReply(result.stdout);
+    if (!reply && /unknown command/u.test(result.stderr)) {
+      // A pac-node from before `pac-node update`: the runtime checked the signature above.
+      result = await push(
+        legacyUpdateCommandLine({
+          sha256: release.sha256,
+          version: latest,
+          previous: before.version,
+          at: new Date().toISOString(),
+        }),
+      );
+      if (result.code !== 0 || !result.stdout.includes("pac-node-updated")) {
+        return failed(
+          `设备 ${slug} 没有更新：${lastLine(result.stderr) || "连接断了"}。它还在用 ${before.version}。`,
+        );
+      }
+      reply = { ok: true, code: null, error: null, from: before.version, to: latest };
+    }
+    if (!reply) {
+      return failed(
+        result.timedOut
+          ? `把 pac-node ${latest} 传给设备 ${slug} 超时了，它还在用 ${before.version}。`
+          : `设备 ${slug} 没有更新：${lastLine(result.stderr) || "连接断了"}。它还在用 ${before.version}。`,
+      );
+    }
+    if (!reply.ok) {
+      if (reply.code === "up_to_date") {
+        return {
+          device: slug,
+          state: "current",
+          from: before.version,
+          to: before.version,
+          message: `设备 ${slug} 的 pac-node 已经是 ${before.version}，不用更新。`,
+        };
+      }
+      return failed(nodeUpdateRefusal(slug, reply));
+    }
+    // The node restarts into the new program and comes back on the network a few seconds later.
+    setNodeProgress({ phase: "restarting" });
+    const deadline = Date.now() + (this.options.nodeRestartWaitMs ?? 150_000);
+    const pause = this.options.nodeRestartPollMs ?? 5_000;
+    let seen: string | null = null;
+    while (Date.now() < deadline) {
+      await sleep(pause);
+      const now = await this.nodeAnswer(device, 15_000).catch(() => null);
+      if (!now) continue;
+      seen = now.version;
+      if (now.version === latest) {
+        return {
+          device: slug,
+          state: "updated",
+          from: before.version,
+          to: latest,
+          message: `设备 ${slug} 的 pac-node 已从 ${before.version} 更新到 ${latest}。`,
+        };
+      }
+    }
+    return failed(
+      seen
+        ? `设备 ${slug} 换上 ${latest} 后没有站住，现在运行的是 ${seen}（起不来时它会自己换回上一个版本）。`
+        : `设备 ${slug} 换上 ${latest} 后还没有回到网络上。它起不来时会自己换回 ${before.version}；过几分钟再看。`,
+    );
   }
 
   private temporaryFile(): string {
@@ -2098,8 +2559,47 @@ export class ComputerLinkService {
     }
   }
 
-  async updateApp(_slug: string): Promise<PacAppUpdateResult> {
-    throw new PacHttpError(503, "not_configured", "Managed app updates are unavailable.");
+  /**
+   * Asks the PAC App on a device to update itself (screen-protocol-v2.md 9) and waits up to ten
+   * minutes for it to say how it went. One request per device at a time.
+   */
+  updateApp(slug: string): Promise<PacAppUpdateResult> {
+    const running = this.appUpdates.get(slug);
+    if (running) return running;
+    this.deviceUpdateProgress.set(slug, { kind: "app", progress: { phase: "preparing" } });
+    const update = this.updateAppNow(slug).finally(() => {
+      this.appUpdates.delete(slug);
+      this.deviceUpdateProgress.delete(slug);
+    });
+    this.appUpdates.set(slug, update);
+    return update;
+  }
+
+  private async updateAppNow(slug: string): Promise<PacAppUpdateResult> {
+    const device = await this.device(slug);
+    if (!device.controlEnabled || !device.hostKey || !device.user) {
+      throw new PacHttpError(
+        403,
+        "device_unavailable",
+        PacHttpError.text`设备 ${slug} 没有打开「允许云电脑控制这台设备」，问不到它的 PAC。`,
+      );
+    }
+    const ask = (word: string, timeoutMs: number) =>
+      this.run("ssh", [...SSH_OPTIONS, slug, nodeCommandLine(device.os, ["app-update", word])], {
+        timeoutMs,
+      });
+    const clock = this.options.clock ?? { now: Date.now, sleep };
+    return runAppUpdate(
+      { slug, os: device.os },
+      {
+        request: () => ask("request", 20_000),
+        status: (timeoutMs) => ask("status", timeoutMs),
+        now: () => clock.now(),
+        sleep: (ms) => clock.sleep(ms),
+        onProgress: (progress, version) =>
+          this.deviceUpdateProgress.set(slug, { kind: "app", progress, version }),
+      },
+    );
   }
 
   /** Even legacy callers pin the device selected at the beginning of this operation. */
@@ -2746,8 +3246,16 @@ export class ComputerLinkService {
     const target = sftpPath(this.remotePath(path));
     const device = await this.fileTarget(slug, deviceId);
     opening?.throwIfAborted();
-    const client = await this.sftpSession(device);
-    const abort = () => client.close();
+    // Its login runs beside the SFTP one. It learns the path only after SFTP opened the file.
+    let hash = deviceId && checkpoint ? this.remoteHash(device, checkpoint) : undefined;
+    const client = await this.sftpSession(device).catch((error: unknown) => {
+      hash?.close();
+      throw error;
+    });
+    const abort = () => {
+      hash?.close();
+      client.close();
+    };
     opening?.addEventListener("abort", abort, { once: true });
     let handle: Buffer;
     let size: number;
@@ -2786,21 +3294,28 @@ export class ComputerLinkService {
           throw new PacHttpError(409, "file_changed", "设备上的文件已更改，请重新下载。");
         // SFTP v3 only has a second-resolution mtime. A replacement with the same length and
         // timestamp must not be appended to a stale local prefix. Only re-read on a retry.
-        const digest = NodeCrypto.createHash("sha256");
-        for await (const bytes of client.readAll(handle, offset)) digest.update(bytes);
+        // The device can hash a large prefix itself. Only a match counts: anything else is
+        // decided by reading the bytes back, and streamed bytes are checked again at the end.
+        if ((await hash?.prefix(target, offset)) !== prefix) {
+          hash?.close();
+          hash = undefined;
+          opening?.throwIfAborted();
+          await this.checkRemotePrefix(client, handle, offset, prefix);
+        }
         opening?.throwIfAborted();
         this.checkFileTarget(device);
-        if (digest.digest("hex") !== prefix) {
-          throw new PacHttpError(409, "file_changed", "设备上的文件已更改，请重新下载。");
-        }
       }
     } catch (error) {
+      hash?.close();
       client.close();
       throw transferError(slug, error);
     } finally {
       opening?.removeEventListener("abort", abort);
     }
-    const chunks = client.readAll(handle, size, checkpoint?.offset);
+    const chunks =
+      hash && checkpoint
+        ? this.provenSuffix(client, handle, checkpoint, hash)
+        : client.readAll(handle, size, checkpoint?.offset);
     const log = this.options.log;
     const body = new ReadableStream<Uint8Array>(
       {
@@ -2821,16 +3336,91 @@ export class ComputerLinkService {
               controller.enqueue(next.value);
             }
           } catch (error) {
+            hash?.close();
             client.close();
             controller.error(error);
           }
         },
         cancel() {
+          hash?.close();
           client.close();
         },
       },
       { highWaterMark: 0 },
     );
     return { name: remoteFileName(target) ?? "download", size, body };
+  }
+
+  /** The same user, key, host key and device checks as the SFTP session. */
+  private remoteHash(device: TerminalTarget, checkpoint: PacDeviceDownloadCheckpoint) {
+    // Windows has no POSIX shell; its devices keep reading the prefix back.
+    if (device.os === "windows" || !remoteHashWorthwhile(checkpoint.offset, checkpoint.total)) {
+      return undefined;
+    }
+    return new RemoteHash(
+      (this.options.spawnRemoteHash ?? spawnRemoteHash)(
+        device.hostname,
+        this.pinnedSshOptions(device),
+      ),
+    );
+  }
+
+  /** Reads [0, offset), and with `suffix` the rest, back over the network and compares. */
+  private async checkRemotePrefix(
+    client: SftpClient,
+    handle: Buffer,
+    offset: number,
+    prefix: string,
+    suffix?: { size: number; digest: string },
+  ) {
+    const sha256 = async (end: number, start = 0) => {
+      const digest = NodeCrypto.createHash("sha256");
+      for await (const bytes of client.readAll(handle, end, start)) digest.update(bytes);
+      return digest.digest("hex");
+    };
+    if (
+      (await sha256(offset)) !== prefix ||
+      (suffix && (await sha256(suffix.size, offset)) !== suffix.digest)
+    ) {
+      throw new PacHttpError(409, "file_changed", "设备上的文件已更改，请重新下载。");
+    }
+  }
+
+  /**
+   * [offset, total) of a file whose prefix the device hashed by path. The hash and the open handle
+   * could belong to two versions, so the last piece is held back until the device hashed the
+   * complete file again and it is the saved prefix plus exactly the bytes streamed here.
+   */
+  private async *provenSuffix(
+    client: SftpClient,
+    handle: Buffer,
+    { offset, total, prefix }: PacDeviceDownloadCheckpoint,
+    hash: RemoteHash,
+  ): AsyncGenerator<Buffer> {
+    try {
+      const streamed = NodeCrypto.createHash("sha256");
+      let held: Buffer | undefined;
+      for await (const bytes of client.readAll(handle, total, offset)) {
+        streamed.update(bytes);
+        if (held) yield held;
+        held = bytes;
+      }
+      const digest = streamed.digest("hex");
+      const whole = await hash.whole(total);
+      if (whole?.prefix !== prefix || whole.suffix !== digest) {
+        // No answer: the check every resume had before. Another answer: the path or the content
+        // changed, so only the open handle can still prove all of it.
+        await this.checkRemotePrefix(
+          client,
+          handle,
+          offset,
+          prefix,
+          whole ? { size: total, digest } : undefined,
+        );
+      }
+      if (held) yield held;
+    } finally {
+      hash.close();
+    }
   }
 }

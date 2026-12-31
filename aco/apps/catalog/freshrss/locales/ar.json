@@ -1,0 +1,15 @@
+{
+  "admin.auth.form": "نموذج ويب (تقليدي)",
+  "admin.stats.entry_repartition": "توزيع المقالات",
+  "conf.query.filter.order": "ترتيب حسب",
+  "conf.reading.title_opens_website": "فتح المقالة على موقعها الأصلي عند النقر على عنوانها",
+  "conf.sharing.deprecated": "هذه الخدمة مهملة وستتم إزالتها من FreshRSS في <a href=\"https://freshrss.github.io/FreshRSS/en/users/08_sharing_services.html\" title=\"افتح الوثائق لمزيد من المعلومات\" target=\"_blank\">إصدار مستقبلي</a>.",
+  "gen.action.demote": "سحب صلاحيات المشرف",
+  "gen.action.promote": "تعيين مشرف",
+  "gen.action.purge": "حذف جميع المقالات",
+  "gen.action.read_in_freshrss": "القراءة في FreshRSS",
+  "gen.date.format_date_hour": "j %s Y، H\\:i",
+  "gen.short.damn": "خطأ",
+  "sub.feed.unicityCriteria.forced": "<span title=\"استخدام المعيار المحدد حتى لو احتوت الخلاصة على مقالات مكررة.\">تثبيت المعيار</span>",
+  "user.password.provided_password_too_long": "كلمة المرور المُدخلة طويلة جدًا."
+}

@@ -31,13 +31,7 @@ import { m } from "~/i18n/messages";
 
 import { isPacApiError, type PacApi } from "../api";
 import { pacLinkPath } from "../workspace/computerLink.logic";
-import { directKey, storedDirectMemory, type DirectMemory } from "./remoteScreenDirect";
-import {
-  mobileController,
-  mobileScreenTransport,
-  mobileRouteTimings,
-  type MobileScreen,
-} from "./mobileScreen";
+import { mobileController, mobileScreenTransport, type MobileScreen } from "./mobileScreen";
 import { canDecodeHevc, canDecodeManualVideo, type ManualVideo } from "./remoteScreenDecoder";
 import type { HevcChoice } from "./remoteScreenPrefs";
 import {
@@ -65,6 +59,7 @@ import {
   type ScreenTransport,
   type ScreenTransportHandlers,
 } from "./remoteScreenTransport";
+import { remoteUnlockGrant, type RemoteUnlockGrant } from "./remoteUnlockGrant";
 import { createScreenTicketIssuer } from "./screenController";
 
 export type ScreenMode = PacScreenMode;
@@ -108,6 +103,9 @@ export interface HostControls {
   readonly supportsMute: boolean;
   readonly muted: boolean;
   readonly supportsLock: boolean;
+  /** Local UI only. A submission acknowledgment is not proof of an unlocked desktop. */
+  readonly unlock: "locked" | "checking" | "ready" | "sent" | "unavailable" | "unconfirmed" | null;
+  readonly autoUnlock: "off" | "on" | null;
   readonly lockOnEnd: boolean;
   readonly supportsDrive: boolean;
   readonly supportsVirtualDisplays: boolean;
@@ -126,6 +124,8 @@ const NO_HOST_CONTROLS: HostControls = {
   supportsMute: false,
   muted: false,
   supportsLock: false,
+  unlock: null,
+  autoUnlock: null,
   lockOnEnd: false,
   supportsDrive: false,
   supportsVirtualDisplays: false,
@@ -156,8 +156,6 @@ export interface ScreenSessionState {
   readonly rtcInput: boolean;
   /** Selected ICE pair on the device channel. null for ACO or an older desktop App. */
   readonly devicePath: PacScreenPathReport["screenPath"] | null;
-  /** Why "auto" went through the cloud computer instead of straight to the device. */
-  readonly directProblem: string | null;
   readonly displays: readonly PacScreenDisplay[];
   readonly display: number | null;
   /** The only window shown, when this session shares one window instead of a display. */
@@ -214,7 +212,6 @@ export const INITIAL_SCREEN_STATE: ScreenSessionState = {
   rtcVideo: false,
   rtcInput: false,
   devicePath: null,
-  directProblem: null,
   displays: [],
   display: null,
   sharedWindow: null,
@@ -255,16 +252,15 @@ export interface RemoteScreenRequest {
   readonly slug: string;
   /** The device's id (tnd_…), which the device checks the controller's proof against. */
   readonly target: string;
+  /** The controller's foreground chat. Never included in tickets or sent to the device. */
+  readonly unlockThread?: string | undefined;
   readonly mode: ScreenMode;
-  readonly route: PacScreenRoute;
+  /** Relay is internal to the cloud desktop, single-window shares and assistance. */
+  readonly route: PacScreenRoute | "relay";
   /** Only for the first relay attempt after the combined access check. */
   readonly opening?: ScreenOpening | undefined;
-  /** Optional hint from this opening's permission read. A manual route always wins. */
+  /** Explicit false means the device has no direct listener. */
   readonly directAvailable?: boolean | undefined;
-  /** Explicit reconnects can retry a recently failed automatic route. */
-  readonly retryDirect?: boolean;
-  /** A mobile retry can decline the optional media SDK without changing the device route. */
-  readonly pacVideoOnly?: boolean;
   readonly quality: PacScreenQuality;
   readonly limits?: PacScreenLimits | undefined;
   readonly clipboard: boolean;
@@ -282,12 +278,15 @@ export interface RemoteScreenRequest {
    * that the device's PAC App supports it; an older direct listener would show the whole screen.
    */
   readonly window?: string | undefined;
+  /** Preempt an existing screen sharing request or session when authorized. */
+  readonly takeover?: boolean | undefined;
   /** The desktop App's id of the cloud computer, for the direct connection. */
   readonly computerId: string | null;
   readonly bridge: PacRemoteScreenBridge | null;
   readonly mobile?: MobileScreen | null | undefined;
   /** Guard touch input on both device and cloud desktop streams. */
   readonly touch?: boolean;
+  readonly phoneViewer?: boolean;
   /**
    * The Agent 电脑: open this WebSocket on the cloud computer itself. There is no device, so no
    * ticket, controller proof or direct path; everything after the socket opens is the same.
@@ -319,12 +318,16 @@ export interface RemoteScreenDeps {
   readonly directTimeoutMs?: number;
   readonly canDecodeManualVideo?: (format: ManualVideo) => Promise<boolean>;
   readonly canDecodeHevc?: (full444?: boolean) => Promise<boolean>;
-  readonly directMemory?: DirectMemory;
 }
 
 export interface ScreenSession {
   stop(): void;
   send(input: ScreenInput): void;
+  /** A live chat request carries its original deadline. Manual clicks never queue. */
+  prepareUnlock(requestUntil?: number): void;
+  cancelUnlock(): void;
+  revokeAutoUnlock(): void;
+  submitUnlock(password: string, remember?: boolean): boolean;
   settings(change: ScreenSettings): void;
   /**
    * The area the picture is shown in, in device pixels; 0 × 0 for no limit (original size). The
@@ -364,6 +367,12 @@ const RECOVERY_PING_MS = 300;
 /** Idle links still exchange pings every two seconds. */
 const SILENCE_MS = 15_000;
 const DIRECT_TIMEOUT_MS = 5_000;
+// Mobile negotiates ICE before requesting a ticket. Desktop dials after issuance.
+const MOBILE_ICE_TIMEOUT_MS = 15_000;
+const DESKTOP_DIAL_TIMEOUT_MS = 30_000;
+const FIRST_DIAL_MS = 20_000;
+const MIN_RETRY_MS = 5_000;
+const DEVICE_REPLY_MS = 2_000;
 /** "auto" HEVC: a direct path with a round trip above this leaves the local network. */
 const HEVC_FAR_RTT_MS = 20;
 /** "auto" HEVC: pictures with a longer edge than this need the saved bitrate on any path. */
@@ -421,6 +430,7 @@ interface Link {
   readonly granted: ScreenMode | null;
   readonly protocol: number;
   readonly open: boolean;
+  readonly canUnlock: boolean;
   sendJson(value: Record<string, unknown>): void;
   /** Sends an input frame; returns false when non-clipboard backlog exceeds MAX_INPUT_BACKLOG. */
   sendInput(input: ScreenInput): boolean;
@@ -439,14 +449,12 @@ interface LinkHooks {
   readonly lost: (message: string | null, ended: boolean, errorCode?: string | null) => void;
 }
 
-type DirectFailure =
-  | { readonly deferred: true }
-  | {
-      readonly message: string;
-      readonly code: string | null;
-      readonly deferred?: false;
-      readonly refused?: boolean;
-    };
+interface DirectFailure {
+  readonly message: string | null;
+  readonly code: string | null;
+  readonly refused?: boolean;
+  readonly retry?: { readonly deadline: number; readonly spentTicket: string };
+}
 
 const errorText = (error: unknown) =>
   error instanceof Error && error.message ? error.message : null;
@@ -504,10 +512,11 @@ export function startRemoteScreen(
   const openRelay = deps.relay ?? relayTransport;
   const openPort = deps.port ?? portTransport;
   const { api, slug, target, mode: requested } = request;
-  const timings =
-    request.mobile && request.computerId && isScreenTargetId(target)
-      ? mobileRouteTimings(request.mobile, directKey(request.computerId, target))
-      : null;
+  const globalVideo = request.route === "global";
+  // A prior JPEG fallback or a cached decoder probe only applies to ordinary video.
+  const initialCodec = globalVideo ? "h264" : request.codec;
+  const mobile = request.bridge === null && isScreenTargetId(target) ? request.mobile : null;
+  const native = request.bridge ?? mobile;
   const abort = new AbortController();
   const meter = createStatsMeter(
     request.touch &&
@@ -517,7 +526,7 @@ export function startRemoteScreen(
       : undefined,
   );
   const wanted = {
-    quality: request.quality,
+    quality: globalVideo ? "high" : request.quality,
     clipboard: request.clipboard,
     audio: false,
     microphone: false,
@@ -546,7 +555,7 @@ export function startRemoteScreen(
     request.touch && wanted.quality === "high" && codec === "h264" ? hdViewport : wantedViewport;
   // Still send the latest size at ready for older peers and resizes during consent.
   const initialViewport = () => {
-    const viewport = encoderViewport(request.codec ?? "h264");
+    const viewport = encoderViewport(initialCodec ?? "h264");
     return viewport && viewport.width > 0 && viewport.height > 0 ? { viewport } : {};
   };
   let state = INITIAL_SCREEN_STATE;
@@ -559,11 +568,38 @@ export function startRemoteScreen(
   let folders = false;
   let driveShare: number | null = null;
   let active: Link | null = null;
+  let unlockUsed = false;
+  let waitingUntil: number | undefined;
+  let grant: RemoteUnlockGrant | null = null;
+  let approvedRequest = false;
+  let submitted = false;
+  let unlockGeneration = 0;
+  let unlockTimer: ReturnType<typeof setTimeout> | undefined;
   let relayDeadline: ReturnType<typeof setTimeout> | undefined;
   let startup: { rttMs: number; arrivedAt?: number; paintedAt?: number } | null = null;
 
+  // An open socket is not a usable screen. Allow time for consent, then
+  // start a separate deadline for the first decoded picture. Stats and
+  // repeated ready messages must not extend either deadline.
+  let openingDeadline: ReturnType<typeof setTimeout> | undefined;
   const emit = (patch: Partial<ScreenSessionState>) => {
+    const before = state;
     state = { ...state, ...patch };
+    if (
+      request.phoneViewer &&
+      !abort.signal.aborted &&
+      (state.phase !== before.phase || state.controllerFingerprint !== before.controllerFingerprint)
+    ) {
+      clearTimeout(openingDeadline);
+      if (state.phase === "waiting") {
+        openingDeadline = setTimeout(
+          () => fail(null, state.controllerFingerprint ? "approval_timeout" : "handshake_timeout"),
+          60_000,
+        );
+      } else if (state.phase === "ready") {
+        openingDeadline = setTimeout(() => fail(null, "first_frame_timeout"), 20_000);
+      }
+    }
     events.state(state);
   };
   const restoreColor = () => {
@@ -666,11 +702,16 @@ export function startRemoteScreen(
   const finish = (patch: Partial<ScreenSessionState>) => {
     if (abort.signal.aborted) return;
     clearTimeout(relayDeadline);
+    clearTimeout(openingDeadline);
+    clearTimeout(unlockTimer);
+    ++unlockGeneration;
+    grant?.discard();
     abort.abort();
     meter.dispose();
     active?.dispose();
     emit({
       ...patch,
+      rtcVideo: false,
       stalled: false,
       switchingDisplay: null,
       supportsAudio: false,
@@ -690,6 +731,135 @@ export function startRemoteScreen(
     });
   };
   const setHost = (patch: Partial<HostControls>) => emit({ host: { ...state.host, ...patch } });
+  const unlockLink = () =>
+    !abort.signal.aborted &&
+    !state.stalled &&
+    state.switchingDisplay === null &&
+    state.phase === "ready" &&
+    active?.canUnlock &&
+    !unlockUsed
+      ? active
+      : null;
+  const approvalState = (): HostControls["autoUnlock"] =>
+    grant === null ? null : grant.approved() ? "on" : "off";
+  const clearAttempt = () => {
+    waitingUntil = undefined;
+    ++unlockGeneration;
+    clearTimeout(unlockTimer);
+    submitted = false;
+    approvedRequest = false;
+    grant?.discard();
+  };
+  const cancelUnlock = () => {
+    waitingUntil = undefined;
+    if (state.host.unlock !== "checking" && state.host.unlock !== "ready") return;
+    clearAttempt();
+    if (active?.open && active.granted === "control") active.sendJson({ type: "unlock_cancel" });
+    setHost({ unlock: "locked", autoUnlock: approvalState() });
+  };
+  const unlockFailed = (result: "unavailable" | "unconfirmed") => {
+    // A rejected preflight never used the grant. Only a submission can spend it.
+    if (result === "unconfirmed" && approvedRequest) grant?.revoke();
+    clearAttempt();
+    setHost({ unlock: result, autoUnlock: approvalState() });
+  };
+  const sendEntry = (bytes: Uint8Array, remember = false) => {
+    const link = unlockLink();
+    if (!link || !bytes.length || bytes.length > 1024) return false;
+    if (remember) grant?.stage(bytes);
+    // Exactly one submission per lock. Never queue a credential as ordinary input.
+    unlockUsed = true;
+    clearTimeout(unlockTimer);
+    unlockTimer = setTimeout(() => {
+      if (state.host.unlock === "sent") unlockFailed("unconfirmed");
+    }, 8_000);
+    setHost({ unlock: "sent" });
+    try {
+      link.sendJson({ type: "unlock_submit", password: btoa(String.fromCharCode(...bytes)) });
+      return true;
+    } catch {
+      unlockFailed("unconfirmed");
+      return false;
+    }
+  };
+  const fieldReady = () => {
+    clearTimeout(unlockTimer);
+    if (!approvedRequest || !grant) {
+      unlockTimer = setTimeout(cancelUnlock, 60_000);
+      setHost({ unlock: "ready" });
+      return;
+    }
+    // Only an accepted, fresh request from the enrolled chat reaches this path.
+    // Recheck the same live connection after local decryption, including cancellation.
+    const generation = unlockGeneration;
+    const viewer = active;
+    unlockTimer = setTimeout(cancelUnlock, 10_000);
+    void grant
+      .use(
+        (bytes) =>
+          generation === unlockGeneration &&
+          active === viewer &&
+          state.host.unlock === "checking" &&
+          approvedRequest &&
+          sendEntry(bytes),
+      )
+      .then((sent) => {
+        if (!sent && generation === unlockGeneration) unlockFailed("unavailable");
+      });
+  };
+  const prepareUnlock = (requestUntil?: number) => {
+    waitingUntil = undefined;
+    if (requestUntil !== undefined && !(Date.now() < requestUntil)) return;
+    const link = unlockLink();
+    if (!link) return;
+    // A controller can still show the previous frame while the Mac is waking.
+    // Only wait for a fresh locked state, never carry the request past an unlock.
+    if (state.host.unlock === null) {
+      waitingUntil = requestUntil;
+      return;
+    }
+    if (state.host.unlock !== "locked" && state.host.unlock !== "unavailable") return;
+    ++unlockGeneration;
+    submitted = false;
+    approvedRequest = grant?.approved() === true;
+    setHost({ unlock: "checking" });
+    unlockTimer = setTimeout(cancelUnlock, 10_000);
+    link.sendJson({ type: "unlock_prepare" });
+  };
+  const observeDesktop = (message: Record<string, unknown>) => {
+    if (message.desktopState === "unavailable") {
+      waitingUntil = undefined;
+      if (!grant && state.host.unlock === null) return;
+      grant?.revoke();
+      grant = null;
+      clearAttempt();
+      setHost({ unlock: null, autoUnlock: null });
+      return;
+    }
+    if (message.desktopLocked === false) {
+      if (message.desktopState !== "asleep") waitingUntil = undefined;
+      if (message.desktopState === "unlocked") unlockUsed = false;
+      if (state.host.unlock === null) return;
+      // Legacy peers have only a boolean that can also mean asleep or unavailable.
+      const confirmed =
+        message.desktopState === "unlocked" && submitted && state.host.unlock === "sent";
+      if (confirmed && grant) {
+        const generation = ++unlockGeneration;
+        clearTimeout(unlockTimer);
+        submitted = false;
+        approvedRequest = false;
+        void grant.confirm().then(() => {
+          if (generation === unlockGeneration) setHost({ autoUnlock: approvalState() });
+        });
+      } else {
+        clearAttempt();
+      }
+      setHost({ unlock: null, autoUnlock: approvalState() });
+    } else if (message.desktopLocked === true && !unlockUsed && state.host.unlock === null) {
+      setHost({ unlock: "locked", autoUnlock: approvalState() });
+      if (waitingUntil !== undefined) prepareUnlock(waitingUntil);
+    }
+  };
   const fail = (message?: string | null, errorCode?: string | null) =>
     finish({ phase: "failed", message: message ?? null, errorCode: errorCode ?? null });
 
@@ -697,6 +867,7 @@ export function startRemoteScreen(
     open: (handlers: ScreenTransportHandlers) => ScreenTransport,
     proveHost: ProveHost,
     hooks: LinkHooks,
+    endpoint?: string,
   ): Link => {
     let granted: ScreenMode | null = null;
     let protocol = 1;
@@ -715,6 +886,10 @@ export function startRemoteScreen(
     let paintedJpeg = 0;
     let signed = false;
     let proofSent = false;
+    let unlockOffered = false;
+    // The device processes this link in order and replies once per prepare or
+    // submit, even if cancel is already queued behind a slow field check.
+    let pendingUnlockReplies = 0;
     let closed = false;
     let lastMessage = now();
     let lastConfirmedPing = lastMessage;
@@ -725,7 +900,7 @@ export function startRemoteScreen(
     let resumedAt = -Infinity;
     let stalledAt: number | null = null;
     let lastPing = -Infinity;
-    const measureLivePath = request.touch || timings !== null;
+    const measureLivePath = request.touch || !!mobile;
     let mobilePing: number | null = null;
     // Tracks buffered bytes attributable to an in-flight clipboard frame so pasting > 64 KiB
     // does not falsely trip the input backlog guard while keeping input protection intact.
@@ -763,6 +938,7 @@ export function startRemoteScreen(
           clipboardCredit + data.length,
         );
       } else transport.send(JSON.stringify(value));
+      if (value.type === "unlock_prepare" || value.type === "unlock_submit") pendingUnlockReplies++;
       lastBuffered = transport.buffered;
     };
 
@@ -795,10 +971,10 @@ export function startRemoteScreen(
       // budget. A late reply confirms only the time its probe was sent.
       if (at - lastMessage < STALL_MS && at - lastConfirmedPing < PING_MS + STALL_MS) return;
       stalledAt = at;
+      cancelUnlock();
       // The next response may arrive over a different network. Both the
       // bitrate estimate and the displayed delay need a fresh measurement.
       meter.resetRtt();
-      timings?.reset();
       if (granted === "control") sendJson({ type: "input", kind: "reset" });
       schedulePings(RECOVERY_PING_MS);
       if (lastPing < at) pingDevice(at);
@@ -958,12 +1134,41 @@ export function startRemoteScreen(
       granted = mode;
       const info = readReady(message);
       protocol = info.protocol;
+      const externalVideo =
+        protocol === 2 &&
+        info.codec === "h264" &&
+        message.externalH264 === true &&
+        message.frameAck !== true;
+      // Never treat a keyless session or an ordinary video grant as accelerated.
+      if (globalVideo && (!proofSent || !externalVideo)) {
+        if (mode === "view") emit({ mode });
+        return lose(null, "global_unavailable");
+      }
+      if (!globalVideo && message.externalH264 === true) return lose(null, "direct_unavailable");
       cursorSync = info.cursor;
       cursorCache.clear();
       lastCursor = null;
       sign();
       wanted.microphone = false;
       const controls = mode === "control" && protocol === 2;
+      unlockOffered =
+        controls &&
+        proofSent &&
+        state.path === "direct" &&
+        request.window === undefined &&
+        !message.window &&
+        typeof message.desktopLocked === "boolean";
+      waitingUntil = undefined;
+      if (!first) {
+        ++unlockGeneration;
+        clearTimeout(unlockTimer);
+        if (!unlockOffered) grant?.revoke();
+        else grant?.discard();
+      }
+      grant =
+        unlockOffered && request.unlockThread && endpoint && message.desktopState !== "unavailable"
+          ? remoteUnlockGrant(api, request.unlockThread, target, endpoint, message.unlockBinding)
+          : null;
       if (first) {
         clipboardFolder = controls ? info.clipboardFolder : null;
         folders = controls && info.supportsClipboardFolders && events.clipboardFiles !== undefined;
@@ -980,6 +1185,8 @@ export function startRemoteScreen(
           supportsDrive: controls && proofSent && info.supportsDrive && events.drive !== undefined,
           supportsMute: controls && info.supportsMuteHost,
           supportsLock: controls && info.supportsLockOnEnd,
+          unlock: unlockOffered && !unlockUsed && message.desktopLocked === true ? "locked" : null,
+          autoUnlock: approvalState(),
           supportsVirtualDisplays: controls && info.supportsVirtualDisplays,
           supportsPrivacy: controls && info.supportsPrivacy,
         },
@@ -1001,12 +1208,7 @@ export function startRemoteScreen(
         sharedWindow: info.sharedWindow,
         quality: info.quality,
         rtcInput: !first && controls && state.rtcInput,
-        rtcVideo:
-          state.path === "direct" &&
-          protocol === 2 &&
-          info.codec === "h264" &&
-          message.externalH264 === true &&
-          message.frameAck !== true,
+        rtcVideo: globalVideo && externalVideo,
         supportsSideView: info.supportsSideView,
         supportsLimits: info.supportsLimits,
         supportsAudio:
@@ -1133,7 +1335,7 @@ export function startRemoteScreen(
         ...(state.host.supportsLock && request.lockOnEnd ? { lockOnEnd: true } : {}),
       };
       if (Object.keys(host).length > 0) sendJson({ type: "settings", ...host });
-      if (request.hevc !== undefined) {
+      if (!globalVideo && request.hevc !== undefined) {
         const probe = deps.canDecodeManualVideo ?? canDecodeManualVideo;
         if (info.supportsAv1)
           void probe("av1").then((ok) => {
@@ -1144,7 +1346,7 @@ export function startRemoteScreen(
             if (ok && !closed) emit({ supportsHdr: true });
           });
       }
-      if (info.supportsHevc && request.hevc !== undefined)
+      if (!globalVideo && info.supportsHevc && request.hevc !== undefined)
         void (async () => {
           const probe = deps.canDecodeHevc ?? canDecodeHevc;
           if (!(await probe()) || closed || granted === null) return;
@@ -1219,11 +1421,12 @@ export function startRemoteScreen(
             ({ signature, fingerprint }) => {
               if (closed || !transport.open || granted !== null) return;
               proofSent = signature.length > 0;
+              if (globalVideo && !proofSent) return lose(null, "global_unavailable");
               sendJson({ type: "controller_proof", signature });
               events.startup?.("proof-sent");
               if (fingerprint) emit({ phase: "waiting", controllerFingerprint: fingerprint });
             },
-            () => lose(null),
+            () => lose(null, "proof_failed"),
           );
           return;
         case "ready":
@@ -1264,6 +1467,8 @@ export function startRemoteScreen(
         case "stream": {
           const stream = readStream(message);
           if (granted === null || stream === null) return;
+          if (globalVideo && (stream.codec !== "h264" || stream.hevc || stream.av1 || stream.hdr))
+            return lose(null, "global_unavailable");
           // A display resize or previous quality update may still be in flight on activation.
           if (stream.jpeg444) colorDeadline = null;
           else if (colorDeadline === null) restoreCodec = null;
@@ -1296,15 +1501,25 @@ export function startRemoteScreen(
           updateHevc();
           return;
         }
+        case "unlock_state":
+          if (!pendingUnlockReplies) return;
+          pendingUnlockReplies--;
+          // Only the latest outstanding request can belong to the active attempt.
+          if (pendingUnlockReplies || !unlockOffered || granted !== "control" || suspended) return;
+          if (state.host.unlock === "checking") {
+            if (message.state !== "ready") return unlockFailed("unavailable");
+            fieldReady();
+          } else if (state.host.unlock === "sent") {
+            if (message.state !== "submitted") return unlockFailed("unconfirmed");
+            submitted = true;
+          }
+          return;
         case "pong":
+          if (unlockOffered && granted === "control" && !suspended) observeDesktop(message);
           if (!suspended && typeof message.t === "number") {
             const rtt = lastMessage - message.t;
             if (!measureLivePath || message.t === mobilePing) meter.rtt(rtt);
-            if (measureLivePath && message.t === mobilePing) {
-              mobilePing = null;
-              const path = state.path === "relay" ? "relay" : state.devicePath;
-              if (path) timings?.record(path, lastMessage, rtt);
-            }
+            if (measureLivePath && message.t === mobilePing) mobilePing = null;
           }
           return;
         case "device_stats": {
@@ -1425,6 +1640,8 @@ export function startRemoteScreen(
           return;
         }
         case "error":
+          // A refusal from the device is final even before its first challenge.
+          sign();
           return lose(
             typeof message.message === "string" ? message.message : null,
             typeof message.code === "string" ? message.code : null,
@@ -1453,6 +1670,7 @@ export function startRemoteScreen(
         }
         return;
       }
+      if (globalVideo && frame.frame.codec !== "h264") return lose(null, "global_unavailable");
       if (jpegAck !== "active" || (ackKind === "jpeg" && frame.frame.codec !== "jpeg"))
         return events.video(frame.frame);
       const seq = ++receivedJpegs;
@@ -1479,13 +1697,13 @@ export function startRemoteScreen(
 
     const noReply = () => {
       wakeProbe = undefined;
-      if (!suspended) lose(m(msg("The connection to the device was lost.")));
+      if (!suspended) lose(m(msg("The connection to the device was lost.")), "connection_lost");
     };
     const visibility = () => {
       if (document.hidden) {
+        cancelUnlock();
         suspended = true;
         mobilePing = null;
-        timings?.reset();
         return;
       }
       if (!suspended) return;
@@ -1538,7 +1756,7 @@ export function startRemoteScreen(
         hooks.lost(
           reason || (lost ? m(msg("The connection to the device was lost.")) : null),
           clean && granted !== null,
-          null,
+          lost ? "connection_lost" : null,
         );
       },
     });
@@ -1552,6 +1770,17 @@ export function startRemoteScreen(
       },
       get open() {
         return !closed && transport.open;
+      },
+      get canUnlock() {
+        return (
+          unlockOffered &&
+          granted === "control" &&
+          !closed &&
+          transport.open &&
+          !suspended &&
+          state.path === "direct" &&
+          transport.buffered < MAX_INPUT_BACKLOG
+        );
       },
       sendJson,
       fileAck,
@@ -1575,29 +1804,39 @@ export function startRemoteScreen(
     };
   };
 
-  const lost = (message: string | null, ended: boolean, errorCode: string | null = null) =>
-    ended ? finish({ phase: "ended" }) : fail(message, errorCode);
+  const lost = (message: string | null, ended: boolean, errorCode: string | null = null) => {
+    if (ended) return finish({ phase: "ended" });
+    // A native subscriber can close silently after proof but before the first grant.
+    if (
+      globalVideo &&
+      (!errorCode || errorCode.startsWith("rtc_") || errorCode === "ticket_expired")
+    )
+      return fail(null, "global_unavailable");
+    fail(message, errorCode);
+  };
 
-  let startedDirectDial = false;
-  const tryDirect = async (issue: IssueTicket): Promise<DirectFailure | null> => {
-    const { bridge, computerId } = request;
-    const mobile = bridge === null && isScreenTargetId(target) ? request.mobile : null;
-    if ((!bridge && !mobile) || computerId === null) {
-      return { message: m(msg("A direct connection needs the PAC desktop App.")), code: null };
-    }
+  const tryDirect = async (
+    issue: IssueTicket,
+    route: PacScreenRoute,
+    computerId: string,
+    retry?: DirectFailure["retry"],
+  ): Promise<DirectFailure | null> => {
+    const { bridge } = request;
     const directAbort = new AbortController();
     const onSessionAbort = () => directAbort.abort();
     abort.signal.addEventListener("abort", onSessionAbort, { once: true });
-    const timeoutMessage = m(msg("The device did not answer the direct connection in 5 seconds."));
     const ticketPath = pacLinkPath(COMPUTER_LINK.screenDirectTicket, { slug });
     let settled = false;
     let candidate: Link | null = null;
+    let wakeMobile: ReturnType<typeof setTimeout> | undefined;
 
     return await new Promise<DirectFailure | null>((resolve) => {
       const settle = (problem: DirectFailure | null, keepCandidate = false) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        clearTimeout(wakeMobile);
+        abort.signal.removeEventListener("abort", onAbortSettle);
         if (!keepCandidate) {
           abort.signal.removeEventListener("abort", onSessionAbort);
           directAbort.abort();
@@ -1607,65 +1846,50 @@ export function startRemoteScreen(
         resolve(problem);
       };
       const onAbortSettle = () => settle(null);
-      // Auto has one budget to reach the device before falling back to the ACO.
-      const arm = () =>
-        setTimeout(
-          () => settle({ message: timeoutMessage, code: "direct_timeout" }),
-          deps.directTimeoutMs ?? DIRECT_TIMEOUT_MS,
-        );
-      let timer = arm();
+      // Bound ICE and ticket lookup even when a native call never returns.
+      const timeout = () => settle({ message: null, code: "direct_timeout" });
+      const mobileIce = mobile?.supportsScreenRoutes && route !== "weak";
+      const lookupMs =
+        deps.directTimeoutMs ?? (mobileIce ? MOBILE_ICE_TIMEOUT_MS : DIRECT_TIMEOUT_MS);
+      let timer = setTimeout(
+        timeout,
+        retry ? Math.min(lookupMs, retry.deadline - now()) : lookupMs,
+      );
       abort.signal.addEventListener("abort", onAbortSettle, { once: true });
 
       const attempt = async () => {
         // Cached panels, deep links and reconnects may have no opener. The
         // node coalesces this ICE-only hint with any existing negotiation.
-        if (requested === "control" || mobile) {
-          void (bridge ?? mobile)?.prepareDirect?.(computerId, target).catch(() => undefined);
-        }
-        let address: string | null;
-        if (mobile) {
-          const pair = await mobileController(
-            mobile,
-            computerId,
-            target,
-            request.route === "direct",
-            directAbort.signal,
-          ).catch(() => null);
-          if (
-            request.route === "auto" &&
-            (!pair || (!request.retryDirect && timings?.preferRelay(pair.path, now())))
-          ) {
-            settle({ deferred: true });
-            return;
-          }
-          address = pair?.controller ?? null;
-        } else {
-          address = await bridge!.localAddress(computerId).catch(() => null);
-        }
+        const prepare = () =>
+          void native?.prepareDirect?.(computerId, target, route).catch(() => undefined);
+        if (requested === "control" || mobile || bridge?.supportsScreenRoutes) prepare();
+        // Native wait only observes an existing negotiation. Wake a failed one once.
+        if (mobileIce) wakeMobile = setTimeout(prepare, DIRECT_TIMEOUT_MS);
+        const address = mobile
+          ? (await mobileController(mobile, computerId, target, route, directAbort.signal))
+              ?.controller
+          : await bridge!.localAddress(computerId);
+        clearTimeout(wakeMobile);
         if (settled || directAbort.signal.aborted || abort.signal.aborted) return;
-        if (!address) {
-          settle({
-            message: m(
-              msg(
-                "This computer is not in the account network, so it cannot reach the device directly.",
-              ),
-            ),
-            code: null,
-          });
-          return;
-        }
+        if (!address) return settle({ message: null, code: "direct_unavailable" });
         const answer = await issue<PacScreenDirectTicket>(ticketPath, directAbort.signal, {
           controllerIp: address,
           ...(isScreenTargetId(request.target) ? { deviceId: request.target } : {}),
         });
         if (settled || directAbort.signal.aborted || abort.signal.aborted) return;
         events.startup?.("direct-ticket");
-        if (request.route === "direct") {
-          // With no fallback, allow the device a full timeout after ticket acquisition.
-          clearTimeout(timer);
-          timer = arm();
-        }
         const { port, ticket, proveHost } = answer;
+        if (retry && retry.spentTicket === ticket)
+          return settle({ message: null, code: "direct_unavailable" });
+        const desktopDial = bridge?.supportsScreenRoutes && route !== "weak";
+        const dialMs =
+          deps.directTimeoutMs ?? (desktopDial ? DESKTOP_DIAL_TIMEOUT_MS : DIRECT_TIMEOUT_MS);
+        const deadline = retry?.deadline ?? now() + dialMs;
+        if (route !== "weak") {
+          // A fresh ticket must not restart the original handshake budget.
+          clearTimeout(timer);
+          timer = setTimeout(timeout, retry ? deadline - now() : dialMs);
+        }
         // A cloud computer behind the privacy gateway cannot see the device's address: this
         // App's own node can.
         const host =
@@ -1674,35 +1898,46 @@ export function startRemoteScreen(
             ? await bridge.deviceAddress(answer.hostname).catch(() => null)
             : null);
         if (settled || directAbort.signal.aborted || abort.signal.aborted) return;
-        if (!host) {
-          settle({
-            message: m(msg("This computer cannot find the device in the account network.")),
-            code: null,
-          });
-          return;
-        }
-        startedDirectDial = true;
+        if (!host) return settle({ message: null, code: "direct_unavailable" });
+        const remaining = Math.floor(deadline - now());
+        if (desktopDial && remaining < (retry ? MIN_RETRY_MS : 1)) return timeout();
+        // Keep time for one fresh ticket and a final reply within the same deadline.
+        const dialTimeoutMs = retry
+          ? remaining - DEVICE_REPLY_MS
+          : Math.min(FIRST_DIAL_MS, remaining);
+        let retryOffer = desktopDial && !retry ? { deadline, spentTicket: ticket } : undefined;
         const hello = {
           type: "direct_hello",
           ticket,
           protocol: 2,
-          quality: request.quality,
-          ...(mobile && request.pacVideoOnly ? { pacVideoOnly: true } : {}),
-          ...(mobile && request.quality === "auto" && request.codec !== "jpeg"
+          quality: wanted.quality,
+          ...(mobile && !globalVideo ? { pacVideoOnly: true } : {}),
+          ...(mobile && wanted.quality === "auto" && initialCodec !== "jpeg"
             ? { frameAck: true }
             : {}),
-          ...(request.codec ? { codec: request.codec } : {}),
+          ...(initialCodec ? { codec: initialCodec } : {}),
           ...(answer.initialViewport === true ? initialViewport() : {}),
+          ...(request.takeover ? { takeover: true } : {}),
         };
-        const channel = await bridge?.openDirect({
-          computerId,
-          host,
-          port,
-          // Only a port accepted below receives the immediate opening ping from connectLink.
-          waitForPing: true,
-          reportPath: true,
-          hello,
-        });
+        const channel = await bridge
+          ?.openDirect({
+            computerId,
+            ...(bridge.supportsScreenRoutes ? { route } : {}),
+            ...(desktopDial ? { dialTimeoutMs } : {}),
+            host,
+            port,
+            // Only a port accepted below receives the immediate opening ping from connectLink.
+            waitForPing: true,
+            reportPath: true,
+            hello,
+          })
+          .catch((error: unknown) => {
+            // IPC also rejects on lock, sign-out and policy changes. Only a failed
+            // network dial qualifies, never a refusal or an arbitrary IPC error.
+            if (!retryOffer || !errorText(error)?.includes("PAC_SCREEN_DIAL_FAILED")) throw error;
+            settle({ message: null, code: "direct_unavailable", retry: retryOffer });
+            return null;
+          });
         if (settled || directAbort.signal.aborted || abort.signal.aborted) {
           if (channel) {
             channel.onmessage = null;
@@ -1725,7 +1960,6 @@ export function startRemoteScreen(
             path: "direct",
             devicePath,
             highFpsRequest: fastLimits ? state.highFpsRequest : null,
-            directProblem: null,
             jpeg444Requested: restoreCodec !== null,
           });
           if (devicePath) events.startup?.(devicePath === "p2p" ? "ice-p2p" : "ice-turn");
@@ -1734,14 +1968,27 @@ export function startRemoteScreen(
         };
         const reportPath = (path: PacScreenPathReport["screenPath"]) => {
           if (directAbort.signal.aborted || abort.signal.aborted) return;
+          if (route === "weak" && path !== "turn") {
+            if (settled) fail(null, "direct_unavailable");
+            else settle({ message: null, code: "direct_unavailable" });
+            return;
+          }
           devicePath = path;
           if (settled) publishPath();
         };
         const link = connectLink(
           (handlers) => {
-            const callbacks = { ...handlers, devicePath: reportPath };
+            const callbacks: ScreenTransportHandlers = {
+              ...handlers,
+              devicePath: reportPath,
+              message: (data) => {
+                // Even an unrecognised reply means we reached the device.
+                retryOffer = undefined;
+                handlers.message(data);
+              },
+            };
             return mobile
-              ? mobileScreenTransport(mobile, ticket, hello, callbacks)
+              ? mobileScreenTransport(mobile, ticket, route, hello, callbacks)
               : openPort(channel!, callbacks);
           },
           proveHost,
@@ -1750,41 +1997,37 @@ export function startRemoteScreen(
               if (settled || directAbort.signal.aborted || abort.signal.aborted) return;
               active = link;
               publishPath();
-              abort.signal.removeEventListener("abort", onAbortSettle);
               settle(null, true);
             },
             lost: (message, ended, errorCode) => {
               if (!settled) {
                 settle({
-                  message: message ?? m(msg("The direct connection closed.")),
+                  message,
                   code: errorCode ?? null,
-                  refused: !!mobile && !!errorCode,
+                  refused: !!errorCode,
+                  ...(retryOffer && !ended && !message && !errorCode ? { retry: retryOffer } : {}),
                 });
               } else if (active === link) {
                 lost(message, ended, errorCode);
               }
             },
           },
+          JSON.stringify([computerId, host, port]),
         );
         candidate = link;
       };
 
       void attempt().catch((error: unknown) => {
         if (settled || directAbort.signal.aborted || abort.signal.aborted) return;
-        if (isMissingScreenRoute(error, ticketPath)) {
-          settle({
-            message: m(msg("Update ACO on your cloud computer to connect to devices directly.")),
-            code: "not_found",
-          });
-          return;
-        }
+        const apiError = isPacApiError(error) ? error : null;
+        const status = apiError?.status ?? 0;
+        const unsupported =
+          isMissingScreenRoute(error, ticketPath) ||
+          (status === 409 && apiError?.code === "direct_unsupported");
         settle({
-          message: errorText(error) ?? m(msg("The direct connection failed.")),
-          code: isPacApiError(error) ? error.code : null,
-          refused:
-            !!mobile &&
-            isPacApiError(error) &&
-            (error.status === 401 || error.status === 403 || error.code === "device_changed"),
+          message: apiError?.message ?? null,
+          code: unsupported ? "direct_unsupported" : (apiError?.code ?? null),
+          refused: !unsupported && status >= 400 && status < 500,
         });
       });
     });
@@ -1813,6 +2056,7 @@ export function startRemoteScreen(
             : {}),
           ...(request.codec ? { codec: request.codec } : {}),
           ...(request.window === undefined ? {} : { window: request.window }),
+          ...(request.takeover ? { takeover: true } : {}),
         });
     } catch (error) {
       if (isMissingScreenRoute(error, ticketPath)) {
@@ -1860,45 +2104,44 @@ export function startRemoteScreen(
   };
 
   const run = async () => {
+    const { computerId, route } = request;
+    const deviceAvailable = native && computerId && request.directAvailable !== false;
+    if (
+      globalVideo &&
+      (!deviceAvailable ||
+        !native.supportsScreenRoutes ||
+        !native.supportsGlobalAcceleration ||
+        request.socketUrl ||
+        request.window !== undefined)
+    )
+      return fail(null, "global_unavailable");
+
     if (request.socketUrl) return own(request.socketUrl);
-    if (request.window !== undefined)
-      return relay(createScreenTicketIssuer(api, requested, target));
-    if (request.opening && !request.retryDirect && !request.bridge && !request.mobile)
+    if (request.opening && !request.takeover && !native && request.window === undefined)
       return relay(null);
-    const issue = createScreenTicketIssuer(api, requested, target);
-    if (request.route === "auto" && request.directAvailable === false) {
+    const issue = createScreenTicketIssuer(api, requested, target, {
+      requireIdentity: globalVideo,
+    });
+    if (route === "relay" || request.window !== undefined) return relay(issue);
+    if (!deviceAvailable || (route === "weak" && !native.supportsScreenRoutes)) {
       events.startup?.("direct-unavailable");
-      emit({ directProblem: m(msg("The device does not accept direct connections.")) });
       return relay(issue);
     }
-    if (request.route !== "relay") {
-      const memory = deps.directMemory ?? storedDirectMemory;
-      const key = directKey(request.computerId, request.target);
-      const recent =
-        request.route === "auto" && !request.retryDirect ? memory.recentFailure(key) : null;
-      if (recent !== null) {
-        events.startup?.("recent-failure");
-        emit({ phase: "connecting", controllerFingerprint: null, directProblem: recent });
-        return relay(issue);
-      }
-      const problem = await tryDirect(issue);
-      if (abort.signal.aborted) return;
-      if (problem === null) {
-        memory.succeeded(key);
-        return;
-      }
-      if (problem.deferred) return relay(issue);
-      // Transport failure can fall back. An explicit ticket or device denial
-      // must not trigger a second request through the cloud.
-      if (problem.refused) return fail(problem.message, problem.code);
-      // The desktop bridge or its local address can still be starting. A
-      // missing prerequisite says nothing about the device's next ICE path.
-      if (startedDirectDial || problem.code === "direct_timeout")
-        memory.failed(key, problem.message);
-      if (request.route === "direct") return fail(problem.message, problem.code);
-      events.startup?.("fallback");
-      emit({ phase: "connecting", controllerFingerprint: null, directProblem: problem.message });
-    }
+    let problem = await tryDirect(issue, route, computerId);
+    const retry = problem?.retry;
+    if (!abort.signal.aborted && retry && retry.deadline - now() >= MIN_RETRY_MS)
+      problem = await tryDirect(issue, route, computerId, retry);
+    if (abort.signal.aborted || !problem) return;
+    if (problem.refused) return fail(problem.message, problem.code);
+    if (globalVideo) return fail(null, "global_unavailable");
+    // Ordinary sessions let native ICE exhaust P2P and TURN. Only weak-network
+    // mode or a legacy host without a device listener uses a fresh relay ticket.
+    if (route !== "weak" && (retry || problem.code !== "direct_unsupported"))
+      return fail(
+        null,
+        problem.code === "direct_timeout" ? "direct_timeout" : "direct_unavailable",
+      );
+    events.startup?.("fallback");
     await relay(issue);
   };
 
@@ -1916,12 +2159,37 @@ export function startRemoteScreen(
     send(input) {
       const link = active;
       if (abort.signal.aborted || link === null || link.granted !== "control" || !link.open) return;
-      if (state.stalled || (state.switchingDisplay !== null && input.kind !== "reset")) return;
+      if (
+        state.stalled ||
+        (input.kind !== "reset" &&
+          (state.switchingDisplay !== null ||
+            state.host.unlock === "checking" ||
+            state.host.unlock === "ready"))
+      )
+        return;
       if (!link.sendInput(input)) return fail();
+    },
+    prepareUnlock,
+    cancelUnlock,
+    revokeAutoUnlock() {
+      waitingUntil = undefined;
+      grant?.revoke();
+      if (approvedRequest) cancelUnlock();
+      setHost({ autoUnlock: approvalState() });
+    },
+    submitUnlock(password, remember = false) {
+      if (state.host.unlock !== "ready" || !password || /[\0\r\n]/u.test(password)) return false;
+      const bytes = new TextEncoder().encode(password);
+      try {
+        return sendEntry(bytes, remember);
+      } finally {
+        bytes.fill(0);
+      }
     },
     settings(change) {
       const link = active;
       if (abort.signal.aborted || link === null || link.granted === null) return;
+      if (globalVideo && change.codec === "jpeg") return fail(null, "global_unavailable");
       const previousViewport = encoderViewport(state.codec);
       if (change.quality) wanted.quality = change.quality;
       if (change.clipboard !== undefined) wanted.clipboard = change.clipboard;
@@ -1929,7 +2197,12 @@ export function startRemoteScreen(
         link.fileAck.stop();
         link.packed.stop();
       }
+      if (change.mode === "view" || change.display !== undefined) cancelUnlock();
       if (change.mode === "view") {
+        grant?.revoke();
+        grant = null;
+        ++unlockGeneration;
+        clearTimeout(unlockTimer);
         driveShare = null;
         link.viewOnly();
         wanted.microphone = false;
@@ -2249,6 +2522,10 @@ export function startRemoteScreen(
       active.sendMicrophone(samples);
     },
     painted(decodeMs, display) {
+      if (openingDeadline !== undefined && state.phase === "ready") {
+        clearTimeout(openingDeadline);
+        openingDeadline = undefined;
+      }
       if (
         display !== undefined &&
         display === state.switchingDisplay &&

@@ -63,8 +63,8 @@ export const resolveWorktreeT3Home = Effect.fn("devHome.resolveWorktreeT3Home")(
   }
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
-  // PAC: this repo keeps the T3 workspace under <worktree>/app; its gitignored
-  // .t3 belongs there, not at the git root, which has no .t3 ignore rule.
+  // PAC: legacy worktrees keep their workspace in app/. Use that directory's
+  // ignored .t3 folder when the nested workspace exists.
   const appRoot = path.join(worktreePath, "app");
   const appWorkspace = yield* fileSystem
     .stat(path.join(appRoot, "pnpm-workspace.yaml"))

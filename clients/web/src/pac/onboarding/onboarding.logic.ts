@@ -68,7 +68,7 @@ export function finishOnboardingStep(
 }
 
 /**
- * Whether upstream T3's first-run Welcome (agents + session import for the local server) may open.
+ * Whether the upstream first-run Welcome (agents + session import for the local server) may open.
  * PAC uses its own guide for the chosen cloud computer, even on a fresh local server.
  */
 export const upstreamWelcomeEnabled = (input: {
@@ -91,13 +91,14 @@ export type OnboardingGateView =
   | "outdated"
   | "failed";
 
-/** An initial restore must still show recovery if the computer cannot be reached. */
+/** Only a verified saved iPhone workspace can mount offline behind the connection dialog. */
 export function companionView(
   status: "online" | "connecting" | "offline",
   wasOpen: boolean,
-  restoringPhone = false,
+  restore: "covered" | "cached" | null = null,
 ) {
-  if (wasOpen || status === "online" || (restoringPhone && status === "connecting")) return "app";
+  if (wasOpen || status === "online" || restore === "covered") return "app";
+  if (restore === "cached" && status === "connecting") return "app";
   return status === "offline" ? "unreachable" : "connecting";
 }
 

@@ -19,6 +19,8 @@ export const EGRESS = {
   logs: "/pac/egress/logs",
   /** GET -> PacEgressAddresses : the public IPv4 addresses a Bot can leave from (出口 IP). */
   addresses: "/pac/egress/addresses",
+  /** 代理. GET ?check=1 -> PacProxyStatus; POST PacProxyChange -> PacProxyStatus. */
+  proxy: "/pac/egress/proxy",
 } as const;
 
 /** The first runtime release (system version) that answers `EGRESS.status`. */
@@ -76,6 +78,65 @@ export interface PacEgressAddresses {
   /** The system egress tunnel is on: it carries all traffic, so a Bot's own address does not apply. */
   readonly egressTunnel: boolean;
 }
+
+/** What the user's own proxy can serve (aco/image/aco-desktop-route). */
+export type PacProxyTarget = "desktops" | "agents" | "terminals";
+export type PacProxyType = "http" | "socks5";
+
+export const PAC_PROXY_ERRORS = [
+  "invalid",
+  "unreachable",
+  "exit_changed",
+  "route",
+  "rollback_failed",
+  "busy",
+  "unsupported",
+  "stopped",
+  "failed",
+] as const;
+/** Why a change or a check failed; `details.reason` of a `proxy_failed` error. */
+export type PacProxyError = (typeof PAC_PROXY_ERRORS)[number];
+
+/** 设置 · 代理: the user's own upstream for chosen parts of the computer. Never has the password. */
+export interface PacProxyStatus {
+  /** This computer's ACO can route parts of itself through a proxy. */
+  readonly supported: boolean;
+  readonly configured: boolean;
+  /** The user wants it on; `running` and `routed` say whether it works. */
+  readonly enabled: boolean;
+  readonly running: boolean;
+  readonly routed: boolean;
+  /** null without a config, or with one written by hand in another form. */
+  readonly proxy: {
+    readonly type: PacProxyType;
+    readonly host: string;
+    readonly port: number;
+    readonly username: string;
+    readonly hasPassword: boolean;
+  } | null;
+  readonly targets: readonly PacProxyTarget[];
+  /** The provider changes the exit address, so it is not compared. */
+  readonly rotating: boolean;
+  /** The exit address accepted when the proxy was saved. */
+  readonly exitIp?: string;
+  /** Only with ?check=1. */
+  readonly exit?: { readonly ok: boolean; readonly ip?: string; readonly error?: PacProxyError };
+}
+
+export type PacProxyChange =
+  | {
+      /** Checks the proxy, saves it and turns it on; a failure restores the previous one. */
+      readonly action: "save";
+      readonly type: PacProxyType;
+      readonly host: string;
+      readonly port: number;
+      readonly username: string;
+      /** Omit to keep the password only for the same endpoint, protocol and username. */
+      readonly password?: string;
+      readonly rotating: boolean;
+    }
+  | { readonly action: "targets"; readonly targets: readonly PacProxyTarget[] }
+  | { readonly action: "on" | "off" | "remove" };
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 

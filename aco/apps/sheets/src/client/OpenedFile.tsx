@@ -31,7 +31,7 @@ function getOpenedFile(target: string, name: string, signal: AbortSignal) {
     const timer = window.setTimeout(() => {
       port.postMessage("cancel");
       finish();
-      reject(new Error(ui("读取超时，请确认 PAC App 已更新后重试。")));
+      reject(new Error(ui("读取超时，请确认 PAC 已更新后重试。")));
     }, 60000);
     signal.addEventListener("abort", cancel, { once: true });
     port.onmessage = ({ data }) => {

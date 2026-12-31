@@ -32,6 +32,7 @@ import { DocSharing, guestMeta } from "./sharing.js";
 import { splitTarget } from "../shared/links.js";
 import { findSensitive } from "../shared/sensitive.js";
 import { who } from "../shared/who.js";
+import { lookup as dictLookup } from "./dict.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = process.env.PAC_DOCS_DIST || join(here, "..", "..", "dist");
@@ -61,7 +62,7 @@ const collab = new Collab(store, {
   },
   onDocChanged: (id) => {
     docs?.markDirty(id);
-    mirror.schedule();
+    mirror.schedule(id);
   },
 });
 await collab.runMigrations();
@@ -474,6 +475,10 @@ async function api(req, res, url) {
   if (versionsMatch) {
     if (req.method === "GET") return sendJson(res, 200, { versions: docs.versions(versionsMatch[1]) });
     if (req.method === "POST") return sendJson(res, 200, await docs.createVersion(versionsMatch[1], (await readJsonBody(req))?.name, visitor));
+  }
+  // 词典
+  if (p === "api/dict" && req.method === "GET") {
+    return sendJson(res, 200, await dictLookup(url.searchParams.get("q")));
   }
   // 网页链接卡片 / 剪存
   if (p === "api/unfurl" && req.method === "GET") {
@@ -967,7 +972,7 @@ function purgeTrash() {
 setTimeout(purgeTrash, 5_000).unref();
 setInterval(purgeTrash, 3600_000).unref();
 
-server.listen(PORT, process.env.PAC_LISTEN_HOST ?? "127.0.0.1", () => {
+server.listen(PORT, process.env.PAC_LISTEN_HOST, () => {
   console.log(`pac.docs listening on :${server.address().port} (data: ${DATA_DIR})`);
 });
 

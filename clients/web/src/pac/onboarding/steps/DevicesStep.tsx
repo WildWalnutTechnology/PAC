@@ -41,7 +41,7 @@ export function DevicesStep(props: OnboardingStepProps) {
   return (
     <OnboardingFrame
       back={props.back}
-      title={gt`Use Pac on your other computers too`}
+      title={gt`Use PAC on your other computers too`}
       subtitle={gt`Sign in to the App with the same account and it connects to ${{ name: props.computerLabel }}.`}
       actions={
         <>
@@ -49,7 +49,7 @@ export function DevicesStep(props: OnboardingStepProps) {
             <T>Skip</T>
           </PacPillButton>
           <PacPillButton variant="primary" disabled={props.busy} onClick={next}>
-            {gt`Finish and enter Pac`}
+            {gt`Finish and enter PAC`}
           </PacPillButton>
         </>
       }

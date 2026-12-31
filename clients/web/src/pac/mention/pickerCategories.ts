@@ -3,7 +3,14 @@ import type { ComposerCommandItem } from "~/components/chat/ComposerCommandMenu"
 import type { ComposerTrigger } from "~/composer-logic";
 import { PAC_MENTION_TABS, type PacMentionTab } from "./mentionPicker.logic";
 
-export type CommandSectionKind = "session" | "agent" | "skill" | "pull-request" | "model" | "other";
+export type CommandSectionKind =
+  | "session"
+  | "agent"
+  | "skill"
+  | "mcp"
+  | "pull-request"
+  | "model"
+  | "other";
 export type PickerCategory = "all" | CommandSectionKind | PacMentionTab;
 export interface PickerNavigation {
   readonly categories: readonly PickerCategory[];
@@ -24,6 +31,10 @@ export function commandSectionOf(item: ComposerCommandItem): CommandSectionKind 
       return "agent";
     case "skill":
       return "skill";
+    case "pac-capability":
+      return item.kind;
+    case "pac-app":
+      return "mcp";
     case "pull-request":
       return "pull-request";
     case "model":

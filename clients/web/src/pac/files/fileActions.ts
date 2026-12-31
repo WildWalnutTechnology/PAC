@@ -11,12 +11,14 @@ import {
   type FileEntry,
   type FileOp,
   type FileOpExtra,
+  type FileOpenRequest,
   type FileOpenWith,
   type InstalledApp,
 } from "@t3tools/pac-contracts";
 
 import { isPacApiError, type PacApi } from "../api";
 import { saveDownload } from "./downloads";
+import { rangeDownload } from "./rangeDownload";
 import { joinPath } from "./files.logic";
 
 export type OpResult = {
@@ -121,49 +123,29 @@ declare global {
  * responsible for the destination, filename hygiene, cancellation and cleanup.
  */
 export function offerFrameDownload(value: unknown, appId?: string): void {
-  if (!window.__pacFormFactor || !window.__pacExportFile) return;
-  if (!value || typeof value !== "object" || !("type" in value)) return;
-  const failed = () => {
-    window.dispatchEvent(new Event("pac:download-failed"));
-  };
-  if (value.type === "pac.app.downloadFailed") return failed();
-  if (
-    !("name" in value) ||
-    typeof value.name !== "string" ||
-    !value.name.trim() ||
-    !("file" in value) ||
-    !(value.file instanceof Blob)
-  )
-    return;
-  if (value.type === "pac.app.download") {
-    void window.__pacExportFile(value.file, value.name).catch(failed);
-  } else if (
-    value.type === "pac.app.print" &&
-    "mode" in value &&
-    (value.mode === "pdf" || value.mode === "print") &&
-    value.name.endsWith(".pdf")
-  ) {
-    const converted =
-      appId === "pac.slides" && value.mode === "print" && value.file.type === "application/pdf";
-    const snapshot =
-      (appId === "pac.docs" || appId === "pac.sheets") &&
-      value.file.type === "application/vnd.pac.print+json";
-    if (!converted && !snapshot) return;
-    if (!value.file.size || value.file.size > (converted ? 64 : 16) * 1024 * 1024) return failed();
-    void window.__pacExportFile(value.file, value.name, value.mode).catch(failed);
-  }
+  return;
 }
 
 /** Saves a file (or a folder as .tar) from the computer to this device. */
 export async function downloadEntry(
   api: PacApi,
-  entry: Pick<FileEntry, "type" | "path" | "name">,
+  entry: Pick<FileEntry, "type" | "path" | "name"> & { size?: number },
   versionId?: string,
 ): Promise<void> {
   const name = entry.type === "dir" ? `${entry.name}.tar` : entry.name;
   return saveDownload(
     name,
-    (signal) => api.request("GET", contentPath(entry.path, versionId), { signal }),
+    (signal, onBytes) =>
+      rangeDownload(
+        (partSignal, headers) =>
+          api.request("GET", contentPath(entry.path, versionId), {
+            signal: partSignal,
+            ...(headers && { headers }),
+          }),
+        signal,
+        entry.type === "file" && !versionId ? (entry.size ?? 0) : 0,
+        onBytes,
+      ),
     pacApiScope(api),
   );
 }
@@ -214,6 +196,14 @@ export async function installedAppFor(api: PacApi, path: string): Promise<string
   const { apps } = await api.get<{ apps: InstalledApp[] }>(APPS.list);
   return desktopFileHandler(path, apps);
 }
+
+export const openOnComputer = (api: PacApi, request: FileOpenRequest) =>
+  trackSubmission(
+    api,
+    "file_open_on_computer",
+    () => api.post<{ ok: true; window?: unknown; note?: string }>(FILE_ROUTES.open, request),
+    (result) => result.ok,
+  );
 
 /** 未命名文件夹, 未命名文件夹 2, ... : the first name not in `taken`. */
 export function freeName(base: string, taken: ReadonlySet<string>): string {

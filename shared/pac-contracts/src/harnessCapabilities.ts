@@ -22,6 +22,13 @@ export const PAC_HARNESS_SOURCES = [
   "cursor",
   "opencode",
   "agents",
+  "pi",
+  "qwen",
+  "copilot",
+  "goose",
+  "kimi",
+  "kimiCode",
+  "windsurf",
 ] as const;
 /** Whose config the entry was found in; `agents` is the shared ~/.agents/skills folder. */
 export type PacHarnessSource = (typeof PAC_HARNESS_SOURCES)[number];

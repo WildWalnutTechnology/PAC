@@ -1,3 +1,5 @@
+import { useAiosVisitField } from "./phoneAiosVisit";
+import { TouchLoading } from "../cache/PhoneLoading";
 import {
   MEMORY_API,
   MCP_SERVER_PRESETS,
@@ -12,7 +14,6 @@ import {
 import { part, plural, T, useGT, useLocale } from "gt-react";
 import {
   BlocksIcon,
-  ChevronLeftIcon,
   ClockIcon,
   EllipsisIcon,
   StoreIcon,
@@ -23,7 +24,6 @@ import {
 import { useState } from "react";
 import { OpenAI } from "~/components/Icons";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Spinner } from "~/components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { Switch } from "~/components/ui/switch";
@@ -65,8 +65,9 @@ import {
 } from "../settings/ui";
 import { usePacApi, usePacResource } from "../usePacApi";
 import { isPacApiError } from "../api";
-import { PhoneAiosSearch } from "./PhoneMemoryChrome";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
+import { inventoryState } from "./phoneInventory";
+
+import { usePacCompact } from "../shell/pacPhone";
 import { navRow } from "./MemoryShell";
 import type { MemoryView } from "./memoryNav.logic";
 import type { AiosInventory } from "./useAiosInventory";
@@ -206,36 +207,14 @@ export function useInstalled(data: AiosInventory) {
       tone: plugin.enabled ? "ok" : "off",
     });
   }
-  return { entries, tools, data };
+  return { entries, tools, usage, data };
 }
 type Installed = ReturnType<typeof useInstalled>;
 export function InstalledNav({ count, view }: { count: number; view: MemoryView }) {
   const gt = useGT();
   const open = useOpenMemoryView();
-  const touch = usePaperTouch();
-  if (touch) {
-    return (
-      <>
-        {(
-          [
-            ["extensions", gt`Installed`],
-            ["discover", gt`Market`],
-          ] as const
-        ).map(([id, name]) => (
-          <button
-            key={id}
-            type="button"
-            data-aios-target={id}
-            className="min-h-11 flex-1 truncate border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
-            aria-current={(view === "discover") === (id === "discover") ? "page" : undefined}
-            onClick={() => open(id)}
-          >
-            {name}
-          </button>
-        ))}
-      </>
-    );
-  }
+
+
   return (
     <>
       <div className="min-h-0 flex-1 overflow-auto pt-2">
@@ -305,30 +284,32 @@ export function ExtensionOverview({
   const gt = useGT();
   const locale = useLocale();
   const open = useOpenMemoryView();
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("recent");
+  const [query, setQuery] = useAiosVisitField("installedQuery", "", category);
+  const [sort, setSort] = useAiosVisitField("installedSort", "recent", category);
+  const [filter, setFilter] = useAiosVisitField("installedType", category, category);
   const [focus, setFocus] = useState("");
   const [reauthorizing, setReauthorizing] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useAiosVisitField("installedExpanded", false, category);
   const compact = usePacCompact();
   const { entries, data } = installed;
   const resources = { mcp: data.servers, skill: data.skills, cli: data.cli, plugin: data.plugins };
   // Older ACO versions can still show all their other tools without a plugin inventory.
-  const supported = types.filter(
+  const kinds = types.filter(
     (kind) =>
-      (!category || kind === category) &&
       !(
         kind === "plugin" &&
         isPacApiError(data.plugins.error) &&
         data.plugins.error.status === 404
       ),
   );
+  const selected = (category);
+  const supported = kinds.filter((kind) => !selected || kind === selected);
   const term = query.trim().toLowerCase();
   const names = new Intl.Collator(locale, { numeric: true });
   const visible = entries
     .filter(
       (row) =>
-        (!category || row.kind === category) &&
+        (!selected || row.kind === selected) &&
         [
           row.name,
           row.description,
@@ -356,36 +337,54 @@ export function ExtensionOverview({
     hour: "2-digit",
     minute: "2-digit",
   });
+  const dialogs = (
+    <>
+      {current && (
+        <ExtensionDetail
+          key={current.key}
+          entry={current}
+          installed={installed}
+          onClose={() => setFocus("")}
+          onReauthorize={() => {
+            setFocus("");
+            setReauthorizing(current.key);
+          }}
+        />
+      )}
+      {reauthEntry?.server && (
+        <OAuthDialog
+          reauthorize={reauthEntry.server.name}
+          title={reauthEntry.name}
+          onClose={() => setReauthorizing("")}
+          onAdded={() => {
+            setReauthorizing("");
+            installed.tools.reload();
+            installed.data.servers.reload();
+          }}
+        />
+      )}
+    </>
+  );
+
   return (
     <SettingsPageBody wide title={gt`Plugins`}>
       <div data-aios-installed="" className="flex flex-col gap-4">
-        {compact ? (
-          <PhoneAiosSearch
-            label={gt`Search plugins`}
+        <InputGroup size="lg">
+          <InputGroupAddon>
+            <SearchIcon className="size-4" />
+          </InputGroupAddon>
+          <InputGroupInput
+            size="lg"
+            type="search"
             value={query}
-            onChange={(text) => {
-              setQuery(text);
+            placeholder={gt`Search plugins`}
+            aria-label={gt`Search plugins`}
+            onChange={(e) => {
+              setQuery(e.target.value);
               setExpanded(false);
             }}
           />
-        ) : (
-          <InputGroup size="lg">
-            <InputGroupAddon>
-              <SearchIcon className="size-4" />
-            </InputGroupAddon>
-            <InputGroupInput
-              size="lg"
-              type="search"
-              value={query}
-              placeholder={gt`Search plugins`}
-              aria-label={gt`Search plugins`}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setExpanded(false);
-              }}
-            />
-          </InputGroup>
-        )}
+        </InputGroup>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span className="mr-auto">
             {gt`Installed`} · {visible.length}
@@ -405,19 +404,24 @@ export function ExtensionOverview({
             ]}
           />
         </div>
-        {supported.map((kind) =>
-          resources[kind].error ? (
+        {supported.map((kind) => {
+          const state = inventoryState([resources[kind]]);
+          return state.phase === "error" ? (
             <div key={kind} className="flex items-center gap-2 text-sm text-muted-foreground">
               {labels[kind]}
-              <PillButton tone="ghost" onClick={resources[kind].reload}>
+              <PillButton tone="ghost" onClick={state.retry}>
                 <RefreshCwIcon /> {gt`Retry`}
               </PillButton>
             </div>
-          ) : null,
-        )}
+          ) : null;
+        })}
         {!visible.length && (
           <SettingsNote boxed>
-            {supported.some((k) => resources[k].loading) ? gt`Loading…` : gt`No matching plugins`}
+            {supported.some((k) => resources[k].loading) ? (
+              <TouchLoading page />
+            ) : (
+              gt`No matching plugins`
+            )}
           </SettingsNote>
         )}
         <div className="grid grid-cols-1 gap-x-8 @min-[40rem]:grid-cols-2">
@@ -449,7 +453,10 @@ export function ExtensionOverview({
                   )}
                 </span>
               </button>
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
+              <div
+                data-aios-meta=""
+                className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground"
+              >
                 <span
                   className={cn("flex items-center gap-1.5", row.warning && "text-pac-warn-text")}
                 >
@@ -465,7 +472,7 @@ export function ExtensionOverview({
                   row.countLabel && <span className="tabular-nums">{row.countLabel}</span>
                 )}
               </div>
-              <div className="relative flex shrink-0 items-center gap-1">
+              <div data-aios-actions="" className="relative flex shrink-0 items-center gap-1">
                 {row.skill && <SkillToggle skill={row.skill} reload={data.skills.reload} />}
                 <button
                   type="button"
@@ -485,30 +492,7 @@ export function ExtensionOverview({
           </PillButton>
         )}
       </div>
-      {current && (
-        <ExtensionDetail
-          key={current.key}
-          entry={current}
-          installed={installed}
-          onClose={() => setFocus("")}
-          onReauthorize={() => {
-            setFocus("");
-            setReauthorizing(current.key);
-          }}
-        />
-      )}
-      {reauthEntry?.server && (
-        <OAuthDialog
-          reauthorize={reauthEntry.server.name}
-          title={reauthEntry.name}
-          onClose={() => setReauthorizing("")}
-          onAdded={() => {
-            setReauthorizing("");
-            installed.tools.reload();
-            installed.data.servers.reload();
-          }}
-        />
-      )}
+      {dialogs}
     </SettingsPageBody>
   );
 }
@@ -516,42 +500,21 @@ export function ExtensionOverview({
 function ExtensionDetailHeader(props: { readonly entry: Entry; readonly transport?: string }) {
   const { entry, transport } = props;
   const compact = usePacCompact();
-  if (compact && transport)
-    return (
-      <>
-        <DialogTitle>{entry.name}</DialogTitle>
-        <DialogDescription>
-          {[labels[entry.kind], transport.toUpperCase(), entry.status].join(" · ")}
-        </DialogDescription>
-      </>
-    );
-  if (compact)
-    return (
-      <>
-        <DialogTitle>{entry.name}</DialogTitle>
-        <div data-aios-identity="">
-          <ExtensionIcon kind={entry.kind} id={entry.icon} source={entry.skill?.git} size="lg" />
-          <h2>{entry.name}</h2>
-          <DialogDescription>
-            {[labels[entry.kind], transport?.toUpperCase(), entry.status]
-              .filter(Boolean)
-              .join(" · ")}
-          </DialogDescription>
-        </div>
-      </>
-    );
+
   return (
     <div className="flex items-center gap-3 pr-10">
       <ExtensionIcon kind={entry.kind} id={entry.icon} source={entry.skill?.git} size="lg" />
       <div className="min-w-0">
         <DialogTitle>
           <Tooltip>
-            <TooltipTrigger render={<span className="line-clamp-2" />}>{entry.name}</TooltipTrigger>
+            <TooltipTrigger render={<span className="line-clamp-2 leading-6" />}>
+              {entry.name}
+            </TooltipTrigger>
             <TooltipPopup>{entry.name}</TooltipPopup>
           </Tooltip>
         </DialogTitle>
         <DialogDescription className="mt-1">
-          <span className="flex items-center gap-2 whitespace-nowrap">
+          <span className="flex items-center gap-2 leading-4 whitespace-nowrap">
             {labels[entry.kind]}
             {transport && <> · {transport.toUpperCase()}</>}
             <span className="flex min-w-0 items-center gap-1.5">
@@ -632,9 +595,7 @@ function McpServerDetail({
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const serverTools = entry.tools ?? [];
-  const presetId = compact
-    ? MCP_SERVER_PRESETS.find((preset) => matchesServer(server, preset.connect))?.id
-    : undefined;
+  const presetId = (undefined);
   const { query, setQuery, filter, setFilter, visible } = useConnectorToolFilter(
     serverTools,
     presetId,
@@ -660,17 +621,13 @@ function McpServerDetail({
     <Dialog open onOpenChange={(value) => !value && onClose()}>
       <DialogPopup
         data-pac-task-dialog=""
+        data-aios-task={(undefined)}
         variant="solid"
         className={cn("max-w-2xl", server.toolCount > 5 && "h-[min(82dvh,728px)] max-sm:h-[92dvh]")}
       >
         <DialogHeader>
-          {compact && (
-            <button type="button" data-pac-phone-circle="" aria-label={gt`Back`} onClick={onClose}>
-              <ChevronLeftIcon size={21} />
-            </button>
-          )}
           <ExtensionDetailHeader entry={entry} transport={server.transport} />
-          {serverTools.length > 0 && (
+          {(serverTools.length > 0) && (
             <div className="mt-3">
               <ConnectorToolsToolbar
                 total={serverTools.length}
@@ -681,35 +638,9 @@ function McpServerDetail({
               />
             </div>
           )}
-          {compact && (
-            <Menu>
-              <MenuTrigger
-                data-pac-phone-circle=""
-                data-aios-connector-actions=""
-                aria-label={gt`More`}
-              >
-                <EllipsisIcon size={22} />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                {server.needsSignIn ? (
-                  <MenuItem onClick={onReauthorize}>{gt`Sign in`}</MenuItem>
-                ) : (
-                  !server.disabled && (
-                    <MenuItem disabled={!api || syncing} onClick={() => void sync()}>
-                      <RefreshCwIcon />
-                      <T>Sync tools</T>
-                    </MenuItem>
-                  )
-                )}
-                <MenuItem onClick={() => open(manage.mcp)}>
-                  <Settings2Icon />
-                  {gt`Manage`}
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
-          )}
         </DialogHeader>
         <DialogPanel>
+
           {server.health === "down" && server.healthError && (
             <InlineError error={new Error(server.healthError)} />
           )}
@@ -718,8 +649,10 @@ function McpServerDetail({
               <InlineError error={tools.error} />
               <PillButton onClick={tools.reload}>{gt`Retry`}</PillButton>
             </div>
-          ) : tools.loading && !tools.data ? (
-            <SettingsNote>{gt`Loading…`}</SettingsNote>
+          ) : ((tools.loading)) && !tools.data ? (
+            <SettingsNote>
+              <TouchLoading />
+            </SettingsNote>
           ) : (
             <ConnectorToolsList
               presetId={presetId}
@@ -785,30 +718,30 @@ function ExtensionDetail({
   return (
     <Dialog open onOpenChange={(value) => !value && onClose()}>
       <DialogPopup
-        data-aios-popup="installed"
-        data-pac-dialog={compact ? undefined : ""}
-        variant={compact ? "fullscreen" : "solid"}
+        data-aios-task={(undefined)}
+        data-pac-task-dialog={(undefined)}
+        data-pac-dialog={("")}
+        variant="solid"
       >
         <DialogHeader>
           <ExtensionDetailHeader entry={entry} />
         </DialogHeader>
         <DialogPanel>
-          {compact && entry.plugin ? (
-            <InstalledPlugin plugin={entry.plugin} />
-          ) : (
+
+          {((
             <p className="select-text text-sm leading-6 whitespace-pre-wrap wrap-anywhere">
               {entry.description}
             </p>
-          )}
+          ))}
         </DialogPanel>
         <DialogFooter variant="bare">
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            {entry.skill && (
+            {(entry.skill) && (
               <SkillToggle skill={entry.skill} reload={installed.data.skills.reload} />
             )}
             <PillButton className="ml-auto" onClick={() => open(manage[entry.kind])}>
-              {!compact && <Settings2Icon />}
-              {compact && entry.plugin ? gt`Manage plugins` : gt`Manage`}
+              {(<Settings2Icon />)}
+              {(gt`Manage`)}
             </PillButton>
           </div>
         </DialogFooter>

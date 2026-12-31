@@ -1,0 +1,37 @@
+{
+  "id": "catalog.freshrss",
+  "version": "2026.12.31.1",
+  "minAcoVersion": "0.5.48",
+  "description": "订阅博客、新闻和项目动态，按主题分类阅读，自动同步新文章。",
+  "category": "productivity",
+  "tags": [
+    "self-hosted"
+  ],
+  "homepage": "https://freshrss.org/",
+  "source": "https://github.com/FreshRSS/FreshRSS",
+  "license": "AGPL-3.0",
+  "ui": {
+    "title": "FreshRSS",
+    "icon": "rss",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/freshrss:2026.12.31.1",
+    "port": 80,
+    "health": "/",
+    "env": {
+      "FRESHRSS_INSTALL": "--default-user pac --auth-type none --language zh-CN --disable-update",
+      "FRESHRSS_USER": "--user pac --language zh-CN --no-default-feeds",
+      "CRON_MIN": "1,31"
+    }
+  },
+  "data": {
+    "volumes": [
+      "/var/www/FreshRSS/data"
+    ]
+  },
+  "needs": {
+    "memory_mb": 256,
+    "network": "egress"
+  }
+}

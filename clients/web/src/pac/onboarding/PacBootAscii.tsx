@@ -31,6 +31,9 @@ export function PacBootAscii() {
     let columns = 0;
     let rows = 0;
     let fieldHeight = 0;
+    let lastWidth = -1;
+    let lastHeight = -1;
+    let lastRatio = 0;
     let pointer: PointerEvent | null = null;
     let paintedCell: Cell | null = null;
     let frame = 0;
@@ -88,6 +91,12 @@ export function PacBootAscii() {
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = canvas;
       const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+      // ResizeObserver reports the initial size again after the synchronous first paint.
+      // Resetting the backing store would clear the canvas and redraw every glyph.
+      if (width === lastWidth && height === lastHeight && pixelRatio === lastRatio) return;
+      lastWidth = width;
+      lastHeight = height;
+      lastRatio = pixelRatio;
       canvas.width = Math.round(width * pixelRatio);
       canvas.height = Math.round(height * pixelRatio);
       fieldHeight = height * 0.8;
@@ -100,6 +109,7 @@ export function PacBootAscii() {
       context.fillStyle = "#fff";
       paintedCell = null;
       drawCells(0, 0, columns, rows);
+      if (pointer) schedulePointer();
     };
 
     const paintPointer = () => {

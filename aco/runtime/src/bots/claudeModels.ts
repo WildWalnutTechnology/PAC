@@ -22,11 +22,12 @@ function object(value: unknown): Row {
 const MODEL_ID = /^claude-[a-z0-9.-]{1,150}$/;
 const CLI_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 
-function read(file: string) {
+function read(file: string, source?: string) {
   try {
     const raw = object(JSON.parse(NodeFS.readFileSync(file, "utf8")));
     // ACO's download cache wraps the manifest, the copy in its source does not.
-    const manifest = object(raw.manifest ?? raw);
+    if (source && raw.source !== source) return { updatedAt: 0, models: [] };
+    const manifest = object(source ? raw.manifest : raw);
     const catalog = object(object(manifest.providers).claudeAgent);
     const profiles = object(catalog.profiles);
     const models: Model[] = [];
@@ -56,8 +57,8 @@ function read(file: string) {
  * Adds the current Claude models of ACO's own manifest to the engine's list, so a Bot can run what
  * an ordinary conversation can. Upstream's entries, order and default stay.
  */
-export function claudeModels(state: string | undefined, bundled: string) {
-  const cache = state && NodePath.join(state, "model-manifest.json");
+export function claudeModels(state: string | undefined, bundled: string, source?: string) {
+  const cache = source && state && NodePath.join(state, "model-manifest.json");
   const shipped = read(bundled);
   let stamp: string | undefined;
   let models = shipped.models;
@@ -69,7 +70,7 @@ export function claudeModels(state: string | undefined, bundled: string) {
     const next = stat ? stat.mtimeMs + ":" + stat.size + ":" + stat.ino : "";
     if (next !== stamp) {
       stamp = next;
-      const saved = cache && next ? read(cache) : shipped;
+      const saved = cache && next ? read(cache, source) : shipped;
       // An ACO release can be newer than the last download, as in ACO's ModelManifest.
       models =
         saved.models.length && saved.updatedAt >= shipped.updatedAt ? saved.models : shipped.models;

@@ -1,0 +1,16 @@
+{
+  "id": "catalog.dify",
+  "version": "1.20.0",
+  "description": "Dify：可视化搭建 AI 工作流、知识库和聊天应用。十个容器，至少要 4 GB 内存；模型用你自己的密钥。",
+  "category": "ai",
+  "tags": ["local-llm", "agent-toolbox"],
+  "featured": {
+    "headline": "把 AI 工作流，\n搭在你自己的电脑上",
+    "body": "Dify 一键部署到工作电脑，\n知识库和工作流都存在你的磁盘里。"
+  },
+  "homepage": "https://dify.ai",
+  "ui": { "title": "Dify", "icon": "dify", "entry": "/apps" },
+  "runtime": { "compose": "docker-compose.yml", "service": "nginx", "port": 80, "health": "/console/api/ping" },
+  "data": { "volumes": [] },
+  "needs": { "memory_mb": 4096, "network": "egress", "idle_stop": "2h" }
+}

@@ -4,9 +4,17 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 import { useGT, useLocale, useMessages } from "gt-react";
 import { createContext, use, type ReactNode } from "react";
+
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { formatContextWindowCompactionMessage } from "~/components/chat/compaction.logic";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { isPacPhoneDevice } from "../shell/pacPhone";
+
+
+function UsageTitle({ children }: { children: ReactNode }) {
+  const gt = useGT();
+  return <div className="font-medium">{children}</div>;
+}
 
 const Turns = createContext<ReadonlyMap<ProviderTurnId, OrchestrationV2ProviderTurn> | null>(null);
 
@@ -46,8 +54,9 @@ export function PacTurnUsage({ id }: { id: ProviderTurnId }) {
           m,
         )
       : null;
+  const model = turn.model ?? usage.models?.join(", ");
   const summary = [
-    turn.model ?? usage.models?.join(", "),
+    model,
     total === null
       ? null
       : gt`${{ usedTokens: formatContextWindowTokens(total, locale) }} tokens used`,
@@ -55,21 +64,33 @@ export function PacTurnUsage({ id }: { id: ProviderTurnId }) {
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const compact = (undefined);
+  const details = (summary || gt`Usage`) + (usage.usageStatus === "partial" ? gt` (partial)` : "");
   return (
     <Popover>
       <PopoverTrigger
         render={
           <button
             type="button"
+            data-pac-turn-usage={(undefined)}
+            aria-label={(undefined)}
             className="min-w-0 truncate text-xs text-muted-foreground hover:text-foreground"
           />
         }
       >
-        {summary || gt`Usage`}
-        {usage.usageStatus === "partial" ? gt` (partial)` : ""}
+        {((
+          details
+        ))}
       </PopoverTrigger>
-      <PopoverPopup side="top" padding="compact">
-        <div className="font-medium">{gt`Main agent tokens (last CLI turn)`}</div>
+      <PopoverPopup
+        side="top"
+        padding="compact"
+        data-pac-chat-sheet={(undefined)}
+        touchBackdrop={isPacPhoneDevice()}
+      >
+        <UsageTitle>{gt`Main agent tokens (last CLI turn)`}</UsageTitle>
+
         <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-6 text-xs tabular-nums">
           {rows.map(([label, value]) =>
             value === undefined ? null : (
@@ -117,7 +138,10 @@ export function PacContextRing({
         render={
           <button
             type="button"
-            className="grid size-8 shrink-0 place-items-center rounded-full text-pac-dim hover:bg-muted"
+            // Keep the live progress arc in WebKit instead of wrapping it in a native glass button.
+            data-phone-inline-controls=""
+            data-pac-context-ring=""
+            className="grid size-8 shrink-0 place-items-center border-0 bg-transparent text-pac-dim shadow-none backdrop-filter-none! hover:text-pac-fg focus-visible:text-pac-focus focus-visible:outline-none focus-visible:[&>svg]:scale-125"
           />
         }
         aria-label={label}
@@ -145,8 +169,13 @@ export function PacContextRing({
           )}
         </svg>
       </PopoverTrigger>
-      <PopoverPopup side="top" padding="compact">
-        <div className="font-medium">{label}</div>
+      <PopoverPopup
+        side="top"
+        padding="compact"
+        data-pac-chat-sheet={(undefined)}
+        touchBackdrop={isPacPhoneDevice()}
+      >
+        <UsageTitle>{label}</UsageTitle>
         <p className="mt-1 text-sm tabular-nums">
           {count}
           {usage.maxTokens ? ` / ${formatContextWindowTokens(usage.maxTokens, locale)}` : ""}

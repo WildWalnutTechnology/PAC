@@ -5,7 +5,7 @@ import { fileTime } from "@t3tools/pac-app-sdk/locale";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { I } from "./icons";
-import { usePhoneLayout } from "./theme";
+import { useSheetLayout } from "./theme";
 
 // ---------- 轻提示 ----------
 
@@ -162,6 +162,8 @@ export function Popover({
         const below = Math.floor(window.innerHeight - r.bottom - offset - 4);
         el.style.maxHeight = below >= 100 ? `${below}px` : "";
       }
+      const phoneMenu = document.documentElement.hasAttribute("data-sheets-phone") && el.querySelector(':scope > .menu[role="menu"]');
+      const inset = phoneMenu ? 12 : 4;
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       let left = r.left;
@@ -171,16 +173,21 @@ export function Popover({
       if (placement === "right-start") {
         left = r.right + offset;
         top = r.top - 4;
-        if (left + w > window.innerWidth - 4) left = r.left - w - offset;
+        if (left + w > window.innerWidth - inset) left = r.left - w - offset;
       }
       if (placement === "top-start") top = r.top - h - offset;
-      if (top + h > window.innerHeight - 4) {
-        const above = r.top - h - offset;
-        top = placement !== "right-start" && above >= 4 ? above : window.innerHeight - h - 4;
+      const parentMenu = phoneMenu && anchor instanceof HTMLElement && anchor.closest(".popover");
+      if (parentMenu && el.querySelector(":scope > .submenu-back")) {
+        const frame = parentMenu.getBoundingClientRect();
+        left = frame.right - w;
+        top = frame.top;
       }
-      if (left + w > window.innerWidth - 4) left = window.innerWidth - w - 4;
-      left = Math.max(4, left);
-      top = Math.max(4, top);
+      if (top + h > window.innerHeight - inset) {
+        const above = r.top - h - offset;
+        top = placement !== "right-start" && above >= inset ? above : window.innerHeight - h - inset;
+      }
+      left = Math.max(inset, Math.min(left, window.innerWidth - w - inset));
+      top = Math.max(inset, top);
       setPos((old) => old?.left === left && old.top === top ? old : { left, top });
     };
     reposition();
@@ -239,6 +246,7 @@ export type MenuItem =
       label: React.ReactNode;
       icon?: React.ReactNode;
       shortcut?: string;
+      detail?: string;
       disabled?: boolean;
       checked?: boolean;
       danger?: boolean;
@@ -258,7 +266,7 @@ type MenuProps = {
 };
 
 export function Menu({ items, onClose, onBack, focusFirst, width, horizontal, radioLabel }: MenuProps) {
-  const phone = usePhoneLayout();
+  const layout = useSheetLayout();
   const [sub, setSub] = useState<{ index: number; el: HTMLElement; keyboard?: boolean } | null>(null);
   const timer = useRef<number>(undefined);
   const menu = useRef<HTMLDivElement>(null);
@@ -330,7 +338,7 @@ export function Menu({ items, onClose, onBack, focusFirst, width, horizontal, ra
             data-index={i}
             className={`menu-item${it.disabled ? " disabled" : ""}${it.danger ? " danger" : ""}${sub?.index === i ? " open" : ""}`}
             onPointerEnter={(e) => {
-              if (e.pointerType === "touch") return;
+              if (e.pointerType === "touch" || layout === "phone") return;
               clearTimeout(timer.current);
               const el = e.currentTarget;
               timer.current = window.setTimeout(() => setSub(it.submenu && !it.disabled ? { index: i, el } : null), it.submenu ? 80 : 120);
@@ -349,11 +357,12 @@ export function Menu({ items, onClose, onBack, focusFirst, width, horizontal, ra
           >
             <span className="menu-icon">{it.checked ? <I.check size={14} color={radioLabel ? "currentColor" : "#3370ff"} /> : it.icon}</span>
             <span className="menu-label">{it.label}</span>
-            {it.shortcut && <span className="menu-shortcut">{it.shortcut}</span>}
+            {it.detail && <span className="menu-shortcut">{it.detail}</span>}
+            {layout !== "phone" && it.shortcut && <span className="menu-shortcut">{it.shortcut}</span>}
             {it.submenu && <I.chevronRight size={12} className="menu-arrow" />}
             {it.submenu && sub?.index === i && (
               <Popover anchor={sub.el} onClose={() => setSub(null)} placement={horizontal ? "bottom-center" : "right-start"} offset={horizontal ? 6 : 2} closeOnOutside={false}>
-                {phone && (
+                {layout !== "regular" && (
                   <button type="button" className="submenu-back" aria-label={ui("返回上级菜单")}
                     onClick={(e) => { e.stopPropagation(); setSub(null); }}>
                     <I.chevronLeft /><span>{it.label}</span>

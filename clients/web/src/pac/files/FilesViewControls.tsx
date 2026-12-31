@@ -10,7 +10,7 @@ const VIEW_KEY = "pac:files-view:v1";
 
 export function useFilesViewMode(initial: ViewMode) {
   const phone = usePacCompact();
-  const key = phone ? "pac:phone-files-view:v1:" + initial : VIEW_KEY;
+  const key = (VIEW_KEY);
   const [view, setView] = useState<ViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(key);
@@ -41,7 +41,7 @@ export function useFileFilterOptions() {
         : gt({ context: "file filter: document files" })`Documents`;
 
   const filters = FILE_FILTERS.map((value) => ({ value, label: filterLabel(value) }));
-  if (phone) filters.push({ value: "image", label: gt`Images` }, { value: "pdf", label: gt`PDF` });
+
   return filters;
 }
 

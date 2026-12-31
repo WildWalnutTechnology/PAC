@@ -23,9 +23,9 @@ import { ModelDrafts, PacSettingsPath, SETTINGS_PAGE_TARGET } from "./controlsCo
 import { useEnvironmentProviders } from "~/state/environments";
 import { ComputerScope, ConnectionScope } from "./ComputersPage";
 import { SettingsNav } from "./SettingsNav";
-import { useDuoLayout } from "../touch/useDuoLayout";
+
 import { usePacCompact } from "../shell/pacPhone";
-import { PhoneSettingsNav } from "./PhoneSettingsNav";
+
 import { SETTINGS_PANELS, MEMORY_VIEWS, SettingsPanel } from "./panels";
 
 export interface PacSettingsPageProps {
@@ -36,7 +36,7 @@ export interface PacSettingsPageProps {
 
 export type PacMemoryViewId = keyof typeof MEMORY_VIEWS;
 
-export { ComputerScope } from "./ComputersPage";
+export { default as ComputersPage, ComputerScope } from "./ComputersPage";
 
 /**
  * A capability page drawn inside AIOS (Skills, Connectors and CLI tools), scoped to
@@ -58,9 +58,15 @@ export function PacSettingsSectionView(props: {
 
 /** Settings (/pac/settings/<section>[/<rest>]). */
 export function SettingsPage({ subpath }: PacPageProps) {
+
+  const hash = useLocation({ select: (location) => location.hash });
+
+  return <WorkspaceSettings subpath={subpath} />;
+}
+
+function WorkspaceSettings({ subpath }: PacPageProps) {
   const navigate = useNavigate();
   const phone = usePacCompact();
-  const duo = useDuoLayout();
   const { computer, computers } = usePacComputer();
   const providers = useEnvironmentProviders();
   const selectedProviders =
@@ -90,10 +96,12 @@ export function SettingsPage({ subpath }: PacPageProps) {
   const current = pacSettingsSubpath(location);
   const root = useRef<HTMLDivElement>(null);
   const previousPath = useRef(current);
+  const appearanceScroll = useRef(0);
+  const phoneAppearance = false;
   // Desktop search can enter settings directly. The computer picker is outside the page body.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the sidebar destination of an external search link
   useLayoutEffect(() => {
-    if (phone || hash !== "switch-computer") return;
+    if ((hash !== "switch-computer")) return;
     const frame = requestAnimationFrame(() => {
       if (scrollToSettingsTarget(hash)) {
         void navigate({ hash: "", search: true, replace: true, resetScroll: false });
@@ -104,11 +112,17 @@ export function SettingsPage({ subpath }: PacPageProps) {
   // Keep tab focus and reset only the page scroller. Hash navigation highlights a specific row afterwards.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync the inner scroller to the selected settings path
   useLayoutEffect(() => {
-    if (previousPath.current === current) return;
+    const previous = previousPath.current;
+    if (previous === current) return;
     previousPath.current = current;
     const content = root.current?.querySelector<HTMLElement>("[data-pac-settings-body]");
-    if (content) content.scrollTop = 0;
-  }, [current, previousPath, root]);
+    // Wallpaper and the theme store replace the iPhone Appearance scroller.
+    // A new visit or a search target must still start at its own destination.
+    const returning =
+      false;
+    if (content) content.scrollTop = (0);
+    if ((previous !== "appearance")) appearanceScroll.current = 0;
+  }, [appearanceScroll, current, hash, phoneAppearance, previousPath, root]);
   if (inMemory !== null) return <Navigate to={pacPagePath("memory", inMemory)} replace />;
   const asked = subpath.split("/").filter(Boolean).join("/");
   if (location.section === "notch" && !window.desktopBridge?.pac?.notch) {
@@ -118,7 +132,7 @@ export function SettingsPage({ subpath }: PacPageProps) {
     return <Navigate to={pacPagePath("settings", "notch")} hash={hash} replace />;
   }
   const list =
-    phone && (asked === "" || asked === "more") ? (asked === "" ? "root" : "more") : null;
+    (null);
   if (asked !== "" && asked !== current && !list) {
     return <Navigate to={pacPagePath("settings", current)} replace />;
   }
@@ -134,7 +148,6 @@ export function SettingsPage({ subpath }: PacPageProps) {
       <Navigate {...agentLink(environmentId, location.rest, activeInstance)} hash={hash} replace />
     );
   }
-  const paired = !!duo?.split;
   const navProps = {
     location,
     computer,
@@ -156,19 +169,16 @@ export function SettingsPage({ subpath }: PacPageProps) {
   return (
     <div
       ref={root}
-      data-pac-phone-settings={phone ? asked : undefined}
+      data-pac-phone-settings={(undefined)}
+      onScrollCapture={
+        (undefined)
+      }
       className="flex min-w-0 flex-1 max-md:[&>[data-pac-page]]:flex-col"
     >
       <PacPageFrame
         nativeCaption="wide"
         column={
-          paired ? (
-            <aside data-duo-column="settings">
-              <PhoneSettingsNav {...navProps} list="root" companion={list !== "root"} />
-            </aside>
-          ) : phone ? (
-            <PhoneSettingsNav {...navProps} list={list} />
-          ) : (
+          (((
             <SettingsNav
               active={location.section}
               revealComputer={hash === "switch-computer"}
@@ -179,15 +189,12 @@ export function SettingsPage({ subpath }: PacPageProps) {
               onSelect={openSection}
               onOpenSubpath={(path, target) => openSection(path, target ?? SETTINGS_PAGE_TARGET)}
             />
-          )
+          )))
         }
       >
-        {paired && (
-          <PhoneSettingsNav {...navProps} list={list ? "more" : null} overview={list === "root"} />
-        )}
+
         {/* Connection and on-device notification controls stay usable offline. */}
-        {list ? null : (phone && current === "my-pac" && (!hash || hash === "switch-computer")) ||
-          location.section === "hardware" ||
+        {((location.section === "hardware") ||
           location.section === "network" ||
           location.section === "notifications" ? (
           <ConnectionScope key={computer?.environmentId ?? "none"}>{body}</ConnectionScope>
@@ -203,7 +210,7 @@ export function SettingsPage({ subpath }: PacPageProps) {
           >
             {body}
           </SettingsScopeProvider>
-        )}
+        ))}
       </PacPageFrame>
     </div>
   );

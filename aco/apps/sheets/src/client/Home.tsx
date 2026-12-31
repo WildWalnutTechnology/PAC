@@ -14,22 +14,37 @@ import { workbookTag } from "../shared/model.js";
 import { loadMe, getVisitor } from "./Mention";
 import { I, SheetLogo } from "./icons";
 import { TemplateCard, TemplatePreview, type Template } from "./TemplatePreview";
-import { PhoneHome } from "./PhoneHome";
+import { PhoneHome, PhoneWorkbookMenu } from "./PhoneHome";
+import { useCompactControls } from "./theme";
 import type { Summary } from "./types";
 import { Menu, Popover, confirmDialog, relativeTime, toast, type MenuItem } from "./ui";
 
-export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: undefined, position?: WorkbookPosition) => void; phone: boolean }) {
+export type PhoneLocation = {
+  view: "recent" | "starred";
+  query: string;
+  list: Summary[];
+  scrollTop: number;
+};
+
+export function Home({ onOpen, phone, saved, remember }: {
+  saved?: PhoneLocation;
+  remember: (location?: PhoneLocation) => void;
+  onOpen: (id: string, beforeOpen?: undefined, position?: WorkbookPosition) => void;
+  phone: boolean;
+}) {
+  const compact = useCompactControls();
   const [draggingFile, setDraggingFile] = useState(false);
-  const [view, setView] = useState<"recent" | "starred" | "trash">("recent");
-  const [list, setList] = useState<Summary[] | null>(null);
+  const [view, setView] = useState<"recent" | "starred" | "trash">(saved?.view ?? "recent");
+  const [list, setList] = useState<Summary[] | null>(saved?.list ?? null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateLoad, retryTemplates] = useReducer((v: number) => v + 1, 0);
+  const [templateLoaded, setTemplateLoaded] = useState(false);
   const [templateFailed, setTemplateFailed] = useState(false);
   const firstTemplate = templates.find((t) => t.preview?.length);
   const [preview, setPreview] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<{ id: string; message: string; stale: boolean } | null>(null);
   const [newWorkbook] = useState(workbookCreator);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(saved?.query ?? "");
   const link = readWorkbookLink(q);
   const openLink = link && (
     <button className={phone ? "ph-action" : "btn primary"} onClick={() => onOpen(link.target, undefined, link.position)}>
@@ -46,6 +61,7 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
   const current = menu && list?.find((s) => s.id === menu.id);
 
   useEffect(() => {
+    remember();
     document.title = "PAC Sheets";
     const stopVisitor = duringPageVisit(() => { void loadMe(true).then(() => setVisitor(getVisitor())); });
     // 首次请求到建立事件连接之间、或断线期间新增的文件没有补发事件。
@@ -57,9 +73,10 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
     const controller = new AbortController();
     const { signal } = controller;
     setTemplateFailed(false);
+    setTemplateLoaded(false);
     request<{ templates: Template[] }>(`api/templates?locale=${uiLocale}${phone ? "&layout=phone" : ""}`, { signal }).then((r) => {
       if (signal.aborted) return;
-      if (Array.isArray(r?.templates)) setTemplates(r.templates);
+      if (Array.isArray(r?.templates)) { setTemplates(r.templates); setTemplateLoaded(true); }
       else setTemplateFailed(true);
     }, () => { if (!signal.aborted) setTemplateFailed(true); });
     return () => controller.abort();
@@ -84,6 +101,7 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
   const search = (value: string) => {
     if (value === q) return;
     setMenu(null);
+    setFailed(false);
     setQ(value);
     setList(null);
   };
@@ -140,7 +158,7 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
     ];
     const noExport = !allows(s, visitor, "export");
     return [
-      { label: ui("在新窗口打开"), icon: <I.share />, onClick: () => window.open(`?target=${s.id}`, "_blank") },
+      { label: ui("在新窗口打开"), icon: <I.share />, onClick: () => window.open(`?target=${s.id}${phone ? "&pac_layout=phone" : ""}`, "_blank") },
       {
         label: s.starred ? ui("取消收藏") : ui("收藏"),
         icon: <I.star />,
@@ -170,6 +188,7 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
         icon: <I.trash />,
         danger: true,
         onClick: async () => {
+          if (compact && !await confirmDialog({ title: ui("移到回收站"), message: ui("要将「{0}」移到回收站吗？", s.title), okText: ui("移到回收站"), danger: true })) return;
           if (await mutate("", "DELETE")) toast(ui("已移到回收站"), "ok", { label: ui("撤销"), run: restore });
         },
       },
@@ -199,9 +218,14 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
           if (view === next) return;
           setMenu(null);
           setList(null);
+          setFailed(false);
           setView(next);
-        }} list={list} openLink={openLink} query={q} search={search} onOpen={onOpen} failed={failed} reload={reload}
-          more={(id, el) => setMenu({ id, el })} templates={templates} templateFailed={templateFailed}
+        }} list={list} openLink={openLink} query={q} search={search} initialScroll={saved?.scrollTop}
+          onOpen={(id, scrollTop) => {
+            if (view !== "trash" && list) remember({ view, query: q, list, scrollTop });
+            onOpen(id);
+          }} failed={failed} reload={reload}
+          more={(id, el) => setMenu({ id, el })} templates={templates} templateFailed={templateFailed} templateLoaded={templateLoaded}
           retryTemplates={retryTemplates} personal={visitor?.kind === "user"} preview={setPreview}
           creating={creating} create={create} upload={() => importFile(onOpen)} />
       ) : <>
@@ -310,11 +334,13 @@ export function Home({ onOpen, phone }: { onOpen: (id: string, beforeOpen?: unde
         </div>}
       </main>
       </>}
-      {menu && current && (
+      {menu && current && (phone ? (
+        <PhoneWorkbookMenu file={current} items={more(current)} close={() => setMenu(null)} />
+      ) : (
         <Popover anchor={menu.el} placement="bottom-end" onClose={() => setMenu(null)}>
           <Menu items={more(current)} onClose={() => setMenu(null)} width={160} />
         </Popover>
-      )}
+      ))}
       {newMenu && (
         <Popover anchor={newMenu} onClose={() => setNewMenu(null)}>
           <Menu

@@ -1,12 +1,14 @@
 import { trackSubmission } from "../../submissionAnalytics";
 import { SPACE, type SupervisorConversation, type SupervisorStatus } from "@t3tools/pac-contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PacApi } from "../../api";
+
 
 // Retain the last verified status and conversation on this connection so re-opening
 // a Bot workspace mounts OpenMausHome immediately without serial round-trips.
 const statusCache = new WeakMap<PacApi, Map<string, SupervisorStatus>>();
 const conversationCache = new WeakMap<PacApi, Map<string, SupervisorConversation>>();
+const conversationListeners = new WeakMap<PacApi, Set<() => void>>();
 const openingConversations = new WeakMap<
   PacApi,
   Map<string, Promise<SupervisorConversation | null>>
@@ -40,8 +42,10 @@ export function clearCachedSupervisorConversation(
 ) {
   if (!api) return;
   const key = `${projectId}:${botId}`;
-  conversationCache.get(api)?.delete(key);
   openingConversations.get(api)?.delete(key);
+  if (conversationCache.get(api)?.delete(key)) {
+    conversationListeners.get(api)?.forEach((notify) => notify());
+  }
 }
 
 export function openSupervisorConversation(
@@ -60,10 +64,13 @@ export function openSupervisorConversation(
     openingConversations.set(api, pendingByKey);
   }
   const request = api
-    .post<SupervisorConversation>(SPACE.collaboration(projectId), {
-      kind: "open-supervisor",
-      botId,
-    })
+    .post<SupervisorConversation>(
+      SPACE.collaboration(projectId),
+      {
+        kind: "open-supervisor",
+        botId,
+      },
+    )
     .then((value) => {
       if (pendingByKey.get(key) !== request) return null;
       const valid = value?.bot && value.thread ? value : null;
@@ -74,6 +81,7 @@ export function openSupervisorConversation(
           conversationCache.set(api, byKey);
         }
         byKey.set(key, valid);
+        conversationListeners.get(api)?.forEach((notify) => notify());
       }
       return valid;
     })
@@ -124,7 +132,7 @@ export function useSupervisor(api: PacApi | null, projectId: string, botId: stri
         next.leadId !== botId ||
         !next.workspaceConversation ||
         next.sandboxError ||
-        (cached && next.thread && cached.thread !== next.thread)
+        (cached && cached.thread !== next.thread)
       )
         clearCachedSupervisorConversation(api, projectId, botId);
       writeCachedStatus(api, path, next);
@@ -160,11 +168,16 @@ export function useSupervisor(api: PacApi | null, projectId: string, botId: stri
     const refresh = async () => {
       const current = generation;
       try {
-        const next = await api.get<SupervisorStatus>(path, { query: { supervisor: "1" }, signal });
+        const next = await api.get<SupervisorStatus>(path, {
+          query: { supervisor: "1" },
+          signal: (signal),
+        });
         if (signal.aborted || current !== generation) return;
         receive(next);
         if (next.leadId === botId && next.workspaceConversation === true && !next.sandboxError) {
-          void openSupervisorConversation(api, projectId, botId);
+          if (!readCachedSupervisorConversation(api, projectId, botId)) {
+            void openSupervisorConversation(api, projectId, botId);
+          }
         }
         timer = window.setTimeout(
           read,
@@ -222,4 +235,70 @@ export function useSupervisor(api: PacApi | null, projectId: string, botId: stri
     if (plan?.state === "pending" && status === "ready") void decision.current?.(plan.id, accept);
   }
   return { data, plan, busy, failed, decide, retry: () => retry.current?.() };
+}
+
+export function useSupervisorConversation(
+  api: PacApi | null,
+  projectId: string,
+  botId: string,
+  state: ReturnType<typeof useSupervisor>,
+) {
+  const lead = state.data?.leadId === botId;
+  const supported = state.data?.workspaceConversation === true;
+  const sandboxError = lead && state.data?.sandboxError;
+  const thread = state.data?.thread;
+  const cacheKey = JSON.stringify([projectId, botId, thread]);
+  // An open or deletion can change the binding without changing the polled status.
+  // Subscribe to the cache directly so a memoized render cannot retain its old value.
+  const cached = useSyncExternalStore(
+    (notify) => {
+      if (!api) return () => {};
+      let listeners = conversationListeners.get(api);
+      if (!listeners) {
+        listeners = new Set();
+        conversationListeners.set(api, listeners);
+      }
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+    () => readCachedSupervisorConversation(api, projectId, botId),
+  );
+
+  const [resolved, setResolved] = useState<{
+    readonly api: PacApi | null;
+    readonly key: string;
+    readonly value: SupervisorConversation | null;
+  }>();
+  const candidate =
+    cached ??
+    (resolved && resolved.api === api && resolved.key === cacheKey && resolved.value === null
+      ? null
+      : undefined);
+
+  const opened = candidate && thread && candidate.thread !== thread ? null : candidate;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Join the in-flight or cached open-supervisor read before placing the shared Bot frame.
+  useEffect(() => {
+    if (!api || !lead || !supported || sandboxError || opened !== undefined) return;
+    let active = true;
+    void openSupervisorConversation(api, projectId, botId).then((value) => {
+      if (active) setResolved({ api, key: cacheKey, value });
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, lead, projectId, botId, cacheKey, opened, supported, sandboxError]);
+  return {
+    opened: lead && supported && !sandboxError ? opened : undefined,
+    lead,
+    supported,
+    sandboxError,
+    retry() {
+      clearCachedSupervisorConversation(api, projectId, botId);
+      setResolved(undefined);
+      state.retry();
+    },
+  };
 }

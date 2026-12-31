@@ -5,7 +5,7 @@ import { harnessCliFor, type PacCliEnvKey, type PacHarnessCli } from "@t3tools/p
 export type HarnessSignInMethod = "device" | "paste" | "terminal" | "app" | "none";
 
 /**
- * Whether T3's own ProviderSetupSection handles this provider's install and sign-in: Antigravity
+ * Whether ProviderSetupSection handles this provider's install and sign-in. Antigravity
  * always uses it (for both `agy` on PATH and its managed runtime), and any provider the server
  * reports it can install (Claude Code and Codex with default binary paths) uses it too.
  */
@@ -16,7 +16,7 @@ export function usesProviderSetupSection(
 }
 
 /**
- * T3's own sign-in wins where the provider has one (Codex via ChatGPT, Claude, Cursor, Antigravity,
+ * Built-in sign-in wins where the provider has one (Codex via ChatGPT, Claude, Cursor, Antigravity,
  * ACP agents); otherwise the CLI's login as PAC_HARNESS_CLIS describes it.
  */
 export function signInMethod(
@@ -25,7 +25,7 @@ export function signInMethod(
   if (provider.setup?.canAuthenticate === true) return "app";
   const cli = harnessCliFor(provider.driver);
   if (!cli) return "none";
-  // A provider whose T3 sign-in is off (Cursor with an API key) has nothing left to sign in to.
+  // A provider whose built-in sign-in is off (Cursor with an API key) has nothing left to sign in to.
   return cli.login.kind === "app" ? "none" : cli.login.kind;
 }
 
@@ -33,7 +33,7 @@ export function signInMethod(
 export const loginCommand = (cli: PacHarnessCli): string => [cli.bin, ...cli.login.args].join(" ");
 
 /**
- * The provider instance with `name` set to a sensitive value, the way T3 keeps provider keys
+ * The provider instance with `name` set to a sensitive value, the way the server stores provider keys
  * (the server moves sensitive values into its secret store). Other variables are kept as they are.
  */
 export function withEnvironmentKey(

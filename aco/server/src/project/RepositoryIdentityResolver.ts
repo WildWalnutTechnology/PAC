@@ -18,6 +18,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { withLinkedDeviceGit } from "../pac/linkedDeviceProbe.ts"; // PAC: device link folders.
 import * as ProcessRunner from "../processRunner.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { gitVersionAtLeast } from "../vcs/GitVcsDriverCore.ts";
@@ -472,7 +473,8 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
   const unboundedRunner = yield* ProcessRunner.ProcessRunner;
   const gitProcesses = yield* Semaphore.make(GIT_PROCESS_CONCURRENCY);
   const processRunner = ProcessRunner.ProcessRunner.of({
-    run: flow(unboundedRunner.run, gitProcesses.withPermits(1)),
+    // PAC: a device link folder's repository is read on the device.
+    run: flow(withLinkedDeviceGit(unboundedRunner.run), gitProcesses.withPermits(1)),
   });
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

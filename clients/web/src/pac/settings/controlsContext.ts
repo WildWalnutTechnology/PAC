@@ -10,6 +10,9 @@ export const SETTINGS_PAGE_TARGET = "settings-page";
 /** Shared controls inherit PAC sizing in settings, including portalled dialogs. */
 export const PacSettingsControls = createContext(false);
 
+/** Only the iOS phone App stack. Computer settings can share the same panels. */
+export const IPhoneAppSettings = createContext(false);
+
 // Drafts live only as long as Settings stays open, including while a computer reconnects.
 export const ModelDrafts = createContext<Map<string, string> | null>(null);
 

@@ -57,39 +57,56 @@ export const capabilityUsable = (entry: PacCapability): boolean =>
     ? entry.enabled
     : (entry.origins ?? []).some((origin) => !origin.disabled && !origin.project);
 
+async function acoConnectors(ctx: PacRuntimeContext): Promise<PacCapability[]> {
+  const servers = await orEmpty(() =>
+    ctx.getService<ToolkitLookup>("toolkit")?.servers?.list(() => 0),
+  );
+  return servers.map((server) => ({
+    kind: "mcp",
+    key: `aco:${server.name}`,
+    name: server.name,
+    managedBy: "aco",
+    ...(server.endpoint ? { detail: server.endpoint } : {}),
+    enabled: server.disabled !== true,
+    tools: server.toolCount,
+  }));
+}
+
+/** The catalog's connectors that Harnesses were given directly, in its order. */
+export async function harnessConnectors(ctx: PacRuntimeContext): Promise<PacCapability[]> {
+  const servers = await orEmpty(
+    async () => (await scanHarnessMcpServers({ home: ctx.homeDir, env: process.env })).servers,
+  );
+  return servers
+    .map((server): PacCapability => {
+      const detail = server.command ?? server.url;
+      return {
+        kind: "mcp",
+        key: `harness:${server.name}`,
+        name: server.name,
+        managedBy: "harness",
+        harnesses: harnessesOf(server.origins),
+        origins: server.origins,
+        ...(detail ? { detail } : {}),
+        enabled: anyOn(server.origins),
+      };
+    })
+    .sort(byKindThenName);
+}
+
+/** The catalog's connectors, in its order, without reading any skill. */
+export async function connectorCatalog(ctx: PacRuntimeContext): Promise<PacCapability[]> {
+  const [aco, harness] = await Promise.all([acoConnectors(ctx), harnessConnectors(ctx)]);
+  return [...aco, ...harness].sort(byKindThenName);
+}
+
 export async function capabilityCatalog(ctx: PacRuntimeContext): Promise<PacCapabilityCatalog> {
   const scan = { home: ctx.homeDir, env: process.env };
-  const [acoServers, acoSkills, harnessServers, harnessSkills] = await Promise.all([
-    orEmpty(() => ctx.getService<ToolkitLookup>("toolkit")?.servers?.list(() => 0)),
+  const [capabilities, acoSkills, harnessSkills] = await Promise.all([
+    connectorCatalog(ctx),
     orEmpty(() => ctx.getService<SkillsLookup>("skills")?.skills?.list()),
-    orEmpty(async () => (await scanHarnessMcpServers(scan)).servers),
     orEmpty(async () => (await scanHarnessSkills(scan)).skills),
   ]);
-  const capabilities: PacCapability[] = [];
-  for (const server of acoServers) {
-    capabilities.push({
-      kind: "mcp",
-      key: `aco:${server.name}`,
-      name: server.name,
-      managedBy: "aco",
-      ...(server.endpoint ? { detail: server.endpoint } : {}),
-      enabled: server.disabled !== true,
-      tools: server.toolCount,
-    });
-  }
-  for (const server of harnessServers) {
-    const detail = server.command ?? server.url;
-    capabilities.push({
-      kind: "mcp",
-      key: `harness:${server.name}`,
-      name: server.name,
-      managedBy: "harness",
-      harnesses: harnessesOf(server.origins),
-      origins: server.origins,
-      ...(detail ? { detail } : {}),
-      enabled: anyOn(server.origins),
-    });
-  }
   for (const skill of acoSkills) {
     capabilities.push({
       kind: "skill",

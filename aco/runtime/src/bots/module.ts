@@ -23,6 +23,7 @@ export interface BotsService extends PacBotLookup {
   hasActivitySince(cutoff: number): boolean;
   readonly store: BotStore;
   readonly spaceTasks?: HomeBots["spaceTasks"];
+  readonly factoryTasks?: HomeBots["factoryTasks"];
 }
 
 /** The tools the Bot's capability packs grant right now, as the toolkit lists them for a Bot. */
@@ -86,6 +87,9 @@ export function createBotsModule(): PacModule {
     service(): BotsService {
       const lookupBotIdForThread = (threadId: string) => home?.botIdForThread(threadId);
       return {
+        get factoryTasks() {
+          return home?.factoryTasks;
+        },
         get spaceTasks() {
           return home?.spaceTasks;
         },

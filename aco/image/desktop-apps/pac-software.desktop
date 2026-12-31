@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=软件管理
+Comment=管理这台云电脑上所有 Agent 桌面共享的软件
+Exec=/usr/local/bin/pac-software
+Icon=preferences-system
+Categories=Settings;
+Terminal=false
+StartupNotify=false
+StartupWMClass=PacSoftware

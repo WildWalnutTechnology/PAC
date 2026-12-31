@@ -94,7 +94,7 @@ export function composerCommandKeyHandler(input: {
     dispatchMode: ComposerDispatchMode,
     submissionIntent: ComposerSubmissionIntent,
   ) => void;
-  /** Predicted next prompt that Tab or ArrowRight fills into an empty composer; Escape dismisses it. */
+  /** Predicted next prompt that Space fills into an empty composer; Escape dismisses it. */
   readonly promptSuggestion: string | null;
   readonly dismissPromptSuggestion: () => void;
 }) {
@@ -258,10 +258,24 @@ export function composerCommandKeyHandler(input: {
     if (key === "Tab" && event.shiftKey && submissionIntent === null) {
       return applyListEdit(event, listOutdentForTab);
     }
-    // Only menu-navigation keys need the pre-edit trigger; ordinary typing updates suggestions post-edit.
+    // PAC: check menu state for Space only when an empty editor can accept a hint.
+    const suggestedPrompt =
+      key === " " &&
+      !isLiteralPendingAnswer &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.isComposing &&
+      event.keyCode !== 229 &&
+      !event.repeat &&
+      !event.defaultPrevented
+        ? promptSuggestionToAccept(promptSuggestion, promptRef.current)
+        : null;
     const trigger =
       !isLiteralPendingAnswer &&
-      (key === "Escape" ||
+      (suggestedPrompt !== null ||
+        key === "Escape" ||
         key === "ArrowDown" ||
         key === "ArrowUp" ||
         key === "Enter" ||
@@ -314,23 +328,17 @@ export function composerCommandKeyHandler(input: {
         onSelectComposerItem(selectedItem);
         return true;
       }
-      // PAC: don't send the unfinished @query or split it while results are loading.
-      if (key === "Enter" && input.searchingMentions && trigger.kind === "path") return true;
+      // PAC: don't submit an unfinished @ or / query while its results are loading.
+      if (
+        key === "Enter" &&
+        input.searchingMentions &&
+        (trigger.kind === "path" || trigger.kind === "slash-command")
+      )
+        return true;
     }
-    const acceptedSuggestion = promptSuggestionToAccept(promptSuggestion, promptRef.current);
-    if (
-      (key === "Tab" || key === "ArrowRight") &&
-      acceptedSuggestion !== null &&
-      !menuIsActive &&
-      !event.shiftKey &&
-      !event.altKey &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.isComposing &&
-      event.keyCode !== 229
-    ) {
+    if (suggestedPrompt !== null && !menuIsActive) {
       // The typing guard must see this draft, so an approval that lands next is not answered with it.
-      return applyPromptReplacement(0, 0, acceptedSuggestion);
+      return applyPromptReplacement(0, 0, suggestedPrompt);
     }
     if ((key === "ArrowUp" || key === "ArrowDown") && submissionIntent === null) {
       return navigatePromptHistory(key === "ArrowUp" ? "backward" : "forward", event);

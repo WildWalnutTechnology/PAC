@@ -65,7 +65,7 @@ const TITLES = [
 ] as const;
 
 const BRANCHES = [
-  "t3/mobile-workflows",
+  "feat/mobile-workflows",
   "fix/deploy-check",
   "feature/settings-rename",
   "perf/build-cache",
@@ -244,7 +244,7 @@ function previewProjects(
       updatedAt: "2026-01-01T00:00:00.000Z",
     }) satisfies EnvironmentProject;
   return [
-    project("preview-project-app", "t3code", "T3", "blue"),
+    project("preview-project-app", "mobile-app", "MA", "blue"),
     project("preview-project-site", "website", "WS", "emerald"),
   ];
 }
@@ -324,10 +324,10 @@ function previewThread(
     pullRequests: spec.pullRequest
       ? [
           {
-            host: "github.com",
-            repository: "pingdotgg/t3code",
+            host: "example.com",
+            repository: "example/mobile-app",
             number: spec.pullRequest.number,
-            url: `https://github.com/pingdotgg/t3code/pull/${spec.pullRequest.number}`,
+            url: `https://example.com/example/mobile-app/pull/${spec.pullRequest.number}`,
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -345,11 +345,11 @@ function previewThread(
       : [],
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
       tracker: IssueTrackerKind.make("github"),
-      host: "github.com",
-      scope: "pingdotgg/t3code",
+      host: "example.com",
+      scope: "example/mobile-app",
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://github.com/pingdotgg/t3code/issues/${41 + issue}`,
+      url: `https://example.com/example/mobile-app/issues/${41 + issue}`,
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

@@ -151,9 +151,35 @@ export function parseWorkSummary(
   return { title, body, completedAt };
 }
 
+const REJECTION_PAUSE_MS = 60 * 60_000;
+
+// Output that failed the checks stays retryable, but not on every visit: after two
+// attempts the same input waits an hour. Memory only, so a restart retries at once.
+// Provider failures never belong here.
+export class Rejections {
+  private readonly seen = new Map<string, { count: number; at: number }>();
+
+  private recent(key: string) {
+    const last = this.seen.get(key);
+    return last && Date.now() - last.at < REJECTION_PAUSE_MS ? last.count : 0;
+  }
+
+  paused(key: string) {
+    return this.recent(key) >= 2;
+  }
+
+  add(key: string) {
+    const count = this.recent(key) + 1;
+    this.seen.delete(key);
+    this.seen.set(key, { count, at: Date.now() });
+    if (this.seen.size > 2000) this.seen.delete(this.seen.keys().next().value!);
+  }
+}
+
 export class WorkSummaries {
   private readonly db: PacDb;
   private readonly pending = new Map<string, Promise<ProjectWorkSummary | null>>();
+  private readonly rejections = new Rejections();
   private closed = false;
 
   private readonly ctx: PacRuntimeContext;
@@ -192,7 +218,7 @@ export class WorkSummaries {
     if (cached) return cached.title && (at === null || cached.completedAt <= at) ? cached : null;
     let job = this.pending.get(key);
     if (!job) {
-      if (!t3.summarizeWork || this.pending.size >= 2) return null;
+      if (!t3.summarizeWork || this.pending.size >= 2 || this.rejections.paused(key)) return null;
       const runs = new Set([runId, ...(request.followupRunIds ?? [])]);
       const files =
         this.ctx
@@ -205,6 +231,10 @@ export class WorkSummaries {
         .summarizeWork(project, request, files)
         .then((result) => {
           if (!result) return null;
+          if ("rejected" in result) {
+            this.rejections.add(key);
+            return null;
+          }
           // A completed generation without publishable text is a negative cache hit.
           // Never persist transient provider failures or an incomplete run.
           const summary = "skipped" in result ? null : result;

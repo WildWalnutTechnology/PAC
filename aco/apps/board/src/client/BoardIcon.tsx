@@ -141,6 +141,7 @@ const paths = {
   ),
   redo: <path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />,
   minus: <path d="M5 12h14" />,
+  list: <path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11" />,
   rectangle: <rect x="3" y="5" width="18" height="14" rx="2" />,
   ellipse: <circle cx="12" cy="12" r="9" />,
   diamond: <path d="m12 2 10 10-10 10L2 12Z" />,

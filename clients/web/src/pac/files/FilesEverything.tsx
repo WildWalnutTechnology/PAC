@@ -12,29 +12,18 @@ import {
 } from "@t3tools/pac-contracts";
 import { useRouter } from "@tanstack/react-router";
 import { part, plural, useGT, useLocale } from "gt-react";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
-  DownloadIcon,
-  EllipsisIcon,
-  EyeIcon,
-  FolderSearchIcon,
-  HelpCircleIcon,
-  PencilIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, DownloadIcon, EyeIcon, FolderSearchIcon, HelpCircleIcon, PencilIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { Menu, MenuItem, MenuPopup, MenuSeparator } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { cn } from "~/lib/utils";
 
+
 import { PacSearchInput } from "../PacSearchInput";
 import { openDesktopWindow } from "../desktop/desktopStore";
 import { pacPagePath } from "../pages.logic";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { usePacApi, usePacComputer } from "../usePacApi";
 import { FileFolderIcon } from "./FileFolderIcon";
 import { setPendingFileReveal } from "./FilesBrowser";
@@ -46,7 +35,14 @@ import {
   highlightTermsOf,
   splitEverythingHighlights,
 } from "./everything.logic";
-import { allowAppFile, displayPath, downloadEntry, openInBrowserTab, runOp } from "./fileActions";
+import {
+  allowAppFile,
+  displayPath,
+  downloadEntry,
+  openInBrowserTab,
+  openOnComputer,
+  runOp,
+} from "./fileActions";
 import {
   fileDisplayName,
   formatSize,
@@ -115,16 +111,16 @@ const pointAnchor = (point: { readonly x: number; readonly y: number }) => ({
 export function FilesEverything(props: {
   readonly roots: ReadonlyArray<FileRoot>;
   readonly modules: ReadonlyArray<string>;
+  readonly focusOnMount?: boolean;
   readonly onOpenFolder: (path: string) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const compact = usePacCompact();
-  const router = useRouter();
+
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const api = usePacApi();
   const { computer } = usePacComputer();
-  const hasDesktop = props.modules.includes("desktop-shell");
-  const hasComputer = props.modules.includes("computer");
   const [now] = useState(() => Date.now());
   const formatDay = useDayStampFormatter(now);
   const where = useLocationLabel(props.roots);
@@ -252,6 +248,9 @@ export function FilesEverything(props: {
   const results = response?.results ?? [];
   const highlightTerms = regex ? [] : highlightTermsOf(query);
   const previewSiblings = results.filter((entry) => entry.type !== "dir");
+  const editing =
+    (null);
+
 
   const toggleSort = (key: EverythingSortKey) => {
     setSort((prev) =>
@@ -411,191 +410,202 @@ export function FilesEverything(props: {
     { key: "size", title: gt`Size`, width: "flex w-20 shrink-0 justify-end" },
   ] as const;
   const SortArrow = sort.descending ? ArrowDownIcon : ArrowUpIcon;
+  const filtered = category !== "all" || matchCase || matchPath || regex;
+  const refreshIndex = () => {
+    setRefreshing(true);
+    pendingRefreshRef.current = true;
+    setReloadTick((tick) => tick + 1);
+  };
 
   return (
     <div
       className={cn(
         "flex min-h-0 flex-1 flex-col bg-pac-base",
-        compact && "overflow-y-auto overscroll-contain",
+        false,
       )}
       data-pac-files-everything=""
+      data-phone-everything={(undefined)}
       onKeyDown={handleKeyDown}
     >
       {/* Instant search & Everything modifier bar */}
       <div
         className={cn(
           "shrink-0 border-b border-border",
-          compact ? "space-y-1 px-4 pt-2" : "space-y-2.5 px-4 py-3 sm:px-6",
+          ("space-y-2.5 px-4 py-3 sm:px-6"),
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
           <PacSearchInput
-            className="min-w-56 flex-1"
+            className={("min-w-56 flex-1")}
+            enterKeyHint={(undefined)}
+            onKeyDown={(event) => {
+
+            }}
             onClear={() => {
               setQuery("");
               inputRef.current?.focus();
             }}
             ref={inputRef}
             type="search"
-            autoFocus={!compact}
+            autoFocus={true}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label={gt`Everything instant search`}
           />
 
-          <div
-            className={cn(
-              "flex items-center gap-1",
-              compact &&
-                "min-w-0 overflow-x-auto [&>button]:h-11 [&>button]:min-w-11 [&>button]:shrink-0",
-            )}
-          >
-            <button
-              type="button"
-              aria-pressed={matchCase}
-              aria-label={gt`Match case`}
-              onClick={() => setMatchCase((value) => !value)}
-              className={cn(
-                "inline-flex h-8 items-center justify-center rounded-md border px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
-                matchCase
-                  ? "border-foreground bg-foreground text-background font-medium"
-                  : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-              )}
-            >
-              <span>{gt({ context: "Everything match-case toggle abbreviation" })`Aa`}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={matchPath}
-              aria-label={gt`Match full path`}
-              onClick={() => setMatchPath((value) => !value)}
-              className={cn(
-                "inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
-                matchPath
-                  ? "border-foreground bg-foreground text-background font-medium"
-                  : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-              )}
-            >
-              {gt({ context: "Everything toggle" })`Path`}
-            </button>
-            <button
-              type="button"
-              aria-pressed={regex}
-              aria-label={gt`Regular expression`}
-              onClick={() => setRegex((value) => !value)}
-              className={cn(
-                "inline-flex h-8 items-center justify-center rounded-md border px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
-                regex
-                  ? "border-foreground bg-foreground text-background font-medium"
-                  : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-              )}
-            >
-              {".*"}
-            </button>
 
-            <Popover open={syntaxOpen} onOpenChange={setSyntaxOpen}>
-              <PopoverTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`Search syntax guide`}
-                    className="grid size-8 place-items-center rounded-md border border-border bg-card text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
-                  />
-                }
-              >
-                <HelpCircleIcon size={14} />
-              </PopoverTrigger>
-              <PopoverPopup
-                align="end"
+          {((
+            <div
+              className={cn(
+                "flex items-center gap-1",
+                false,
+                false,
+              )}
+            >
+              <button
+                type="button"
+                aria-pressed={matchCase}
+                aria-label={gt`Match case`}
+                onClick={() => setMatchCase((value) => !value)}
                 className={cn(
-                  "w-72",
-                  compact &&
-                    "max-h-[min(70dvh,var(--available-height))] overflow-y-auto [&_button]:min-h-11",
+                  "inline-flex h-8 items-center justify-center rounded-md border px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
+                  matchCase
+                    ? "border-foreground bg-foreground text-background font-medium"
+                    : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                 )}
               >
-                <div className="space-y-2 p-1">
-                  <p className="text-xs font-semibold text-foreground">{gt`Everything syntax`}</p>
-                  <ul className="space-y-1">
-                    {EVERYTHING_SYNTAX_EXAMPLES.map((item) => (
-                      <li key={item.key}>
-                        <button
-                          type="button"
-                          onClick={() => insertSyntax(item.syntax)}
-                          className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-foreground/5"
-                        >
-                          <code className="font-mono text-foreground">{item.syntax}</code>
-                          <span className="truncate text-muted-foreground">
-                            {syntaxLabels[item.key]}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </PopoverPopup>
-            </Popover>
+                <span>{gt({ context: "Everything match-case toggle abbreviation" })`Aa`}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={matchPath}
+                aria-label={gt`Match full path`}
+                onClick={() => setMatchPath((value) => !value)}
+                className={cn(
+                  "inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
+                  matchPath
+                    ? "border-foreground bg-foreground text-background font-medium"
+                    : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                )}
+              >
+                {gt({ context: "Everything toggle" })`Path`}
+              </button>
+              <button
+                type="button"
+                aria-pressed={regex}
+                aria-label={gt`Regular expression`}
+                onClick={() => setRegex((value) => !value)}
+                className={cn(
+                  "inline-flex h-8 items-center justify-center rounded-md border px-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
+                  regex
+                    ? "border-foreground bg-foreground text-background font-medium"
+                    : "border-border bg-card text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                )}
+              >
+                {".*"}
+              </button>
 
-            <button
-              type="button"
-              aria-label={gt`Refresh index`}
-              onClick={() => {
-                setRefreshing(true);
-                pendingRefreshRef.current = true;
-                setReloadTick((tick) => tick + 1);
-              }}
-              className="grid size-8 place-items-center rounded-md border border-border bg-card text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
-            >
-              <RefreshCwIcon size={14} className={cn(refreshing ? "animate-spin" : "")} />
-            </button>
-          </div>
+              <Popover open={syntaxOpen} onOpenChange={setSyntaxOpen}>
+                <PopoverTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={gt`Search syntax guide`}
+                      className="grid size-8 place-items-center rounded-md border border-border bg-card text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
+                    />
+                  }
+                >
+                  <HelpCircleIcon size={14} />
+                </PopoverTrigger>
+                <PopoverPopup
+                  align="end"
+                  className={cn(
+                    "w-72",
+                    false,
+                  )}
+                >
+                  <div className="space-y-2 p-1">
+                    <p className="text-xs font-semibold text-foreground">{gt`Everything syntax`}</p>
+                    <ul className="space-y-1">
+                      {EVERYTHING_SYNTAX_EXAMPLES.map((item) => (
+                        <li key={item.key}>
+                          <button
+                            type="button"
+                            onClick={() => insertSyntax(item.syntax)}
+                            className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-foreground/5"
+                          >
+                            <code className="font-mono text-foreground">{item.syntax}</code>
+                            <span className="truncate text-muted-foreground">
+                              {syntaxLabels[item.key]}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </PopoverPopup>
+              </Popover>
+
+              <button
+                type="button"
+                aria-label={gt`Refresh index`}
+                onClick={refreshIndex}
+                className="grid size-8 place-items-center rounded-md border border-border bg-card text-muted-foreground outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
+              >
+                <RefreshCwIcon size={14} className={cn(refreshing ? "animate-spin" : "")} />
+              </button>
+            </div>
+          ))}
         </div>
 
         {/* Category filter pills */}
-        <div
-          role="tablist"
-          aria-label={gt`File categories`}
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
-        >
-          {EVERYTHING_CATEGORIES.map((item) => {
-            const active = category === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(item)}
-                className={cn(
-                  "shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
-                  compact && "flex h-11 min-w-11 items-center justify-center",
-                )}
-              >
-                <span
+        {((
+          <div
+            role="tablist"
+            aria-label={gt`File categories`}
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          >
+            {EVERYTHING_CATEGORIES.map((item) => {
+              const active = category === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(item)}
                   className={cn(
-                    "block w-full rounded-full px-3 py-1 text-xs transition-colors",
-                    active
-                      ? "bg-foreground text-background font-medium"
-                      : "bg-card text-muted-foreground border border-border hover:bg-foreground/5 hover:text-foreground",
+                    "shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
+                    false,
                   )}
                 >
-                  {categoryLabels[item]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={cn(
+                      "block w-full rounded-full px-3 py-1 text-xs transition-colors",
+                      active
+                        ? "bg-foreground text-background font-medium"
+                        : "bg-card text-muted-foreground border border-border hover:bg-foreground/5 hover:text-foreground",
+                    )}
+                  >
+                    {categoryLabels[item]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {/* Sortable PAC Paper dense table */}
       <div
-        className={cn("flex flex-1 flex-col px-3 sm:px-4", compact ? "min-h-36" : "min-h-0")}
+        className={cn("flex flex-1 flex-col px-3 sm:px-4", ("min-h-0"))}
         role="grid"
       >
         <div
           role="row"
           className={cn(
             "flex shrink-0 items-center border-b border-border text-xs text-muted-foreground",
-            compact ? "h-11 justify-between" : "h-8 gap-3 px-3",
+            ("h-8 gap-3 px-3"),
           )}
         >
           {columns.map(({ key, title, width }) => {
@@ -605,15 +615,15 @@ export function FilesEverything(props: {
                 key={key}
                 role="columnheader"
                 aria-sort={active ? (sort.descending ? "descending" : "ascending") : undefined}
-                className={compact ? "min-w-0" : width}
+                className={(width)}
               >
                 <button
                   type="button"
                   onClick={() => toggleSort(key)}
                   className={cn(
                     "inline-flex items-center gap-1 rounded hover:bg-foreground/5 hover:text-foreground",
-                    compact ? "h-11 min-w-11 max-w-full justify-center px-1" : "-mx-1 h-6 px-1",
-                    !compact && key === "size" && "flex-row-reverse",
+                    ("-mx-1 h-6 px-1"),
+                    (key === "size") && "flex-row-reverse",
                     active && "font-medium text-foreground",
                   )}
                 >
@@ -625,16 +635,22 @@ export function FilesEverything(props: {
           })}
         </div>
 
-        <div tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto py-1 outline-none">
-          {!api ? (
+        <div
+          tabIndex={-1}
+          aria-busy={(undefined)}
+          className="min-h-0 flex-1 overflow-y-auto py-1 outline-none"
+        >
+          {(!api ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
               {gt({ context: "PAC computer connection" })`Not connected`}
             </p>
           ) : error ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">{error}</p>
-          ) : loading && response === null ? (
+            ((
+              <p className="py-16 text-center text-sm text-muted-foreground">{error}</p>
+            ))
+          ) : (loading && response === null ? (
             <p className="py-16 text-center text-sm text-muted-foreground">{gt`Indexing files…`}</p>
-          ) : results.length === 0 ? (
+          ) : (results.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-sm font-medium text-foreground">
                 {gt`No matching files or folders`}
@@ -646,12 +662,12 @@ export function FilesEverything(props: {
           ) : (
             results.map((entry) => {
               const selected = selectedPath === entry.path;
-              const renaming = renamingPath === entry.path;
+              const renaming = (renamingPath === entry.path);
               const parent = parentPath(entry.path);
               const locationText = parent ? where(parent) : gt`Home`;
               const icon =
                 entry.type === "dir" ? (
-                  <FileFolderIcon size={compact ? 20 : 16} className="shrink-0" />
+                  <FileFolderIcon size={(16)} className="shrink-0" />
                 ) : (
                   <KindIcon entry={entry} />
                 );
@@ -686,56 +702,17 @@ export function FilesEverything(props: {
                   {...menuGesture.bind(entry, !renaming)}
                   onClick={() => setSelectedPath(entry.path)}
                   onDoubleClick={() => {
-                    if (!compact && !renaming) openEntry(entry);
+                    if ((!renaming)) openEntry(entry);
                   }}
                   className={cn(
                     "group flex cursor-default items-center rounded-md text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
-                    compact ? "min-h-16 gap-1 pl-2" : "h-10 gap-3 px-3",
+                    ("h-10 gap-3 px-3"),
                     selected
                       ? "bg-sidebar-row-active text-foreground"
                       : "text-foreground/90 hover:bg-foreground/4",
                   )}
                 >
-                  {compact ? (
-                    renaming ? (
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        {icon}
-                        {rename}
-                      </div>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          aria-label={fileDisplayName(entry)}
-                          className="flex min-h-16 min-w-0 flex-1 items-center gap-2.5 py-2 text-left"
-                          onClick={() => openEntry(entry)}
-                        >
-                          {icon}
-                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="truncate text-pac-md font-medium">{name}</span>
-                            <span className="truncate text-xs text-muted-foreground">{path}</span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {formatDay(entry.mtime)}
-                              {entry.type === "dir" ? null : <> · {formatSize(entry.size)}</>}
-                            </span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={gt`More actions`}
-                          aria-haspopup="menu"
-                          aria-expanded={menuState?.entry.path === entry.path}
-                          className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground active:bg-foreground/5"
-                          onClick={(event) => {
-                            const rect = event.currentTarget.getBoundingClientRect();
-                            showMenu(entry, { x: rect.left, y: rect.bottom });
-                          }}
-                        >
-                          <EllipsisIcon size={18} />
-                        </button>
-                      </>
-                    )
-                  ) : (
+                  {((
                     <>
                       <span className="flex min-w-0 flex-[2] items-center gap-2.5">
                         {icon}
@@ -774,11 +751,11 @@ export function FilesEverything(props: {
                         <span>{entry.type === "dir" ? "-" : formatSize(entry.size)}</span>
                       </span>
                     </>
-                  )}
+                  ))}
                 </div>
               );
             })
-          )}
+          ))))}
         </div>
       </div>
 
@@ -786,13 +763,13 @@ export function FilesEverything(props: {
       <footer
         className={cn(
           "flex shrink-0 items-center justify-between gap-3 border-t border-border bg-pac-base px-4 text-xs text-muted-foreground sm:px-6",
-          compact ? "min-h-8 flex-wrap gap-y-0" : "h-8",
+          ("h-8"),
         )}
       >
         <span
           className={cn(
             "flex min-w-0 items-center gap-2 tabular-nums",
-            compact ? "flex-wrap gap-y-0 [&>button]:min-h-11" : "truncate",
+            ("truncate"),
           )}
         >
           <span>
@@ -803,7 +780,7 @@ export function FilesEverything(props: {
                 )} · ${{ ms: response.durationMs }} ms`
               : gt`Ready`}
           </span>
-          {response && response.total > results.length ? (
+          {(response && response.total > results.length ? (
             <button
               type="button"
               onClick={() => setLimit((prev) => Math.min(prev + 300, 1500))}
@@ -811,7 +788,7 @@ export function FilesEverything(props: {
             >
               {gt`Showing first ${{ shown: results.length }} · Load more`}
             </button>
-          ) : null}
+          ) : null)}
         </span>
         <span className="shrink-0 tabular-nums">
           {response ? gt`Indexed ${{ count: response.indexedCount }}` : null}
@@ -903,46 +880,76 @@ export function FilesEverything(props: {
         ) : null}
       </Menu>
 
-      {/* Native inline FileViewer modal when previewing a file from Everything */}
+
       {previewEntry && api ? (
-        <FileViewer
+        <FileResultPreview
           entry={previewEntry}
           siblings={previewSiblings}
-          hasDesktop={hasDesktop}
+          modules={props.modules}
           now={now}
-          onNavigate={setPreviewEntry}
-          onClose={() => setPreviewEntry(null)}
-          onDownload={(entry) =>
-            void downloadEntry(api, entry).catch(moves.fail(gt`Download failed`))
-          }
-          onShareOnDevice={
-            window.__pacExportFile
-              ? (entry) =>
-                  void openInBrowserTab(api, entry).catch(moves.fail(gt`Could not open the file`))
-              : undefined
-          }
-          onOpenWith={(entry, appId) => {
-            if (!computer) return;
-            allowAppFile(api, appId, entry);
-            setPreviewEntry(null);
-            void Promise.all([
-              openDesktopWindow({
-                api,
-                key: computer.environmentId,
-                appId,
-                title: entry.name,
-                target: entry.path,
-              }),
-              router.navigate({ to: pacPagePath("desktop") }),
-            ]).catch((err: unknown) => {
-              moves.notify({
-                type: "error",
-                title: err instanceof Error ? err.message : gt`Could not open the file`,
-              });
-            });
-          }}
+          onChange={setPreviewEntry}
         />
       ) : null}
     </div>
+  );
+}
+
+/** A search result and a recent file open in place, without pushing a folder onto history. */
+export function FileResultPreview(props: {
+  readonly entry: FileEntry;
+  readonly siblings: readonly FileEntry[];
+  readonly modules: readonly string[];
+  readonly now: number;
+  readonly onChange: (entry: FileEntry | null) => void;
+}) {
+  const gt = useGT();
+  const api = usePacApi();
+  const router = useRouter();
+  const { computer } = usePacComputer();
+  const moves = useFileMoves(api);
+  if (!api) return null;
+  return (
+    <FileViewer
+      entry={props.entry}
+      siblings={props.siblings}
+      hasDesktop={props.modules.includes("desktop-shell")}
+      now={props.now}
+      onNavigate={props.onChange}
+      onClose={() => props.onChange(null)}
+      onDownload={(entry) => void downloadEntry(api, entry).catch(moves.fail(gt`Download failed`))}
+      onShareOnDevice={
+        window.__pacExportFile
+          ? (entry) =>
+              void openInBrowserTab(api, entry).catch(moves.fail(gt`Could not open the file`))
+          : undefined
+      }
+      onOpenWith={(entry, appId) => {
+        if (!computer) return;
+        allowAppFile(api, appId, entry);
+        props.onChange(null);
+        void Promise.all([
+          openDesktopWindow({
+            api,
+            key: computer.environmentId,
+            appId,
+            title: entry.name,
+            target: entry.path,
+          }),
+          router.navigate({ to: pacPagePath("desktop") }),
+        ]).catch((err: unknown) => {
+          moves.notify({
+            type: "error",
+            title: err instanceof Error ? err.message : gt`Could not open the file`,
+          });
+        });
+      }}
+      onOpenOnComputer={
+        props.modules.includes("computer")
+          ? (entry) => {
+              void openOnComputer(api, entry);
+            }
+          : null
+      }
+    />
   );
 }

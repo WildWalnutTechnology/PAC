@@ -54,9 +54,8 @@ export function retainPacBoot(root: HTMLElement) {
   function reveal() {
     if (ready) return;
     ready = true;
-    // The phone and connection screens already have their own live status and actions.
-    if (window.__pacFormFactor === "phone" || root.querySelector("[data-pac-cloud-connection]"))
-      return close();
+
+    if (root.querySelector("[data-pac-cloud-connection]")) return close();
     void fade();
   }
 

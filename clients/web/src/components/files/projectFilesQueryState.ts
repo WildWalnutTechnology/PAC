@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { MessageResolver } from "~/i18n/messages";
+import { holdReloadWhile } from "~/lib/chunkReloadGuard"; // PAC
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
@@ -166,6 +167,11 @@ export const isAnyFileChangedOnDisk = (): boolean =>
     const file = appAtomRegistry.get(atom);
     return file?.saved === false && file.changedOnDisk;
   });
+
+// PAC: an automatic reload would also drop a draft that is not written yet.
+holdReloadWhile(() =>
+  [...unsavedFileMounts.keys()].some((atom) => appAtomRegistry.get(atom)?.saved === false),
+);
 
 export function confirmProjectFileQueryData(
   environmentId: EnvironmentId,

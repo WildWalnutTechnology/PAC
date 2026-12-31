@@ -1,0 +1,317 @@
+dialog[data-panel="video-editor"] {
+  width: min(1024px, 94vw);
+  max-width: 94vw;
+}
+dialog[data-panel="video-editor"] .dialog-body {
+  padding: 4px 20px 12px;
+}
+dialog[data-panel="video-editor"] footer {
+  padding-block: 12px;
+  flex-wrap: wrap;
+}
+.video-editor .clip-layout {
+  display: flex;
+  gap: 22px;
+  align-items: stretch;
+}
+.video-editor .clip-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.video-editor .clip-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 12px;
+  container-type: size;
+  flex: 1;
+  min-height: clamp(268px, 46dvh, 560px);
+}
+.video-editor[data-state="result"] .clip-screen {
+  min-height: min(58dvh, 630px);
+}
+.video-editor .clip-pair,
+.video-editor .clip-screen video.alpha {
+  background: repeating-conic-gradient(var(--panel) 0 25%, var(--line) 0 50%) 0 0/22px 22px;
+}
+.video-editor .clip-pair {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--clip-aspect)));
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+.clip-pair canvas,
+.clip-pair input,
+.clip-screen video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.clip-pair canvas:nth-child(2) {
+  clip-path: inset(0 calc(100% - var(--clip-split)) 0 0);
+}
+.clip-pair input {
+  cursor: ew-resize;
+  opacity: 0;
+  margin: 0;
+}
+.clip-pair .clip-before,
+.clip-pair .clip-after {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  border-radius: 7px;
+  color: white;
+  background: #11151bb0;
+  padding: 4px 9px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.clip-pair .clip-after {
+  left: auto;
+  right: 10px;
+}
+.clip-pair .clip-split {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2px;
+  left: var(--clip-split);
+  top: 0;
+  bottom: 0;
+  background: #fff;
+  box-shadow: 0 0 3px #0004;
+  pointer-events: none;
+}
+.clip-pair .clip-split svg {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  background: white;
+  color: #161616;
+  box-shadow: 0 1px 8px #0003;
+}
+.clip-pair:focus-within .clip-split svg {
+  outline: 2px solid var(--accent);
+}
+.clip-pair.sampling {
+  cursor: crosshair;
+}
+.clip-pair.sampling :is(input, i, span) {
+  visibility: hidden;
+}
+.video-editor .clip-time time {
+  white-space: nowrap;
+  flex: none;
+}
+.video-editor .clip-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 2px 9px;
+}
+.video-editor :is(.clip-time, .clip-status),
+.clip-spec {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.video-editor .clip-status {
+  min-height: 20px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.video-editor[data-state="result"] .clip-status {
+  margin-top: 10px;
+}
+.video-editor input[type="range"]:not([name="split"]) {
+  accent-color: var(--ink);
+  height: 5px;
+  min-width: 0;
+  width: 100%;
+  margin: 6px 0;
+  cursor: pointer;
+}
+.video-editor .clip-controls {
+  width: 242px;
+  flex: none;
+  padding-block: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13px;
+}
+.video-editor .clip-controls h3 {
+  font-size: 13px;
+  font-weight: 550;
+  margin: 0 0 -6px;
+}
+.video-editor .clip-controls p {
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.55;
+}
+.video-editor .clip-controls p:empty {
+  display: none;
+}
+.video-editor :is(.clip-metadata, .clip-color, .clip-range) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.video-editor .clip-metadata {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.video-editor .clip-metadata > span,
+.video-editor output {
+  color: var(--muted);
+}
+.video-editor .clip-metadata strong {
+  font-weight: 500;
+}
+.video-editor .clip-range {
+  flex-wrap: wrap;
+}
+.video-editor .clip-segment {
+  display: flex;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 3px;
+}
+.video-editor .clip-segment button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px;
+  height: 30px;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 5px;
+}
+.video-editor .clip-segment button:hover {
+  color: var(--text);
+}
+.video-editor .clip-segment button[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-weight: 500;
+}
+.video-editor .clip-color :is(label, button),
+.video-editor .clip-sound {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.video-editor .clip-color button {
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.video-editor .clip-color button:is(:hover, [aria-pressed="true"]) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.video-editor .clip-color input {
+  background: transparent;
+  border: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  cursor: pointer;
+}
+.video-editor .clip-color input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.video-editor .clip-color input::-webkit-color-swatch {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.video-editor [data-show="color"] .clip-range {
+  margin-top: 12px;
+}
+.video-editor .clip-controls select {
+  box-sizing: border-box;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  height: 35px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--ink);
+}
+.video-editor .clip-sound {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.video-editor input[type="checkbox"] {
+  accent-color: var(--ink);
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.clip-spec {
+  margin-right: auto;
+}
+.video-editor .clip-rendering {
+  position: absolute;
+  inset: 0;
+  background: #09091485;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.video-editor progress {
+  width: min(65%, 248px);
+  height: 6px;
+  accent-color: white;
+}
+@container (max-width:1000px) {
+  #context:has([data-act="clip-enhance"])
+    button:is([data-act="clip-remake"], [data-act="video-edit"], [data-act="extend"])
+    span {
+    display: none;
+  }
+}
+@container (max-width:780px) {
+  #context:has([data-act="clip-enhance"]) button:has(span) span {
+    display: none;
+  }
+}
+@media (max-width: 750px) {
+  .video-editor .clip-layout {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .video-editor .clip-screen {
+    min-height: 32dvh;
+  }
+  .video-editor .clip-controls {
+    width: 100%;
+  }
+  dialog[data-panel="video-editor"] footer {
+    gap: 6px;
+    padding: 8px;
+  }
+  .clip-spec {
+    width: 100%;
+    text-align: center;
+  }
+}

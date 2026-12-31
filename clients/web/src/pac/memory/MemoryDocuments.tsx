@@ -1,3 +1,5 @@
+
+import { PacMorphIcon } from "../PacMorphIcon";
 import {
   MEMORY_API,
   MEMORY_PAGE_SIZE,
@@ -11,7 +13,6 @@ import { useGT, useLocale } from "gt-react";
 import {
   BotIcon,
   BookOpenIcon,
-  ChevronRightIcon,
   CircleUserRoundIcon,
   FileTextIcon,
   FolderIcon,
@@ -33,9 +34,7 @@ import { isPacApiError, type PacApiError } from "../api";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { usePacApi } from "../usePacApi";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
 
-import { PhoneMemoryLibrary } from "./PhoneMemoryLibrary";
 import type { LibraryTab } from "./PhoneMemoryChrome";
 import { MemoryShell, navRow } from "./MemoryShell";
 import { MemoryEntry, MemoryTimeline } from "./MemoryTimeline";
@@ -62,7 +61,9 @@ export interface MemoryDocumentsProps {
   nativeMemory: ReactNode;
   revision: number;
   notice: string;
-  dream: (NonNullable<MemoryStatusDetail["dream"]> & { enabled: boolean }) | undefined;
+  dream:
+    | (NonNullable<MemoryStatusDetail["dream"]> & { enabled: boolean; refresh: () => void })
+    | undefined;
   unavailable: boolean;
   settings: () => void;
   reload: () => void;
@@ -144,8 +145,8 @@ function useDocument(
 }
 
 export function MemoryDocuments(props: MemoryDocumentsProps) {
-  const compact = usePacCompact();
-  const touch = usePaperTouch();
+
+
   const gt = useGT();
   const locale = useLocale();
   const open = useOpenMemoryView();
@@ -165,8 +166,8 @@ export function MemoryDocuments(props: MemoryDocumentsProps) {
   const [stars, setStars] = useState<Set<string>>(new Set());
   const [sources, setSources] = useState<{ key: string; text?: string }>();
   const overview =
-    !props.instructions && (compact ? phoneTab === "library" : !current.item && !current.timeline);
-  const result = useDocument(props.scope, compact ? 1 : current.page, revision, overview);
+    !props.instructions && ((!current.item && !current.timeline));
+  const result = useDocument(props.scope, (current.page), revision, overview);
   const scope = result?.denied ? undefined : props.scope;
   const unavailable = props.unavailable || !!result?.denied;
   const nativeMemory = scope && overview ? props.nativeMemory : null;
@@ -300,25 +301,7 @@ export function MemoryDocuments(props: MemoryDocumentsProps) {
       remove,
       ...(index === undefined ? {} : { index }),
     });
-  if (compact && !props.instructions)
-    return (
-      <PhoneMemoryLibrary
-        {...props}
-        scope={scope}
-        tab={phoneTab}
-        setTab={setPhoneTab}
-        unavailable={unavailable}
-        sections={sections}
-        profile={profile}
-        events={events}
-        loading={!result}
-        failed={!!result?.error}
-        name={name}
-        groups={groups}
-        edit={edit}
-        report={props.dream ? <DreamReport dream={props.dream} settings={props.settings} /> : null}
-      />
-    );
+
   const sidebar = (
     <>
       <label className="mt-1 flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-foreground/10 bg-card px-3 text-muted-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring">
@@ -342,7 +325,7 @@ export function MemoryDocuments(props: MemoryDocumentsProps) {
                 aria-expanded={expanded}
                 onClick={() => setFold({ ...fold, [group.id]: expanded })}
               >
-                <ChevronRightIcon className={cn("size-3.5", expanded && "rotate-90")} />
+                <PacMorphIcon name={expanded ? "down" : "right"} size={14} />
                 {group.label}
               </button>
               {expanded &&
@@ -504,9 +487,7 @@ export function MemoryDocuments(props: MemoryDocumentsProps) {
           : undefined
       }
       title={
-        touch ? (
-          <span className="text-foreground font-medium">{title}</span>
-        ) : (
+        ((
           <>
             {scope &&
               (episode || current.timeline
@@ -514,7 +495,7 @@ export function MemoryDocuments(props: MemoryDocumentsProps) {
                 : groups.find((g) => g.list.includes(scope))?.label)}
             　/　<span className="text-foreground">{title}</span>
           </>
-        )
+        ))
       }
     >
       {props.instructions || (
@@ -912,6 +893,22 @@ function DreamReport({
   const gt = useGT();
   const locale = useLocale();
   const { last, running, enabled, timeZone } = dream;
+  const api = usePacApi();
+  const [starting, setStarting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const start = async () => {
+    if (!api || running || starting) return;
+    setFailed(false);
+    setStarting(true);
+    try {
+      await api.post(MEMORY_API.dream, {});
+    } catch {
+      setFailed(true);
+    } finally {
+      setStarting(false);
+      dream.refresh();
+    }
+  };
   const zone = validTimeZone(timeZone);
   return (
     <div className="text-pac-sm leading-5 text-muted-foreground">
@@ -923,7 +920,26 @@ function DreamReport({
         <span className="tabular-nums wrap-anywhere">
           {!enabled ? gt`Paused` : running ? gt`Dreaming…` : <>01:00–06:00 · {timeZone}</>}
         </span>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={!enabled || !api || running || starting}
+          title={gt`Review new private project memories now. This uses API credit.`}
+          onClick={() => void start()}
+        >
+          {gt`Dream now`}
+        </Button>
       </div>
+      {failed && (
+        <div role="alert">{gt`Could not start the review. Check memory settings and try again.`}</div>
+      )}
+      {enabled && !running && dream.deferred && (
+        <div role="status">
+          {dream.deferred === "idle"
+            ? gt`Waiting for 30 minutes of inactivity`
+            : gt`Review interrupted. Try again later.`}
+        </div>
+      )}
       {last && (
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
           <span>
@@ -1013,7 +1029,9 @@ function InlineEdit({
             onClick={save}
           >{gt`Save`}</Button>
         )}
-        <Button variant="ghost" size="sm" disabled={busy} onClick={close}>{gt`Cancel`}</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={close}>
+          {(gt`Cancel`)}
+        </Button>
       </div>
     </div>
   );

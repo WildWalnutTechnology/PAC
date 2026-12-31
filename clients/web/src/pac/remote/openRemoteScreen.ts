@@ -12,7 +12,15 @@ import { useNavigate } from "@tanstack/react-router";
 import type { PacApi } from "../api";
 import { remoteScreenBridge } from "../connection/remoteScreenAccess";
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    pacScreenWindow?: { deviceId: string; query: string };
+  }
+}
+
 export interface RemoteScreenTarget {
+  readonly phoneWindow?: string | undefined;
+  readonly replace?: boolean;
   readonly environmentId: string;
   readonly slug: string;
   readonly name: string;
@@ -66,13 +74,18 @@ export async function openRemoteWindow(
 /** Opens a device's screen: its own window in the desktop App, this window otherwise. */
 export function useOpenRemoteScreen(
   probeApi: PacApi | null = null,
-): (target: RemoteScreenTarget) => void {
+): (target: RemoteScreenTarget, overrideProbeApi?: PacApi | null) => void {
   const navigate = useNavigate();
-  return (target) => {
+  return (target, overrideProbeApi) => {
     const here = () =>
       void navigate({
         to: "/pac/$",
         params: { _splat: `remote/${encodeURIComponent(target.slug)}` },
+        replace: target.replace ?? false,
+        state:
+          target.phoneWindow && target.deviceId
+            ? { pacScreenWindow: { deviceId: target.deviceId, query: target.phoneWindow } }
+            : {},
         search: {
           environmentId: EnvironmentId.make(target.environmentId),
           ...(target.deviceId ? { screenTarget: target.deviceId } : {}),
@@ -84,6 +97,6 @@ export function useOpenRemoteScreen(
       appUsage(target.environmentId).action(`remote_${target.action ?? "control"}_requested`);
       return here();
     }
-    void openRemoteWindow(bridge, target, probeApi).catch(here);
+    void openRemoteWindow(bridge, target, overrideProbeApi ?? probeApi).catch(here);
   };
 }

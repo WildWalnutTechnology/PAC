@@ -1,3 +1,4 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import type {
   PacComputerChecks,
   PacComputerStatus,
@@ -6,14 +7,13 @@ import type {
 } from "@t3tools/pac-bridge";
 import { T, useGT, useLocale } from "gt-react";
 import {
-  CopyIcon,
   BotIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleXIcon,
   StethoscopeIcon,
 } from "lucide-react";
-import { use, useState } from "react";
+import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -26,8 +26,8 @@ import {
 import { Spinner } from "~/components/ui/spinner";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { pacBridge } from "../account/pacAccountStore";
-import { PhoneDiagnosticReport } from "./PhoneDiagnosticReport";
-import { PhoneConnectionContext } from "./phoneConnectionContext";
+
+
 import { type RecoveryContext, recoveryReport } from "./recoveryReport";
 
 function diagnosisError(gt: ReturnType<typeof useGT>, error: unknown) {
@@ -126,19 +126,8 @@ export function LocalDiagnosis(props: {
       entries: props.entries,
       checks,
     });
-  const phone = use(PhoneConnectionContext);
-  if (phone && !check && !diagnose) {
-    return (
-      <PhoneDiagnosticReport
-        route={phone.route}
-        status={props.status}
-        suggestion={props.suggestion}
-        capture={() => capture(null)}
-        reading={phone.reading}
-        refresh={phone.refresh}
-      />
-    );
-  }
+
+
   const preview = async (probe: boolean) => {
     setOpen(true);
     if (busy) return;
@@ -288,7 +277,7 @@ export function LocalDiagnosis(props: {
               disabled={busy === "checks"}
               onClick={() => copyToClipboard(json)}
             >
-              <CopyIcon aria-hidden />
+              <PacMorphIcon name={isCopied ? "check" : "copy"} />
               {isCopied ? gt`Copied` : gt`Copy report`}
             </Button>
             {answer ? (

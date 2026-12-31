@@ -52,10 +52,13 @@ export function ComposerCommandMenuLayer(props: {
       const rect = (mainSurface ?? form ?? anchor).getBoundingClientRect();
       const rootFontSizePx =
         Number.parseFloat(view.getComputedStyle(view.document.documentElement).fontSize) || 16;
-      const drawerInsetRem = Number.parseFloat(
-        view.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
-      );
-      const drawerInset = drawerInsetRem * rootFontSizePx;
+      // PAC: attached banners set a pixel inset, while the regular shell uses rem.
+      const inset = view
+        .getComputedStyle(form ?? anchor)
+        .getPropertyValue("--chat-composer-drawer-inset")
+        .trim();
+      const drawerInset =
+        (Number.parseFloat(inset) || 0) * (inset.endsWith("rem") ? rootFontSizePx : 1);
       const width = rect.width - drawerInset * 2;
       if (width <= 0) {
         setPosition(null);

@@ -1,14 +1,30 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Popover } from "@base-ui/react/popover";
+import type { ContextMenuSource } from "@t3tools/contracts";
 import { type Msg, part, plural, msg, T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import {
+  EyeIcon,
+  FolderSyncIcon,
+  MonitorIcon,
+  MonitorUpIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+  TerminalIcon,
+} from "lucide-react";
+import { Fragment, useState } from "react";
 
 import { Popover as DetailsPopover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { contextMenuSourceOf } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 
 import { CheckIcon, ChevronIcon, ComputerIcon, FilterIcon } from "./icons";
+import {
+  buildWorkComputerActionItems,
+  type WorkComputerActionId,
+  type WorkComputerCapabilities,
+} from "./workComputerActions.logic";
 import type { PacComputer, PacGrouping } from "./workspaceSidebar.logic";
 import { compareDisplayNames } from "../messages";
 
@@ -265,21 +281,48 @@ function localFirst(computers: readonly PacComputer[]) {
   );
 }
 
+export interface WorkComputerActions {
+  readonly getCapabilities: (computer: PacComputer) => WorkComputerCapabilities;
+  readonly onAction: (
+    computer: PacComputer,
+    action: WorkComputerActionId,
+    event?: { readonly timeStamp: number },
+  ) => void;
+  readonly onContextMenu?: (
+    computer: PacComputer,
+    position: { readonly x: number; readonly y: number },
+    source: ContextMenuSource,
+  ) => void;
+}
+
 interface WorkComputerListProps {
   readonly computers: readonly PacComputer[];
   readonly projectCountByComputer: ReadonlyMap<string, number>;
+  readonly actions?: WorkComputerActions | undefined;
 }
 
-export function WorkComputerList({ computers, projectCountByComputer }: WorkComputerListProps) {
+export function WorkComputerList({
+  computers,
+  projectCountByComputer,
+  actions,
+}: WorkComputerListProps) {
   const main = computers.filter((computer) => computer.phase !== "check-failed");
   const failed = computers.filter((computer) => computer.phase === "check-failed");
   return (
     <>
       {main.length > 0 && (
-        <WorkComputerRows computers={main} projectCountByComputer={projectCountByComputer} />
+        <WorkComputerRows
+          computers={main}
+          projectCountByComputer={projectCountByComputer}
+          actions={actions}
+        />
       )}
       {failed.length > 0 && (
-        <FailedComputers computers={failed} projectCountByComputer={projectCountByComputer} />
+        <FailedComputers
+          computers={failed}
+          projectCountByComputer={projectCountByComputer}
+          actions={actions}
+        />
       )}
     </>
   );
@@ -305,59 +348,127 @@ function FailedComputers(props: WorkComputerListProps) {
   );
 }
 
-function WorkComputerRows(props: WorkComputerListProps) {
+function WorkComputerActionIcon({ action }: { readonly action: WorkComputerActionId }) {
+  const className = "shrink-0 text-pac-muted";
+  switch (action) {
+    case "remote-control":
+      return <MonitorIcon size={14} className={className} />;
+    case "view-only":
+      return <EyeIcon size={14} className={className} />;
+    case "transfer-files":
+      return <FolderSyncIcon size={14} className={className} />;
+    case "remote-terminal":
+      return <TerminalIcon size={14} className={className} />;
+    case "open-desktop":
+      return <MonitorUpIcon size={14} className={className} />;
+    case "check-again":
+      return <RefreshCwIcon size={14} className={className} />;
+    case "manage-devices":
+      return <SettingsIcon size={14} className={className} />;
+  }
+}
+
+function WorkComputerRow(props: {
+  readonly computer: PacComputer;
+  readonly projectCount: number;
+  readonly actions?: WorkComputerActions | undefined;
+}) {
   const gt = useGT();
+  const m = useMessages();
   const connectionLabel = usePacConnectionLabel();
+  const [open, setOpen] = useState(false);
+  const { computer, actions } = props;
+  const tone = pacConnectionTone(computer.phase);
+  const status =
+    tone === "connected"
+      ? gt`Online`
+      : tone === "offline"
+        ? gt`Offline`
+        : connectionLabel(computer.phase);
+  const os = computer.os && OS_LABELS[computer.os];
+  const count = props.projectCount;
+  const items = actions ? buildWorkComputerActionItems(actions.getCapabilities(computer), m) : [];
   return (
-    <ul className="flex min-w-0 flex-col">
-      {localFirst(props.computers).map((computer) => {
-        const tone = pacConnectionTone(computer.phase);
-        const status =
-          tone === "connected"
-            ? gt`Online`
-            : tone === "offline"
-              ? gt`Offline`
-              : connectionLabel(computer.phase);
-        const os = computer.os && OS_LABELS[computer.os];
-        const count = props.projectCountByComputer.get(computer.id) ?? 0;
-        return (
-          <li key={computer.id}>
-            <DetailsPopover>
-              <PopoverTrigger
-                render={
+    <li>
+      <DetailsPopover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-pac-sm text-sidebar-foreground outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus data-popup-open:bg-sidebar-row-active pointer-coarse:min-h-11"
+              onContextMenu={(event) => {
+                if (!actions?.onContextMenu || items.length === 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+                const source = contextMenuSourceOf(event);
+                const position =
+                  source === "keyboard" || (event.clientX === 0 && event.clientY === 0)
+                    ? (() => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        return { x: rect.left + 8, y: rect.bottom + 4 };
+                      })()
+                    : { x: event.clientX, y: event.clientY };
+                actions.onContextMenu(computer, position, source);
+              }}
+            />
+          }
+        >
+          <span className="shrink-0 text-sidebar-muted-foreground">
+            <ComputerIcon machine={computer.machine} size={16} />
+          </span>
+          <span className="min-w-0 flex-1 truncate">{computer.label}</span>
+          <span className="flex max-w-[48%] items-center gap-1.5 text-xs text-sidebar-muted-foreground">
+            <PacConnectionDot phase={computer.phase} size="sm" />
+            <span className="truncate">{status}</span>
+          </span>
+        </PopoverTrigger>
+        <PopoverPopup side="right" sideOffset={8} padding="compact" aria-label={computer.label}>
+          <div className="flex max-w-60 items-center gap-2 text-sm font-medium">
+            <span className="min-w-0 wrap-anywhere">{computer.label}</span>
+            {computer.isLocal && <PacLocalTag />}
+          </div>
+          <div className="mt-1 text-xs text-pac-muted">
+            {[os, status, gt`Workspaces · ${{ count }}`].filter(Boolean).join(" · ")}
+          </div>
+          {items.length > 0 && (
+            <div className="mt-2 flex flex-col gap-0.5 border-t border-border/60 pt-1.5">
+              {items.map((item) => (
+                <Fragment key={item.id}>
+                  {item.separatorBefore && <div className="my-1 border-t border-border/60" />}
                   <button
                     type="button"
-                    className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-pac-sm text-sidebar-foreground outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus data-popup-open:bg-sidebar-row-active pointer-coarse:min-h-11"
-                  />
-                }
-              >
-                <span className="shrink-0 text-sidebar-muted-foreground">
-                  <ComputerIcon machine={computer.machine} size={16} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{computer.label}</span>
-                <span className="flex max-w-[48%] items-center gap-1.5 text-xs text-sidebar-muted-foreground">
-                  <PacConnectionDot phase={computer.phase} size="sm" />
-                  <span className="truncate">{status}</span>
-                </span>
-              </PopoverTrigger>
-              <PopoverPopup
-                side="right"
-                sideOffset={8}
-                padding="compact"
-                aria-label={computer.label}
-              >
-                <div className="flex max-w-60 items-center gap-2 text-sm font-medium">
-                  <span className="min-w-0 wrap-anywhere">{computer.label}</span>
-                  {computer.isLocal && <PacLocalTag />}
-                </div>
-                <div className="mt-1 text-xs text-pac-muted">
-                  {[os, status, gt`Workspaces · ${{ count }}`].filter(Boolean).join(" · ")}
-                </div>
-              </PopoverPopup>
-            </DetailsPopover>
-          </li>
-        );
-      })}
+                    disabled={item.disabled}
+                    className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-popover-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus disabled:opacity-50 pointer-coarse:min-h-11"
+                    onClick={(event) => {
+                      setOpen(false);
+                      actions?.onAction(computer, item.id, event);
+                    }}
+                  >
+                    <WorkComputerActionIcon action={item.id} />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+          )}
+        </PopoverPopup>
+      </DetailsPopover>
+    </li>
+  );
+}
+
+function WorkComputerRows(props: WorkComputerListProps) {
+  return (
+    <ul className="flex min-w-0 flex-col">
+      {localFirst(props.computers).map((computer) => (
+        <WorkComputerRow
+          key={computer.id}
+          computer={computer}
+          projectCount={props.projectCountByComputer.get(computer.id) ?? 0}
+          actions={props.actions}
+        />
+      ))}
     </ul>
   );
 }

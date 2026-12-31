@@ -60,9 +60,8 @@ export function DeviceNodeRetry({ onReconnected }: { onReconnected?: (() => void
       }
     } catch (cause) {
       setError(mainProcessErrorText(cause) ?? gt`Something went wrong.`);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   return (
@@ -120,7 +119,7 @@ export function PacDeviceNodeSection({ node }: { readonly node: PacDeviceNode })
       {node.state === "connected" && node.devices.length === 0 ? (
         <p className="px-4 pb-3 text-xs text-muted-foreground">
           <T>
-            Install Pac on another computer and sign in: your cloud computer's Agent can then work
+            Install PAC on another computer and sign in: your cloud computer's Agent can then work
             there too.
           </T>
         </p>

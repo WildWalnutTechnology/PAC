@@ -12,6 +12,8 @@ import { cn } from "~/lib/utils";
 
 import type { SystemUpdatePhase } from "../settings/systemUpdate";
 import { useSystemUpdate } from "../settings/useSystemUpdate";
+
+
 import { ThemeLogo } from "../shell/ThemeLogo";
 import { usePacComputer } from "../usePacApi";
 import { RESTART_STEPS, type RestartStep, updateRestartView } from "./updateRestart.logic";
@@ -125,12 +127,19 @@ export function UpdateRestartNotice({
             tabIndex={-1}
             className="flex flex-col items-center gap-5 px-6 pt-8 pb-6 text-center outline-none"
           >
-            <span data-pac-update-restart-mark="" aria-hidden>
-              <ThemeLogo data-pac-loader="" width={84}>
-                <span data-pac-loader-light="" />
-              </ThemeLogo>
-            </span>
-            <div className="flex flex-col gap-1.5" aria-live="polite">
+            {((
+              <span data-pac-update-restart-mark="" aria-hidden>
+                <ThemeLogo data-pac-loader="" width={84}>
+                  <span data-pac-loader-light="" />
+                </ThemeLogo>
+              </span>
+            ))}
+            <div
+              className={
+                ("flex flex-col gap-1.5")
+              }
+              aria-live="polite"
+            >
               <AlertDialogTitle>
                 {content.kind === "done"
                   ? content.version
@@ -140,6 +149,7 @@ export function UpdateRestartNotice({
                     ? gt`Restoring the previous ACO version`
                     : gt`PAC is restarting to update`}
               </AlertDialogTitle>
+
               <AlertDialogDescription>
                 {content.kind === "done"
                   ? gt`The cloud computer is connected again.`
@@ -175,7 +185,10 @@ export function UpdateRestartNotice({
           </div>
         ) : null}
         {content && content.kind !== "done" ? (
-          <div className="flex justify-center px-6 pb-5">
+          <div
+            className="flex justify-center px-6 pb-5"
+            data-phone-dialog-actions={(undefined)}
+          >
             <Button
               variant="ghost-muted"
               size="sm"

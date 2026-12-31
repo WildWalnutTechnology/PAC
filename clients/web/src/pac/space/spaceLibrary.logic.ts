@@ -14,6 +14,22 @@ export function visibleSpaces(spaces: readonly SpaceSummary[], collaboration: bo
   return collaboration ? spaces : spaces.filter((space) => !isReceivedSpace(space));
 }
 
+// A remote computer may use the same project id. Only local memberships
+// can turn a project from this computer into a received project.
+export function personalProjects<P extends { readonly id: string }>(
+  projects: readonly P[],
+  spaces: readonly SpaceSummary[],
+) {
+  const received = new Set(
+    spaces
+      .filter(
+        (space) => !space.sharedFrom && !space.id.startsWith("remote.") && isReceivedSpace(space),
+      )
+      .map((space) => space.projectId),
+  );
+  return projects.filter((project) => !received.has(project.id));
+}
+
 type Result<Project> =
   | { name: string; project: Project; space: SpaceSummary | undefined }
   | { name: string; project: null; space: SpaceSummary };

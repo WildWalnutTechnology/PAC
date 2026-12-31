@@ -4,7 +4,8 @@
     <script>
       (function () {
         // Keep the old window toolbar out of the first iPhone paint while modules load.
-        if (/iPhone|iPod/i.test(navigator.userAgent)) {
+        if (!/iPad/i.test(navigator.userAgent) && (/iPhone|iPod/i.test(navigator.userAgent)
+            || new URLSearchParams(location.search).get("pac_layout") === "phone")) {
           document.documentElement.setAttribute("data-phone-calendar", "loading");
         }
         var supported = ["en", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"];
@@ -39,8 +40,13 @@
     <title data-pac-i18n>日历</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="phone.css" />
+    <link rel="stylesheet" href="work.css" />
   </head>
   <body>
+    <nav id="views">
+      <button id="to-work"></button><button id="to-calendar"></button>
+    </nav>
+    <section id="work" hidden></section>
     <header class="bar">
       <div class="nav">
         <button data-pac-i18n id="prev" class="icon" aria-label="上个月">‹</button>
@@ -72,6 +78,11 @@
         <div class="editor-fields">
           <h2 data-pac-i18n id="editor-title" tabindex="-1">新建日程</h2>
           <label data-pac-i18n>标题<input name="title" required maxlength="200" autocomplete="off" /></label>
+          <div id="work-fields">
+            <select name="category" aria-label="类型"></select>
+            <label id="done-line"><input type="checkbox" name="done" /><span></span></label>
+            <input type="url" name="prUrl" placeholder="https://github.com/org/repo/pull/123" aria-label="GitHub PR" />
+          </div>
           <label data-pac-i18n class="check"><input type="checkbox" name="allDay" />全天</label>
           <div class="row">
             <label data-pac-i18n>开始<input name="start" type="datetime-local" required /></label>

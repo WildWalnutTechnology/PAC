@@ -1,5 +1,6 @@
 import { Persistence } from "@t3tools/client-runtime/platform";
 import * as Schema from "effect/Schema";
+import { activeSshDiagnostic, localSshProblem } from "./computerSync.logic";
 
 const isPersistenceError = Schema.is(Persistence.ConnectionPersistenceError);
 
@@ -13,9 +14,10 @@ export function retryableRegistrationFailure(cause: unknown): boolean {
   const tagged = typeof cause === "object" && cause !== null ? cause : null;
   const tag = tagged && "_tag" in tagged ? tagged._tag : null;
   const detail = tagged && "detail" in tagged ? String(tagged.detail) : "";
-  const text = [String(cause), detail].join(" ");
+  const text = activeSshDiagnostic([String(cause), detail].join(" "));
   if (
     tag === "ConnectionBlockedError" ||
+    localSshProblem(text) !== null ||
     /host[ -]?key|remote host identification|permission denied|publickey|authentication failed|unauthori[sz]ed|forbidden|sign in|signed out|cancel(?:led|ed)|credential|\b(?:401|403)\b|主机密钥|权限不足|登录失效/iu.test(
       text,
     )

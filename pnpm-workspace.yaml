@@ -2,6 +2,7 @@ packages:
   - aco/server
   - aco/runtime
   - clients/web
+  - clients/native
   - clients/packages/*
   - shared/*
   - t3/packages/*

@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 
-export const ProjectOrder = Schema.Array(Schema.String);
+import { ProjectOrder } from "./projectLayout.logic";
+export { ProjectOrder };
 export const ProjectAssignments = Schema.Record(Schema.String, Schema.String);
 
 export function useProjectOrganization(userKey: string) {

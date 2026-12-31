@@ -1,10 +1,5 @@
-import {
-  type CSSProperties,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { type CSSProperties, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useAvatarMotion, watchPortrait } from "../playback.ts";
 import { Buddy, type PortraitState } from "./buddy.js";
 import { portraitFor, portraitHairColor } from "../portraits.ts";
 import { spiritOf } from "../appearance.ts";
@@ -30,15 +25,6 @@ export interface PortraitAvatarProps {
   crop?: "tight";
 }
 
-const query = "(prefers-reduced-motion: reduce)";
-function subscribeMotion(listener: () => void) {
-  const media = window.matchMedia(query);
-  media.addEventListener("change", listener);
-  return () => media.removeEventListener("change", listener);
-}
-const prefersStill = () => window.matchMedia(query).matches;
-const serverStill = () => true;
-
 export function PortraitAvatar({
   bot,
   size = 36,
@@ -56,8 +42,7 @@ export function PortraitAvatar({
 }: PortraitAvatarProps) {
   const svg = useRef<SVGSVGElement>(null);
   const player = useRef<Buddy | null>(null);
-  const reduced = useSyncExternalStore(subscribeMotion, prefersStill, serverStill);
-  const still = reduced || !motion;
+  const still = !useAvatarMotion(motion);
   const compact = crop === "tight" || size < 44;
   const spirit = spiritOf(bot.avatar?.split("|", 1)[0]);
   const portrait = spirit ? undefined : portraitFor(bot.botId, bot.avatar);
@@ -82,29 +67,9 @@ export function PortraitAvatar({
       idleTricks: initialIdleTricks(),
     });
     player.current = buddy;
-    let frame = 0;
-    let last = 0;
-    let visible = false;
-    function tick(ms: number) {
-      buddy.step(last ? Math.min((ms - last) / 1000, 0.05) : 0, ms);
-      last = ms;
-      frame = requestAnimationFrame(tick);
-    }
-    function sync() {
-      cancelAnimationFrame(frame);
-      last = 0;
-      if (visible && !document.hidden && !still) frame = requestAnimationFrame(tick);
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? false;
-      sync();
-    });
-    if (!still) observer.observe(element);
-    document.addEventListener("visibilitychange", sync);
+    const stop = still ? undefined : watchPortrait(element, buddy);
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", sync);
+      stop?.();
       buddy.dispose();
       player.current = null;
     };

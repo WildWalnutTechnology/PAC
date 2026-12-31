@@ -147,6 +147,95 @@ test("unchanged, selection-only and canceled changes do not write", async (t) =>
   assert.equal(writes.length, 0);
 });
 
+// Like fixAutosize, measurement mutates the Plait objects in place, returning
+// a new array only when a shape has been adjusted.
+const label = () => ({ id: "label", points: [[0, 0], [20, 10]], pacAutosize: true });
+function measure(children) {
+  if (!children[0].pacAutosize) return children;
+  delete children[0].pacAutosize;
+  children[0].points[1] = [80, 32];
+  return [...children];
+}
+
+test("iPhone open, viewport changes and reapplying a remote snapshot never save text measurements", async (t) => {
+  for (let open = 0; open < 2; open++) {
+    const source = [label()];
+    const { draft, writes } = session(t, { previewAutosize: true }, source);
+    const rendered = draft.autosize(source, undefined, measure);
+    assert.deepEqual(rendered[0].points[1], [80, 32]);
+    assert.deepEqual(source, [label()]);
+    draft.update(structuredClone(rendered));
+    draft.update(structuredClone(rendered), { themeColorMode: "default" }, true);
+    assert.equal(draft.dirty, false);
+    await draft.flush();
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("a viewport event still saves a direct file import and an explicit theme edit", async (t) => {
+  const { draft, writes } = session(t, { previewAutosize: true });
+  const imported = [{ id: "file" }];
+  draft.update(imported, "dark", true);
+  await draft.flush();
+  draft.update(imported, "default");
+  await draft.flush();
+  assert.deepEqual(writes.map((write) => write.theme.themeColorMode), ["dark", "default"]);
+  assert.deepEqual(writes[0].children, imported);
+});
+
+test("iPhone autosaves real edits without resizing untouched shapes", async (t) => {
+  const source = [label()];
+  const first = Promise.withResolvers();
+  const { draft, writes } = session(t, { previewAutosize: true, delay: 0, onSaved: first.resolve }, source);
+  const rendered = draft.autosize(source, undefined, measure);
+  const stroke = { id: "ink", points: [[1, 2]] };
+  rendered.unshift(stroke);
+  draft.update(rendered);
+  await first.promise;
+  await draft.flush();
+  assert.deepEqual(writes[0].children, [stroke, label()]);
+  draft.update(rendered);
+  assert.equal(draft.dirty, false);
+  rendered[1].points[1] = [120, 40];
+  draft.update(rendered);
+  await draft.flush();
+  assert.deepEqual(writes[1].children, rendered);
+  assert.equal(writes[1].version, 5);
+});
+
+test("a measured label does not overwrite another device's edit on a conflict", async (t) => {
+  const source = [label()];
+  const remote = { id: "label", points: [[0, 0], [80, 32]] };
+  const { draft, acknowledgements } = session(t, {
+    previewAutosize: true,
+    async save(id, version, children) {
+      if (version === 4) throw Object.assign(new Error("conflict"), { status: 409 });
+      return { id, version: version + 1, children };
+    },
+    async load(id) { return { id, version: 6, children: [remote] }; },
+  }, source);
+  const rendered = draft.autosize(source, undefined, measure);
+  draft.update([...rendered, { id: "ink" }]);
+  const saving = draft.flush();
+  draft.update([...rendered, { id: "ink" }, { id: "more" }]);
+  await saving;
+  const merged = [remote, { id: "ink" }, { id: "more" }];
+  assert.deepEqual(acknowledgements[0].replacement.children, merged);
+  assert.deepEqual(acknowledgements[1].saved.children, merged);
+  draft.update(merged);
+  assert.equal(draft.dirty, false);
+});
+
+test("desktop and iPad keep persisting their text measurements", async (t) => {
+  const source = [label()];
+  const { draft, writes } = session(t, {}, source);
+  const rendered = draft.autosize(source, undefined, measure);
+  await draft.flush();
+  assert.deepEqual(writes[0].children, rendered);
+  assert.equal(writes[0].children[0].pacAutosize, undefined);
+  assert.deepEqual(writes[0].children[0].points[1], [80, 32]);
+});
+
 test("a legacy theme survives a cross-device edit and a conflict as a Plait theme", async (t) => {
   const { draft, acknowledgements } = session(t, {
     async save(id, version, children, theme) {

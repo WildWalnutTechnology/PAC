@@ -1,0 +1,7 @@
+#!/bin/sh
+# Xvfb's startup resolution is its RandR ceiling. Start the app at a normal
+# desktop size until the first PAC window sends its own dimensions.
+xrandr --newmode pac-initial 83.50 1280 1352 1480 1680 800 803 809 831 -hsync +vsync &&
+  xrandr --addmode screen pac-initial && xrandr --output screen --mode pac-initial
+openbox --config-file /config/.config/openbox/pac.xml &
+exec /usr/bin/python3 /opt/pac-window/files.py

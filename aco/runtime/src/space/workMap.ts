@@ -1,5 +1,5 @@
 import { Supervisor } from "./supervisor/supervisor.ts";
-import { Collaboration } from "./collaboration.ts";
+import { Collaboration, projectHasThread } from "./collaboration.ts";
 import {
   WORK_SUMMARY_VERSION,
   isWorkPlaceholder,
@@ -11,7 +11,7 @@ import type { PacProject, PacRuntimeContext, ProjectThreadFacts } from "../modul
 import type { BotsService } from "../bots/module.ts";
 import { openPacDb, type PacDb } from "../store/sqlite.ts";
 import { isRecord, PacHttpError } from "../util.ts";
-import { summaryText, workGoalInstructions } from "./workSummary.ts";
+import { Rejections, summaryText, workGoalInstructions } from "./workSummary.ts";
 
 type Entry = Omit<SessionWork, "topicLocked" | "linksLocked"> & {
   revision: string;
@@ -88,6 +88,10 @@ function needsReview(fact: ProjectThreadFacts, row: Entry) {
   );
 }
 
+function rejectionKey(project: string, fact: ProjectThreadFacts) {
+  return JSON.stringify([WORK_SUMMARY_VERSION, project, fact.threadId, fact.revision]);
+}
+
 function prompt(
   batch: ProjectThreadFacts[],
   directory: Map<string, string>,
@@ -115,8 +119,9 @@ function prompt(
 export class WorkMap {
   readonly supervisor: Supervisor;
   readonly collaboration: Collaboration;
-  private readonly db: PacDb;
+  readonly db: PacDb;
   private readonly pending = new Map<string, Promise<boolean>>();
+  private readonly rejections = new Rejections();
   private closed = false;
   private readonly ctx: PacRuntimeContext;
   constructor(ctx: PacRuntimeContext) {
@@ -125,6 +130,7 @@ export class WorkMap {
       "CREATE TABLE work (project TEXT, thread TEXT, data TEXT NOT NULL, PRIMARY KEY(project,thread)); CREATE TABLE leads (project TEXT PRIMARY KEY, bot TEXT NOT NULL);",
       "CREATE TABLE teams (project TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE conversations (project TEXT, bot TEXT, task TEXT NOT NULL, PRIMARY KEY(project,bot)); CREATE TABLE deliveries(project TEXT, request TEXT, digest TEXT NOT NULL, PRIMARY KEY(project,request));",
       "CREATE TABLE supervisor(project TEXT PRIMARY KEY, data TEXT NOT NULL, active INTEGER NOT NULL);",
+      "CREATE TABLE invitations(project TEXT,thread TEXT,message TEXT,bot TEXT,member TEXT,status TEXT NOT NULL,reply TEXT NOT NULL DEFAULT '',request TEXT,failures INTEGER DEFAULT 0,PRIMARY KEY(project,message,bot)); CREATE INDEX invitation_pending ON invitations(status);",
     ]);
     this.collaboration = new Collaboration(ctx, this.db);
     this.supervisor = new Supervisor(ctx, this.db, this.collaboration);
@@ -134,10 +140,18 @@ export class WorkMap {
     this.supervisor.close();
     this.db.close();
   }
-  facts(project: string) {
-    if (!this.ctx.t3?.projectThreadFacts || this.closed)
+  private directory() {
+    const read = this.ctx.t3?.projectThreadFacts;
+    if (!read || this.closed)
       throw new PacHttpError(503, "unavailable", "Session directory unavailable.");
-    return new Map(this.ctx.t3.projectThreadFacts(project).map((f) => [f.threadId, f]));
+    return read;
+  }
+  facts(project: string) {
+    return new Map(this.directory()(project).map((f) => [f.threadId, f]));
+  }
+  hasThread(project: string, thread: string) {
+    this.directory();
+    return projectHasThread(this.ctx, project, thread);
   }
   lead(project: PacProject) {
     const team = this.collaboration.saved(project.id);
@@ -168,6 +182,9 @@ export class WorkMap {
     );
     return row ? (JSON.parse(row.data) as Entry) : entry(fact);
   }
+  private reviewable(project: string, fact: ProjectThreadFacts, row: Entry) {
+    return needsReview(fact, row) && !this.rejections.paused(rejectionKey(project, fact));
+  }
   private save(project: string, row: Entry) {
     this.db.run(
       "INSERT OR REPLACE INTO work VALUES(?,?,?)",
@@ -191,7 +208,7 @@ export class WorkMap {
     let pending = false;
     const sessions = [...facts.values()].map((fact): SessionWork => {
       const row = saved.get(fact.threadId) ?? entry(fact);
-      pending ||= needsReview(fact, row);
+      pending ||= this.reviewable(project.id, fact, row);
       const dependencies = (row.manualLinks ?? row.dependencies).filter((d) =>
         facts.has(d.upstream),
       );
@@ -300,7 +317,7 @@ export class WorkMap {
     const batch: ProjectThreadFacts[] = [];
     for (const f of facts.values()) {
       const old = saved.get(f.threadId) ?? entry(f);
-      if (!needsReview(f, old)) continue;
+      if (!this.reviewable(project.id, f, old)) continue;
       before.set(f.threadId, old);
       batch.push(f);
       if (batch.length === 20) break;
@@ -321,14 +338,14 @@ export class WorkMap {
         return requests;
       }),
     );
-    if (!raw || this.closed) return false;
+    if (!raw?.trim() || this.closed) return false;
     let result: unknown;
     try {
       result = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/giu, ""));
     } catch {
-      return false;
+      // Unreadable output rejects every row of the batch below.
     }
-    if (!Array.isArray(result)) return false;
+    const rows: unknown[] = Array.isArray(result) ? result : [];
     const current = this.facts(project.id);
     let accepted = 0;
     for (const f of batch) {
@@ -338,8 +355,11 @@ export class WorkMap {
         JSON.stringify(row) !== JSON.stringify(before.get(f.threadId))
       )
         continue;
-      const data: unknown = result.find((item) => isRecord(item) && item.threadId === f.threadId);
-      if (!isRecord(data)) continue;
+      const data = rows.find((item) => isRecord(item) && item.threadId === f.threadId);
+      if (!isRecord(data)) {
+        this.rejections.add(rejectionKey(project.id, f));
+        continue;
+      }
       try {
         const topic = data.topic === "" ? "" : field(data.topic, 48);
         const progress = data.progress === "" ? "" : field(data.progress, 160);
@@ -364,6 +384,7 @@ export class WorkMap {
         accepted++;
       } catch (error) {
         if (!(error instanceof PacHttpError)) throw error;
+        this.rejections.add(rejectionKey(project.id, f));
       }
     }
     return accepted > 0;

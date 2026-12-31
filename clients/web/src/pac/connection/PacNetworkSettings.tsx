@@ -26,8 +26,12 @@ import { Spinner } from "~/components/ui/spinner";
 import { pacBridge, usePacSnapshot } from "../account/pacAccountStore";
 import { changeConnectionMode } from "./computerActions";
 import { PacDeviceNodeSection } from "./PacDeviceNodeSection";
-import { confirmedConnectionMode, mainProcessErrorText } from "./computerSync.logic";
-import { ConnectionModePicker } from "./ConnectionModePicker";
+import {
+  confirmedConnectionMode,
+  connectionChoice,
+  mainProcessErrorText,
+} from "./computerSync.logic";
+import { ConnectionModePicker, useConnectionChoiceNote } from "./ConnectionModePicker";
 import { useConnectionModeChange } from "./useConnectionModeChange";
 import { useRouteInfo } from "./useRouteInfo";
 
@@ -85,8 +89,8 @@ export function PacNetworkSettings() {
             )}
             <p className="px-4 pb-3 text-xs text-muted-foreground">
               <T>
-                Relay only protects future connections. It cannot erase an IP address the cloud
-                computer has already seen.
+                PAC Channel mode only protects future connections. It cannot erase an IP address the
+                cloud computer has already seen.
               </T>
             </p>
           </SettingsSection>
@@ -110,21 +114,11 @@ function RouteLabel({ computer }: { readonly computer: PacComputer }) {
   if (mode === "switching") return null;
   if (!info) return <>{gt`Not connected`}</>;
   if (info.path === "gateway" || info.path === "relay") {
-    const region = info.relayRegion;
-    if (!region) {
-      return (
-        <>
-          {info.latencyMs === null
-            ? gt`Through a relay`
-            : gt`Relay · ${{ latency: info.latencyMs }} ms`}
-        </>
-      );
-    }
     return (
       <>
         {info.latencyMs === null
-          ? gt`Relay ${{ region }}`
-          : gt`Relay ${{ region }} · ${{ latency: info.latencyMs }} ms`}
+          ? gt`PAC Channel`
+          : gt`PAC Channel · ${{ latency: info.latencyMs }} ms`}
       </>
     );
   }
@@ -140,7 +134,10 @@ function RouteLabel({ computer }: { readonly computer: PacComputer }) {
   return <>{gt`Connecting…`}</>;
 }
 
-/** The connection policy belongs to the cloud computer across all devices. */
+/**
+ * Auto and PAC Channel are a policy of the cloud computer across all devices. Direct is this
+ * device's own choice within Auto.
+ */
 export function ConnectionModeRow({
   computer,
   title,
@@ -153,8 +150,9 @@ export function ConnectionModeRow({
   readonly phoneList?: boolean;
 }) {
   const gt = useGT();
-  const mode = confirmedConnectionMode(computer);
+  const mode = connectionChoice(computer);
   const change = useConnectionModeChange(mode, (next) => changeConnectionMode(computer.id, next));
+  const note = useConnectionChoiceNote(mode);
 
   const description =
     mode === "switching"
@@ -162,9 +160,8 @@ export function ConnectionModeRow({
         ? gt`Waiting for the cloud computer to close the direct connection.`
         : gt`Waiting for the cloud computer to confirm Auto mode.`
       : mode === "gateway"
-        ? gt`PAC won’t try a direct connection, even if the relay is unavailable.`
-        : (change.deviceNotice ??
-          gt`Tries a direct connection first, then a relay. The cloud computer may see your public IP.`);
+        ? note
+        : (change.deviceNotice ?? note);
 
   const picker = (
     <ConnectionModePicker
@@ -199,8 +196,8 @@ export function ConnectionModeRow({
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{gt`Switch to Auto?`}</AlertDialogTitle>
-            <AlertDialogDescription>{change.autoWarning}</AlertDialogDescription>
+            <AlertDialogTitle>{change.confirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{change.confirmWarning}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose disabled={change.submitting} render={<Button variant="outline" />}>
@@ -208,7 +205,7 @@ export function ConnectionModeRow({
             </AlertDialogClose>
             <Button variant="destructive" disabled={change.submitting} onClick={change.confirm}>
               {change.submitting ? <Spinner size="sm" /> : null}
-              {gt`Use Auto`}
+              {change.confirmLabel}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

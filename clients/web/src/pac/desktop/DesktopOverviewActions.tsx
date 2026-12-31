@@ -1,3 +1,4 @@
+
 import type { DesktopSpace } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
 import {
@@ -123,9 +124,8 @@ export function DesktopOverviewActions(props: {
       setAction(null);
     } catch (error) {
       props.onError(error);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
 
   return (
@@ -340,7 +340,9 @@ export function DesktopOverviewActions(props: {
                 variant="ghost"
                 disabled={saving}
                 onClick={() => setAction(null)}
-              >{gt`Cancel`}</Button>
+              >
+                {(gt`Cancel`)}
+              </Button>
               {(rename || !blocked) && (
                 <Button
                   type="submit"

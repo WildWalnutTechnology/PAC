@@ -121,10 +121,6 @@
   color: var(--color-pac-fg);
   border-radius: 8px;
 }
-[data-pac-space-card][data-tree-destination] {
-  --pac-folder-body: var(--pac-folder-body-selected);
-  background-color: light-dark(#e5e5e4, #333339);
-}
 [data-tree-ghost] {
   position: absolute;
   right: 0;
@@ -305,7 +301,6 @@
 [data-tree-menu] [role="menuitem"] svg {
   width: 16px;
   height: 16px;
-  stroke-width: 1.5;
 }
 [data-tree-menu] [role="menuitem"]:is([data-highlighted], [data-popup-open]),
 [data-tree-picker] :is([data-slot="combobox-item"], [data-slot="select-item"])[data-highlighted] {
@@ -580,5 +575,36 @@
 @media (pointer: coarse) {
   [data-tree-picker] [data-slot="combobox-item"] {
     min-height: 44px;
+  }
+}
+
+[data-phone-tree-editor] {
+  & [data-tree-tools],
+  & [data-tree-batch],
+  & [data-tree-error] {
+    position: static;
+    transform: none;
+  }
+  & [data-tree-tool],
+  & [data-tree-more] {
+    width: 44px;
+    height: 44px;
+  }
+  /* Use the next grid row for batch actions, outside the scrolling pane. */
+  & [data-tree-batch] {
+    margin: 4px auto;
+  }
+  & [data-work-left]:has(~ [data-tree-batch]) {
+    padding-bottom: 8px;
+    scroll-padding-bottom: 8px;
+  }
+  & [data-tree-name] {
+    min-width: 0;
+    flex: 1;
+    height: 44px;
+  }
+  & [data-tree-chosen] {
+    background: var(--work-hover);
+    border-radius: 12px;
   }
 }

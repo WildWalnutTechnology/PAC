@@ -242,18 +242,16 @@ export function ComputerStatusCard(props: {
     mode === "switching"
       ? gt`Switching…`
       : mode === "gateway"
-        ? gt`Relay only`
+        ? gt`PAC Channel`
         : mode === "direct"
           ? gt`Auto`
           : null;
   const path = [
     route?.path === "direct"
       ? gt({ context: "connection path, peer to peer" })`Direct`
-      : route?.path === "relay" && route.relayRegion
-        ? gt`Relay ${{ region: route.relayRegion }}`
-        : route?.path === "relay" || route?.path === "gateway"
-          ? gt({ context: "connection path through a relay server" })`Relay`
-          : null,
+      : route?.path === "relay" || route?.path === "gateway"
+        ? gt`PAC Channel`
+        : null,
     route?.latencyMs != null ? number(route.latencyMs) + "\u00a0ms" : null,
   ]
     .filter(Boolean)

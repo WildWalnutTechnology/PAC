@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
@@ -1595,7 +1597,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   render={<Button variant="outline" disabled={isUpdatingDesktopServerExposure} />}
                 >
                   <span className="[text-box:trim-both_cap_alphabetic]">
-                    <T>Cancel</T>
+                    {(<T>Cancel</T>)}
                   </span>
                 </AlertDialogClose>
                 <Button

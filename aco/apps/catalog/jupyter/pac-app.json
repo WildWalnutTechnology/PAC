@@ -1,0 +1,11 @@
+{
+  "id": "catalog.jupyter",
+  "version": "2026.11.24",
+  "description": "JupyterLab：写 Python 笔记本、跑数据分析。登录由 PAC 的应用网关负责，笔记本本身不再要令牌。",
+  "category": "data",
+  "tags": ["agent-toolbox"],
+  "ui": { "title": "JupyterLab", "icon": "notebook", "entry": "/lab" },
+  "runtime": { "compose": "docker-compose.yml", "service": "web", "port": 8888, "health": "/api" },
+  "data": { "volumes": [] },
+  "needs": { "memory_mb": 1024, "network": "egress", "idle_stop": "1h" }
+}

@@ -9,7 +9,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 
-import { pacBrand } from "./pac/i18nBrand"; // PAC: no T3 name in error messages.
+import { productName } from "./pac/product"; // PAC: use the current product name in errors.
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;
@@ -87,7 +87,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "project-create-failed",
-        errorMessage(error, pacBrand("T3 Code could not add the project.")),
+        errorMessage(error, `${productName()} could not add the project.`),
       );
     }
   }
@@ -101,7 +101,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "thread-open-failed",
-        pacBrand("T3 Code could not open a new thread for the project."),
+        `${productName()} could not open a new thread for the project.`,
       );
     }
     return {
@@ -115,7 +115,7 @@ export async function handleDesktopAppActivationRequest(
     return failure(
       request.requestId,
       "thread-open-failed",
-      errorMessage(error, pacBrand("T3 Code could not open a new thread for the project.")),
+      errorMessage(error, `${productName()} could not open a new thread for the project.`),
     );
   }
 }

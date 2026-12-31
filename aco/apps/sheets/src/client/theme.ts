@@ -3,16 +3,42 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 const mq = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-// 应用运行在 PAC 窗口内，使用自己的可用宽高。横屏手机继续使用触屏工具栏。
-const phone = typeof matchMedia === "function" ? matchMedia(
+// 手机身份和可用空间分开。平板分屏保留触控公式键、折叠工具栏与菜单返回，
+// 但不接管宿主导航，也不切换到手机首页或手机模板。
+const ua = globalThis.navigator?.userAgent ?? "";
+const phoneHost = typeof location !== "undefined" && new URLSearchParams(location.search).get("pac_layout") === "phone";
+const touch = typeof matchMedia === "function" ? matchMedia("(any-pointer: coarse)") : null;
+const fixedPhone = !/iPad/i.test(ua) && (phoneHost || /iPhone|iPod/i.test(ua));
+const allowTouchPhone = !/iPad|Macintosh|Windows NT|CrOS|X11/i.test(ua);
+function phoneDevice() {
+  if (fixedPhone) return true;
+  if (!allowTouchPhone || !touch?.matches || typeof screen === "undefined") return false;
+  const shortSide = Math.min(screen.width, screen.height);
+  return shortSide > 0 && shortSide <= 500;
+}
+const narrowTouch = typeof matchMedia === "function" ? matchMedia(
   "(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-width: 959px) and (max-height: 450px)",
 ) : null;
-const observePhone = (notify: () => void) => {
-  phone?.addEventListener("change", notify);
-  return () => phone?.removeEventListener("change", notify);
+
+export function sheetLayout() {
+  return phoneDevice() ? "phone" : narrowTouch?.matches ? "compact" : "regular";
+}
+
+const observeLayout = (notify: () => void) => {
+  narrowTouch?.addEventListener("change", notify);
+  touch?.addEventListener("change", notify);
+  return () => {
+    narrowTouch?.removeEventListener("change", notify);
+    touch?.removeEventListener("change", notify);
+  };
 };
-export function usePhoneLayout() {
-  return useSyncExternalStore(observePhone, () => !!phone?.matches, () => false);
+
+export function useSheetLayout() {
+  return useSyncExternalStore(observeLayout, sheetLayout, () => "regular" as const);
+}
+
+export function useCompactControls() {
+  return useSheetLayout() !== "regular";
 }
 
 export function isDark() {
@@ -78,7 +104,7 @@ const PHONE_LIGHT = {
 const PHONE_DARK = {
   ...DARK, blue: "#56d9ac", headerSelBg: "#164135", headerFullBg: "#195542", selFill: "rgba(86,217,172,0.14)",
 };
-export const colors = () => phone?.matches ? (isDark() ? PHONE_DARK : PHONE_LIGHT) : (isDark() ? DARK : LIGHT);
+export const colors = () => phoneDevice() ? (isDark() ? PHONE_DARK : PHONE_LIGHT) : (isDark() ? DARK : LIGHT);
 
 /** 深色下：用户填了浅色底但没设文字颜色时，文字用深色保证看得清 */
 export function readableOn(bg: string) {

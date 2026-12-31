@@ -7,9 +7,26 @@
 <nav>PAC Community　·　<a href="index.html">中文</a>　·　<a href="?lang=en">English</a></nav>
 <img width="1560" src="pac-hero-zh.jpg" alt="PAC · 个人云电脑">
 <img width="1560" src="pac-ade-zh.jpg" alt="PAC ADE · 模型与工具">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pac-bots-dark-zh.webp">
+  <img loading="lazy" width="1220" src="pac-bots-light-zh.webp" alt="PAC BOT · 群聊">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pac-ppt-dark-zh.webp">
+  <img loading="lazy" width="1696" src="pac-ppt-light-zh.webp" alt="PAC PPT · 演示文稿">
+</picture>
 <img width="1560" src="pac-plan-zh.jpg" alt="Docs & Board · 企划和画板">
 <img width="1560" src="pac-data-zh.jpg" alt="Sheets & Calendar · 表格和日程">
 <img width="1560" src="pac-drive-zh.jpg" alt="Files · 私人云盘">
 <img width="1560" src="pac-connect-zh.jpg" alt="PAC App · 添加服务器">
-<script>if (new URLSearchParams(location.search).get("lang") === "en") { document.documentElement.lang = "en"; for (const i of document.images) i.src = i.src.replace("-zh.jpg", "-en.jpg"); }</script>
+<script>
+if (new URLSearchParams(location.search).get("lang") === "en") {
+  document.documentElement.lang = "en";
+  for (const source of document.querySelectorAll("source")) source.srcset = source.srcset.replace("-zh.", "-en.");
+  for (const image of document.images) {
+    image.src = image.src.replace("-zh.", "-en.");
+    image.alt = image.alt.split(" · ")[0];
+  }
+}
+</script>
 </html>

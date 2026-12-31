@@ -10,7 +10,7 @@ import { FilesWorkspaceView, type FilesQuery } from "./index";
 import { FileWindowVisible } from "./FileViews";
 import { PacNavigationButtons } from "../shell/PacSidebarToolbar";
 import { parentPath, filesSubpath } from "./files.logic";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { usePacResource } from "../usePacApi";
 
 /** Folder navigation belongs to this window, independently of the desktop route. */
@@ -58,7 +58,7 @@ function DesktopFilesContent({
   locate: boolean;
 }) {
   const gt = useGT();
-  const phone = usePacCompact();
+
 
   const host = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -72,7 +72,7 @@ function DesktopFilesContent({
       }),
     [],
   );
-  const overlay = phone || narrow;
+  const overlay = (narrow);
   const visible = overlay ? drawer : !collapsed;
   const toggle = () => (overlay ? setDrawer(!drawer) : setCollapsed(!collapsed));
   const [history, setHistory] = useState(() => ({

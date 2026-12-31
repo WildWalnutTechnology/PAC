@@ -108,6 +108,7 @@ export function SupervisorPlanPanel({
                       : task.sessionId
                         ? gt`Session` + " · " + (task.targetName ?? task.sessionId)
                         : gt`New conversation`}
+                    {[task.model, task.effort].map((choice) => choice && ` · ${choice}`)}
                   </div>
                   <p className="whitespace-pre-wrap">{task.prompt}</p>
                   {task.result && (

@@ -234,7 +234,13 @@ export function appearanceFiles(input: {
     { path: NodePath.join(icons, "LICENSE"), content: ICON_LICENSE },
     {
       path: chromeLauncher,
-      content: `#!/bin/sh\nexec ${input.chromeCommand.map(shellQuote).join(" ")} "$@"\n`,
+      // The first no-argument launch already opens the restored window. Further clicks or URLs
+      // join that verified profile via Chrome's normal command-line forwarding.
+      content: `#!/bin/sh
+state=$(curl -q --fail --silent --show-error --noproxy '*' --max-time 30 --unix-socket "$XDG_RUNTIME_DIR/web.sock" -X POST http://localhost/) || exit 1
+if [ "$state" = started ] && [ "$#" -eq 0 ]; then exit 0; fi
+exec ${input.chromeCommand.map(shellQuote).join(" ")} "$@"
+`,
       executable: true,
     },
     {

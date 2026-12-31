@@ -1,3 +1,4 @@
+
 import { trackSubmission } from "../submissionAnalytics";
 import {
   CLI_TOOLS,
@@ -224,10 +225,20 @@ function InstallSelection({ items, inventory, onAdded, onClose }: Props) {
             () => api.post<PacCliToolUpdateResult>(CLI_TOOLS.install(plan!.id)),
             (installed) => installed.ok,
           );
-          if (!result.ok)
+          if (!result.ok) {
+            const guidance = {
+              "package-present": gt`The npm package folder is in use. Check the existing installation and PATH before trying again.`,
+              "missing-command": gt`Installation finished but the command is missing. Check PATH and refresh CLI tools.`,
+              permission: gt`The package manager cannot write to the installation folder. Ask the computer administrator for help.`,
+              network: gt`Check the computer’s network connection and try the installation again.`,
+              timeout: gt`Installation timed out. Refresh CLI tools to check whether it finished before trying again.`,
+              manager: gt`The package manager could not install this tool. Check available space and refresh CLI tools before trying again.`,
+            };
+            const message = result.installFailure && guidance[result.installFailure];
             throw new Error(
-              result.output || gt`Installation failed. Refresh the CLI tools list and try again.`,
+              message || result.output || gt`Installation failed. Refresh the CLI tools list and try again.`,
             );
+          }
         }
         setDone((current) => [...current, item.key]);
         onAdded(item);
@@ -260,8 +271,9 @@ function InstallSelection({ items, inventory, onAdded, onClose }: Props) {
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogPopup
         data-pac-task-dialog=""
-        variant={compact ? "fullscreen" : "default"}
-        className={compact ? "" : "max-w-lg"}
+        data-aios-popup={(undefined)}
+        variant={("default")}
+        className={("max-w-lg")}
       >
         <DialogHeader>
           <DialogTitle>{gt`Install ${{ name: items[0]!.title }}`}</DialogTitle>
@@ -329,9 +341,11 @@ function InstallSelection({ items, inventory, onAdded, onClose }: Props) {
                       )}
                       {item.kind === "cli" && !supported && (
                         <SettingsNote>
-                          {plan
-                            ? gt`Install manually in the computer’s terminal, then refresh CLI tools.`
-                            : gt`See the project’s installation instructions for this computer.`}
+                          {plan && "administrator" in plan && plan.administrator
+                            ? gt`Ask an administrator to run this command on the computer, then refresh CLI tools.`
+                            : plan
+                              ? gt`Install manually in the computer’s terminal, then refresh CLI tools.`
+                              : gt`See the project’s installation instructions for this computer.`}
                         </SettingsNote>
                       )}
                       {item.kind === "skill" && !supported && (
@@ -384,7 +398,7 @@ function InstallSelection({ items, inventory, onAdded, onClose }: Props) {
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            {single && !pending.length ? gt`Close` : gt`Cancel`}
+            {single && !pending.length ? gt`Close` : (gt`Cancel`)}
           </Button>
           {(!single || pending.length > 0) && (
             <Button

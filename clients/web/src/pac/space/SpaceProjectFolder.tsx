@@ -1,6 +1,7 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { ChevronLeftIcon } from "lucide-react";
+
 import { useRef, useState } from "react";
 import { usePaperTouch } from "../shell/pacPhone";
 import FileBrowserPanel from "~/components/files/FileBrowserPanel";
@@ -36,32 +37,21 @@ export default function SpaceProjectFolder(props: {
       <DialogPopup
         data-pac-task-dialog=""
         className="w-full max-w-4xl"
-        {...(touch ? { initialFocus: titleRef, variant: "solid" as const } : {})}
-        data-pac-project-folder={touch ? "touch" : undefined}
+        {...(({}))}
+        data-pac-project-folder={(undefined)}
       >
         <DialogHeader>
           <div ref={titleRef} tabIndex={-1} className="flex min-w-0 items-center outline-none">
-            {touch && path && (
-              <button
-                type="button"
-                className="-ms-3 grid size-11 shrink-0 place-items-center sm:hidden"
-                aria-label={gt`Project files`}
-                onClick={() => setPath(null)}
-              >
-                <ChevronLeftIcon size={20} />
-              </button>
-            )}
+
             <DialogTitle>{gt`Project files`}</DialogTitle>
           </div>
         </DialogHeader>
         <DialogPanel>
           <div
             data-selected={path ? "" : undefined}
-            data-pac-project-file-split={touch ? "" : undefined}
+            data-pac-project-file-split={(undefined)}
             className={
-              touch
-                ? undefined
-                : "grid max-h-96 min-h-48 overflow-auto rounded-pac-card border border-border bg-card sm:grid-cols-2"
+              ("grid max-h-96 min-h-48 overflow-auto rounded-pac-card border border-border bg-card sm:grid-cols-2")
             }
           >
             <FileBrowserPanel
@@ -79,12 +69,10 @@ export default function SpaceProjectFolder(props: {
                 <h3 className="break-all text-xs font-medium">{path}</h3>
                 <pre
                   className={
-                    touch
-                      ? "mt-3 text-sm leading-relaxed"
-                      : "mt-2 whitespace-pre-wrap break-words text-xs"
+                    ("mt-2 whitespace-pre-wrap break-words text-xs")
                   }
                 >
-                  {file.data?.contents ?? file.error ?? gt`Loading…`}
+                  {file.data?.contents ?? file.error ?? <TouchLoading />}
                 </pre>
               </div>
             )}

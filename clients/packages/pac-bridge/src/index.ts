@@ -21,6 +21,7 @@ import type { PacNotchBridge } from "./notch.ts";
 import type { PacComputerChecks, PacDiagnosticReport } from "./diagnosticReport.ts";
 
 export * from "./notch.ts";
+export { makeSnapshotPublisher } from "./snapshotPublisher.ts";
 export * from "./diagnosticReport.ts";
 
 export type { PacRemoteScreenBridge };
@@ -84,7 +85,15 @@ export const PacAccountStateSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** The kind of that failure, when the host knows it; the UI words these in the person's language. */
   errorKind: Schema.optionalKey(
-    Schema.Literals(["browser", "stale", "expired", "unreachable", "intercepted", "session"]),
+    Schema.Literals([
+      "browser",
+      "stale",
+      "expired",
+      "code",
+      "unreachable",
+      "intercepted",
+      "session",
+    ]),
   ),
 });
 export type PacAccountState = typeof PacAccountStateSchema.Type;
@@ -92,6 +101,8 @@ export type PacAccountState = typeof PacAccountStateSchema.Type;
 export const PacComputerSchema = Schema.Struct({
   connectionRevision: Schema.optionalKey(Schema.Number),
   directConfirmationRequired: Schema.optionalKey(Schema.Boolean),
+  /** This device refuses relays for the computer. Only set while the account mode is "direct". */
+  directOnly: Schema.optionalKey(Schema.Boolean),
   id: Schema.String,
   label: Schema.String,
   /** The ssh target to register through upstream's SSH environments. */
@@ -126,6 +137,7 @@ export const PacAccountDeviceSchema = Schema.Struct({
   lastSeen: Schema.NullOr(Schema.String),
   /** Installed without the App (pac-node install): it has no sign-out, so it is removed from here. */
   headless: Schema.optional(Schema.Boolean),
+  enrollmentId: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/u))),
 });
 export type PacAccountDevice = typeof PacAccountDeviceSchema.Type;
 
@@ -237,6 +249,8 @@ export type PacDevicePairing = typeof PacDevicePairingSchema.Type;
 
 /** A one-time command that adds a computer without the App to the account (pac-node install). */
 export const PacDeviceInstallSchema = Schema.Struct({
+  code: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^pe_[a-f0-9]{40}$/u))),
+  enrollmentId: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/u))),
   /** ISO time the command stops working. */
   expiresAt: Schema.String,
   /** For a terminal on macOS or Linux. */
@@ -250,7 +264,17 @@ export type PacDeviceInstall = typeof PacDeviceInstallSchema.Type;
 export const PacPendingComputerSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
-  state: Schema.Literals(["payment", "processing", "setup", "review"]),
+  state: Schema.Literals([
+    "payment",
+    "processing",
+    "setup",
+    "review",
+    "invoice",
+    "backup",
+    "restoring",
+    "backing_up",
+  ]),
+  backupExpiresAt: Schema.optionalKey(Schema.Number),
 });
 export type PacPendingComputer = typeof PacPendingComputerSchema.Type;
 
@@ -286,6 +310,11 @@ export const PacSetConnectionModeInputSchema = Schema.Struct({
   mode: PacConnectionModeSchema,
 });
 
+export const PacSetDirectOnlyInputSchema = Schema.Struct({
+  computerId: Schema.String,
+  enabled: Schema.Boolean,
+});
+
 export const PacSetMaxRuntimeModeInputSchema = Schema.Struct({
   computerId: Schema.String,
   maxRuntimeMode: Schema.NullOr(PacRuntimeModeSchema),
@@ -319,6 +348,9 @@ export const PacRuntimeUpdateStatusSchema = Schema.Union([
 ]);
 export type PacRuntimeUpdateStatus = typeof PacRuntimeUpdateStatusSchema.Type;
 
+export const PacRuntimeChannelSchema = Schema.Literals(["stable", "dev"]);
+export type PacRuntimeChannel = typeof PacRuntimeChannelSchema.Type;
+
 /** A purchased computer as the account page shows it (plan, spec, region, renewal). */
 export const PacAccountComputerSchema = Schema.Struct({
   id: Schema.String,
@@ -343,14 +375,19 @@ export const PacAccountComputerSchema = Schema.Struct({
   /** Paid through, epoch milliseconds. */
   renewsAt: Schema.NullOr(Schema.Number),
   cancelAtPeriodEnd: Schema.Boolean,
+  billingMode: Schema.optionalKey(Schema.Literals(["subscription", "prepaid"])),
+  billingState: Schema.optionalKey(Schema.Literals(["review", "deletion", "action", "off"])),
+  prepaidRenewBy: Schema.optionalKey(Schema.Number),
+  nextChargeAt: Schema.optionalKey(Schema.Number),
   runtimeVersion: Schema.NullOr(Schema.String),
   runtimeUpdate: Schema.optionalKey(Schema.NullOr(PacRuntimeUpdateStatusSchema)),
+  /** "dev": also installs development builds. Missing from an older control plane or App. */
+  runtimeChannel: Schema.optionalKey(PacRuntimeChannelSchema),
   lastSeen: Schema.NullOr(Schema.Number),
 });
 export type PacAccountComputer = typeof PacAccountComputerSchema.Type;
 
-/** 实例概览 · 系统版本: the runtime the control plane rolls out and each release's notes. */
-export const PacRuntimeReleasesSchema = Schema.Struct({
+const runtimeReleasesFields = {
   /** The version pac-agent installs next; null when the control plane has none configured. */
   latest: Schema.NullOr(Schema.String),
   /** Newest first. */
@@ -364,6 +401,13 @@ export const PacRuntimeReleasesSchema = Schema.Struct({
       minAppVersion: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
+};
+
+/** 实例概览 · 系统版本: the runtime the control plane rolls out and each release's notes. */
+export const PacRuntimeReleasesSchema = Schema.Struct({
+  ...runtimeReleasesFields,
+  /** The development build for computers on that channel, with the notes it adds; missing when none. */
+  dev: Schema.optional(Schema.NullOr(Schema.Struct(runtimeReleasesFields))),
 });
 export type PacRuntimeReleases = typeof PacRuntimeReleasesSchema.Type;
 
@@ -392,6 +436,9 @@ export const PacInvoicesSchema = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       number: Schema.NullOr(Schema.String),
+      amountPaid: Schema.optionalKey(Schema.Number),
+      balanceCredit: Schema.optionalKey(Schema.Number),
+      dispute: Schema.optionalKey(Schema.Literals(["disputed", "lost"])),
       createdAt: Schema.NullOr(Schema.Number),
       amount: Schema.Number,
       currency: Schema.String,
@@ -612,6 +659,10 @@ export type PacEditorRequest = typeof PacEditorRequestSchema.Type;
 export const PacRenameComputerInputSchema = Schema.Struct({
   computerId: Schema.String,
   label: Schema.String,
+});
+export const PacSetRuntimeChannelInputSchema = Schema.Struct({
+  computerId: Schema.String,
+  channel: PacRuntimeChannelSchema,
 });
 export const PacSetComputerLinkInputSchema = Schema.Struct({
   sourceId: Schema.String,
@@ -846,7 +897,11 @@ export interface DesktopPacBridge {
   onSnapshot: (listener: (snapshot: PacSnapshot) => void) => () => void;
   /** Opens the system browser; the snapshot turns "signed-in" when the callback arrives. */
   signIn: () => Promise<void>;
+  signInOnPhone?: (method: "google" | "other") => Promise<void>;
+  openLoginPage?: (path: "/privacy" | "/terms" | "/support") => Promise<void>;
   copySignInLink: () => Promise<void>;
+  /** Finishes the waiting sign-in with the code from the browser page; failures land in the snapshot. */
+  submitSignInCode?: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshComputers: () => Promise<PacSnapshot>;
   takeComputerLink?: (request: number) => Promise<string | null>;
@@ -885,6 +940,8 @@ export interface DesktopPacBridge {
   getConnectionStatus: (computerId: string) => Promise<PacComputer>;
   acknowledgeDirect: (computerId: string, explicit?: boolean) => Promise<void>;
   setConnectionMode: (computerId: string, mode: PacConnectionMode) => Promise<PacComputer>;
+  /** Refuses relays on this device within Auto. Absent where the host cannot enforce it. */
+  setDirectOnly?: (computerId: string, enabled: boolean) => Promise<PacComputer>;
   setMaxRuntimeMode: (
     computerId: string,
     maxRuntimeMode: PacRuntimeMode | null,
@@ -900,6 +957,11 @@ export interface DesktopPacBridge {
   apiCheckout?: (locale?: string) => Promise<string>;
   getInvoices: () => Promise<PacInvoices>;
   renameComputer: (computerId: string, label: string) => Promise<PacAccountComputer>;
+  /** Whether a computer also installs ACO development builds. Absent in older Apps. */
+  setRuntimeChannel?: (
+    computerId: string,
+    channel: PacRuntimeChannel,
+  ) => Promise<PacAccountComputer>;
   /** Lets one cloud computer of the account connect to another, or takes that back. Absent in older Apps. */
   setComputerLink?: (sourceId: string, targetId: string, linked: boolean) => Promise<void>;
   getComputerSnapshots: (computerId: string) => Promise<PacComputerSnapshots>;
@@ -916,6 +978,7 @@ export interface DesktopPacBridge {
   ) => Promise<PacSnapshotSchedule>;
   vpsRequest?: (input: PacVpsRequest) => Promise<unknown>;
   /** The provider's power state and the last heartbeat's readings; missing in older shells. */
+  issueSpaceGrant?: (computerId: string, challenge: string) => Promise<string>;
   getComputerStatus?: (computerId: string) => Promise<PacComputerStatus>;
   /** Asks the provider to change the computer's power; resolves to the new status. */
   computerPower?: (
@@ -978,18 +1041,30 @@ export const PAC_INSTALL_REASON = {
 export type PacInstallReason = keyof typeof PAC_INSTALL_REASON;
 
 // Older shells sent the English UI text as the refusal. Keep that protocol frozen.
-export const PAC_INSTALL_MESSAGE = {
+const LEGACY_PAC_INSTALL_MESSAGE = {
   changed: "The PAC App update changed. Review the available version before restarting.",
   unavailable: "Could not verify this PAC App update. Check for updates again.",
   missing: "The downloaded update is missing. Download it again before restarting.",
   busy: "A cloud update is pending. Check its progress before restarting PAC App.",
 } as const satisfies Record<PacInstallReason, string>;
 
+export const PAC_INSTALL_MESSAGE = {
+  changed: "The PAC update changed. Review the available version before restarting.",
+  unavailable: "Could not verify this PAC update. Check for updates again.",
+  missing: LEGACY_PAC_INSTALL_MESSAGE.missing,
+  busy: "A cloud update is pending. Check its progress before restarting PAC.",
+} as const satisfies Record<PacInstallReason, string>;
+
 export function pacInstallReason(message: string | null | undefined): PacInstallReason | null {
   if (!message) return null;
   for (const reason of Object.keys(PAC_INSTALL_REASON) as PacInstallReason[]) {
-    if (message === PAC_INSTALL_REASON[reason] || message === PAC_INSTALL_MESSAGE[reason])
+    if (
+      message === PAC_INSTALL_REASON[reason] ||
+      message === PAC_INSTALL_MESSAGE[reason] ||
+      message === LEGACY_PAC_INSTALL_MESSAGE[reason]
+    ) {
       return reason;
+    }
   }
   return /^Could not check for \S+ again\.$/u.test(message) ? "unavailable" : null;
 }

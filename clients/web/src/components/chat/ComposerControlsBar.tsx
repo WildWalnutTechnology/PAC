@@ -21,7 +21,7 @@ import {
 } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { cn } from "~/lib/utils";
-import { usePacCompact } from "~/pac/shell/pacPhone"; // PAC: preserve desktop model labels.
+import type { ComposerToolbarLayout } from "~/pac/touch/PhoneComposerToolbar"; // PAC
 import { isPacProduct } from "~/pac/product";
 import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
@@ -43,6 +43,8 @@ import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 const MODEL_TRIGGER_STATES = "data-popup-open:bg-accent data-popup-open:text-foreground";
 
 export function ComposerControlsBar(props: {
+  /** PAC: the phone toolbar owns its own layout, independently of desktop overflow. */
+  toolbarLayout: ComposerToolbarLayout;
   // PAC: the Bot owns the current selection and persists changes for its own thread.
   pacBotPicker?: import("~/pac/bots/botModelPicker").BotModelPicker | null | undefined;
   environmentId: EnvironmentId;
@@ -140,6 +142,7 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const compact = props.toolbarLayout !== "standard";
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
     accessDisplay,
@@ -156,6 +159,7 @@ export function ComposerControlsBar(props: {
       (!isPacProduct() && accessMatchesDefault),
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
+    pinPermission: props.toolbarLayout === "phone",
   });
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
   const gt = useGT();
@@ -178,26 +182,18 @@ export function ComposerControlsBar(props: {
         promptUltrathink,
         onPromptEdit,
       });
-  const phone = usePacCompact() && isPacProduct();
-  const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m, phone);
-  const restingBlockDefs = showModeBlock
-    ? [
-        {
-          id: "mode",
-          content: (
-            <ComposerFooterModeControls
-              runtimeMode={compatibleRuntimeMode}
-              runtimeModeOptions={compatibleRuntimeModeOptions}
-              size={controlSize}
-              hidden={composerControlsHidden || restingHiddenBlockCount > 0}
-              accessDisplay={accessDisplay}
-              emphasized={!accessMatchesDefault}
-              onRuntimeModeChange={handleRuntimeModeChange}
-            />
-          ),
-        },
-      ]
-    : [];
+  const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m, compact);
+  const permission = showModeBlock ? (
+    <ComposerFooterModeControls
+      runtimeMode={compatibleRuntimeMode}
+      runtimeModeOptions={compatibleRuntimeModeOptions}
+      size={controlSize}
+      hidden={composerControlsHidden || restingHiddenBlockCount > 0}
+      accessDisplay={accessDisplay}
+      emphasized={!accessMatchesDefault}
+      onRuntimeModeChange={handleRuntimeModeChange}
+    />
+  ) : null;
   const pickerSelection = props.pacBotPicker?.selection ?? {
     activeInstanceId: providerCatalogPending
       ? (activeThreadModelSelection?.instanceId ?? selectedInstanceId)
@@ -247,7 +243,13 @@ export function ComposerControlsBar(props: {
             <ComposerPickerFooter
               traits={traitsInput}
               runtimeMode={compatibleRuntimeMode}
-              runtimeModeOptions={props.pacPermissionsLocked ? [] : compatibleRuntimeModeOptions}
+              // PAC: keep the model dialog free of a second permission entry when the chip is visible.
+              runtimeModeOptions={
+                props.pacPermissionsLocked ||
+                (compact && showModeBlock && !overflowShowsPermissions)
+                  ? []
+                  : compatibleRuntimeModeOptions
+              }
               onRuntimeModeChange={handleRuntimeModeChange}
             />
           )}
@@ -274,29 +276,34 @@ export function ComposerControlsBar(props: {
     />
   );
   // PAC: the phone skips desktop onboarding. Keep a new draft mounted during setup.
-  const addOnPhone = phone && !providerSetupInstanceId ? onAddProvider : undefined;
-  return showProviderUnavailable ? (
-    <ComposerControl
-      type="button"
-      disabled={!providerSetupInstanceId && !addOnPhone}
-      onClick={() => {
-        if (providerSetupInstanceId) {
-          onOpenProviderSetup(providerSetupInstanceId);
-        } else {
-          addOnPhone?.();
-        }
-      }}
-      data-chat-provider-unavailable="true"
-      className="shrink-0"
-    >
-      <CircleAlertIcon className="size-4" />
-      {providerSetupInstanceId
-        ? gt`Open provider settings`
-        : addOnPhone
-          ? gt`Add provider`
-          : gt`No provider available`}
-    </ComposerControl>
-  ) : (
+  const addOnPhone = compact && !providerSetupInstanceId ? onAddProvider : undefined;
+  if (showProviderUnavailable)
+    return (
+      <ComposerControl
+        type="button"
+        disabled={!providerSetupInstanceId && !addOnPhone}
+        onClick={() => {
+          if (providerSetupInstanceId) {
+            onOpenProviderSetup(providerSetupInstanceId);
+          } else {
+            addOnPhone?.();
+          }
+        }}
+        data-chat-provider-unavailable="true"
+        className="shrink-0"
+      >
+        <CircleAlertIcon className="size-4" />
+        {providerSetupInstanceId
+          ? gt`Open provider settings`
+          : addOnPhone
+            ? gt`Add provider`
+            : gt`No provider available`}
+      </ComposerControl>
+    );
+  // PAC: keep a single permission trigger and let the model name shrink first.
+
+  const restingBlockDefs = permission ? [{ id: "mode", content: permission }] : [];
+  return (
     <>
       {composerModelPicker}
 

@@ -33,7 +33,7 @@ export function CreateAppPage() {
     const trimmed = idea.trim();
     const prompt = trimmed
       ? expandCreateAppPrompt(trimmed)
-      : gt`Help me plan and start building a personal PAC app with MCP tools and a live interface. Use the ${{ skill: "pac-create-app" }} skill and work in ${{ path: "~/pac-apps/" }} on my cloud computer.`;
+      : gt`Help me plan and start building a personal app for PAC with MCP tools and a live interface. Use the ${{ skill: "pac-create-app" }} skill and work in ${{ path: "~/pac-apps/" }} on my cloud computer.`;
     startWithPrompt(prompt);
   };
 

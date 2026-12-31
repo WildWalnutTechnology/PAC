@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";
 
+
 import { useDocumentVisible } from "../useDocumentVisible";
 import { desktopPlatform, localPlatform } from "./connectionDevices";
 import android from "./devices/android.svg";
@@ -50,7 +51,8 @@ export function ConnectionSignal(props: {
   const handheld = local === "Android" || local === "iPhone" || local === "iPad";
   const targetSrc = props.destination === "pac" ? pacDesktop : targetArt[target];
   const targetLabel =
-    props.destination === "pac" ? "Pac" : target === "unknown" ? gt`Computer` : target;
+    props.destination === "pac" ? "PAC" : target === "unknown" ? gt`Computer` : target;
+
 
   return (
     <div

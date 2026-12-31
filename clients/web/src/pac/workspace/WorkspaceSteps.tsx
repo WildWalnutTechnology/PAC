@@ -1,18 +1,8 @@
+
+
 import { BotAvatar } from "@pac/mascot";
 import { part, plural, T, useGT } from "gt-react";
-import {
-  CheckIcon,
-  ChevronRightIcon,
-  CrownIcon,
-  FolderIcon,
-  FolderOpenIcon,
-  FolderPlusIcon,
-  GitBranchIcon,
-  ListChecksIcon,
-  MessagesSquareIcon,
-  PlusIcon,
-  XIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronRightIcon, CrownIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, GitBranchIcon, ListChecksIcon, MessagesSquareIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
@@ -93,6 +83,7 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
       detail: props.name.trim(),
     },
   ] as const;
+
   const active = steps[step];
   const nameLong = lead && props.name.trim().length > 80;
   const locked = pending || busy;
@@ -109,6 +100,8 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
   );
   return (
     <form
+      aria-busy={busy}
+      data-workspace-steps=""
       className="flex h-full min-h-0 flex-1 flex-col sm:flex-row"
       onSubmit={(event) => {
         event.preventDefault();
@@ -160,18 +153,20 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
         </ol>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-popover">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg border border-border bg-card">
-              <active.Icon size={16} />
-            </span>
-            <div aria-live="polite">
-              <h3 className="text-sm font-semibold">{active.label}</h3>
-              <p className="text-xs text-muted-foreground">{step + 1} / 3</p>
+        {((
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-6 py-4">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 place-items-center rounded-lg border border-border bg-card">
+                <active.Icon size={16} />
+              </span>
+              <div aria-live="polite">
+                <h3 className="text-sm font-semibold">{active.label}</h3>
+                <p className="text-xs text-muted-foreground">{step + 1} / 3</p>
+              </div>
             </div>
-          </div>
-          <div className="hidden sm:block">{closeButton}</div>
-        </header>
+            <div className="hidden sm:block">{closeButton}</div>
+          </header>
+        ))}
         <div key={step} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
           <div className="flex flex-col gap-4" inert={locked}>
             {step === 0 && (
@@ -444,20 +439,24 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
               <T>Choose an online computer to continue.</T>
             </p>
           )}
-          {props.error && (
-            <p role="alert" className="text-xs wrap-anywhere text-destructive-foreground">
-              {pending && !props.space && <T>Workspace created. </T>}
-              {props.error}
-            </p>
-          )}
+          {props.error &&
+            (((
+              <p role="alert" className="text-xs wrap-anywhere text-destructive-foreground">
+                {pending && !props.space && <T>Workspace created. </T>}
+                {props.error}
+              </p>
+            )))}
           {progress && (
             <p role="status" className="text-xs text-muted-foreground">
               {progress}
             </p>
           )}
         </div>
-        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-muted/35 px-6 py-3.5">
-          {step > 0 && !pending && (
+        <footer
+          data-phone-dialog-actions={(undefined)}
+          className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-muted/35 px-6 py-3.5"
+        >
+          {(step > 0) && !pending && (
             <div className="mr-auto">
               <Button
                 type="button"
@@ -469,9 +468,13 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
               </Button>
             </div>
           )}
-          <Button type="button" variant="outline" disabled={busy} onClick={props.close}>
-            {pending ? gt({ context: "button, closes the dialog" })`Close` : gt`Cancel`}
-          </Button>
+          {((
+            <Button type="button" variant="outline" disabled={busy} onClick={props.close}>
+              {pending
+                ? gt({ context: "button, closes the dialog" })`Close`
+                : (gt`Cancel`)}
+            </Button>
+          ))}
           <Button
             type="submit"
             disabled={
@@ -481,6 +484,7 @@ export function WorkspaceSteps(props: WorkspaceStepsProps) {
               (step === 2 && (!props.name.trim() || nameLong || props.duplicateName))
             }
           >
+
             {busy && step === 2 ? (
               gt`Creating…`
             ) : pending ? (

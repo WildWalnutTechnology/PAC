@@ -1,4 +1,5 @@
-import { isPhoneGate } from "../account/PhoneGate";
+
+
 import type { PacAccountDevice } from "@t3tools/pac-bridge";
 import { T, useGT, useLocale } from "gt-react";
 import { type ReactNode, useState } from "react";
@@ -87,15 +88,17 @@ export function AccountDeviceRemoval({
         }}
       >
         <AlertDialogPopup
-          data-pac-phone-alert={isPhoneGate() ? "remove" : undefined}
-          bottomStickOnMobile={!isPhoneGate()}
+          data-pac-phone-alert={(undefined)}
+          bottomStickOnMobile={!false}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Remove ${{ device: line.title }}?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {error ??
-                gt`${{ device: line.title }} (${{ details: line.description }}) leaves your account's private network, and your cloud computers can no longer reach it. If PAC is still signed in there, it joins again the next time PAC starts on it.`}
-            </AlertDialogDescription>
+            {((
+              <AlertDialogDescription>
+                {error ??
+                  gt`${{ device: line.title }} (${{ details: line.description }}) leaves your account's private network, and your cloud computers can no longer reach it. If PAC is still signed in there, it joins again the next time PAC starts on it.`}
+              </AlertDialogDescription>
+            ))}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose disabled={removing} render={<Button variant="outline" />}>
@@ -169,23 +172,25 @@ export function BulkOfflineDeviceRemoval({
         }}
       >
         <AlertDialogPopup
-          data-pac-phone-alert={isPhoneGate() ? "remove" : undefined}
-          bottomStickOnMobile={!isPhoneGate()}
+          data-pac-phone-alert={(undefined)}
+          bottomStickOnMobile={!false}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {gt`Remove ${{ count: targets.length }} offline devices?`}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {error ??
-                gt`All ${{ count: targets.length }} offline devices leave your account's private network. If PAC is still signed in on any of them, it joins again the next time PAC starts.`}
-            </AlertDialogDescription>
+            {((
+              <AlertDialogDescription>
+                {error ??
+                  gt`All ${{ count: targets.length }} offline devices leave your account's private network. If PAC is still signed in on any of them, it joins again the next time PAC starts.`}
+              </AlertDialogDescription>
+            ))}
           </AlertDialogHeader>
-          {progress ? (
+          {(progress ? (
             <p className="px-6 text-xs text-muted-foreground">
               {gt`Removing ${{ done: progress.done }} of ${{ total: progress.total }}…`}
             </p>
-          ) : null}
+          ) : null)}
           <AlertDialogFooter>
             <AlertDialogClose disabled={progress !== null} render={<Button variant="outline" />}>
               <T>Cancel</T>

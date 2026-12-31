@@ -1,3 +1,4 @@
+
 import { useGT } from "gt-react";
 import { type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
 
@@ -138,7 +139,7 @@ function MiniPlayer({ canvas, onActiveChange, ref }: MiniPlayerProps) {
         {state === "active"
           ? gt`Exit picture in picture`
           : state === "starting"
-            ? gt`Cancel`
+            ? (gt`Cancel`)
             : gt`Picture in picture`}
       </PillButton>
       {state === "failed" && <p role="status">{gt`Could not open picture in picture.`}</p>}

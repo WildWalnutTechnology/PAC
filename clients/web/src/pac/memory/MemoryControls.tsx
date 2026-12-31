@@ -1,23 +1,13 @@
 import { trackSubmission } from "../submissionAnalytics";
 import {
   MEMORY_API,
+  type MemoryQuota,
   type MemoryReplayResult,
   type MemorySettings,
   type MemoryStatusDetail,
 } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  ActivityIcon,
-  BrainIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  FileTextIcon,
-  MessageCircleIcon,
-  MoonIcon,
-  RefreshCwIcon,
-  LightbulbIcon,
-  UserRoundIcon,
-} from "lucide-react";
+
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -34,8 +24,10 @@ import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 
 import type { PacApiError } from "../api";
-import { usePacCompact } from "../shell/pacPhone";
+
+
 import { usePacApi, type PacResource } from "../usePacApi";
+import { MemoryBalance } from "./MemoryBalance";
 import { applyChange, itemTitle, profileLimit, type MemoryOperation } from "./memoryPalace.logic";
 import { useOpenMemoryView } from "./useMemoryNav";
 
@@ -208,6 +200,7 @@ export function MemoryChangeDialog({
             ) : null}
             {error && (
               <p role="alert" className="pt-2 text-sm text-destructive">
+
                 {error}
               </p>
             )}
@@ -227,6 +220,7 @@ export function MemoryChangeDialog({
               onClick={submit}
               disabled={busy || !api || (edit && (!text.trim() || text.length > limit))}
             >
+
               {busy
                 ? gt`Working…`
                 : operation.action === "reflect"
@@ -254,6 +248,7 @@ export function MemorySettingsDialog({
   canClearAll,
   settings,
   status,
+  balance,
   online,
   close,
   change,
@@ -262,6 +257,7 @@ export function MemorySettingsDialog({
   canClearAll: boolean;
   settings: PacResource<MemorySettings>;
   status: PacResource<MemoryStatusDetail>;
+  balance: PacResource<MemoryQuota>;
   online: boolean;
   close: () => void;
   change: (operation: MemoryOperation) => void;
@@ -273,7 +269,8 @@ export function MemorySettingsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [report, setReport] = useState<MemoryReplayResult>();
-  const compact = usePacCompact();
+
+  const [credit, setCredit] = useState(false);
   const update = async (key?: keyof MemorySettings, value?: boolean) => {
     if (!api || busy) return;
     setError(false);
@@ -318,7 +315,7 @@ export function MemorySettingsDialog({
     [
       "dream",
       gt`Nightly dreams`,
-      gt`After 30 minutes without a chat, PAC reviews new memories from private projects between 01:00 and 06:00 to update your profile. This uses API credit.`,
+      gt`PAC reviews private project memories after 01:00. From 03:00 to 06:00 it can run during other tasks. Missed reviews resume after 30 idle minutes. Reviews use API credit.`,
     ],
   ] as const;
   const disabled = (key: keyof MemorySettings) =>
@@ -329,124 +326,7 @@ export function MemorySettingsDialog({
     (key === "dream" && !allowsDreaming(settings.data)) ||
     (key !== "enabled" && !settings.data.enabled);
   const items = controls.filter(([key]) => key !== "dream" || settings.data?.dream !== undefined);
-  if (compact) {
-    const icons = {
-      enabled: BrainIcon,
-      autoDigest: MessageCircleIcon,
-      profileSummary: UserRoundIcon,
-      dream: MoonIcon,
-    };
-    const back = () => {
-      if (!busy) close();
-    };
-    return (
-      <Dialog open onOpenChange={(value) => !value && back()}>
-        <DialogPopup data-aios-popup="settings" variant="fullscreen" showCloseButton={false}>
-          <DialogHeader>
-            <button
-              type="button"
-              data-pac-phone-circle=""
-              disabled={busy}
-              aria-label={gt`Back`}
-              onClick={back}
-            >
-              <ChevronLeftIcon size={21} />
-            </button>
-            <DialogTitle>{gt`Memory settings`}</DialogTitle>
-          </DialogHeader>
-          <DialogPanel>
-            <div data-aios-preferences="">
-              <div data-aios-preferences-group="">
-                {items.map(([key, title, help]) => {
-                  const Icon = icons[key];
-                  return (
-                    <div key={key} data-aios-preference="">
-                      <Icon />
-                      <details>
-                        <summary>
-                          {title}
-                          {key === "dream" && status.data?.dream && (
-                            <small> · {status.data.dream.timeZone}</small>
-                          )}
-                        </summary>
-                        <p>{help}</p>
-                      </details>
-                      <Switch
-                        aria-label={title}
-                        checked={settings.data?.[key] ?? false}
-                        disabled={disabled(key)}
-                        onCheckedChange={(value) => void update(key, value)}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-              <p>{controls[0][2]}</p>
-              <h2>
-                {"EverOS"} {status.data?.version}
-              </h2>
-              <div data-aios-preferences-group="">
-                <div>
-                  <ActivityIcon className="text-pac-ok-text" />
-                  <span>{gt`Status`}</span>
-                  <small>
-                    {status.loading && !status.data
-                      ? gt`Loading…`
-                      : online
-                        ? gt`Running`
-                        : gt`Offline`}
-                  </small>
-                </div>
-                <button type="button" disabled={!online || busy} onClick={() => void update()}>
-                  <RefreshCwIcon className="text-muted-foreground" />
-                  <span>
-                    <T>Retry failed conversations</T>
-                  </span>
-                  {status.data && (
-                    <small>{gt`Pending ${{ count: status.data.pendingDigests ?? 0 }} · Failed ${{ failed: status.data.failedDigests ?? 0 }}`}</small>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  disabled={!online || busy}
-                  onClick={() => change({ action: "reflect" })}
-                >
-                  <LightbulbIcon />
-                  <span>
-                    <T>Reflect now</T>
-                  </span>
-                </button>
-              </div>
-              {report && (
-                <p role="status">{gt`Queued ${{ count: report.digests }} conversations and ${{ repairs: report.queued }} index repairs.`}</p>
-              )}
-              <div data-aios-preferences-group="">
-                <button type="button" disabled={busy} onClick={() => open("instructions")}>
-                  <FileTextIcon className="text-muted-foreground" />
-                  <span>
-                    <T>Global instructions</T>
-                  </span>
-                  <ChevronRightIcon />
-                </button>
-              </div>
-              <button
-                type="button"
-                disabled={!api || busy || !canClearAll}
-                onClick={() => change({ action: "all" })}
-              >
-                <T>Clear all memories</T>
-              </button>
-              {(error || settings.error) && (
-                <p role="alert">
-                  <T>Could not update memory settings.</T>
-                </p>
-              )}
-            </div>
-          </DialogPanel>
-        </DialogPopup>
-      </Dialog>
-    );
-  }
+
   return (
     <Dialog
       open
@@ -512,6 +392,9 @@ export function MemorySettingsDialog({
                   className="text-pac-sm text-muted-foreground"
                 >{gt`Queued ${{ count: report.digests }} conversations and ${{ repairs: report.queued }} index repairs.`}</p>
               )}
+            </div>
+            <div className="py-4">
+              <MemoryBalance resource={balance} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
               <Button variant="ghost" disabled={busy} onClick={() => open("instructions")}>

@@ -25,7 +25,7 @@ async function parseDiagram(type: Diagram, text: string): Promise<PlaitElement[]
   return (await parseMermaidToDrawnix(text)).elements;
 }
 
-export function DiagramImport({ board, type, close }: DialogProps & { type: Diagram }) {
+export function DiagramImport({ board, type, close, cancel }: DialogProps & { type: Diagram; cancel: () => void }) {
   const [text, setText] = useState("");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,15 +58,15 @@ export function DiagramImport({ board, type, close }: DialogProps & { type: Diag
   };
   return (
     <BoardDialog
-      title={markdown ? ui("导入 Markdown") : ui("导入 Mermaid")}
-      close={close}
+      title={markdown ? ui("生成思维导图") : ui("生成流程图")}
+      confirmLabel={busy ? ui("生成中") : ui("生成")}
+      close={cancel}
       full
       confirm={insert}
       disabled={busy}
       confirmDisabled={!text.trim()}
     >
       <div className="board-import">
-        <h3>{markdown ? ui("生成思维导图") : ui("生成流程图")}</h3>
         <textarea
           autoFocus
           aria-label={markdown ? ui("Markdown 提纲") : ui("Mermaid 代码")}
@@ -89,17 +89,8 @@ export function DiagramImport({ board, type, close }: DialogProps & { type: Diag
               void insert();
           }}
         />
-        <p>{markdown ? ui("根据标题和列表的层级生成分支。") : ui("根据 Mermaid 代码生成图形及连线。")}</p>
+        <p>{markdown ? ui("根据 Markdown 标题和列表的层级生成分支。") : ui("根据 Mermaid 代码生成图形及连线。")}</p>
         {failed && <p role="alert">{ui("无法生成，请检查输入格式后再试。")}</p>}
-        <button
-          type="button"
-          className="board-primary"
-          onClick={insert}
-          disabled={busy || !text.trim()}
-        >
-          <BoardIcon icon={markdown ? "mind" : "mermaid"} />
-          {busy ? ui("正在生成…") : markdown ? ui("生成导图") : ui("生成流程图")}
-        </button>
       </div>
     </BoardDialog>
   );

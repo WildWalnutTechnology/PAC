@@ -92,6 +92,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     draftSendState(routeThreadKey);
 
   return async ({
+    registerBots,
     threadId,
     project,
     branch,
@@ -106,6 +107,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     isCurrentSend,
     draftChangedDuringPreparation,
   }: {
+    readonly registerBots?: (thread: string, message: string) => void;
     readonly threadId: ThreadId;
     readonly project: EnvironmentProject;
     readonly branch: string;
@@ -178,13 +180,14 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
             ]),
             model: target.selection.model,
             uncertainSubmissions: uncertainSubmissionsRef.current,
-            start: (targetThreadId) => {
-              return startThreadTurn({
+            start: async (targetThreadId) => {
+              const messageId = newMessageId();
+              const result = await startThreadTurn({
                 environmentId,
                 input: {
                   threadId: targetThreadId,
                   message: {
-                    messageId: newMessageId(),
+                    messageId,
                     role: "user",
                     attachments,
                     ...withMessageContext({
@@ -220,6 +223,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   createdAt: createdAt,
                 },
               });
+              if (result._tag !== "Failure") registerBots?.(targetThreadId, messageId);
+              return result;
             },
             openThread: (threadId) =>
               void navigate({

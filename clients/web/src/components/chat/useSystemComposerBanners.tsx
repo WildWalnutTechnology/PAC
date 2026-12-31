@@ -1,3 +1,4 @@
+ // PAC: full-screen recovery on the entered phone.
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -70,6 +71,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     automaticEnvironment,
     autoUpdateEnvironments,
   } = input;
+  const reconnectId = null;
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
@@ -201,6 +203,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       (updateRunning || !reconnectWarningGraceElapsed);
     const showUnavailableBanner =
       activeEnvironmentUnavailableState !== null &&
+      activeEnvironmentUnavailableState.environmentId !== reconnectId &&
       unavailableConnection !== null &&
       !suppressUnavailableBanner;
     if (showUnavailableBanner) {
@@ -208,7 +211,12 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
         variant: unavailableConnection.phase === "error" ? "error" : "warning",
         group: "environment",
-        icon: <WifiOffIcon />,
+        // PAC: keep the PC notice and actions intact, with a phone-only layout.
+        icon: (
+          <WifiOffIcon
+            data-pac-connection-notice={awaitingApproval ? "approval" : unavailableConnection.phase}
+          />
+        ),
         title: awaitingApproval
           ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
           : environmentReconnecting

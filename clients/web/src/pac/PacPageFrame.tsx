@@ -21,8 +21,9 @@ import { cn } from "~/lib/utils";
 
 import { PAC_NAVIGATION_REUSE_MS, pacCacheKey, usePacBusy, usePacCached } from "./cache/pacCache";
 import { PacLinkContext, PacLinkNote, PacLoader, PacSyncBar } from "./cache/PacLoading";
+
 import { PacSidebarToolbar } from "./shell/PacSidebarToolbar";
-import { PhonePageBackBar } from "./shell/PhoneNavigation";
+
 import { usePacComputer, usePacResource } from "./usePacApi";
 import "./pacMotion.css";
 
@@ -51,11 +52,10 @@ export function PacPageFrame(props: {
   const [rightHost, setRightHost] = useState<HTMLElement | null>(null);
   const busy = usePacBusy();
   const status = computer?.status ?? "online";
-  // What the computer last said about itself is what every page under the gate was saved with.
+  // The iPhone connection screen owns startup and retries, even outside a page's context.
+  const showNote = (computer !== null) && status !== "online";
   const saved = usePacCached<PacSystemInfo>(
-    computer === null || status === "online"
-      ? null
-      : pacCacheKey(computer.environmentId, SYSTEM_READ),
+    showNote ? pacCacheKey(computer.environmentId, SYSTEM_READ) : null,
   );
   return (
     <div
@@ -73,12 +73,12 @@ export function PacPageFrame(props: {
             )}
           />
         )}
-        <PhonePageBackBar />
+
         <PacSyncBar active={busy || status === "connecting"} />
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
           <PacRightPanelHostContext value={rightHost}>{props.children}</PacRightPanelHostContext>
         </main>
-        {computer !== null && status !== "online" ? (
+        {showNote ? (
           <PacLinkNote status={status} computerLabel={computer.label} savedAt={saved?.at ?? null} />
         ) : null}
       </div>
@@ -453,7 +453,7 @@ export function PacPageMessage(props: {
         props.className,
       )}
     >
-      {props.busy ? <PacLoader /> : null}
+      {props.busy ? <PacLoader page /> : null}
       {props.title ? <p className="text-sm font-medium">{props.title}</p> : null}
       {props.detail ? (
         <p className="max-w-sm text-sm text-muted-foreground">{props.detail}</p>
@@ -511,7 +511,11 @@ export function PacComputerGate(props: {
   if (computer.status === "connecting") {
     return <PacPageMessage busy title={gt`Connecting to ${{ name: computer.label }}…`} />;
   }
-  return props.placeholder ?? <PacPageMessage busy title={gt`Loading…`} />;
+  return (
+    props.placeholder ?? (
+      <PacPageMessage busy title={(gt`Loading…`)} />
+    )
+  );
 }
 
 /** One line naming the computer a page shows: its host name and system. */

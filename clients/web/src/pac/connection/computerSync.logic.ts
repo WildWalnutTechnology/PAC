@@ -1,7 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SupervisorConnectionState } from "@t3tools/client-runtime/connection";
-import type { PacComputer, PacGatewayLink, PacSnapshot } from "@t3tools/pac-bridge";
-import { localizeAccountError } from "../messages";
+import type {
+  PacComputer,
+  PacConnectionMode,
+  PacGatewayLink,
+  PacSnapshot,
+} from "@t3tools/pac-bridge";
+import { msg } from "gt-react";
+import { localizeAccountError, m } from "../messages";
 
 /** Every PAC computer is saved under this ssh alias prefix; nothing else is. */
 const PAC_ALIAS_PATTERN = /^pac-server-[A-Za-z0-9-]+$/u;
@@ -167,9 +173,14 @@ export function planSavedRetries(input: {
     const state = input.stateOf(environmentId);
     if (!state) continue;
     const { phase } = state;
-    // A fast refusal can beat the first account snapshot. That snapshot
-    // does not grant access. A later policy change can still wake it.
-    if (phase === "blocked" && previous === undefined && deniedComputerGrant(state.lastFailure))
+    // The first account snapshot cannot fix a refused grant or broken local SSH setup.
+    const failure = state.lastFailure;
+    if (
+      phase === "blocked" &&
+      previous === undefined &&
+      (deniedComputerGrant(failure) ||
+        (failure?.hop === "device" && failure.reason === "configuration"))
+    )
       continue;
     const due =
       (phase === "blocked" && previous !== scope) ||
@@ -224,14 +235,65 @@ export function confirmedConnectionMode(
   return computer.connectionState === "ready" ? computer.connectionMode : "switching";
 }
 
+/**
+ * What the person can pick. "direct" is Auto in the account API. "direct-only" is Auto for the
+ * account and a refusal of relays on this device.
+ */
+export type PacConnectionChoice = PacConnectionMode | "direct-only";
+
+export function connectionChoice(
+  computer: Pick<PacComputer, "connectionMode" | "connectionState" | "directOnly">,
+): PacConnectionChoice | "switching" {
+  const mode = confirmedConnectionMode(computer);
+  return mode === "direct" && computer.directOnly ? "direct-only" : mode;
+}
+
+/** SSH can print a losing candidate's diagnostics before reporting the selected route. */
+export function activeSshDiagnostic(message: string): string {
+  const start = message.lastIndexOf("PAC route connected: ");
+  if (start < 0) return message;
+  const selected = message.slice(start);
+  const marker = /^PAC route connected: (?:tailnet|gateway|relay) candidate [1-3](?:\r?\n|$)/u.exec(
+    selected,
+  );
+  if (!marker) return message;
+  return selected.slice(marker[0].length).trim() || selected.trim();
+}
+
+export function localSshProblem(active: string): string | null {
+  if (
+    /\[pac_ssh_permissions\]|UNPROTECTED PRIVATE KEY FILE|Load key [^\r\n]+: bad permissions|Bad owner or permissions on /iu.test(
+      active,
+    )
+  ) {
+    return m(
+      msg(
+        "PAC couldn't protect the SSH key on this device. Check the PAC data folder permissions, then retry.",
+      ),
+    );
+  }
+  if (/\[pac_ssh_client\]|spawn ssh\.exe (?:ENOENT|EACCES)/iu.test(active)) {
+    return m(msg("Windows couldn't start OpenSSH. Install or repair OpenSSH Client, then retry."));
+  }
+  if (/CreateProcessW failed error:\s*(?:2|3|5|193|740)\b/iu.test(active)) {
+    return m(msg("Windows couldn't start the PAC SSH proxy. Repair or reinstall PAC, then retry."));
+  }
+  if (active.includes("[pac_ssh_storage]")) {
+    return m(
+      msg("PAC needs disk space to save its SSH files. Free up space on this device, then retry."),
+    );
+  }
+  return null;
+}
+
 /** Strips Electron's IPC wrapper and tagged-error prefixes from a main-process failure. */
 export function mainProcessErrorText(cause: unknown): string | null {
   const raw = cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
-  const text = raw
+  const text = activeSshDiagnostic(raw)
     .replace(/^Error invoking remote method '[^']+':\s*/u, "")
     .replace(/^(?:[A-Za-z]*Error:\s*)+/u, "")
     .trim();
-  return text === "" ? null : localizeAccountError(text);
+  return text === "" ? null : (localSshProblem(text) ?? localizeAccountError(text));
 }
 
 /** Check early after the requested heartbeat, then ease off while waiting for a scheduled one. */

@@ -38,6 +38,9 @@ import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatUpcomingTimestamp } from "~/timestampFormat";
 import { cn } from "~/lib/utils";
+import { isPacliProvider } from "../PacliIcon";
+import { CreditRing, creditSummary, MemoryBalance } from "../memory/MemoryBalance";
+import { useRouterBalance } from "../memory/PacRouterUsage";
 import { usePacWorkspaceId } from "../workspaceScope";
 import { useComposerQuota } from "./composerQuota";
 
@@ -216,6 +219,13 @@ export function PacQuotaPopover(props: {
   const chosen = sourceEntry?.provider;
   const driver = chosen?.driver;
   const providerLabel = sourceEntry?.label;
+  const pacli = isPacliProvider({
+    instanceId: chosen?.instanceId,
+    driverKind: driver,
+    displayName: providerLabel,
+  });
+  const routerBalance = useRouterBalance(pacli);
+  const creditLeft = routerBalance ? creditSummary(routerBalance.resource)?.left : undefined;
   // Pool only the selected instance. A different login on the same driver has its own limits.
   const [account] = sourceEntry
     ? collectLimitAccounts(
@@ -251,7 +261,7 @@ export function PacQuotaPopover(props: {
   const fiveHour = quotas.find((quota) => quota.isFiveHour);
   const rings = [weekly, fiveHour].filter((quota) => quota !== undefined);
   if (rings.length === 0 && quotas[0]) rings.push(quotas[0]);
-  const plan = apiAuth ?? account?.plan ?? chosen?.auth.label;
+  const plan = pacli ? null : (apiAuth ?? account?.plan ?? chosen?.auth.label);
   const creditBalance = apiAuth ? undefined : account?.limits.creditBalance;
   const usageLabel = gt`View usage details`;
   const triggerLabel = providerLabel ? `${providerLabel} · ${usageLabel}` : usageLabel;
@@ -296,45 +306,51 @@ export function PacQuotaPopover(props: {
           <span
             className={cn("relative grid shrink-0 place-items-center", rail ? "size-8" : "size-10")}
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 40 40"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="pointer-events-none absolute inset-0 size-full -rotate-90"
-            >
-              <circle
-                cx="20"
-                cy="20"
-                r="19"
-                opacity="0.3"
-                strokeDasharray={rings.length === 0 ? "2 2" : undefined}
-              />
-              {rings.map((quota, index) => (
-                <g key={quota.window.id} data-quota-ring={quota.window.kind}>
-                  {index === 1 ? <circle cx="20" cy="20" r="15" opacity="0.3" /> : null}
+            {pacli ? (
+              <CreditRing left={creditLeft} />
+            ) : (
+              <>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 40 40"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="pointer-events-none absolute inset-0 size-full -rotate-90"
+                >
                   <circle
                     cx="20"
                     cy="20"
-                    r={index === 0 ? 19 : 15}
-                    pathLength="100"
-                    strokeDasharray={`${quota.remaining} 100`}
+                    r="19"
+                    opacity="0.3"
+                    strokeDasharray={rings.length === 0 ? "2 2" : undefined}
                   />
-                </g>
-              ))}
-            </svg>
-            {driver && providerLabel ? (
-              <ProviderInstanceIcon
-                driverKind={driver}
-                displayName={providerLabel}
-                accentColor={chosen?.accentColor}
-                acpRegistryIconUrl={chosen?.iconUrl}
-                className="size-4 shrink-0"
-                iconClassName="size-4"
-              />
-            ) : (
-              <GaugeIcon aria-hidden className="size-4 shrink-0" />
+                  {rings.map((quota, index) => (
+                    <g key={quota.window.id} data-quota-ring={quota.window.kind}>
+                      {index === 1 ? <circle cx="20" cy="20" r="15" opacity="0.3" /> : null}
+                      <circle
+                        cx="20"
+                        cy="20"
+                        r={index === 0 ? 19 : 15}
+                        pathLength="100"
+                        strokeDasharray={`${quota.remaining} 100`}
+                      />
+                    </g>
+                  ))}
+                </svg>
+                {driver && providerLabel ? (
+                  <ProviderInstanceIcon
+                    driverKind={driver}
+                    displayName={providerLabel}
+                    accentColor={chosen?.accentColor}
+                    acpRegistryIconUrl={chosen?.iconUrl}
+                    className="size-4 shrink-0"
+                    iconClassName="size-4"
+                  />
+                ) : (
+                  <GaugeIcon aria-hidden className="size-4 shrink-0" />
+                )}
+              </>
             )}
           </span>
           {rail ? null : usageLabel}
@@ -380,7 +396,13 @@ export function PacQuotaPopover(props: {
               </p>
             ) : null}
             <div className="border-y border-border py-1">
-              {windows.length > 0 || creditBalance !== undefined ? (
+              {pacli ? (
+                routerBalance ? (
+                  <MemoryBalance router layout="popover" {...routerBalance} />
+                ) : (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">{gt`Balance unavailable`}</p>
+                )
+              ) : windows.length > 0 || creditBalance !== undefined ? (
                 <dl>
                   {quotas.map((quota) => (
                     <QuotaWindow
@@ -421,19 +443,26 @@ export function PacQuotaPopover(props: {
         </PopoverPopup>
       </Popover>
       <TooltipPopup side={rail ? "right" : "top"} variant={rail ? "rail" : "default"}>
-        {rail && rings.length > 0
-          ? rings.map(({ window, isWeekly, isFiveHour, remaining }) => (
-              <div key={window.id} className="tabular-nums">
-                {isWeekly
-                  ? gt({ context: "PAC sidebar: the plan's weekly usage window" })`Weekly limit`
-                  : isFiveHour
-                    ? gt({ context: "PAC sidebar: the plan's 5-hour usage window" })`5-hour limit`
-                    : window.label}
-                {" · "}
-                {gt`${{ remaining }}% left`}
-              </div>
-            ))
-          : triggerLabel}
+        {pacli && creditLeft !== undefined ? (
+          <>
+            {" "}
+            {providerLabel} · {gt`${{ remaining: Math.round(creditLeft) }}% left`}
+          </>
+        ) : rail && rings.length > 0 ? (
+          rings.map(({ window, isWeekly, isFiveHour, remaining }) => (
+            <div key={window.id} className="tabular-nums">
+              {isWeekly
+                ? gt({ context: "PAC sidebar: the plan's weekly usage window" })`Weekly limit`
+                : isFiveHour
+                  ? gt({ context: "PAC sidebar: the plan's 5-hour usage window" })`5-hour limit`
+                  : window.label}
+              {" · "}
+              {gt`${{ remaining }}% left`}
+            </div>
+          ))
+        ) : (
+          triggerLabel
+        )}
       </TooltipPopup>
     </Tooltip>
   );

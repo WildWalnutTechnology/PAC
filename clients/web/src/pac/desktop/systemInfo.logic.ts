@@ -246,7 +246,7 @@ export function formatSystemSummary(input: {
     const parts = [
       input.versions.runtime ? `runtime ${input.versions.runtime}` : null,
       `t3 ${input.versions.t3}`,
-      input.versions.pacNode ? `Pac device service ${input.versions.pacNode}` : null,
+      input.versions.pacNode ? `PAC device service ${input.versions.pacNode}` : null,
     ].filter(Boolean);
     lines.push(`Versions: ${parts.join(" · ")}`);
   }

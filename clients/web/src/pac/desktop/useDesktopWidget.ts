@@ -64,7 +64,7 @@ export function useDesktopWidget<T>(
     active,
     refreshParam,
     remember: true,
-    timeoutMs: phoneStatus ? 15_000 : 60_000,
+    timeoutMs: (60_000),
     resumeAfterStall: phoneStatus,
   });
 }

@@ -68,7 +68,7 @@ import { Menu, Popover, confirmDialog, showDialog, toast } from "./ui";
 import type { WorkbookController } from "./workbook";
 import { I } from "./icons";
 import { PhoneIcons } from "./PhoneIcons";
-import { useDark, usePhoneLayout } from "./theme";
+import { useDark, useCompactControls } from "./theme";
 import { PhoneFormulaKeys, type PhoneTool } from "./PhoneTools";
 import { Action, matchShortcut } from "./shortcuts";
 
@@ -138,7 +138,7 @@ export function Editor({ ctl, onBack, bridge }: { bridge: PacAppBridge | null; c
   const [showFormulas, setShowFormulas] = useState(false);
   // 窄屏也从网格进入，按当前选中行展开卡片。
   const [cardView, setCardView] = useState(false);
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const [phoneTool, setPhoneTool] = useState<PhoneTool>(null);
   useEffect(() => setPhoneTool(null), [phone, sheet.id, cardView]);
   const cardEditor = useRef<CardEditor>(null);
@@ -2012,12 +2012,12 @@ export function Editor({ ctl, onBack, bridge }: { bridge: PacAppBridge | null; c
 
   return (
     <div className={`editor${painter ? " painting" : ""}`} data-card-view={cardView || undefined}
-      data-phone-tools={phone && (phoneTool === "tools" || ctl.readOnly || cardView) || undefined}
+      data-phone-tools={phone ? (cardView || phoneTool === "view" ? "view" : (phoneTool === "tools" || ctl.readOnly) ? "tools" : undefined) : undefined}
       data-editing={editing ? (editingFormula ? "formula" : "value") : undefined}
       onCopyCapture={checkCopy} onCutCapture={checkCopy}>
       <AttachmentUploads ctx={ctx} ref={uploads} />
       <TopBar showAgent={canShare} onAskAgent={askAgent} ctl={ctl} onBack={onBack}
-        phone={phone ? { open: setPhoneTool, expanded: phoneTool === "tools", editing: !!editing, tools: !ctl.readOnly && !cardView } : undefined}
+        phone={phone ? { open: setPhoneTool, expanded: phoneTool === "tools" || phoneTool === "view", view: phoneTool === "view", card: !!cardView, editing: !!editing, tools: !ctl.readOnly && !cardView } : undefined}
         onOpenPanel={(k) => {
           if (k.kind === "history") return runAction("history");
           if (k.kind === "reminders") {

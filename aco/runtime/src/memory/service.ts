@@ -453,6 +453,25 @@ export class MemoryService {
     return { offered: activity.offered, ...(page ? { saved: page.total } : {}) };
   }
 
+  /** Only called after the host verifies the Space task and membership. */
+  async projectRecall(projectId: string, threadId: string, query: string) {
+    const enabled = () => this.memoryEnabled() && this.threadSetting(threadId).enabled;
+    if (!enabled()) return [];
+    const peers = [
+      memoryPeer(projectId),
+      ...(this.options.spaces?.() ?? [])
+        .filter((space) => space.projectId === projectId)
+        .map((space) => spaceMemoryPeer(space.id)),
+    ];
+    const results = await Promise.allSettled(
+      peers.map((peer) => recallReferences(this.options.engine, peer, query)),
+    );
+    if (!enabled()) return [];
+    const hits = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    if (results.every((r) => r.status === "rejected")) throw memoryUnavailable();
+    return hits;
+  }
+
   async botMemory(
     botId: string,
     threadId: string,

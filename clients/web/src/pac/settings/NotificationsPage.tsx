@@ -1,5 +1,8 @@
+import { isCommunity } from "../community";
+
 import {
   NOTIFICATIONS,
+  PAC_EMAIL_EVENTS,
   PAC_NOTIFICATION_EVENTS,
   inQuietHours,
   type PacNotificationEvent,
@@ -7,9 +10,9 @@ import {
   type PacNotificationPrefsInfo,
 } from "@t3tools/pac-contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { CheckIcon, CircleAlertIcon, GaugeIcon, ShieldCheckIcon, WifiOffIcon } from "lucide-react";
+import { LockIcon } from "lucide-react";
 import { usePacCompact } from "../shell/pacPhone";
-import { SettingsTile } from "./PhoneSettingsRows";
+
 import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { Checkbox } from "~/components/ui/checkbox";
@@ -24,11 +27,13 @@ import {
 } from "~/threadNotifications";
 
 import { pacBridge } from "../account/pacAccountStore";
+import { useAccountDetails } from "../account/useAccountDetails";
 import { pacCache } from "../cache/pacCache";
 import type { PacComputer } from "../workspace/computers.logic";
 import { usePacApi, usePacComputer, usePacResource, type PacResource } from "../usePacApi";
 import type { PacSettingsPageProps } from "./index";
 import { notificationPrefsKey } from "./notificationPrefs";
+import { personalMailIssue } from "./notificationPrefs.logic";
 import {
   InlineError,
   PacSelect,
@@ -46,19 +51,41 @@ const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
 /** 通知: per-event system and mail switches and quiet hours, kept on the computer's runtime. */
-export default function NotificationsPage(_props: PacSettingsPageProps) {
+export default function NotificationsPage({ rest }: PacSettingsPageProps) {
+  const phone = usePacCompact();
+  const split = false;
+
+  return <NotificationDelivery eventsOnly={split} />;
+}
+
+function NotificationDelivery({ eventsOnly }: { eventsOnly: boolean }) {
   const gt = useGT();
   const { computer } = usePacComputer();
   const api = usePacApi();
   const saved = usePacResource<PacNotificationPrefsInfo>(NOTIFICATIONS.preferences, {
     reportRefreshErrors: true,
   });
+  const { details } = useAccountDetails();
+  const issue = personalMailIssue(saved.data, details?.email.available);
+  const emailBlocked =
+    isCommunity ? gt`Mail is not set up.` : pacBridge() === null
+      ? gt`Open PAC to manage email alerts for your PAC account.`
+      : issue === "offline"
+        ? gt`This computer cannot reach PAC to send email.`
+        : issue === "unavailable"
+          ? gt`Mail is not set up.`
+          : issue === "legacy"
+            ? (details?.email.reason ?? gt`Mail is not set up.`)
+            : null;
   return (
     <SettingsPageBody title={gt({ context: "PAC settings section" })`Notifications`}>
       <ComputerNotifications
         key={computer?.environmentId}
+        eventsOnly={eventsOnly}
         computer={computer}
         saved={saved}
+        emailBlocked={emailBlocked}
+        emailAvailable={details?.email.available === true}
         onSave={
           api && computer
             ? async (next) => {
@@ -79,7 +106,7 @@ export default function NotificationsPage(_props: PacSettingsPageProps) {
   );
 }
 
-function notificationPermission() {
+function notificationPermission(): NotificationPermission | "unsupported" {
   return typeof Notification !== "undefined" &&
     (window.isSecureContext || window.__pacFormFactor !== undefined)
     ? Notification.permission
@@ -162,6 +189,7 @@ function useDeliveryStatus(
 ) {
   const gt = useGT();
   const minute = useNowMinute();
+  const chinese = false;
   const { mode, permission } = device;
   const sound = hasNotificationSound(mode);
   const openSettings = pacBridge()?.openNotificationSettings;
@@ -170,7 +198,9 @@ function useDeliveryStatus(
       disabled={device.requesting}
       onClick={() => void device.change(sound ? "notifications-and-sound" : "notifications")}
     >
-      {device.requesting ? gt`Requesting access…` : gt`Enable on this device`}
+      {device.requesting
+        ? gt`Requesting access…`
+        : (gt`Enable on this device`)}
     </PillButton>
   );
   const quiet: DeliveryStatus | null =
@@ -179,7 +209,7 @@ function useDeliveryStatus(
           tone: "warn",
           label: gt`Do not disturb`,
           title: gt`Do not disturb until ${{ end: clock(prefs.quietHours.end) }} (${{ zone: prefs.timeZone }})`,
-          description: gt`System alerts and sounds are paused except for approval requests.`,
+          description: gt`System alerts, sounds and email are paused. Enabled approval and subscription alerts are exempt.`,
           action: (
             <PillButton onClick={() => document.getElementById("quiet-hours")?.focus()}>
               <T>Edit quiet hours</T>
@@ -195,7 +225,7 @@ function useDeliveryStatus(
         tone: "warn",
         label: gt`Unavailable`,
         title: gt`System notifications are unavailable here`,
-        description: gt`Use PAC App or a supported browser over HTTPS. Sound only is still available.`,
+        description: gt`Use PAC or a supported browser over HTTPS. Sound only is still available.`,
       };
     }
     if (permission === "denied") {
@@ -203,9 +233,11 @@ function useDeliveryStatus(
         tone: "warn",
         label: gt`Blocked`,
         title: gt`System notifications are blocked on this device`,
-        description: gt`Allow notifications for PAC App or this site in your system or browser settings.`,
+        description: gt`Allow notifications for PAC or this site in your system or browser settings.`,
         action: openSettings && (
-          <PillButton onClick={() => void openSettings()}>{gt`Open settings`}</PillButton>
+          <PillButton onClick={() => void openSettings()}>
+            {(gt`Open settings`)}
+          </PillButton>
         ),
       };
     }
@@ -214,7 +246,7 @@ function useDeliveryStatus(
         tone: "warn",
         label: gt`Permission required`,
         title: gt`Allow system notifications on this device`,
-        description: gt`Allow notifications to receive alerts while PAC App is in the background.`,
+        description: gt`Allow notifications to receive alerts while PAC is in the background.`,
         action: enable,
       };
     }
@@ -225,7 +257,7 @@ function useDeliveryStatus(
         title: sound
           ? gt`Sound only on this device`
           : gt`System notifications are off on this device`,
-        description: gt`Turn on system notifications to see alerts while PAC App is in the background.`,
+        description: gt`Turn on system notifications to see alerts while PAC is in the background.`,
         action: enable,
       };
     }
@@ -240,12 +272,12 @@ function useDeliveryStatus(
       quiet ?? {
         tone: "ok",
         title: gt`System notifications are on for this device`,
-        description: gt`Selected session alerts appear while PAC App is open in the background. Your system may silence them.`,
+        description: gt`Selected session alerts appear while PAC is open in the background. Your system may silence them.`,
       }
     );
   };
   const local = deviceStatus();
-  // Quiet hours still affect sounds when system notifications are disabled.
+  // Quiet hours still affect email and sounds when system notifications are disabled.
   return { local, quietReminder: local === quiet ? null : quiet };
 }
 
@@ -261,22 +293,94 @@ function DeliveryTitle({ status }: { readonly status: DeliveryStatus }) {
   );
 }
 
+function DeviceNotifications({
+  device,
+  local,
+}: {
+  readonly device: ReturnType<typeof useDeviceNotifications>;
+  readonly local: DeliveryStatus;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const inApp = useClientSettings((settings) => settings.inAppNotificationsEnabled);
+  const { iphone, chinese } = { iphone: false, chinese: false };
+
+  return (
+    <SettingsBlock title={gt`On this device`}>
+      <SettingsLine
+        id="thread-notifications"
+        className="@max-md:[&_[data-pac-settings-copy]]:basis-full"
+        title={
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {gt`Thread notifications`}
+            <DeliveryTitle status={local} />
+          </div>
+        }
+        description={
+          <>
+            {local.description}
+            {device.permission === "default" && device.message && (
+              <InlineError error={device.message} />
+            )}
+          </>
+        }
+        control={
+          <div className="flex max-w-full flex-wrap items-center gap-2 @md:flex-col @md:items-end">
+            <PacSelect
+              label={gt`Thread notifications`}
+              disabled={device.requesting}
+              value={device.mode}
+              options={(Object.keys(NOTIFICATION_MODE_LABELS) as Array<typeof device.mode>).map(
+                (mode) => ({
+                  value: mode,
+                  label: m(NOTIFICATION_MODE_LABELS[mode]),
+                }),
+              )}
+              onChange={(mode) => void device.change(mode)}
+            />
+            {local.action}
+          </div>
+        }
+      />
+      <SettingsLine
+        id="in-app-notifications"
+        title={gt`Inside the App`}
+        description={gt`Show a banner for other sessions while using PAC, even during quiet hours.`}
+        control={
+          <Switch
+            size="pac"
+            checked={inApp}
+            onCheckedChange={(checked) =>
+              void updateClientSettings({ inAppNotificationsEnabled: checked })
+            }
+            aria-label={gt`Inside the App`}
+          />
+        }
+      />
+    </SettingsBlock>
+  );
+}
+
 export function ComputerNotifications({
+  eventsOnly,
   computer,
   saved,
+  emailBlocked,
+  emailAvailable,
   onSave,
 }: {
+  readonly eventsOnly?: boolean;
   readonly computer: PacComputer | null;
   readonly saved: Pick<
     PacResource<PacNotificationPrefsInfo>,
     "data" | "error" | "loading" | "reload"
   >;
+  readonly emailBlocked: string | null;
+  readonly emailAvailable: boolean;
   readonly onSave: ((prefs: PacNotificationPrefs) => Promise<PacNotificationPrefsInfo>) | null;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const device = useDeviceNotifications();
-  const inApp = useClientSettings((settings) => settings.inAppNotificationsEnabled);
   const [draft, setDraft] = useState<PacNotificationPrefs | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [committed, setCommitted] = useState<{
@@ -307,6 +411,14 @@ export function ComputerNotifications({
     },
   };
 
+  const emailReason = (event: PacNotificationEvent) =>
+    emailBlocked ??
+    (PAC_EMAIL_EVENTS.includes(event)
+      ? null
+      : event === "computer-offline"
+        ? gt`A computer that is offline cannot send mail.`
+        : gt`Only as a system notification.`);
+
   const save = async (next: PacNotificationPrefs) => {
     if (onSave === null || locked) return;
     setDraft(next);
@@ -326,11 +438,11 @@ export function ComputerNotifications({
       setError(cause);
     }
   };
-  const setEvent = (event: PacNotificationEvent, on: boolean) => {
+  const setEvent = (event: PacNotificationEvent, channel: "system" | "email", on: boolean) => {
     if (prefs === null) return;
     void save({
       ...prefs,
-      events: { ...prefs.events, [event]: { ...prefs.events[event], system: on } },
+      events: { ...prefs.events, [event]: { ...prefs.events[event], [channel]: on } },
     });
   };
   const setQuiet = (patch: Partial<PacNotificationPrefs["quietHours"]>) => {
@@ -344,6 +456,7 @@ export function ComputerNotifications({
   };
   const timeOptions = HALF_HOURS.map((minute) => ({ value: String(minute), label: clock(minute) }));
   const phone = usePacCompact();
+  const [channel, setChannel] = useState<"system" | "email">("system");
   const statusId = useId();
   const preferenceLabel = draft ? gt`Saving…` : gt`Saved preferences`;
   const { local, quietReminder } = useDeliveryStatus(device, prefs);
@@ -359,66 +472,13 @@ export function ComputerNotifications({
 
   return (
     <>
-      <SettingsBlock title={gt`On this device`}>
-        <SettingsLine
-          id="thread-notifications"
-          className="@max-md:[&_[data-pac-settings-copy]]:basis-full"
-          title={
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {gt`Thread notifications`}
-              <DeliveryTitle status={local} />
-            </div>
-          }
-          description={
-            <>
-              {local.description}
-              {device.permission === "default" && device.message && (
-                <InlineError error={device.message} />
-              )}
-            </>
-          }
-          control={
-            <div className="flex max-w-full flex-wrap items-center gap-2 @md:flex-col @md:items-end">
-              <PacSelect
-                label={gt`Thread notifications`}
-                disabled={device.requesting}
-                value={device.mode}
-                options={(Object.keys(NOTIFICATION_MODE_LABELS) as Array<typeof device.mode>).map(
-                  (mode) => ({
-                    value: mode,
-                    label: m(NOTIFICATION_MODE_LABELS[mode]),
-                  }),
-                )}
-                onChange={(mode) => void device.change(mode)}
-              />
-              {local.action}
-            </div>
-          }
-        />
-        <SettingsLine
-          id="in-app-notifications"
-          title={gt`Inside the App`}
-          description={gt`Show a banner for other sessions while using PAC App, even during quiet hours.`}
-          control={
-            <Switch
-              size="pac"
-              checked={inApp}
-              onCheckedChange={(checked) =>
-                void updateClientSettings({ inAppNotificationsEnabled: checked })
-              }
-              aria-label={gt`Inside the App`}
-            />
-          }
-        />
-      </SettingsBlock>
+      {!eventsOnly && <DeviceNotifications device={device} local={local} />}
       <SettingsBlock
         id="notification-events"
         title={
-          phone && computer
-            ? computer.label + " · " + gt`Event notifications`
-            : gt`Event notifications`
+          (gt`Event notifications`)
         }
-        action={phone ? null : <ScopeTag scope="computer" computer={computer} />}
+        action={(<ScopeTag scope="computer" computer={computer} />)}
       >
         {quietReminder && (
           <SettingsLine
@@ -427,8 +487,8 @@ export function ComputerNotifications({
             control={quietReminder.action}
           />
         )}
-        {prefs && (
-          <SettingsNote>{gt`Sounds follow the system notification choices. In-app banners are separate.`}</SettingsNote>
+        {prefs && (true) && (
+          <SettingsNote>{gt`Sounds follow the system notification choices. Email and in-app banners are separate.`}</SettingsNote>
         )}
         {onSave === null && (
           <SettingsNote>
@@ -445,72 +505,82 @@ export function ComputerNotifications({
             <T>Loading event preferences…</T>
           </SettingsNote>
         ) : null}
-        {prefs && phone && (
-          <>
-            {statusLabel}
-            {PAC_NOTIFICATION_EVENTS.map((event) => {
-              const tiles = {
-                "task-finished": <SettingsTile icon={CheckIcon} tone="green" />,
-                approval: <SettingsTile icon={ShieldCheckIcon} tone="orange" />,
-                "task-failed": <SettingsTile icon={CircleAlertIcon} tone="red" />,
-                "usage-limit": <SettingsTile icon={GaugeIcon} tone="violet" />,
-                "computer-offline": <SettingsTile icon={WifiOffIcon} tone="teal" />,
-              };
-              return (
-                <SettingsLine
-                  key={event}
-                  leading={tiles[event]}
-                  title={rows[event].title}
-                  description={rows[event].description}
-                  control={
-                    <Switch
-                      size="pac"
-                      aria-describedby={systemStatus ? statusId : undefined}
-                      aria-label={rows[event].title}
-                      disabled={locked}
-                      checked={prefs.events[event].system}
-                      onCheckedChange={(on) => setEvent(event, on)}
+        {emailBlocked && prefs && (true) ? (
+          <SettingsNote>{emailBlocked}</SettingsNote>
+        ) : null}
+
+        {prefs && !phone && (
+          <div data-pac-settings-row="">
+            <table className="w-full table-fixed border-collapse text-left">
+              <thead className="border-b border-foreground/10 text-xs leading-4 text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-2 font-medium">
+                    {preferenceLabel}
+                  </th>
+                  <th scope="col" className="w-20 px-1 py-2 text-center font-medium @sm:w-28">
+                    <T>System notification</T>
+                    {statusLabel}
+                  </th>
+                  <th scope="col" className="w-14 px-1 py-2 text-center font-medium @sm:w-20">
+                    <T>Email</T>
+                    {emailBlocked && (
+                      <span className="block wrap-anywhere text-xs leading-4.5 text-pac-warn-text">{gt`Unavailable`}</span>
+                    )}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {PAC_NOTIFICATION_EVENTS.map((event) => {
+                  const reason = emailReason(event);
+                  return (
+                    <NotificationRow
+                      key={event}
+                      title={rows[event].title}
+                      description={
+                        reason !== null && emailBlocked === null
+                          ? `${rows[event].description} ${reason}`
+                          : rows[event].description
+                      }
+                      system={
+                        <Checkbox
+                          aria-label={gt`${{ event: rows[event].title }}: system notification`}
+                          aria-describedby={systemStatus ? statusId : undefined}
+                          disabled={locked}
+                          checked={prefs.events[event].system}
+                          onCheckedChange={(on) => setEvent(event, "system", on === true)}
+                        />
+                      }
+                      email={
+                        <Checkbox
+                          aria-label={gt`${{ event: rows[event].title }}: email`}
+                          disabled={locked || reason !== null}
+                          checked={prefs.events[event].email}
+                          onCheckedChange={(on) => setEvent(event, "email", on === true)}
+                        />
+                      }
+                    />
+                  );
+                })}
+                {!isCommunity && <NotificationRow
+                  title={
+                    <span className="flex items-center gap-1.5">
+                      {gt`Subscription ending`}
+                      <LockIcon className="size-3 text-muted-foreground" />
+                    </span>
+                  }
+                  description={gt`7 days and 1 day before it ends. Its data is removed then, so this cannot be turned off.`}
+                  system={<Checkbox aria-label={gt`Subscription ending`} checked disabled />}
+                  email={
+                    <Checkbox
+                      aria-label={gt`Subscription ending: email`}
+                      checked={emailAvailable}
+                      disabled
                     />
                   }
-                />
-              );
-            })}
-          </>
-        )}
-        {prefs && !phone && (
-          <table className="w-full table-fixed border-collapse text-left">
-            <thead className="border-b border-foreground/10 text-xs leading-4 text-muted-foreground">
-              <tr>
-                <th scope="col" className="py-2 font-medium">
-                  {preferenceLabel}
-                </th>
-                <th scope="col" className="w-20 px-1 py-2 text-center font-medium @sm:w-28">
-                  <T>System notification</T>
-                  {statusLabel}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {PAC_NOTIFICATION_EVENTS.map((event) => {
-                return (
-                  <NotificationRow
-                    key={event}
-                    title={rows[event].title}
-                    description={rows[event].description}
-                    system={
-                      <Checkbox
-                        aria-label={gt`${{ event: rows[event].title }}: system notification`}
-                        aria-describedby={systemStatus ? statusId : undefined}
-                        disabled={locked}
-                        checked={prefs.events[event].system}
-                        onCheckedChange={(on) => setEvent(event, on === true)}
-                      />
-                    }
-                  />
-                );
-              })}
-            </tbody>
-          </table>
+                />}
+              </tbody>
+            </table>
+          </div>
         )}
         <InlineError error={error ?? saved.error} />
         {saved.error && (
@@ -533,7 +603,7 @@ export function ComputerNotifications({
                 ? prefs.quietHours.start === prefs.quietHours.end
                   ? gt`Choose different start and end times. Equal times do not mute alerts.`
                   : gt`Times use ${{ zone: prefs.timeZone }}. Approval requests are exempt.`
-                : gt`Pause system alerts and sounds except approval requests. Uses this device’s time zone when enabled.`
+                : gt`Pause system alerts, sounds and email except approval requests. Uses this device’s time zone when enabled.`
             }
             control={
               <>
@@ -576,16 +646,18 @@ function NotificationRow(props: {
   readonly title: ReactNode;
   readonly description: string;
   readonly system: ReactNode;
+  readonly email: ReactNode;
 }) {
   const cell =
     "text-center align-middle [&_[data-slot=checkbox]]:after:absolute [&_[data-slot=checkbox]]:after:inset-1/2 [&_[data-slot=checkbox]]:after:size-8 [&_[data-slot=checkbox]]:after:-translate-1/2 pointer-coarse:[&_[data-slot=checkbox]]:after:size-11";
   return (
-    <tr className="border-b border-foreground/6">
+    <tr className="border-b border-foreground/6 last:border-b-0">
       <th scope="row" className="py-2.5 pr-3 text-sm leading-5.5 font-normal">
         <div className="font-semibold">{props.title}</div>
         <div className="text-pac-sm leading-5 text-muted-foreground">{props.description}</div>
       </th>
       <td className={cell}>{props.system}</td>
+      <td className={cell}>{props.email}</td>
     </tr>
   );
 }

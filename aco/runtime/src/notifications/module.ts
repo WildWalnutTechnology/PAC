@@ -17,8 +17,11 @@ import {
   type PacNotificationPrefsInfo,
 } from "@t3tools/pac-contracts";
 
+import type { IngressConfig } from "../ingress/client.ts";
+import { readIngressConfig } from "../ingress/module.ts";
+import { mailRequest } from "../mail/module.ts";
 import { json, type PacModule, type PacPendingRequest, type PacThreadEvents } from "../module.ts";
-import { PacHttpError, readJson } from "../util.ts";
+import { isRecord, PacHttpError, readJson } from "../util.ts";
 
 export interface MailEvent {
   kind: "task-finished" | "task-failed" | "approval";
@@ -212,26 +215,96 @@ export class NotificationDispatcher {
   }
 }
 
+async function notifyControlPlane(
+  config: IngressConfig,
+  body: { events: MailEvent[]; push?: PushEvent[] },
+): Promise<void> {
+  // Older control planes send events on /notify via the official provider.
+  // Never put a personal event on that route, even during a rolling upgrade.
+  const path = body.events.length ? "/api/runtime/mail-notify" : "/api/runtime/notify";
+  const response = await fetch(new URL(path, config.controlPlaneUrl), {
+    method: "POST",
+    headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify({ serverId: config.serverId, ...body }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`control plane answered ${response.status}`);
+  if (body.events.length) {
+    const receipt: unknown = await response.json();
+    if (!isRecord(receipt) || receipt.sent !== body.events.length)
+      throw new Error("PAC Mail did not acknowledge all notification events.");
+  }
+}
+
+export function controlPlaneMailer(config: IngressConfig): MailSender {
+  return (events) => notifyControlPlane(config, { events });
+}
+
+/** A control plane without push support ignores `push`: the empty `events` send no mail. */
+export function controlPlanePusher(config: IngressConfig): PushSender {
+  return (push) => notifyControlPlane(config, { events: [], push });
+}
+
 export function createNotificationsModule(
   options: {
     mailer?: MailSender | null;
     pusher?: PushSender | null;
+    config?: IngressConfig | null;
   } = {},
 ): PacModule {
   let store: NotificationPrefsStore | undefined;
   let dispatcher: NotificationDispatcher | undefined;
   let canSendEmail = false;
-  const info = (): PacNotificationPrefsInfo => {
+  let availability: (() => Promise<boolean>) | undefined;
+  const info = async (): Promise<PacNotificationPrefsInfo> => {
     const saved = store!.read();
-    return { ...saved.prefs, updatedAt: saved.updatedAt, canSendEmail };
+    return {
+      ...saved.prefs,
+      updatedAt: saved.updatedAt,
+      canSendEmail,
+      ...(availability ? { personalEmailAvailable: await availability() } : {}),
+    };
   };
   return {
     name: "notifications",
     async start(ctx) {
       store = new NotificationPrefsStore(ctx.dataDir);
-      const mailer = options.mailer ?? undefined;
-      const pusher = options.pusher ?? undefined;
+      const config = options.config === null ? undefined : (options.config ?? readIngressConfig());
+      let mailer =
+        options.mailer === null
+          ? undefined
+          : (options.mailer ?? (config && controlPlaneMailer(config)));
+      const pusher =
+        options.pusher === null
+          ? undefined
+          : (options.pusher ?? (config && controlPlanePusher(config)));
       canSendEmail = mailer !== undefined;
+      if (mailer && config && !options.mailer) {
+        // Settings and the offline-alert listener share this read. Cache only the boolean,
+        // and invalidate it on delivery failure. Never include the owner's contact address.
+        let previous: { until: number; ready: Promise<boolean> } | undefined;
+        availability = () => {
+          if (previous && previous.until > Date.now()) return previous.ready;
+          const ready = mailRequest({ config }, "status", {}, 4_000).then(
+            (status) => status.canNotify === true,
+            () => false,
+          );
+          previous = { until: Date.now() + 30_000, ready };
+          return ready;
+        };
+        if (ctx.threadEvents) {
+          const send = mailer;
+          mailer = async (batch) => {
+            try {
+              await send(batch);
+            } catch {
+              previous = undefined;
+              ctx.log.warn("PAC Mail did not confirm delivery of the notification batch.");
+            }
+          };
+        }
+      }
       if (mailer && ctx.threadEvents) {
         dispatcher = new NotificationDispatcher({
           prefs: () => store!.read().prefs,
@@ -247,16 +320,17 @@ export function createNotificationsModule(
       dispatcher?.close();
       dispatcher = undefined;
       store = undefined;
+      availability = undefined;
     },
     service: (): NotificationsService => ({ announce: (event) => dispatcher?.announce(event) }),
     routes: () => [
-      { method: "GET", path: NOTIFICATIONS.preferences, handle: async () => json(info()) },
+      { method: "GET", path: NOTIFICATIONS.preferences, handle: async () => json(await info()) },
       {
         method: "PUT",
         path: NOTIFICATIONS.preferences,
         handle: async (request) => {
           store!.write(await readJson(request));
-          return json(info());
+          return json(await info());
         },
       },
     ],

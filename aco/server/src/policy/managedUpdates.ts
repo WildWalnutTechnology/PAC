@@ -27,9 +27,10 @@ export function managedUpdateRefusal(
 ): string | undefined {
   const updates = document?.limits?.updates;
   if (document === undefined || updates === undefined) return undefined;
-  if (updates.mode === "off") return managedUpdatesMessage(document.organization);
+  // PAC: these messages go directly to the CLI and cloud clients.
+  if (updates.mode === "off") return managedUpdatesMessage(document.organization, "PAC");
   if (updates.allowNightly === false && targetChannel !== undefined && targetChannel !== "stable") {
-    return managedNightlyDeniedMessage(document.organization);
+    return managedNightlyDeniedMessage(document.organization, "PAC");
   }
   return undefined;
 }

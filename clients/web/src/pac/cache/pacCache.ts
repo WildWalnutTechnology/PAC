@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { subscribePacSnapshot, readPacSnapshot } from "../account/pacAccountStore";
-import { isPacApiError, PacApiError, type PacApi, type PacQuery } from "../api";
+import { isPacApiError, isSpacePath, PacApiError, type PacApi, type PacQuery } from "../api";
 import { createResourceCache, type CachedValue, type CacheStorage } from "./resourceCache";
 import { chatImages } from "./chatImages";
 
@@ -175,6 +175,19 @@ function remainingReuseMs(value: CachedValue, id: number, reuseMs: number) {
   return age >= 0 && age < reuseMs ? reuseMs - age : 0;
 }
 
+/** Follow-up work must not use a stale answer after a failed or superseded prefetch. */
+export function reusablePacRead<T>(
+  api: PacApi,
+  scope: string,
+  path: string,
+  query: PacQuery,
+): T | undefined {
+  const saved = pacCache.read(pacCacheKey(scope, pacReadName(path, query)));
+  return saved && remainingReuseMs(saved, clientId(api), PAC_NAVIGATION_REUSE_MS) > 0
+    ? (saved.data as T)
+    : undefined;
+}
+
 /** Only opted-in GETs survive navigation. The transport timeout belongs to the
  * shared request, while each view can still discard its own result on unmount. */
 function sharedGet<T>(
@@ -262,7 +275,8 @@ interface Settled<T> {
 export function usePacCachedRead<T>(input: CachedReadInput): CachedRead<T> {
   const { api, scope, path, timeoutMs, reuseMs, revalidateOnReuse } = input;
   const method = input.method ?? "GET";
-  const persist = input.persist ?? true;
+  const space = path !== null && isSpacePath(path);
+  const persist = !space && (input.persist ?? true);
   const paramsKey = JSON.stringify(method === "POST" ? (input.body ?? null) : (input.query ?? {}));
   const active = path !== null && (method === "GET" || paramsKey !== "null");
   const what = active ? `${method} ${path}|${paramsKey}` : null;
@@ -296,6 +310,7 @@ export function usePacCachedRead<T>(input: CachedReadInput): CachedRead<T> {
     let refresh: ReturnType<typeof setTimeout> | undefined;
     // A timeout is a failed read. Unmounting simply discards the result.
     let reused = false;
+    const previous = space && cacheKey ? pacCache.read(cacheKey) : undefined;
     const signal =
       shared || timeoutMs === undefined
         ? controller.signal
@@ -336,6 +351,14 @@ export function usePacCachedRead<T>(input: CachedReadInput): CachedRead<T> {
       },
       (error: unknown) => {
         if (controller.signal.aborted || currentPacApi(api) !== api) return;
+        if (
+          space &&
+          cacheKey &&
+          pacCache.read(cacheKey) === previous &&
+          isPacApiError(error) &&
+          (error.status === 401 || error.status === 403 || error.status === 404)
+        )
+          pacCache.write(cacheKey, undefined, { persist: false });
         setSettled((current) => ({
           target,
           request,
@@ -363,6 +386,7 @@ export function usePacCachedRead<T>(input: CachedReadInput): CachedRead<T> {
     reuseMs,
     revalidateOnReuse,
     generation,
+    space,
     shared,
   ]);
 
@@ -412,23 +436,32 @@ export async function prefetchPacRead(
     readonly persist?: boolean;
     readonly reuseMs?: number;
     readonly timeoutMs?: number;
+    /** Do not keep permission-sensitive membership after a failed refresh. */
+    readonly clearOnError?: boolean;
   } = {},
 ): Promise<void> {
+  const key = pacCacheKey(scope, pacReadName(path, query));
+  const space = isSpacePath(path);
+  const previous = options.clearOnError || space ? pacCache.read(key) : undefined;
   try {
-    const key = pacCacheKey(scope, pacReadName(path, query));
     if (options.reuseMs !== undefined) {
       await sharedGet(api, key, path, {
         query,
         reuseMs: options.reuseMs,
         reload: false,
-        persist: options.persist ?? true,
+        persist: !space && (options.persist ?? true),
         timeoutMs: options.timeoutMs,
       });
       return;
     }
     const data = await api.get<unknown>(path, { query });
-    if (currentPacApi(api) === api) pacCache.write(key, data, options);
+    if (currentPacApi(api) === api) pacCache.write(key, data, space ? { persist: false } : options);
   } catch {
-    // Nothing saved.
+    if (
+      (space || options.clearOnError) &&
+      currentPacApi(api) === api &&
+      pacCache.read(key) === previous
+    )
+      pacCache.write(key, undefined, { persist: false });
   }
 }

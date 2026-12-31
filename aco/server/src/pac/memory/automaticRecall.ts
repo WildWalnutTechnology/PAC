@@ -264,11 +264,16 @@ const skillDirectory = Effect.fnUntraced(function* (threadId: ThreadId) {
     listed += 1;
   }
   const unlisted = skills.length - listed;
-  return list
-    ? "\nPAC skills. Load one that fits the task with pac_call pac_skills_read {key}; find others with pac_skills_search." +
+  const authoring =
+    "\nWhen the user requests a reusable skill, create it for all AIOS Agents and Bots on this computer with pac_call pac_skills_create {content} (include file, the native folder, to adopt a matching single-file skill). For an existing bundle use pac_skills_doctor, then pac_skills_review {source,name,file}; after user confirmation pass its exact source, name, file and revision to pac_skills_publish. Keep explicitly private, project-only, plugin and credential-bearing skills scoped. Never overwrite an existing skill. Verify distribution with pac_skills_doctor.";
+  return (
+    authoring +
+    (list
+      ? "\nPAC skills. Load one that fits the task with pac_call pac_skills_read {key}; find others with pac_skills_search." +
         list +
         (unlisted > 0 ? "\n" + unlisted + " more are not listed here." : "")
-    : "";
+      : "")
+  );
 });
 
 export const recallMemoryForTurn = Effect.fn("BotMemory.recallForTurn")(function* (

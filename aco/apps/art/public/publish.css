@@ -1,0 +1,428 @@
+#modal[data-panel="art-share"] {
+  position: fixed;
+  inset: 47px 12px auto auto;
+  margin: 0;
+  min-width: 0;
+  width: min(368px, calc(100vw - 24px));
+  border-radius: 16px;
+  box-shadow:
+    0 8px 32px #12122114,
+    0 1px 6px #1617210c;
+}
+#modal[data-panel="art-share"]::backdrop {
+  background: transparent;
+}
+#modal[data-panel="art-share"] .dialog-head {
+  display: none;
+}
+#modal[data-panel="art-share"] .dialog-body {
+  padding: 16px;
+}
+.art-share-tabs,
+.work-options,
+.work-access,
+.publish-side-head,
+.work-controls,
+.work-strip,
+.work-show > header,
+.work-show > footer,
+.publish-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.art-share-tabs {
+  padding: 3px;
+  background: var(--soft);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.art-share-tabs button {
+  flex: 1;
+  border-radius: 8px;
+  min-height: 30px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.art-share-tabs button[aria-selected="true"] {
+  background: var(--panel);
+  box-shadow: 0 1px 3px #17151612;
+  color: var(--ink);
+}
+.art-share-link input {
+  width: 100%;
+  background: var(--soft);
+  color: var(--text);
+  padding: 11px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.work-access {
+  margin: 14px 0 12px;
+}
+.work-access select {
+  min-height: 30px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0 4px;
+  border: 0;
+  cursor: pointer;
+}
+.work-access select option {
+  background: var(--panel);
+}
+#modal[data-panel="art-share"] p,
+.publish-layout p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0;
+  line-height: 1.65;
+}
+.work-options {
+  justify-content: space-between;
+  margin-top: 15px;
+}
+.work-options :is(a, button:not(.primary)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--text);
+  text-decoration: none;
+}
+.work-options button.primary {
+  margin-left: auto;
+}
+.work-options :is(a, button:not(.primary)):hover {
+  text-decoration: underline;
+}
+.work-options [data-withdraw][data-ready] {
+  color: var(--danger);
+}
+.publish-invite {
+  text-align: center;
+  padding: 14px 0 2px;
+}
+.publish-invite > img,
+.publish-invite > video {
+  width: 100%;
+  height: 126px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.publish-invite h3 {
+  margin: 10px 0 3px;
+}
+#modal:is([data-panel="art-publish"], [data-panel="art-preview"]) {
+  max-width: 94vw;
+  width: 906px;
+}
+#modal[data-panel="art-publish"] .dialog-head h2 {
+  font-size: 18px;
+}
+.publish-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(270px, 1fr);
+  gap: 28px;
+  font-size: 13px;
+}
+.publish-art,
+.publish-info {
+  min-width: 0;
+}
+.publish-hero {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.9;
+  background: var(--soft);
+  border-radius: 14px;
+  color: var(--muted);
+  overflow: hidden;
+}
+.publish-hero > div {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.publish-hero :is(img, video),
+.publish-picked :is(img, video),
+.publish-grid :is(img, video),
+.work-show :is(img, video),
+.profile-publication :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.publish-side-head {
+  margin: 15px 0 4px;
+}
+.publish-side-head output,
+.publish-info output,
+.work-show output {
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.publish-side-head button {
+  padding: 5px;
+  border-radius: 7px;
+}
+.publish-side-head button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.publish-picked {
+  padding: 5px 2px;
+  min-height: 70px;
+  overflow: auto;
+}
+.publish-picked > div {
+  position: relative;
+  flex: none;
+}
+.publish-picked button:first-child,
+.work-strip button {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  width: 60px;
+  height: 60px;
+  border-radius: 9px;
+  background: var(--soft);
+  flex: none;
+}
+.publish-picked button:last-child {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 50%;
+}
+.publish-picked button span {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  background: #12121499;
+  color: white;
+  font-size: 10px;
+  line-height: 18px;
+}
+.publish-picked button[aria-pressed="true"],
+.work-strip button[aria-pressed="true"],
+.publish-grid button[aria-pressed="true"] i {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+.publish-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 10px;
+  padding: 3px;
+}
+.publish-grid:empty {
+  display: block;
+}
+.publish-grid button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  text-align: left;
+  font-size: 11px;
+}
+.publish-grid i,
+.publish-picked i {
+  display: block;
+  overflow: hidden;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--soft);
+  font-style: normal;
+}
+.publish-grid i {
+  height: 68px;
+}
+.publish-grid span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.publish-grid button:hover i {
+  filter: brightness(0.95);
+}
+.publish-info {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.publish-info label {
+  display: block;
+  font-weight: 500;
+}
+.publish-info :is(input, textarea).full-input {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid transparent;
+}
+.publish-info :is(input, textarea):focus-visible {
+  border-color: var(--sub);
+}
+.publish-info output {
+  float: right;
+}
+.publish-info h3 {
+  margin: 0 !important;
+  font-size: 14px;
+}
+.publish-info .work-access {
+  background: var(--soft);
+  padding: 5px 10px;
+  border-radius: 10px;
+  margin: -5px 0 0;
+}
+.publish-info select {
+  width: 100%;
+}
+.publish-info .publish-remix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.publish-remix input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+.publish-error {
+  color: var(--danger);
+}
+.work-window {
+  background: var(--bg);
+  overflow: auto;
+}
+#work-view {
+  width: min(1200px, 93%);
+  margin: 0 auto;
+  padding: 4vh 0;
+  color: var(--ink);
+}
+#work-view > a {
+  display: block;
+  color: inherit;
+  margin-top: 18px;
+  text-decoration: underline;
+}
+.work-show > header,
+.work-show > footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.work-show > header h1 {
+  font-weight: 550;
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-show > header p {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: pre-wrap;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.work-display {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 16px;
+  height: min(65vh, 820px);
+  overflow: hidden;
+}
+.publish-preview .work-display {
+  height: 46vh;
+}
+.work-display .work-current {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.work-display button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: calc(50% - 18px);
+  width: 36px;
+  height: 36px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border-radius: 50%;
+}
+.work-display [data-step="-1"] {
+  left: 14px;
+}
+.work-display [data-step="1"] {
+  right: 14px;
+}
+.work-strip {
+  max-width: calc(100% - 72px);
+  overflow: auto;
+  padding: 3px;
+}
+.profile-publication {
+  display: block;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+}
+.profile-publication :is(img, video) {
+  aspect-ratio: 1.5;
+  height: auto;
+  object-fit: cover;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.profile-publication > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 0;
+}
+.profile-publication small {
+  color: var(--muted);
+  font-weight: 400;
+  flex: none;
+}
+@media (max-width: 720px) {
+  .publish-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .publish-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .work-show > header h1 {
+    font-size: 18px;
+  }
+  .work-display {
+    height: 55dvh;
+  }
+}

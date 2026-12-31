@@ -1,7 +1,7 @@
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
-import { pacBridge, usePacSnapshot } from "../account/pacAccountStore";
+import { isMacPlatform } from "~/lib/utils";
 import { useLocalControlPanel } from "../connection/localControlPanels";
 import { PacPageMessage } from "../PacPageFrame";
 
@@ -66,11 +66,33 @@ function ScreenPreviewCapture({
   onStop: () => void;
 }) {
   const gt = useGT();
-  const snapshot = usePacSnapshot();
-  const needsScreenPermission = snapshot?.deviceNode.screenControl.screenRecording === false;
+  const [needsScreenPermission, setNeedsScreenPermission] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const capture = useRef<MediaStream | null>(null);
-  const [phase, setPhase] = useState<"idle" | "choosing" | "playing" | "failed">("idle");
+  const [phase, setPhase] = useState<"idle" | "asking" | "choosing" | "playing" | "failed">("idle");
+  const busy = phase === "choosing" || phase === "asking";
+  // getDisplayMedia runs in Electron even when remote control is disabled.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- recheck macOS on return from System Settings and after a capture attempt
+  useEffect(() => {
+    const bridge = window.desktopBridge;
+    if (busy || phase === "playing" || !bridge || !isMacPlatform(navigator.platform)) return;
+    let request = 0;
+    const refresh = () => {
+      const current = ++request;
+      void bridge
+        .checkSystemPermission("screen-recording")
+        .then((allowed) => {
+          if (current === request) setNeedsScreenPermission(!allowed);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      request++;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [busy, phase]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the OS capture as soon as the preview is dismissed
   useEffect(() => {
     const player = video.current;
@@ -84,9 +106,14 @@ function ScreenPreviewCapture({
     };
   }, []);
   const allowScreenRecording = () => {
-    void pacBridge()
-      ?.requestScreenPermission("screen-recording")
-      .catch(() => undefined);
+    const bridge = window.desktopBridge;
+    if (!bridge) return;
+    setPhase("asking");
+    void bridge
+      .setupSnapShot("allow-screen-recording")
+      .catch(() => bridge.openSystemSettings("screen-recording"))
+      .then((result) => setPhase(result === false ? "failed" : "idle"))
+      .catch(() => setPhase("failed"));
   };
   const choose = async () => {
     const player = video.current;
@@ -133,17 +160,15 @@ function ScreenPreviewCapture({
         setPhase("idle");
         return;
       }
-      void pacBridge()
-        ?.refreshScreenControl()
-        .catch(() => undefined);
       setPhase("failed");
     }
   };
-  const statusText = needsScreenPermission
-    ? gt({ context: "macOS privacy permission" })`Screen Recording`
-    : phase === "failed"
+  const statusText =
+    phase === "failed"
       ? gt`Screen preview unavailable`
-      : undefined;
+      : needsScreenPermission && phase !== "playing"
+        ? gt({ context: "macOS privacy permission" })`Screen Recording`
+        : undefined;
   return (
     <>
       <video
@@ -168,6 +193,7 @@ function ScreenPreviewCapture({
                   size="sm"
                   variant="outline"
                   className="min-h-9 max-w-full pointer-coarse:min-h-11"
+                  disabled={busy}
                   onClick={allowScreenRecording}
                 >
                   {gt({ context: "button that opens the macOS permission prompt" })`Allow…`}
@@ -177,7 +203,7 @@ function ScreenPreviewCapture({
                 size="sm"
                 variant="ghost"
                 className="min-h-9 max-w-full pointer-coarse:min-h-11"
-                disabled={phase === "choosing"}
+                disabled={busy}
                 onClick={() => void choose()}
               >
                 {gt`Choose a screen to preview`}
@@ -195,10 +221,10 @@ function ScreenPreviewCapture({
         phase !== "playing" && (
           <PacPageMessage
             className="relative bg-background"
-            busy={phase === "choosing"}
+            busy={busy}
             title={statusText}
             action={
-              phase !== "choosing" && (
+              !busy && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   {needsScreenPermission && (
                     <Button size="sm" variant="outline" onClick={allowScreenRecording}>

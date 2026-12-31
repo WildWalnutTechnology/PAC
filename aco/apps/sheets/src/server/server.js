@@ -487,7 +487,7 @@ if ((await svc.list()).length === 0 && process.env.PAC_SHEETS_SEED !== "0") {
   await svc.create("11 月推理成本", null, { sheets: [sheet] });
 }
 
-server.listen(PORT, process.env.PAC_LISTEN_HOST ?? "127.0.0.1", () => console.log(`pac.sheets ${VERSION} listening on :${server.address().port}, data in ${DATA_DIR}`));
+server.listen(PORT, process.env.PAC_LISTEN_HOST, () => console.log(`pac.sheets ${VERSION} listening on :${server.address().port}, data in ${DATA_DIR}`));
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {

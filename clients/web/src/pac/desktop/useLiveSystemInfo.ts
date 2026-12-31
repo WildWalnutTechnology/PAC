@@ -6,12 +6,25 @@ import { useDocumentVisible } from "../useDocumentVisible";
 import { rememberDesktopWidget } from "./desktopPreview";
 
 const REFRESH_MS = 5_000;
+export const HISTORY_MS = 5 * 60_000;
+
+export interface ResourceSample {
+  readonly time: number;
+  readonly cpu: number;
+  readonly memory: number;
+}
+
+interface Readings {
+  readonly info: PacSystemInfo;
+  readonly history: readonly ResourceSample[];
+}
 
 // CPU is measured between samples. The rail and desktop widget must not race
 // each other for a second, near-zero interval on the same connection.
 function createSystemFeed(api: PacApi) {
   const listeners = new Set<() => void>();
-  let latest: PacSystemInfo | null = null;
+  let latest: Readings | null = null;
+  let history: ResourceSample[] = [];
   let due = 0;
   let timer: number | undefined;
   let current: AbortController | undefined;
@@ -26,8 +39,16 @@ function createSystemFeed(api: PacApi) {
       .catch(() => null);
     if (controller.signal.aborted) return;
     current = undefined;
-    latest = sample;
-    if (sample) rememberDesktopWidget(api, SYSTEM.info, sample);
+    const time = Date.now();
+    if (sample?.cpu && Number.isFinite(sample.cpu.percent)) {
+      // Retain recent successful readings across a brief pause or failed request.
+      history = history.filter((point) => point.time >= time - HISTORY_MS && point.time < time);
+      history.push({ time, cpu: sample.cpu.percent, memory: sample.memory?.percent });
+      latest = { info: sample, history };
+      rememberDesktopWidget(api, SYSTEM.info, sample);
+    } else {
+      latest = null;
+    }
     due = Date.now() + REFRESH_MS;
     timer = window.setTimeout(read, REFRESH_MS);
     for (const notify of listeners) notify();
@@ -69,8 +90,12 @@ function systemFeed(api: PacApi) {
   return feed;
 }
 
-export function useLiveSystemInfo(api: PacApi | null) {
+export function useResourceReadings(api: PacApi | null) {
   const visible = useDocumentVisible();
   const feed = api && visible ? systemFeed(api) : inactive;
   return useSyncExternalStore(feed.subscribe, feed.getSnapshot);
+}
+
+export function useLiveSystemInfo(api: PacApi | null) {
+  return useResourceReadings(api)?.info ?? null;
 }

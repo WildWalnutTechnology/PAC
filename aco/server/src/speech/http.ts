@@ -341,7 +341,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           if (callbackUrl !== null && !isOpenRouterCallback(callbackUrl))
             return yield* failEnvironmentInvalidRequest("invalid_command");
           const { label } = yield* environment.getDescriptor;
-          return yield* openRouter.start({ callbackUrl, label: `Pac (${label})` });
+          return yield* openRouter.start({ callbackUrl, label: `PAC (${label})` });
         }),
       )
       .handle(
@@ -371,10 +371,10 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
             signInPage(
               signedIn ? "Signed in to OpenRouter" : "OpenRouter sign-in didn’t finish",
               signedIn
-                ? "Return to Pac. You can close this tab."
+                ? "Return to PAC. You can close this tab."
                 : outcome?._tag === "Failure"
                   ? outcome.failure.message
-                  : "OpenRouter didn’t send a sign-in. Return to Pac and sign in again.",
+                  : "OpenRouter didn’t send a sign-in. Return to PAC and sign in again.",
             ),
             {
               status: signedIn ? 200 : 400,

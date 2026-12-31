@@ -82,7 +82,7 @@ function isPathWord(
   while (wordEnd < text.length && !isWhitespaceChar(text[wordEnd] ?? "")) {
     wordEnd += 1;
   }
-  return /[/\\]/.test(text.slice(wordStart + 1, wordEnd));
+  return /[/／\\]/.test(text.slice(wordStart + 1, wordEnd));
 }
 
 // News style writes millions, billions and trillions as `$40mn`, `£1.2bn` and `$3tn`.
@@ -105,6 +105,12 @@ function isCurrencyAmountQuery(query: string): boolean {
 function isLineReferenceQuery(query: string): boolean {
   return /[^:]:\d+(?:-\d+)?[^\w/\\]*$/u.test(query);
 }
+
+// PAC: Chinese input methods can produce a full-width slash, including just after punctuation.
+const SLASH_TRIGGER_PATTERN = new RegExp(
+  String.raw`(?:^|(?<=${SCRIPT_PUNCTUATION.source}))[/／]`,
+  "u",
+);
 
 // Pull request chips also start right after full-width punctuation, as in `请看，#123`.
 const PULL_REQUEST_TRIGGER_PATTERN = new RegExp(
@@ -197,12 +203,14 @@ export function detectComposerTrigger(
   const tokenStart = tokenIdx + 1;
 
   const token = text.slice(tokenStart, cursor);
-  if (token.startsWith("/")) {
-    if (isPathWord(text, tokenStart, cursor, wsCheck)) return null;
+  const slash = SLASH_TRIGGER_PATTERN.exec(token);
+  if (slash) {
+    const rangeStart = tokenStart + slash.index;
+    if (isPathWord(text, rangeStart, cursor, wsCheck)) return null;
     return {
       kind: "slash-command",
-      query: token.slice(1),
-      rangeStart: tokenStart,
+      query: token.slice(slash.index + 1),
+      rangeStart,
       rangeEnd: cursor,
     };
   }

@@ -30,7 +30,23 @@ export const SYSTEM = {
   software: "/pac/system/software",
   /** POST PacStopProcessesRequest -> PacStopProcessesResult (桌面 · 清理与优化: end the processes of one memory row) */
   stopProcesses: "/pac/system/processes/stop",
+  /**
+   * GET -> PacActivityReport (正在运行, 活动管理器). It never starts anything. windows=1 adds the
+   * windows of each Agent 电脑, programs=1 the processes of every item.
+   */
+  activity: "/pac/system/activity",
+  /** POST { mode: PacEnergyMode } -> { mode: PacEnergyMode }, shared across this ACO. */
+  setEnergyMode: "/pac/system/energy-mode",
+  /** POST { name } -> { ok: true }: stops a container that belongs to no installed app. */
+  stopContainer: "/pac/system/containers/stop",
+  /** POST -> PacStopBrowserResult: closes the pages of the dev browser, then its Chrome. */
+  stopBrowser: "/pac/system/browser/stop",
 } as const;
+
+export interface PacStopBrowserResult {
+  /** A conversation still has a page there, so its Chrome goes on. */
+  inUse: boolean;
+}
 
 export interface PacDoctorRequest {
   desktop?: boolean;
@@ -483,7 +499,7 @@ export type PacCleanupCategory = "cache" | "build" | "logs";
 export interface PacCleanupItem {
   id: string;
   category: PacCleanupCategory;
-  /** e.g. "npm cache", "node_modules/.cache · pac-site", "T3 logs older than 3 days". */
+  /** e.g. "npm cache", "node_modules/.cache · pac-site", "ACO server logs older than 3 days". */
   label: string;
   /** Home-relative path (or "~/.t3/..."). */
   path: string;
@@ -529,7 +545,7 @@ export interface PacExportInfo {
 }
 
 export interface PacVersions {
-  /** The T3 server this runtime is built on, e.g. "0.1.10". */
+  /** The host server version, e.g. "0.1.10". */
   t3: string;
   /** PAC runtime release (the /opt/pac/runtime/<version> folder), when installed by pac-agent. */
   runtime?: string;

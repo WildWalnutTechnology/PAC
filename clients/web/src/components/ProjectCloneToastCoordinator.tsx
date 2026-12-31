@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useParams } from "@tanstack/react-router";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -165,7 +167,7 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
           description: projectCloneProgressSummary(clone, m),
           timeout: 0,
           actionProps: {
-            children: m(msg("Cancel")),
+            children: (m(msg("Cancel"))),
             onClick: () => {
               void runCloneAction(msg("Failed to cancel clone"), () =>
                 cancelClone({ environmentId, input: { projectId: clone.projectId } }),

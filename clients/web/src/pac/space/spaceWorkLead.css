@@ -1,7 +1,7 @@
 @reference "../../index.css";
 
 [data-work-lead] {
-  --lead-x: 40.5px;
+  --lead-x: var(--lead-trunk-x, 40.5px);
   --lead-size: 60px;
   height: var(--lead-size);
   --lead-hover: #f3f3f4;

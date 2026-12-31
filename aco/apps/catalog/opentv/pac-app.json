@@ -1,0 +1,16 @@
+{
+  "id": "catalog.opentv",
+  "version": "0.1.3.9",
+  "minAcoVersion": "0.5.48",
+  "description": "在画布上编排分镜、制作短剧和剪辑视频。首页、导演助手和文字节点可选择本机 CLI 和对应模型。导演助手优先使用 PACLI。图片和视频支持 PAC Router、多素材参考、视频续写和抽帧审片。",
+  "category": "design",
+  "homepage": "https://github.com/nexu-io/opentv",
+  "ui": { "title": "OpenTV", "icon": "video", "entry": "/" },
+  "runtime": {
+    "image": "ghcr.io/pac/opentv:0.1.3.9",
+    "port": 8080,
+    "health": "/api/health"
+  },
+  "data": { "volumes": ["/data"] },
+  "needs": { "memory_mb": 2048, "network": "egress" }
+}

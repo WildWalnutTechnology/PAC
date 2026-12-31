@@ -447,7 +447,7 @@ function useProcessLabel() {
   return (row: MemoryRow): string => {
     if (row.appTitle) return row.appTitle;
     const known: Record<KnownProcess, string> = {
-      runtime: gt`Pac runtime`,
+      runtime: gt`PAC runtime`,
       browser: gt`Agent computer browser`,
       desktop: gt`Agent computer desktop`,
       memory: gt`AI memory service`,

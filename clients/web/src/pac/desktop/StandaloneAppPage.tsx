@@ -1,8 +1,8 @@
+import { isRemoteApp } from "../community";
 import { appUsage } from "../analytics";
 import { desktopChatThreadId } from "@t3tools/pac-contracts";
 import { appName } from "../appNames";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { isRemoteApp } from "../community";
 import { Navigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { BotIcon, Minimize2Icon, MinimizeIcon, TerminalIcon } from "lucide-react";
@@ -38,9 +38,11 @@ import {
 import { ExternalMcpDialog } from "./ExternalMcpDialog";
 import { DesktopGlyph, useEntryTitle } from "./glyphs";
 import {
+  ActivityWindow,
   ComputerWindow,
   CreateAppWindow,
   DesktopFilesWindow,
+  MailWindow,
   NetworkWindow,
   RemoteBrowserWindow,
   SystemInfoWindow,
@@ -57,7 +59,10 @@ export function StandaloneAppPage(props: PacPageProps) {
   if (resolved.environmentId === null || resolved.appId === "") {
     return (
       <PacPageFrame nativeCaption="always">
-        <PacPageMessage title={gt`No computer yet`} detail={gt`This computer is offline.`} />
+        <PacPageMessage
+          title={gt`No computer yet`}
+          detail={gt`Computers you add to your account show up here.`}
+        />
       </PacPageFrame>
     );
   }
@@ -297,6 +302,12 @@ function StandaloneAppWindow(props: {
               });
             }}
           />
+        );
+      case "mail":
+        return <MailWindow key={props.environmentId} api={api} visible target={props.target} />;
+      case "activity":
+        return (
+          <ActivityWindow api={api} environmentId={props.environmentId} apps={cache.apps} visible />
         );
       case "files":
         return <DesktopFilesWindow target={props.target} />;

@@ -6,6 +6,7 @@
 import type { PacProgress } from "@t3tools/pac-contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
 
+
 import { formatBytes } from "~/lib/formatBytes";
 import { cn } from "~/lib/utils";
 
@@ -71,6 +72,7 @@ export function ProgressBar(props: {
   readonly className?: string;
 }) {
   const { percent, install } = props;
+
   return (
     <div
       role="progressbar"
@@ -127,6 +129,52 @@ export function InstallProgress(props: {
   );
 }
 
+/** Occupy the same action slot from the first report through installation. */
+export function PhoneAppProgress({
+  title,
+  progress,
+  compact,
+  install,
+}: {
+  readonly title: string;
+  readonly progress: UpdateProgressView;
+  readonly compact: boolean;
+  readonly install: boolean;
+}) {
+  const phaseLabel = usePhaseLabel(install);
+  const phase = phaseLabel(progress);
+  const percent = progressPercent(progress);
+  const amount = percent === null ? null : `${Math.floor(percent)}%`;
+  const { size, speed, timeLeft } = useTransferText(progress);
+  const transfer = !compact && progress.phase === "downloading" && !!(size || speed);
+  return (
+    <div
+      data-pac-market-progress={compact ? "compact" : "detail"}
+      role="progressbar"
+      aria-label={`${title} · ${phase}`}
+      aria-valuenow={percent === null ? undefined : Math.floor(percent)}
+    >
+      <div
+        key={percent === null ? "pending" : "measured"}
+        data-market-fill=""
+        aria-hidden="true"
+        style={percent === null ? undefined : { transform: `scaleX(${percent / 100})` }}
+      />
+      <div data-market-phase="">
+        <span>{compact ? (amount ?? phase) : phase}</span>
+        {!compact && amount && <span>{amount}</span>}
+      </div>
+      {transfer && (
+        <div data-market-transfer="">
+          {size && <span>{size}</span>}
+          {speed && <span>{speed}</span>}
+          {timeLeft && <span>{timeLeft}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ProgressReport(
   props: UpdateProgressProps & {
     readonly installTitle?: string;
@@ -153,6 +201,7 @@ function ProgressReport(
           className="min-w-0 truncate text-foreground"
           aria-live={install ? "polite" : undefined}
         >
+
           {props.status ? `${props.status} · ${phase}` : phase}
         </span>
         {amount !== null ? (
@@ -193,6 +242,7 @@ export function UpdateProgressInline(props: { readonly progress: UpdateProgressV
     <div className="flex w-36 flex-col gap-1">
       <ProgressBar percent={percent} label={phase} />
       <span className="truncate font-mono text-3xs leading-3.5 text-muted-foreground tabular-nums">
+
         {text}
       </span>
     </div>

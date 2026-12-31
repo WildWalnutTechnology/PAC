@@ -1,5 +1,19 @@
 import type { PacAccountComputer } from "@t3tools/pac-bridge";
-import type { PacNotificationEvent } from "@t3tools/pac-contracts";
+import type { PacNotificationEvent, PacNotificationPrefsInfo } from "@t3tools/pac-contracts";
+
+/** Official email availability is a compatibility hint only for computers predating PAC Mail. */
+export function personalMailIssue(
+  prefs:
+    | Pick<PacNotificationPrefsInfo, "canSendEmail" | "personalEmailAvailable">
+    | null
+    | undefined,
+  official: boolean | undefined,
+) {
+  if (prefs && !prefs.canSendEmail) return "offline";
+  if (prefs?.personalEmailAvailable === false) return "unavailable";
+  if (prefs?.personalEmailAvailable === undefined && official === false) return "legacy";
+  return null;
+}
 
 /** Which row of 设置 · 通知 a thread notification of upstream's coordinator belongs to. */
 export function threadNotificationEvent(kind: string, status: string): PacNotificationEvent {

@@ -1,0 +1,40 @@
+{
+  "id": "pac.everything",
+  "version": "1.4.1.1032.4",
+  "kind": "linux",
+  "description": "即时搜索 PAC 桌面、文稿、下载、媒体和 Linux 应用共享文件夹。支持 Everything 搜索语法、筛选器、书签和文件列表。",
+  "category": "productivity",
+  "tags": [
+    "linux-desktop"
+  ],
+  "homepage": "https://www.voidtools.com/",
+  "ui": {
+    "title": "Everything",
+    "icon": "search",
+    "entry": "/?sound=false&sharing=true"
+  },
+  "runtime": {
+    "image": "localhost/pac-community/everything:1.4.1.1032.4",
+    "port": 3000,
+    "health": "/ready"
+  },
+  "data": {
+    "volumes": [
+      "/config"
+    ],
+    "mounts": [
+      "~/Desktop:/files/Desktop",
+      "~/Documents:/files/Documents",
+      "~/Downloads:/files/Downloads",
+      "~/Music:/files/Music",
+      "~/Pictures:/files/Pictures",
+      "~/Videos:/files/Videos"
+    ]
+  },
+  "needs": {
+    "memory_mb": 768,
+    "network": "none",
+    "idle_stop": "1h",
+    "shm_mb": 256
+  }
+}

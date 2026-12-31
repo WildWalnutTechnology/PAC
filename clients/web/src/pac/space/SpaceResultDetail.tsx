@@ -1,3 +1,6 @@
+
+
+import { TouchLoading } from "../cache/PhoneLoading";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useLocale } from "gt-react";
 import {
@@ -201,6 +204,7 @@ function OriginalMessage({
 }
 
 export function SpaceResultDetail(props: ResultProps) {
+
   const gt = useGT();
   const format = useClientSettings((s) => s.timestampFormat);
   const { focus, onFocus, event, records, onSelect, overview, environmentId } = props;
@@ -353,7 +357,13 @@ export function SpaceResultDetail(props: ResultProps) {
                       )}
                     >
                       <Suspense
-                        fallback={<p className="p-3 text-sm text-pac-muted">{gt`Loading…`}</p>}
+                        fallback={
+                          <p className="p-3 text-sm text-pac-muted">
+                            {((
+                              <TouchLoading />
+                            ))}
+                          </p>
+                        }
                       >
                         <LinkedPreview
                           source={{ device: null, path: e.output.path }}
@@ -362,9 +372,9 @@ export function SpaceResultDetail(props: ResultProps) {
                         />
                       </Suspense>
                     </div>
-                  ) : (
+                  ) : ((
                     <p className="py-5 text-sm text-pac-muted">{gt`No snapshot is available for this version.`}</p>
-                  ))}
+                  )))}
                 {e.body && e.body !== e.title && (
                   <p className="mt-3 text-pac-sm leading-6 whitespace-pre-wrap wrap-anywhere">
                     {e.body}
@@ -375,9 +385,11 @@ export function SpaceResultDetail(props: ResultProps) {
             );
           })}
         </div>
-        {paired && playError && (
-          <p role="status" className="mt-3 text-sm text-pac-muted">{gt`Unable to load video.`}</p>
-        )}
+        {paired &&
+          playError &&
+          (((
+            <p role="status" className="mt-3 text-sm text-pac-muted">{gt`Unable to load video.`}</p>
+          )))}
         <div ref={context} className="mt-6">
           {quotes.length > 0 && (
             <section className="border-t border-border pt-5">
@@ -394,13 +406,17 @@ export function SpaceResultDetail(props: ResultProps) {
               {notes.map(reference)}
             </section>
           )}
-          {focus.context && !quotes.length && (
-            <p role="status" className="mt-4 text-sm text-pac-muted">
-              {props.loading
-                ? gt`Loading…`
-                : gt`I couldn’t find a recorded reason for this version.`}
-            </p>
-          )}
+          {focus.context &&
+            !quotes.length &&
+            (((
+              <p role="status" className="mt-4 text-sm text-pac-muted">
+                {props.loading ? (
+                  <TouchLoading />
+                ) : (
+                  gt`I couldn’t find a recorded reason for this version.`
+                )}
+              </p>
+            )))}
         </div>
       </div>
     </div>

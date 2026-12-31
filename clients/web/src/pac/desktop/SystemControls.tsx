@@ -17,10 +17,10 @@ import optimizeSpeed from "./optimize-speed.svg";
 export const systemPanel =
   "min-w-0 rounded-pac-card border border-foreground/16 bg-card shadow-xs/5 dark:border-foreground/10 dark:shadow-none";
 
-function Meter(props: {
+export function Meter(props: {
   readonly label: string;
   readonly percent?: number | undefined;
-  readonly detail: ReactNode;
+  readonly detail?: ReactNode;
   readonly color: string;
 }) {
   const value =

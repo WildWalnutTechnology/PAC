@@ -2,8 +2,8 @@
 /**
  * 09 · 技能. The skills ACO manages live as folders under `~/.pac/skills/` behind the SkillStore
  * seam; this module owns them: the 设置 · 技能 routes, the base skills copied in from pac-skills/,
- * the Agent's two skill tools, and the list a new thread is shown. Skills a Harness installed for
- * itself stay the Harness's: the catalog lists them and nothing here writes to them.
+ * Agent skill tools and the list a new thread is shown. Native folders stay local until an
+ * explicit publication. Reconciliation only manages aliases of shared skills.
  */
 import { MEMORY_API, type SkillImport, type ToolInfo } from "@t3tools/pac-contracts";
 
@@ -11,8 +11,10 @@ import { locatePacAssetDir } from "../assets.ts";
 import { localCliAuthorized } from "../cliToken.ts";
 import { contributeSessionSkills } from "../harness/sessionContext.ts";
 import { json, type PacModule, type PacRuntimeContext } from "../module.ts";
+import { migrateLegacySkillsIfNeeded } from "../toolkit/legacyConnectorMigration.ts";
 import { PacHttpError, readJson } from "../util.ts";
 import { botSkills, skillDiscoveryTools, type InstalledSkill } from "./catalog.ts";
+import { SkillRegistry } from "./registry.ts";
 import { FileSkillStore } from "./fileStore.ts";
 import { SkillService } from "./service.ts";
 import type { SkillStore } from "./store.ts";
@@ -34,6 +36,9 @@ export interface SkillsModuleOptions {
 export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule {
   let skills: SkillService | undefined;
   let runtime: PacRuntimeContext | undefined;
+  const registry = (ctx: PacRuntimeContext) =>
+    new SkillRegistry({ home: ctx.homeDir, env: process.env });
+  let stopWatching: (() => void) | undefined;
   let timer: NodeJS.Timeout | undefined;
   let releaseSessionSkills: (() => void) | undefined;
 
@@ -54,7 +59,12 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
     name: "skills",
     async start(ctx) {
       runtime = ctx;
-      const store: SkillStore = options.store ?? new FileSkillStore({ homeDir: ctx.homeDir });
+      const folders = async () => {
+        const files = new FileSkillStore({ homeDir: ctx.homeDir });
+        await migrateLegacySkillsIfNeeded({ homeDir: ctx.homeDir, store: files, log: ctx.log });
+        return files;
+      };
+      const store: SkillStore = options.store ?? (await folders());
       const skillsDir = options.skillsDir ?? locatePacAssetDir("pac-skills");
       const installed = new SkillService({
         store,
@@ -63,6 +73,9 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
         ...(skillsDir ? { skillsDir } : {}),
       });
       skills = installed;
+      if (store instanceof FileSkillStore) {
+        stopWatching = registry(ctx).watch(installed, () => ctx.log.info("Skill sync pending"));
+      }
       // The list a new thread is shown is cut short, so the skills in use come first.
       releaseSessionSkills = contributeSessionSkills(async () => {
         const recent = new Map(installed.recentSkillKeys().map((key, rank) => [key, rank]));
@@ -96,6 +109,8 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
       });
     },
     async stop() {
+      stopWatching?.();
+      stopWatching = undefined;
       if (timer) clearInterval(timer);
       timer = undefined;
       releaseSessionSkills?.();
@@ -110,9 +125,37 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
         ? { skills, catalog: (catalogOptions) => botSkills(ctx, catalogOptions) }
         : undefined;
     },
-    tools: (ctx) => skillDiscoveryTools(ctx),
+    tools: (ctx) => [...skillDiscoveryTools(ctx), ...registry(ctx).tools(service)],
     // The paths keep their /pac/memory prefix: the App and older clients call them there.
     routes: (ctx) => [
+      {
+        method: "POST",
+        path: "/pac/cli/skills",
+        auth: false,
+        handle: async (request) => {
+          if (!localCliAuthorized(request)) return json({ error: "unauthorized" }, 401);
+          return json(
+            await registry(ctx).execute(
+              service(),
+              await readJson<Record<string, unknown>>(request),
+            ),
+          );
+        },
+      },
+      {
+        method: "POST",
+        path: "/pac/memory/skills/registry",
+        handle: async (request, { caller }) => {
+          if (caller.kind !== "user" || caller.botId || caller.threadId)
+            throw new PacHttpError(403, "forbidden", "Only the user can manage these skills.");
+          return json(
+            await registry(ctx).execute(
+              service(),
+              await readJson<Record<string, unknown>>(request),
+            ),
+          );
+        },
+      },
       {
         // `pacli` loads the skills ACO manages as its own (`/skill:name`); a Harness's skills
         // stay with that Harness. Token in ~/.config/pac/cli.json.
@@ -154,23 +197,30 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
             });
             return { ...skill, requires, ...(missingTools.length > 0 ? { missingTools } : {}) };
           });
-          return json({ skills: listed, githubFolders: true });
+          return json({
+            skills: listed,
+            githubFolders: true,
+            registry: registry(ctx).reconcile(listed, false),
+          });
         },
       },
       {
         method: "POST",
         path: MEMORY_API.skills,
-        handle: async (request) =>
-          json(
-            await service().importSkill(await readJson<SkillImport>(request), { createOnly: true }),
-            201,
-          ),
+        handle: async (request) => {
+          const skill = await service().importSkill(await readJson<SkillImport>(request), {
+            createOnly: true,
+          });
+          if (skill.shared) await registry(ctx).sync(service());
+          return json(skill, 201);
+        },
       },
       {
         method: "DELETE",
         path: "/pac/memory/skills/:name",
         handle: async (_request, { params, url }) => {
           await service().deleteSkill(params.name!, url.searchParams.get("shared") !== "0");
+          await registry(ctx).sync(service());
           return json({ ok: true });
         },
       },
@@ -196,9 +246,13 @@ export function createSkillsModule(options: SkillsModuleOptions = {}): PacModule
           if (typeof body.enabled !== "boolean") {
             throw new PacHttpError(400, "invalid_argument", "enabled must be a boolean.");
           }
-          return json(
-            await service().setSkillEnabled(params.name!, body.shared !== false, body.enabled),
+          const skill = await service().setSkillEnabled(
+            params.name!,
+            body.shared !== false,
+            body.enabled,
           );
+          if (skill.shared) await registry(ctx).sync(service());
+          return json(skill);
         },
       },
     ],

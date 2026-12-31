@@ -149,6 +149,7 @@ import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 // PAC: The workspace repair action browses the thread's own machine.
 import { PacComputerFolderButton } from "../pac/workspace/FolderPicker";
 import { usePacNewProjectDialog } from "../pac/newProjectDialog";
+import { usePacCompact } from "../pac/shell/pacPhone"; // PAC: phone command visibility.
 import { isPacProduct } from "../pac/product";
 import { usePagePanelRef } from "../pac/workspace/pagePanels"; // PAC: copy from this computer's tabs.
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -664,6 +665,7 @@ function OpenCommandPaletteDialog(props: {
       )
     : null;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const compact = usePacCompact();
   const activeThreadHasSubagents = useThreadHasSubagents(
     activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
   );
@@ -1235,7 +1237,10 @@ function OpenCommandPaletteDialog(props: {
     cloneLookupGeneration.current += 1;
     setIsRemoteProjectLookingUp(false);
     setAddProjectCloneFlow(null);
-    setNewProjectFlow(null);
+    const parentProject = currentView?.returnToNewProject;
+    setNewProjectFlow(
+      parentProject ? { environmentId: parentProject, sourcesEnvironmentId: null } : null,
+    );
     if (viewStack.length <= 1) {
       setAddProjectEnvironmentId(null);
     } else if (newProjectFlow?.sourcesEnvironmentId) {
@@ -1461,7 +1466,10 @@ function OpenCommandPaletteDialog(props: {
     return [{ value: `sources:${environmentId}`, label: gt`Sources`, items: sourceItems }];
   };
 
-  const startAddProjectSourceSelection = (environmentId: EnvironmentId): void => {
+  const startAddProjectSourceSelection = (
+    environmentId: EnvironmentId,
+    fromNewProject = false,
+  ): void => {
     const environment = environments.find((candidate) => candidate.environmentId === environmentId);
     if (!canCreateProjectInEnvironment(environment?.connection.phase)) {
       toastManager.add(
@@ -1477,7 +1485,9 @@ function OpenCommandPaletteDialog(props: {
     }
     setAddProjectEnvironmentId(environmentId);
     setAddProjectCloneFlow(null);
+    if (fromNewProject) setNewProjectFlow(null);
     pushPaletteView({
+      ...(fromNewProject ? { returnToNewProject: environmentId } : {}),
       addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
       groups: buildAddProjectSourceGroups(
         environmentId,
@@ -1676,7 +1686,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (triageEnvironmentId !== null && canTriage) {
+  if (!isPacProduct() && triageEnvironmentId !== null && canTriage) {
     actionItems.push({
       kind: "action",
       value: "action:triage",
@@ -1870,7 +1880,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (activeThread != null) {
+  if (activeThread != null && !(isPacProduct() && compact)) {
+    // PAC: omit the child agent panel on phones.
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
     const hasSubagents =
       activeThread.pendingBackgroundTasks.some((task) => task.kind === "subagent") ||
@@ -2974,6 +2985,14 @@ function OpenCommandPaletteDialog(props: {
   const newProjectPublishToggleValue = "new-project:publish";
   const showExistingProjectSources = (environmentId: EnvironmentId) => {
     const sourcesEnvironmentId = newProjectFlow?.sourcesEnvironmentId ?? null;
+    // PAC: push sources in the same iPhone sheet, retaining the draft on Back.
+    if (
+      sourcesEnvironmentId === null &&
+      document.querySelector("[data-command-palette][data-pac-native-panel]")
+    ) {
+      startAddProjectSourceSelection(environmentId, true);
+      return;
+    }
     if (sourcesEnvironmentId === environmentId) {
       popView();
       return;
@@ -3729,6 +3748,9 @@ function OpenCommandPaletteDialog(props: {
                 : undefined,
         placeholder: inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
+        // PAC: keep the iPhone sheet presented when a child command goes back.
+        ...(isSubmenu ? { "data-pac-command-child": "" } : {}),
+        ...(newProjectFlow !== null ? { "data-pac-project-name": "" } : {}),
         ...(isBrowsing ? { dir: "ltr" } : {}),
         ...(isSubmenu
           ? {

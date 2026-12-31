@@ -1,15 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { verifyWebAssets } from "./verify-web-assets.mjs";
 import manifest from "../package.json" with { type: "json" };
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const env = {
   ...process.env,
   APP_VERSION: manifest.version,
+  T3CODE_WEB_SOURCEMAP: process.env.T3CODE_WEB_SOURCEMAP ?? "0",
   VITE_PAC_PRODUCT: "1",
   VITE_PAC_WEB: "1",
-  VITE_PAC_ACO_VERSION: manifest.version,
+  VITE_PAC_COMMUNITY: "1",
+  VITE_PAC_ACO_VERSION: manifest.acoVersion,
   VITE_HTTP_URL: "",
   VITE_WS_URL: "",
   T3CODE_PACK_EXE: "",
@@ -24,10 +27,4 @@ cpSync("clients/web/dist", "aco/server/dist/client", { recursive: true });
 for (const file of ["bin.mjs", "client/index.html"]) {
   if (!existsSync("aco/server/dist/" + file)) throw new Error("Missing build output " + file);
 }
-// A transitive import can silently reintroduce device mirroring into the web bundle.
-const assets = "aco/server/dist/client/assets/";
-for (const file of readdirSync(assets)) {
-  if (file.endsWith(".js") && /\b(?:RTCPeerConnection|RTCSessionDescription|RTCIceCandidate)\b/.test(readFileSync(assets + file, "utf8"))) {
-    throw new Error("Unexpected WebRTC code in " + file);
-  }
-}
+verifyWebAssets("aco/server/dist/client/assets");

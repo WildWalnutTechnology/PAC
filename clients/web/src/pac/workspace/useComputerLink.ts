@@ -201,6 +201,10 @@ export function reloadPacComputerLink(
   if (api) void loadPacComputerLink(environmentId, api, options);
 }
 
+export function warmPacComputerLink(id: EnvironmentId, api: PacApi) {
+  void loadPacComputerLink(id, api, { reuseMs: PAC_NAVIGATION_REUSE_MS, background: true });
+}
+
 /** Scope before merging shared devices, so a probe from another host cannot enable this one. */
 export function usePacWorkPlaces(
   probeDevices = true,
@@ -220,8 +224,7 @@ export function usePacWorkPlaces(
       if (!environmentId) continue;
       const id = environmentId as EnvironmentId;
       const api = pacApiFor(id);
-      if (api)
-        void loadPacComputerLink(id, api, { reuseMs: PAC_NAVIGATION_REUSE_MS, background: true });
+      if (api) warmPacComputerLink(id, api);
     }
   }, [onlineIds]);
   const [samples, setSamples] = useState<Record<string, VerifiedLinkSample | null>>({});

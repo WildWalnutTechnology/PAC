@@ -1,0 +1,21 @@
+{
+  "admin.stats.entry_per_day_of_week": "Według dni tygodnia (średnia liczba artykułów: %.2f)",
+  "admin.stats.entry_per_hour": "Według godzin (średnia liczba artykułów: %.2f)",
+  "admin.stats.entry_per_month": "Według miesięcy (średnia liczba artykułów: %.2f)",
+  "admin.stats.entry_repartition": "Rozkład artykułów",
+  "admin.stats.repartition": "Rozkład artykułów: %s",
+  "conf.query.filter.order": "Sortuj według",
+  "conf.reading.title_opens_website": "Kliknięcie tytułu artykułu otwiera go na stronie źródłowej",
+  "gen.action.demote": "Odbierz uprawnienia administratora",
+  "gen.action.promote": "Nadaj uprawnienia administratora",
+  "gen.action.purge": "Usuń wszystkie artykuły",
+  "gen.action.read_in_freshrss": "Czytaj w FreshRSS",
+  "gen.readme.contribute": "Współtwórz",
+  "gen.readme.language": "Język",
+  "gen.readme.translated": "Postęp",
+  "gen.short.damn": "Błąd",
+  "sub.feed.http_headers_help": "Nagłówki są oddzielane przez nową linię, a nazwa i wartość nagłówka są oddzielane przez dwukropek (np: <kbd><code>Accept: application/atom+xml<br />Authorization: Bearer some-token</code></kbd>).",
+  "sub.feed.kind.html_xpath._": "HTML + XPath (pobieranie danych ze stron)",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Stosuj wybrane kryterium nawet wtedy, gdy w kanale występują zduplikowane artykuły.\">Zachowaj kryterium</span>",
+  "sub.menu.stats.repartition": "Rozkład artykułów"
+}

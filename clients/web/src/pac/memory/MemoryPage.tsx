@@ -1,8 +1,8 @@
 import { trackSubmission } from "../submissionAnalytics";
 import { INSTRUCTIONS_MAX, MEMORY_API, type GlobalInstructions } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, BookOpenTextIcon, PencilIcon } from "lucide-react";
-import { useState, useRef, type Ref } from "react";
+import { ArrowLeftIcon, BookOpenTextIcon } from "lucide-react";
+import { useState, type Ref } from "react";
 
 import { Spinner } from "~/components/ui/spinner";
 
@@ -17,9 +17,10 @@ import { PacSettingsSectionView } from "../settings";
 import { InlineError, PillButton, ScopeTag } from "../settings/ui";
 import { MemoryPalace } from "./MemoryPalace";
 import { ExtensionOverview, InstalledNav, useInstalled } from "./InstalledExtensions";
-import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
-import { PhoneAbilities } from "./PhoneAbilities";
-import { PhoneMemoryChrome } from "./PhoneMemoryChrome";
+import { usePacCompact } from "../shell/pacPhone";
+
+import { createPhoneAiosVisit, PhoneAiosVisit } from "./phoneAiosVisit";
+
 
 import { MemoryShell } from "./MemoryShell";
 import { aiosSection, resolveMemoryView, type MemoryView } from "./memoryNav.logic";
@@ -51,13 +52,23 @@ export function MemoryPage(props: PacPageProps) {
 }
 
 function AiosWorkspace({ subpath }: { readonly subpath: string }) {
-  const touch = usePaperTouch();
+  const compact = usePacCompact();
+  const [visit] = useState(createPhoneAiosVisit);
+  return (
+    <PhoneAiosVisit value={(null)}>
+      <AiosContent subpath={subpath} />
+    </PhoneAiosVisit>
+  );
+}
+
+function AiosContent({ subpath }: { readonly subpath: string }) {
+
   const compact = usePacCompact();
   const requested = resolveMemoryView(subpath);
   const view =
-    touch && ((!compact && requested === "activity") || !subpath) ? "extensions" : requested;
+    (requested);
   const rest = subpath.split("/").filter(Boolean).slice(1).join("/");
-  if (compact && view === "instructions") return <PhoneInstructions />;
+
   if (aiosSection(view) === "library")
     return (
       <MemoryPalace
@@ -65,7 +76,7 @@ function AiosWorkspace({ subpath }: { readonly subpath: string }) {
         documents
         startInSettings={rest === "settings"}
         timelineOnly={rest === "timeline"}
-        graphOnly={compact && rest === "graph"}
+        graphOnly={false}
         instructions={view === "instructions" ? <InstructionsView /> : null}
       />
     );
@@ -83,16 +94,7 @@ function Abilities({ view, rest }: { view: MemoryView; rest: string }) {
       : undefined;
   const heading =
     view === "discover" ? gt`Marketplace` : view === "activity" ? gt`Activity` : gt`Plugins`;
-  if (compact)
-    return (
-      <PhoneAbilities view={view} rest={rest} installed={installed}>
-        {view === "extensions" ? (
-          <ExtensionOverview key={rest} category={category} installed={installed} />
-        ) : (
-          <MemoryViewBody view={view} rest={rest} inventory={inventory} />
-        )}
-      </PhoneAbilities>
-    );
+
   return (
     <MemoryShell
       title={
@@ -137,38 +139,6 @@ function MemoryViewBody(props: {
     case "plugins":
       return <PluginsPage report={props.inventory.plugins} />;
   }
-}
-
-function PhoneInstructions() {
-  const gt = useGT();
-  const { computer } = usePacComputer();
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const open = useOpenMemoryView();
-  return (
-    <PhoneMemoryChrome
-      page="instructions"
-      title={gt`Global instructions`}
-      standalone
-      back={() => open("library")}
-      actions={
-        <button
-          type="button"
-          data-pac-phone-circle=""
-          aria-label={gt`Edit`}
-          onClick={() => editor.current?.focus()}
-        >
-          <PencilIcon size={20} />
-        </button>
-      }
-    >
-      <div data-aios-instructions="">
-        <p className="truncate text-muted-foreground">
-          {computer?.label} · {gt`Applies to all assistants`}
-        </p>
-        <InstructionsBlock editor={editor} />
-      </div>
-    </PhoneMemoryChrome>
-  );
 }
 
 function InstructionsView() {
@@ -242,7 +212,18 @@ function InstructionsBlock({ editor }: { editor?: Ref<HTMLTextAreaElement> }) {
     }
     setBusy(false);
   };
-  if (instructions.loading && instructions.data === undefined && !instructions.error)
+  if (editor && !instructions.data && instructions.error)
+    return (
+      <div role="alert" data-aios-load-error="">
+        <span>{gt`Unavailable`}</span>
+        <button
+          type="button"
+          disabled={instructions.loading}
+          onClick={instructions.reload}
+        >{gt`Retry`}</button>
+      </div>
+    );
+  if ((editor || instructions.loading) && instructions.data === undefined && !instructions.error)
     return <PacColumnSkeleton />;
   return (
     <section className="overflow-hidden rounded-pac-card border border-foreground/10 bg-card shadow-sm">
@@ -267,7 +248,7 @@ function InstructionsBlock({ editor }: { editor?: Ref<HTMLTextAreaElement> }) {
             value={text}
             maxLength={INSTRUCTIONS_MAX}
             rows={12}
-            disabled={!instructions.data}
+            disabled={!instructions.data || (!!editor && busy)}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={gt`e.g. Answer in Chinese. Explain the plan before changing code. Ask before paying or deleting data.`}
             className="min-h-64 w-full resize-y rounded-xl bg-transparent p-4 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/60 dark:placeholder:text-placeholder"
@@ -287,6 +268,7 @@ function InstructionsBlock({ editor }: { editor?: Ref<HTMLTextAreaElement> }) {
               <button
                 key={line}
                 type="button"
+                disabled={!!editor && busy}
                 onClick={() => appendStarter(line)}
                 className="min-h-8 rounded-full border border-foreground/12 bg-card px-3 py-1 text-pac-sm leading-4.5 text-muted-foreground outline-none transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
               >

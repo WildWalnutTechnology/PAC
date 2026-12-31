@@ -66,7 +66,7 @@ export function useListing(
     !text && location.kind === "folder" ? FILES.list : null,
     {
       query: folderListingQuery(location.kind === "folder" ? location.path : ""),
-      ...(location.kind === "folder" && location.path === ""
+      ...(location.kind === "folder" && (location.path === "" || window.__pacFormFactor === "phone")
         ? { reuseMs: PAC_NAVIGATION_REUSE_MS, revalidateOnReuse: true }
         : {}),
     },

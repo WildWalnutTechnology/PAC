@@ -3,7 +3,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
-import { pacBrand } from "~/pac/i18nBrand"; // PAC: no T3 name in device labels.
+import { productName } from "~/pac/product"; // PAC: match the device label to the product.
 import { resolveHour12 } from "~/timestampFormat";
 
 const NOTIFICATION_PREFERENCES = [
@@ -22,7 +22,7 @@ export function mobileClientPlatformLabel(device: RelayClientDeviceRecord): stri
       : device.iosMajorVersion === null
         ? "iOS"
         : `iOS ${device.iosMajorVersion}`;
-  return `${platform}${device.appVersion ? ` · ${pacBrand("T3 Code")} ${device.appVersion}` : ""}`;
+  return `${platform}${device.appVersion ? ` · ${productName()} ${device.appVersion}` : ""}`;
 }
 
 /** Components pass `useMessages()` so the detail follows a language switch. */

@@ -1,5 +1,5 @@
 import { APPS, type CatalogResponse, type PacProgress } from "@t3tools/pac-contracts";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   getDesktopUpdateDownloadedVersion,
@@ -18,12 +18,11 @@ import { usePacComputer, usePacResource } from "../usePacApi";
 import { APP_CATALOG_TIMEOUT_MS, observeAppProgress } from "./appProgress";
 import { pacUpdates, readyToRestart } from "./updates.logic";
 
-/** The account service and App Center are asked again at most this often, on window focus. */
 const RECHECK_MS = 10 * 60_000;
-let lastCheck = 0;
 
 /** What can be updated for the current computer and this App, plus live in-flight progress. */
-export function usePacUpdates() {
+export function usePacUpdates(periodic = false) {
+  const lastCheck = useRef(0);
   const { computer } = usePacComputer();
   const {
     api,
@@ -110,7 +109,7 @@ export function usePacUpdates() {
   }, [required]);
 
   const reload = () => {
-    lastCheck = Date.now();
+    lastCheck.current = Date.now();
     reloadSystem();
     catalog.reload();
   };
@@ -134,17 +133,22 @@ export function usePacUpdates() {
     // The first pointer press can focus the window while the initial check is still landing.
     const age = Date.now() - (catalog.updatedAt ?? 0);
     if (checkingCatalog || (!catalog.error && age >= 0 && age < PAC_NAVIGATION_REUSE_MS)) return;
-    if (Date.now() - lastCheck >= RECHECK_MS) reload();
+    if (Date.now() - lastCheck.current >= RECHECK_MS) reload();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rereads external stores on window focus, sets no local state
   useEffect(() => {
     const onFocus = () => recheck();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
+    const timer = periodic && cloud && api ? window.setInterval(onFocus, RECHECK_MS) : undefined;
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [periodic, cloud, api]);
 
   return {
     updates,
+    environmentId: cloud ? computer.environmentId : null,
     computerLabel: cloud ? computer.label : null,
     source,
     phase,

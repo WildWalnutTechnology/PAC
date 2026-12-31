@@ -81,7 +81,7 @@ const PAC_LIGHT_COLORS: ThemeColors = {
 export const PAC_THEME: ThemeDefinition = {
   id: PAC_THEME_ID,
   // oxlint-disable-next-line t3code/no-untranslated-copy -- Product name.
-  label: "Pac",
+  label: "PAC",
   appearance: "dark",
   colors: {
     searchMatchBackground: "#ffb54733",

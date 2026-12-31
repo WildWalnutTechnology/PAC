@@ -166,12 +166,18 @@ export function createResourceCache(options: ResourceCacheOptions): ResourceCach
     if (storage === null || dirty.size === 0) return;
     const keys = [...dirty];
     dirty.clear();
+    let canEvict = true;
     for (const key of keys) {
       if (save(key)) continue;
-      // Full: drop the older half of what is saved and try this one once more.
-      const saved = oldestFirst();
-      for (const [old] of saved.slice(0, Math.ceil(saved.length / 2))) forget(old);
-      if (!save(key)) break;
+      if (canEvict) {
+        const saved = oldestFirst();
+        for (const [old] of saved.slice(0, Math.ceil(saved.length / 2))) forget(old);
+        if (save(key)) continue;
+        // One response may exceed the remaining quota. Try smaller writes without evicting more.
+        canEvict = false;
+      }
+      // A fresh session must not restore an obsolete snapshot of the failed write.
+      if (loadIndex().has(key)) forget(key);
     }
     trimMemory();
     trim();

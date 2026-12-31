@@ -1,3 +1,4 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import { Tabs } from "@base-ui/react/tabs";
 import { FILES, type FileListResponse } from "@t3tools/pac-contracts";
 import { useGT, useMessages } from "gt-react";
@@ -27,7 +28,7 @@ import { appName } from "../appNames";
 import { usePacCachedRead } from "../cache/pacCache";
 import { DesktopGlyph } from "../desktop/glyphs";
 import { FileFormatIcon } from "../files/FileFormatIcon";
-import { PhoneDictation } from "../touch/PhoneDictation";
+
 import { folderListingQuery, parentPath } from "../files/files.logic";
 import { linkHome } from "../workspace/computerLink.logic";
 import { companyApps, type CompanyApp } from "./companyContent.logic";
@@ -297,45 +298,38 @@ export function CompanyFiles({
         data-company-files=""
         className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
       >
-        {(phone || query !== null) && (
-          <div className="relative mb-2 px-3">
-            {phone && (
-              <SearchIcon
-                aria-hidden
-                size={21}
-                className="pointer-events-none absolute top-1/2 left-9 z-10 -translate-y-1/2 text-(--pac-touch-quiet)"
-              />
-            )}
-            <Input
-              type="search"
-              autoFocus={!phone}
-              value={query ?? ""}
-              aria-label={gt`Search project contents`}
-              placeholder={phone ? gt`Search project contents` : gt`Search project contents…`}
-              onChange={(event) => {
-                resetList();
-                setQuery(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
-                  setQuery(null);
-                  resetList();
-                }
-              }}
-            />
-            {phone && !gitVisible && !query && (
-              <div className="absolute top-1/2 right-6 z-10 -translate-y-1/2 text-(--pac-touch-quiet)">
-                <PhoneDictation
-                  onText={(value) => {
-                    resetList();
-                    setQuery(value);
-                  }}
+        {((
+          (phone || query !== null) && (
+            <div className="relative mb-2 px-3">
+              {phone && (
+                <SearchIcon
+                  aria-hidden
+                  size={21}
+                  className="pointer-events-none absolute top-1/2 left-9 z-10 -translate-y-1/2 text-(--pac-touch-quiet)"
                 />
-              </div>
-            )}
-          </div>
-        )}
+              )}
+              <Input
+                type="search"
+                autoFocus={!phone}
+                value={query ?? ""}
+                aria-label={gt`Search project contents`}
+                placeholder={phone ? gt`Search project contents` : gt`Search project contents…`}
+                onChange={(event) => {
+                  resetList();
+                  setQuery(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.stopPropagation();
+                    setQuery(null);
+                    resetList();
+                  }
+                }}
+              />
+
+            </div>
+          )
+        ))}
         <div
           role="group"
           aria-label={gt`Categories`}
@@ -465,11 +459,13 @@ export function CompanyFiles({
                   <div className="flex flex-col items-center gap-3 px-3 py-9 text-center text-sm text-pac-muted">
                     <DesktopGlyph kind="app" appId={appId} size={42} />
                     <p role="status">
-                      {native.loading
-                        ? gt`Loading…`
-                        : term
-                          ? gt`No results found`
-                          : gt`No ${{ name }} items in this project yet.`}
+                      {native.loading ? (
+                        <TouchLoading />
+                      ) : term ? (
+                        gt`No results found`
+                      ) : (
+                        gt`No ${{ name }} items in this project yet.`
+                      )}
                     </p>
                     {canWrite && (
                       <Button variant="outline" size="sm" onClick={() => void open({ appId })}>
@@ -528,9 +524,11 @@ export function CompanyFiles({
               </div>
               {!access.canReadFiles ? (
                 <p role="status" className="p-3 text-xs text-pac-muted">
-                  {access.isPending
-                    ? gt`Loading…`
-                    : (access.error ?? gt`This connection cannot read host files.`)}
+                  {access.isPending ? (
+                    <TouchLoading />
+                  ) : (
+                    (access.error ?? gt`This connection cannot read host files.`)
+                  )}
                 </p>
               ) : (
                 <>
@@ -549,7 +547,7 @@ export function CompanyFiles({
                   )}
                   {!matches.length && !index.error && !folder.error && (
                     <p role="status" className="px-2 py-8 text-center text-xs text-pac-muted">
-                      {loading ? gt`Loading…` : term ? gt`No matching files` : gt`No files yet`}
+                      {loading ? <TouchLoading /> : term ? gt`No matching files` : gt`No files yet`}
                     </p>
                   )}
                   {matches.slice(0, limit).map((file) => (

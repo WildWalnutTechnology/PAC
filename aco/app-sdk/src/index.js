@@ -2,6 +2,7 @@
 // Zero runtime dependencies; Node >= 20; plain ESM so it can be copied into an
 // app image without a build step. Types live in ./index.d.ts.
 
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
@@ -224,10 +225,7 @@ export class VersionedStore {
       const file = this.pathFor(key);
       const tmp = `${file}.${NodeCrypto.randomUUID()}.tmp`;
       // The same rename commits the content and its proof, even if the HTTP reply is lost.
-      await NodeFSP.writeFile(
-        tmp,
-        JSON.stringify(receipt ? { ...doc, _pacEdit: receipt } : doc, null, 2),
-      );
+      await NodeFSP.writeFile(tmp, JSON.stringify(receipt ? { ...doc, _pacEdit: receipt } : doc));
       await NodeFSP.rename(tmp, file);
       return doc;
     });
@@ -255,6 +253,99 @@ export class VersionedStore {
       if (this.queues.get(key) === settled) this.queues.delete(key);
     });
     return run;
+  }
+}
+
+/** A file changed this recently may change again without its timestamps or size moving. */
+const SETTLED_MS = 2_000;
+const STATS_AT_ONCE = 32;
+/** Kept projections, in JSON characters. Files beyond it are read on every list. */
+const PROJECTED_CHARS = 16 * 1024 * 1024;
+
+function deepFreeze(value) {
+  if (value && typeof value === "object") Object.values(value).forEach(deepFreeze);
+  return Object.freeze(value);
+}
+
+/**
+ * A VersionedStore whose `listProjected()` returns `project(doc)` for every document and
+ * re-reads only the files that changed since the last call, by this process or any other.
+ * Only the projections stay in memory. `project` must be pure and return plain data.
+ */
+export class ProjectedStore extends VersionedStore {
+  #project;
+  #kept = new Map(); // key -> { signature, value, chars }
+  #chars = 0;
+
+  constructor(dir, project) {
+    super(dir);
+    this.#project = project;
+  }
+
+  /**
+   * Every list looks at each file, so an edit from outside shows in the next one. Missing and
+   * unreadable files get no entry: read() decides what they mean. Callbacks cost half the CPU
+   * of one promise per file, and with small files this is most of the work.
+   */
+  #stats(keys) {
+    return new Promise((resolve) => {
+      const found = new Map();
+      let left = keys.length;
+      const done = () => --left || resolve(found);
+      for (const key of keys) {
+        if (!SAFE_KEY.test(key)) {
+          done();
+          continue;
+        }
+        NodeFS.stat(this.pathFor(key), { bigint: true }, (error, file) => {
+          if (!error)
+            found.set(key, {
+              signature: `${file.dev}/${file.ino}/${file.size}/${file.mtimeNs}/${file.ctimeNs}`,
+              settled: Date.now() - Number(file.ctimeMs) > SETTLED_MS,
+            });
+          done();
+        });
+      }
+    });
+  }
+
+  #forget(key) {
+    this.#chars -= this.#kept.get(key)?.chars ?? 0;
+    this.#kept.delete(key);
+  }
+
+  /** Same documents, order and errors as `list()`. The entries are frozen, the array is not. */
+  async listProjected() {
+    const names = await NodeFSP.readdir(this.dir).catch(() => []);
+    const keys = names.filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
+    const present = new Set(keys);
+    for (const key of this.#kept.keys()) if (!present.has(key)) this.#forget(key);
+    const out = [];
+    for (let at = 0; at < keys.length; at += STATS_AT_ONCE) {
+      const batch = keys.slice(at, at + STATS_AT_ONCE);
+      const stats = await this.#stats(batch);
+      for (const key of batch) {
+        const stat = stats.get(key);
+        const kept = this.#kept.get(key);
+        if (kept && kept.signature === stat?.signature) {
+          out.push(kept.value);
+          continue;
+        }
+        this.#forget(key);
+        // Read after the stat: a change in between leaves an old signature, so it is read again.
+        const doc = await this.read(key);
+        if (!doc) continue;
+        const value = deepFreeze(this.#project(doc));
+        out.push(value);
+        if (!stat?.settled) continue;
+        const chars = JSON.stringify(value)?.length ?? 0;
+        this.#forget(key); // Another list may have kept it during the read.
+        if (this.#chars + chars > PROJECTED_CHARS) continue;
+        this.#kept.set(key, { signature: stat.signature, value, chars });
+        this.#chars += chars;
+      }
+    }
+    return out;
   }
 }
 

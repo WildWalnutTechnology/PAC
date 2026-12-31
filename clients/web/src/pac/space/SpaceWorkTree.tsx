@@ -22,6 +22,7 @@ import type { SpaceNode, SpaceEvent } from "./spaceOverview.types";
 import { SpaceTimeRuler } from "./SpaceTimeRuler";
 import { SpaceWorkLinks } from "./SpaceWorkLinks";
 import { useSpaceTreeEditor } from "./SpaceTreeEditor";
+
 import { SpaceWorkLead } from "./SpaceWorkLead";
 import type { WorkLinkVariant } from "./spaceWorkLinks.logic";
 import {
@@ -33,11 +34,18 @@ import {
 } from "~/components/ui/tooltip";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { AgentStrip } from "../shell/AgentStrip";
+import { pauseOffscreenLoop } from "../shell/windowRest";
 import { SPACE_SESSION_GROUP, type WorkSnapshot } from "./spaceWorkTree.logic";
 import { ProjectRelationships } from "./WorkFocus";
 import { PacNavigationButtons, ToolbarButton } from "../shell/PacSidebarToolbar";
 import { workTopics, workTraces, visitWork, type WorkVisits } from "./workTopics";
 import "./spaceWorkTree.css";
+
+type TreeLayout = WorkTreeProps & {
+  readonly onNewSession?: (() => void) | undefined;
+  readonly phoneLeadLabel?: string | undefined;
+  readonly phoneList?: { projectDetail: boolean; pane: "people" | "progress"; select: (pane: "people" | "progress") => void } | undefined;
+};
 
 type Work = WorkSnapshot["work"][number];
 
@@ -56,7 +64,11 @@ function ModelSource({ entry, onOpen }: { entry: PeriodModel; onOpen: WorkTreePr
     <div data-work-engine="">
       <span data-work-model="">
         <span data-work-avatar="" aria-hidden>
-          {mark === "generic" ? <BotIcon size={16} /> : <span data-work-mark={mark} />}
+          {mark === "generic" ? (
+            <BotIcon size={16} />
+          ) : (
+            <span ref={pauseOffscreenLoop} data-work-mark={mark} />
+          )}
         </span>
         <strong className="truncate">{model || gt`Unknown model`}</strong>
       </span>
@@ -149,7 +161,7 @@ function WorkDetails({
 }
 
 export function SpaceWorkTree(
-  props: WorkTreeProps & { presentation: ReturnType<typeof useWorkPresentation> },
+  props: TreeLayout & { presentation: ReturnType<typeof useWorkPresentation> },
 ) {
   const gt = useGT(),
     locale = useLocale();
@@ -197,10 +209,20 @@ export function SpaceWorkTree(
   }
   return (
     <div className="@container/work flex h-full min-h-0 min-w-0 flex-1 justify-center overflow-hidden">
-      <div data-work-sheet="" className="relative flex min-w-0 max-w-5xl flex-1 flex-col">
-        <div data-work-card="">
+      <div
+        data-work-sheet=""
+        data-phone-pane={props.phoneList?.pane}
+        data-phone-project-detail={props.phoneList?.projectDetail ? "" : undefined}
+        className="relative flex min-w-0 max-w-5xl flex-1 flex-col"
+      >
+        <div
+          data-work-card=""
+          role={props.phoneList ? "region" : undefined}
+          aria-label={props.phoneList ? gt`Work timeline` : undefined}
+        >
           {selected && (
             <SpaceTimeRuler
+              showCurrent={!props.phoneList?.projectDetail}
               decisions={clock.byTime}
               captions={captions}
               moments={moments}
@@ -224,6 +246,7 @@ export function SpaceWorkTree(
             ) : (
               <>
                 <h3
+                  key={props.phoneList?.projectDetail ? heading : undefined}
                   data-work-heading=""
                   className="mx-auto max-w-[568px] text-base leading-6 font-medium text-balance wrap-anywhere"
                 >
@@ -237,6 +260,11 @@ export function SpaceWorkTree(
                     </button>
                   ) : (
                     heading ||
+                    (props.onNewSession &&
+                      !snapshot.roots.length &&
+                      !work.length &&
+                      !props.warning &&
+                      gt`No conversations yet`) ||
                     (!session && body) ||
                     (!body && !props.loading && gt`No dated work records yet.`)
                   )}
@@ -257,6 +285,18 @@ export function SpaceWorkTree(
               </>
             )}
           </section>
+          {!selected &&
+            !pending &&
+            !props.loading &&
+            !props.warning &&
+            !snapshot.roots.length &&
+            !work.length &&
+            props.onNewSession && (
+              <button type="button" data-start-session="" onClick={props.onNewSession}>
+                <PlusIcon size={18} />
+                {gt`New conversation`}
+              </button>
+            )}
         </div>
         {!pending && (
           <WorkStage
@@ -279,7 +319,7 @@ export function SpaceWorkTree(
 }
 
 function WorkStage(
-  props: WorkTreeProps & {
+  props: TreeLayout & {
     management: ReturnType<typeof useWorkPresentation>["management"];
     snapshot: WorkSnapshot;
     decisionSession: string | undefined;
@@ -370,7 +410,7 @@ function WorkStage(
     },
     () => stage.current?.focus({ preventScroll: true }),
     canWrite,
-    { folded: editing ? folded : undefined, enter },
+    { folded: editing ? folded : undefined, enter, inlineMenu: !!props.phoneList },
   );
   const snapshot = editor.tree;
   const bots = snapshot.bots.filter((n) => n.botId !== lead?.botId);
@@ -545,7 +585,13 @@ function WorkStage(
             onClick={() => toggle(key)}
             aria-expanded={!folded.has(key)}
           >
-            <span data-glyph="">{name}</span>
+            <span
+              data-glyph=""
+              role={props.phoneList ? "heading" : undefined}
+              aria-level={props.phoneList ? 2 : undefined}
+            >
+              {name}
+            </span>
             <small>{count}</small>
           </button>
           {editor.heading(key)}
@@ -568,6 +614,7 @@ function WorkStage(
     const bot = n.botId ? botById.get(n.botId) : undefined;
     const model = historical ? snapshot.models.get(n.id) : n.model;
     const mark = modelMark(model);
+    const canOpenSession = !!n.threadId && !multiple && !historical;
     const canChat =
       !multiple &&
       !historical &&
@@ -608,7 +655,7 @@ function WorkStage(
             aria-current={selected === n.id || undefined}
             {...highlight(n.id)}
             onClick={() => {
-              if (canChat || (!multiple && !historical && n.threadId && n.sessionRootId)) {
+              if (canChat || (canOpenSession && (n.sessionRootId || props.phoneList))) {
                 onOpen(n);
                 return;
               }
@@ -637,6 +684,7 @@ function WorkStage(
                 <BotIcon size={16} className="text-pac-muted" />
               ) : (
                 <span
+                  ref={pauseOffscreenLoop}
                   data-work-mark={mark}
                   data-working={
                     (!historical && (n.status === "running" || n.status === "background")) ||
@@ -672,7 +720,7 @@ function WorkStage(
               </small>
             )}
           </WorkButton>
-          {n.threadId && !multiple && !historical && (
+          {canOpenSession && !props.phoneList && (
             <button
               type="button"
               aria-label={gt`Open conversation` + " · " + n.label}
@@ -790,6 +838,7 @@ function WorkStage(
           back={neighbor(-1)}
           forward={neighbor(1)}
         />
+
       </div>
       <SpaceWorkLead
         call={historical ? undefined : props.supervisorCall}
@@ -807,6 +856,7 @@ function WorkStage(
         variant={variant}
         selectVariant={setVariant}
         lead={lead}
+        phoneLeadLabel={props.phoneLeadLabel}
         onChat={onChat}
         onInspect={
           leadNode && (multiple || historical || !overview.canDispatch || lead?.paused)
@@ -819,7 +869,13 @@ function WorkStage(
       />
       <TooltipProvider delay={500} closeDelay={0} timeout={0}>
         <TooltipScrollDismissArea data-work-panes="" className="relative grid min-h-0 flex-1">
-          <div data-work-left="" data-work-pane="people" className="overflow-auto">
+          {/* Keep both panes mounted. The sweep observes hidden changes to recapture visible text. */}
+          <div
+            hidden={props.phoneList?.pane === "progress"}
+            data-work-left=""
+            data-work-pane="people"
+            className="overflow-auto"
+          >
             <ul data-work-list="">
               {family(
                 "bots",
@@ -835,7 +891,12 @@ function WorkStage(
               )}
             </ul>
           </div>
-          <div data-work-right="" data-work-pane="progress" className="overflow-auto">
+          <div
+            hidden={props.phoneList?.pane === "people"}
+            data-work-right=""
+            data-work-pane="progress"
+            className="overflow-auto"
+          >
             <div data-work-list="">
               <ProjectRelationships
                 topics={topics}
@@ -853,11 +914,13 @@ function WorkStage(
             </div>
           </div>
           {editor.bar}
-          <SpaceWorkLinks
-            variant={variant}
-            paths={links.paths}
-            onTrace={(id) => trace(id, "wire")}
-          />
+          {!props.phoneList && (
+            <SpaceWorkLinks
+              variant={variant}
+              paths={links.paths}
+              onTrace={(id) => trace(id, "wire")}
+            />
+          )}
         </TooltipScrollDismissArea>
       </TooltipProvider>
     </section>

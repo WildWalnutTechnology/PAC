@@ -1,5 +1,5 @@
-import { isPhoneGate } from "../account/PhoneGate";
-import { PhoneConnection } from "../connection/PhoneConnection";
+
+
 import { usePacSnapshot } from "../account/pacAccountStore";
 import { recoveryLogText } from "../connection/recoveryReport";
 import { connectionFailureSummary } from "../connection/connectionSteps.logic";
@@ -62,10 +62,7 @@ export function OnboardingWait(props: OnboardingWaitProps) {
   // The picker and the saved environment presentation only carry the message.
   // The mobile host appends this status on an explicit control-plane refusal.
   const accessDenied =
-    isPhoneGate() &&
-    !localSaveFailed &&
-    props.reason !== "connecting" &&
-    (props.detail ?? props.environment?.connection.error)?.endsWith("(HTTP 403)") === true;
+    false;
   const recovery = useComputerRecovery({
     computerId: props.computerId ?? null,
     connectionState: computer?.connectionState,
@@ -103,7 +100,7 @@ export function OnboardingWait(props: OnboardingWaitProps) {
           ? gt`${{ name }} is updating its runtime`
           : gt`${{ name }} did not answer`;
   const explanation = localSaveFailed
-    ? gt`Restart PAC App. If prompted, allow PAC App to access secure storage on this device.`
+    ? gt`Restart PAC. If prompted, allow PAC to access secure storage on this device.`
     : props.reason === "connecting"
       ? gt`The App opens once this computer has answered.`
       : props.reason === "unreachable"
@@ -118,7 +115,7 @@ export function OnboardingWait(props: OnboardingWaitProps) {
           ssh: gt`Open the encrypted tunnel to the computer`,
           runtime: gt`Reach the runtime on the computer`,
           sync: gt`Sync sessions and projects`,
-          gateway: gt`Waiting for relay-only mode…`,
+          gateway: gt`Waiting for PAC Channel to take effect…`,
           retrying: gt`Connection interrupted. Retrying…`,
           confirming: gt`Waiting for the computer to confirm its connection settings…`,
         }[props.connectionStage]
@@ -155,30 +152,7 @@ export function OnboardingWait(props: OnboardingWaitProps) {
       failure={props.detail ?? null}
     />
   );
-  if (isPhoneGate()) {
-    return (
-      <PhoneConnection
-        key={props.computerId ?? props.alias}
-        name={name}
-        targetOs={targetOs}
-        reason={props.reason}
-        attempt={props.attemptCount ?? 0}
-        stage={props.connectionStage}
-        stageLabel={stageLabel}
-        title={title}
-        explanation={confirming ?? explanation}
-        detail={
-          props.detail && !localSaveFailed
-            ? connectionFailureSummary(recoveryLogText(props.detail))
-            : null
-        }
-        recovery={recovery}
-        log={log}
-        onRetry={props.onRetry}
-        onCancel={() => transitionComputerList(props.onChooseAnother)}
-      />
-    );
-  }
+
   if (recovery) {
     const fullScreen = props.fullScreen && props.reason === "connecting" && !localSaveFailed;
     const details = (

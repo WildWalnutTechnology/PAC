@@ -1,6 +1,6 @@
 {
   "id": "pac.board",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "description": "画板、流程图和思维笔记。Agent 可按大纲生成导图、修改主题和导出图片、XMind、FreeMind、OPML 或 Markdown。",
   "category": "productivity",
   "tags": [
@@ -14,7 +14,7 @@
     "aliases": ["画板", "白板", "流程图", "思维导图", "思维笔记", "大纲笔记", "架构图", "草图", "Excalidraw"]
   },
   "runtime": {
-    "image": "localhost/pac-community/board:0.2.2",
+    "image": "localhost/pac-community/board:0.2.4",
     "port": 8080,
     "health": "/healthz",
     "env": {

@@ -1,3 +1,4 @@
+
 import {
   isWorkPlaceholder,
   type SessionWork,
@@ -146,13 +147,9 @@ function EditWork({
             onClick={() => void save({ topic: null, dependencies: null })}
           >{gt`Restore automatic grouping`}</Button>
         )}
-        <Button
-          className="ml-auto"
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={close}
-        >{gt`Cancel`}</Button>
+        <Button className="ml-auto" type="button" size="sm" variant="ghost" onClick={close}>
+          {(gt`Cancel`)}
+        </Button>
         <Button
           type="submit"
           size="sm"

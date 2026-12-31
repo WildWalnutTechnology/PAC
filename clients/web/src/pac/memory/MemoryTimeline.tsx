@@ -27,7 +27,7 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { PacSearchInput } from "../PacSearchInput";
-import { PhoneAiosSearch } from "./PhoneMemoryChrome";
+
 import { usePacComputer } from "../usePacApi";
 import { MemoryGraph } from "./MemoryGraph";
 import {
@@ -156,14 +156,7 @@ export function MemoryTimeline(props: Props) {
           setAttempt((value) => value + 1);
         }}
       >
-        {props.renderItems ? (
-          <PhoneAiosSearch
-            label={gt`Search memories`}
-            maxLength={2000}
-            value={draft}
-            onChange={(value) => (value ? setDraft(value) : reset())}
-          />
-        ) : (
+        {((
           <PacSearchInput
             className="min-w-36 flex-1 @max-[500px]/library:basis-full"
             aria-label={gt`Search memories`}
@@ -173,7 +166,7 @@ export function MemoryTimeline(props: Props) {
             onClear={reset}
             showEnterHint
           />
-        )}
+        ))}
         {(!props.renderItems || props.showFilters) && (
           <div className="min-w-36 @max-[500px]/library:flex-1">
             <MemorySelect

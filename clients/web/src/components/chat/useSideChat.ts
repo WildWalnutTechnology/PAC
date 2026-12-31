@@ -117,7 +117,8 @@ export function useSideChat(input: {
             : null,
         ]
           .filter(Boolean)
-          .join("\n\n");
+          // PAC: use a single paragraph for the phone alert.
+          .join(("\n\n"));
         const question = `${m(FORGET_SIDE_CHAT_ATTEMPT)}\n${warning}`;
         const confirmation = requestConfirmDialog(question, { variant: "destructive" });
         if (!confirmation) input.onError(warning);

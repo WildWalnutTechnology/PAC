@@ -34,6 +34,9 @@ export interface BotRoster {
   readonly items: readonly BotRosterItem[];
   readonly selected: string | null;
   readonly menus?: boolean;
+  readonly canCreateBot?: boolean;
+  /** The departments this person may rename or delete, empty ones included. */
+  readonly departments?: readonly string[];
 }
 
 type Message = { readonly type: string } & Record<string, unknown>;
@@ -64,7 +67,10 @@ export function showBotRosterOf(key: string | null, scope: string | null = null)
   // A new SSH tunnel can change the localhost port without changing computers.
   const saved = scope ? "environment:" + scope : key;
   if (key === place && storageKey === saved) return;
-  if (saved !== storageKey) pending = null;
+  if (saved !== storageKey) {
+    pending = null;
+    departmentMoves.clear();
+  }
   place = key;
   storageKey = saved;
   roster = saved ? readStored(saved) : EMPTY;
@@ -105,6 +111,7 @@ export function setBotRoster(key: string, next: BotRoster) {
   setLiveUnread({ place: key, count: unreadCount });
   roster = next;
   emit();
+  for (const move of departmentMoves.values()) confirmDepartment(move);
 }
 
 /** Updates the live unread badge when the embedded Bot app runs without a desktop roster (e.g. phone). */
@@ -128,12 +135,14 @@ export function subscribeBotUnreadStale(listener: () => void) {
 /** The BOTS page registers its app while it is on screen. */
 export function connectBotApp(post: (message: Message) => void): () => void {
   send = post;
+  departmentMoves.clear();
   if (pending) post(pending);
   pending = null;
   emit();
   return () => {
     if (send === post) {
       send = null;
+      if (roster.canCreateBot) roster = { ...roster, canCreateBot: false };
       setLiveUnread(null);
     }
     emit();
@@ -142,7 +151,8 @@ export function connectBotApp(post: (message: Message) => void): () => void {
 
 /** Asks the app to open a Bot or room, or its New chat panel; it waits for an app still loading. */
 export function tellBotApp(message: Message) {
-  if (!send) pending = message;
+  // Never replay a direct creation click on a later connection.
+  if (!send && message.type !== "sidebar-new-bot") pending = message;
   if (message.type === "open" && typeof message.id === "string") {
     // A reload can happen before the embedded app's next roster report.
     highlightBot(message.id);
@@ -151,6 +161,46 @@ export function tellBotApp(message: Message) {
     }
   }
   send?.(message);
+}
+
+/** An entry of the Bot app's menu that continues in PAC's list. */
+export type BotMenuPick =
+  | { readonly pick: "rename"; readonly id: string }
+  | { readonly pick: "new-department"; readonly id: string }
+  | {
+      readonly pick: "department";
+      readonly id: string;
+      readonly name: string;
+      readonly created?: boolean;
+    }
+  | { readonly pick: "department-renamed"; readonly from: string; readonly to: string };
+const pickListeners = new Set<(pick: BotMenuPick) => void>();
+
+type DepartmentMove = Extract<BotMenuPick, { pick: "department" }>;
+const departmentMoves = new Map<string, DepartmentMove>();
+
+// A remote move can be refused. Keep the current group until the Bot app reports the new one.
+function confirmDepartment(move: DepartmentMove) {
+  const bot = roster.items.find((item) => item.id === move.id && item.kind === "bot");
+  if (bot && (bot.section !== move.name || bot.sectionId !== "section:" + move.name)) return;
+  departmentMoves.delete(move.id);
+  if (bot) for (const listener of pickListeners) listener(move);
+}
+
+export function pickInBotMenu(pick: BotMenuPick) {
+  if (pick.pick === "department") {
+    departmentMoves.set(pick.id, pick);
+    confirmDepartment(pick);
+    return;
+  }
+  for (const listener of pickListeners) listener(pick);
+}
+
+export function onBotMenuPick(listener: (pick: BotMenuPick) => void) {
+  pickListeners.add(listener);
+  return () => {
+    pickListeners.delete(listener);
+  };
 }
 
 function subscribe(listener: () => void) {

@@ -22,6 +22,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor, readServerBrowserCapability } from "../../browser/previewRuntime";
+import { pacThreadAppPath } from "@t3tools/pac-contracts"; // PAC
 import { pacDevRuntime } from "../../pac/workspace/chatLinks"; // PAC
 import { devPreviewError } from "../../pac/workspace/devPreviewPolicy"; // PAC
 import { readEnvironmentScope } from "../../state/session";
@@ -251,7 +252,7 @@ export function DesktopWebLinkCoordinator() {
       await pairFromLink(pairingUrl);
       return;
     }
-    const appPath = promptLinkAppPath(url);
+    const appPath = pacThreadAppPath(url) ?? promptLinkAppPath(url);
     if (appPath !== null) {
       // router.navigate would reserialize the prompt query before history keeps it.
       router.history.push(appPath);

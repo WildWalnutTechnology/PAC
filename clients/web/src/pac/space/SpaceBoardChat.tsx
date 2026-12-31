@@ -42,12 +42,29 @@ import {
   type BoardReply,
 } from "./spaceBoard.logic";
 import type { SpaceEvent, SpaceOverview, SpaceOverviewInput } from "./spaceOverview.types";
+import { decisionBase, type WorkTimeline } from "./spaceWorkDecisions.logic";
+import { treeRecords } from "./spaceWorkTree.logic";
 
 interface Turn {
   id: string;
   question: string;
   reply: BoardReply;
   local: boolean;
+}
+
+// Its own hook, so that moving the ruler, typing and loading states reuse these (React Compiler
+// caches nothing that plain functions use on both sides of another hook).
+function useBoardRecords(
+  environmentId: SpaceOverviewInput["environmentId"],
+  { nodes, events, quotes, workTurns }: SpaceOverview,
+  meta: FileMeta | undefined,
+) {
+  const { canReadFiles } = useFilesystemReadAccess(environmentId);
+  const data = { nodes, events, ...(quotes && { quotes }), ...(workTurns && { workTurns }) };
+  const records = withSnapshots(boardRecords(data), data, canReadFiles ? meta : undefined);
+  const rows = treeRecords(data, records);
+  const timeline: WorkTimeline = { records: rows, clockAt: decisionBase(data, rows) };
+  return { canReadFiles, records, timeline };
 }
 
 export function useBoardChat(
@@ -57,8 +74,11 @@ export function useBoardChat(
   display: (focus: BoardFocus | null) => void,
 ) {
   const [meta, setMeta] = useState<FileMeta>();
-  const { canReadFiles } = useFilesystemReadAccess(project.environmentId);
-  const records = withSnapshots(boardRecords(overview), overview, canReadFiles ? meta : undefined);
+  const { canReadFiles, records, timeline } = useBoardRecords(
+    project.environmentId,
+    overview,
+    meta,
+  );
   const [history, setHistory] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [lookup, setLookup] = useState<{
@@ -203,6 +223,7 @@ export function useBoardChat(
     choose,
     overview,
     records,
+    timeline,
     display,
   };
 }

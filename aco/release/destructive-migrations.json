@@ -1,0 +1,10 @@
+{
+  "aco/runtime/src/files/searchIndex.ts": "Only derived file search data moves out of files.sqlite. Keep fts_docs and fts_files for 0.5.41, and restore the empty fts_bodies and its delete trigger in the same transaction for the split-index reader. Both versions can crawl again. Session and artifact tables stay in place.",
+  "aco/runtime/src/store/memoryDb.ts": "ACO 0.5.41 creates session_undo but never reads or writes it. The new queued column defaults to zero for older inserts.",
+  "aco/server/src/persistence/Migrations/138_EverOSNativeMemory.ts": "Populated revision tables stay offline under retired_ names. Migration 139 recreates empty revision tables for 0.5.41, which builds its own metadata and search triggers.",
+  "aco/runtime/src/secrets/store.ts": "Rebuilds the secret table under its own name with every column releases before it read, plus new nullable ones.",
+  "aco/server/src/persistence/Migrations/016_CanonicalizeModelSelections.ts": "Upstream migration shipped long before any release a computer could roll back to.",
+  "aco/server/src/persistence/Migrations/031_AuthAuthorizationScopes.ts": "Upstream migration shipped long before any release a computer could roll back to.",
+  "aco/server/src/persistence/Migrations/063_DropUnusedV1Projections.ts": "Drops projections that later releases no longer read.",
+  "aco/server/src/persistence/Migrations/OrchestrationV2/EffectCancellation.ts": "Rebuilds the effect outbox under its original name with the columns that earlier releases read."
+}

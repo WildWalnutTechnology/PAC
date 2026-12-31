@@ -60,7 +60,8 @@ export const startup = Promise.all([
 ])
   .then(([ManagedAuthShell]) => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
-    if (chunkLoadState.reloadScheduled) return;
+    // PAC: bootstrap shows the recovery page if the reload has to wait for the server.
+    if (chunkLoadState.reloadScheduled) throw chunkLoadState.error;
     const root = document.getElementById("root") as HTMLElement;
     const reactRoot = ReactDOM.createRoot(root);
     // PAC: keep the HTML boot shell through the first renderer paint.
@@ -76,6 +77,6 @@ export const startup = Promise.all([
     );
   })
   .catch((error: unknown) => {
-    if (chunkLoadState.reloadScheduled) return;
+    if (chunkLoadState.reloadScheduled) throw chunkLoadState.error; // PAC
     throw error;
   });

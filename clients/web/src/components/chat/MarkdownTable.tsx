@@ -43,6 +43,8 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       reportMarkdownActionFailure({ operation: "copy-table", format }, cause),
   });
   const copyLabel = copied ? gt`Copied` : gt`Copy table`;
+  const pac = isPacProduct();
+
   // Insecure origins (plain http over a LAN or tailnet) have no async clipboard for images.
   const canCopyPng =
     typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
@@ -89,6 +91,7 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
                     type="button"
                     variant="ghost-muted"
                     size="icon-xs"
+                    data-phone-table-copy={(undefined)}
                     aria-label={copyLabel}
                   />
                 }
@@ -96,13 +99,13 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
             }
             label={copyLabel}
           >
-            {isPacProduct() ? (
+            {(pac ? (
               <PacMorphIcon name={copied ? "check" : "copy"} size={14} />
             ) : copied ? (
               <CheckIcon className="size-3" />
             ) : (
               <CopyIcon className="size-3" />
-            )}
+            ))}
           </SharedTooltipTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={() => handleCopy("markdown")}>

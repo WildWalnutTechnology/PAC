@@ -5,6 +5,7 @@ import { readRecoveryLanguage } from "../pac/connection/bootLanguage";
 import { pacBootErrorCopy, showPacBootError } from "../pac/connection/pacBootError";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
+const UPSTREAM_APP_NAME = "T3 Code";
 const DOWNLOAD_URL = "https://t3.codes/download";
 const ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
@@ -52,7 +53,9 @@ function updateActionFor(state: DesktopUpdateState | null | undefined) {
     case "downloading":
       return { kind: "downloading", percent: Math.round(state.downloadPercent ?? 0) } as const;
     case "downloaded":
-      return { kind: "install" } as const;
+      return state.downloadedVersion
+        ? ({ kind: "install", version: state.downloadedVersion } as const)
+        : null;
     default:
       return null;
   }
@@ -238,17 +241,37 @@ function mountUpdateButton(
     note.hidden = !failure;
     if (failure) announce(failure);
   };
-  button.addEventListener("click", () => {
-    const run =
-      action?.kind === "install"
-        ? bridge.installUpdate()
-        : action?.kind === "download"
-          ? bridge.downloadUpdate()
-          : undefined;
-    run?.then(
-      (result) => render(result.state),
-      (error: unknown) => console.warn("Could not update T3 Code.", error),
-    );
+  // Startup failed before PacAppGate could register this window's restart vote.
+  // This page cannot start cloud work. Other windows still vote independently.
+  const stopVoting = bridge.pac?.onRestartRequest?.(() => button.isConnected);
+  if (stopVoting) window.addEventListener("pagehide", stopVoting, { once: true });
+  let pending = false;
+  button.addEventListener("click", async () => {
+    if (pending || !action || action.kind === "downloading") return;
+    const selected = action;
+    const showFailure = () => {
+      const message =
+        selected.kind === "install"
+          ? (pacCopy?.installFailed ?? UPDATE_INSTALL_FAILED)
+          : (pacCopy?.downloadFailed ?? UPDATE_DOWNLOAD_FAILED);
+      note.textContent = message;
+      note.hidden = false;
+      announce(message);
+    };
+    pending = true;
+    try {
+      const result =
+        selected.kind === "install"
+          ? await bridge.installUpdate(selected.version)
+          : await bridge.downloadUpdate();
+      render(result.state);
+      if (!result.accepted && !result.state.errorContext) showFailure();
+    } catch (error) {
+      console.warn("Could not update the desktop app.", error);
+      showFailure();
+    } finally {
+      pending = false;
+    }
   });
   // A pushed state is newer than the initial read, so the read must not overwrite it.
   let pushed = false;
@@ -269,7 +292,8 @@ function mountUpdateButton(
 export async function showBootError(error: unknown) {
   // PAC: share recovery controls and diagnostics without depending on app startup.
   const pacCopy = isPacProduct() ? pacBootErrorCopy(await readRecoveryLanguage()) : undefined;
-  console.error(pacCopy?.title ?? "T3 Code failed to start.", error);
+  const title = pacCopy?.title ?? `${UPSTREAM_APP_NAME} failed to start`;
+  console.error(pacCopy ? title : `${title}.`, error);
   const bootShell = document.getElementById("boot-shell");
   if (!bootShell) return;
 
@@ -288,7 +312,7 @@ export async function showBootError(error: unknown) {
   };
 
   const message = element("div", {}, [
-    element("h1", { textContent: pacCopy?.title ?? "T3 Code failed to start" }),
+    element("h1", { textContent: title }),
     element("p", {
       textContent: offline
         ? (pacCopy?.offlineHint ??
@@ -376,7 +400,7 @@ export async function showBootError(error: unknown) {
 
   const issue = new URL(ISSUE_URL);
   issue.searchParams.set("template", "bug_report.yml");
-  issue.searchParams.set("title", "T3 Code failed to start");
+  issue.searchParams.set("title", title);
   issue.searchParams.set("area", "apps/web");
   issue.searchParams.set("version", `${environment.version} (${environment.channel})`);
   issue.searchParams.set("environment", `${environment.surface}, ${environment.platform}`);
@@ -392,14 +416,13 @@ export async function showBootError(error: unknown) {
             nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL,
             nightly
               ? "Download and reinstall the latest nightly build"
-              : "Download and reinstall T3 Code",
+              : `Download and reinstall ${UPSTREAM_APP_NAME}`,
           ),
         ]
       : []),
     element("div", {}, [
       element("p", {
-        textContent:
-          "Run this on the computer that runs T3 Code. Your agent can check the local logs and help you file a bug report.",
+        textContent: `Run this on the computer that runs ${UPSTREAM_APP_NAME}. Your agent can check the local logs and help you file a bug report.`,
       }),
       element("div", { id: "boot-error-command" }, [command, copyCommand]),
     ]),

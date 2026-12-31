@@ -24,6 +24,47 @@ const belongsTo = (environmentId: string) => {
 const sorted = <T>(record: Readonly<Record<string, T>>): Record<string, T> =>
   Object.fromEntries(Object.entries(record).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
+// An ACO owns exactly one layout per account. An older connection to that same
+// computer may have used a different id. Keep its prefix on the wire, and only
+// translate keys belonging to that computer (never an assignment to another one).
+export function workspaceScope(layout: WorkspaceLayout): string | null {
+  let scope: string | null = null;
+  const inspect = (key: string) => {
+    const colon = key.indexOf(":");
+    const parsed: unknown = key.startsWith("[") ? JSON.parse(key) : null;
+    const id = Array.isArray(parsed) ? parsed[0] : colon > 0 ? key.slice(0, colon) : null;
+    if (typeof id !== "string" || !id || (scope !== null && scope !== id))
+      throw new Error("Invalid computer scope in workspace layout");
+    scope = id;
+  };
+  layout.order.forEach(inspect);
+  for (const group of layout.categories) group.keys.forEach(inspect);
+  Object.keys(layout.assignments).forEach(inspect);
+  return scope;
+}
+
+export function rekeyWorkspace(layout: WorkspaceLayout, from: string, to: string): WorkspaceLayout {
+  if (from === to) return layout;
+  const space = JSON.stringify([from]).slice(0, -1) + ",";
+  const replacement = JSON.stringify([to]).slice(0, -1) + ",";
+  const key = (id: string) =>
+    id.startsWith(from + ":")
+      ? to + id.slice(from.length)
+      : id.startsWith(space)
+        ? replacement + id.slice(space.length)
+        : id;
+  return {
+    order: layout.order.map(key),
+    categories: layout.categories.map((group) => ({ ...group, keys: group.keys.map(key) })),
+    assignments: sorted(
+      Object.fromEntries(
+        Object.entries(layout.assignments).map(([thread, project]) => [key(thread), key(project)]),
+      ),
+    ),
+    trees: layout.trees,
+  };
+}
+
 /** What one computer stores. Equal arrangements serialize equally. */
 export function layoutFor(environmentId: string, local: LocalLayout): WorkspaceLayout {
   const mine = belongsTo(environmentId);

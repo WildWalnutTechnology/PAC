@@ -41,8 +41,8 @@ export const ManagedProviderLimits = Schema.Struct({
 export type ManagedProviderLimits = typeof ManagedProviderLimits.Type;
 
 /**
- * How T3 Code updates itself. `auto` is the default: it checks, and installs only when a user
- * asks. `off` never checks, for machines that get T3 Code through MDM.
+ * How the app updates itself. `auto` is the default: it checks, and installs only when a user
+ * asks. `off` never checks, for machines that get the app through MDM.
  */
 export const ManagedUpdatesMode = Schema.Literals(["auto", "off"]);
 export type ManagedUpdatesMode = typeof ManagedUpdatesMode.Type;
@@ -151,13 +151,14 @@ export const ManagedPolicySummary = Schema.Struct({
 export type ManagedPolicySummary = typeof ManagedPolicySummary.Type;
 
 /** The message every surface shows when the policy stops an update. */
-export function managedUpdatesMessage(organization: string): string {
-  return `${organization} manages T3 Code updates.`;
+// PAC: callers that know the active product supply its display name.
+export function managedUpdatesMessage(organization: string, productName = "T3 Code"): string {
+  return `${organization} manages ${productName} updates.`;
 }
 
 /** The message when the policy allows only stable releases. */
-export function managedNightlyDeniedMessage(organization: string): string {
-  return `${managedUpdatesMessage(organization)} Only stable releases can be installed.`;
+export function managedNightlyDeniedMessage(organization: string, productName?: string): string {
+  return `${managedUpdatesMessage(organization, productName)} Only stable releases can be installed.`;
 }
 
 /** Whether `path` is locked itself, sits inside a locked setting, or contains one. */

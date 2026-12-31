@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { foldSearchText } from "@t3tools/shared/path";
 import {
@@ -1293,8 +1295,8 @@ export function ThemeEditorPanel({
                   setIsInspecting(true);
                 }}
               >
-                <MousePointer2Icon />
-                {isInspecting ? gt`Cancel` : gt`Inspect`}
+                {(<MousePointer2Icon />)}
+                {isInspecting ? (gt`Cancel`) : gt`Inspect`}
               </Button>
             }
           />

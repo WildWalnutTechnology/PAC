@@ -6,7 +6,7 @@ import {
   isWorkPlaceholder,
   type WorkSummaryRequest,
 } from "@t3tools/pac-contracts";
-import type { SpaceEvent, SpaceOverview, WorkTurn } from "./spaceOverview.types";
+import type { SpaceEvent, SpaceOverview, SpaceRecords, WorkTurn } from "./spaceOverview.types";
 import { workPeriod } from "./spaceWorkPeriod.logic";
 import { workSnapshot, type WorkSnapshot } from "./spaceWorkTree.logic";
 import { turnKey } from "./spaceTimeline.logic";
@@ -18,6 +18,7 @@ export interface WorkDecision {
   quotes: string[];
   session?: string;
   localSummary?: string;
+  models?: readonly string[];
   keys: Set<string>;
 }
 
@@ -131,6 +132,13 @@ export function decisionClock(
   records: readonly SpaceEvent[],
   stop: number | null,
 ) {
+  return decisionBase(overview, records)(overview, stop);
+}
+
+// Reading every prompt and recap is the slow part and does not depend on the stop.
+// Hold on to the returned function while the ruler moves, and pass it the overview these same
+// records came from.
+export function decisionBase(overview: SpaceRecords, records: readonly SpaceEvent[]) {
   const nodes = new Map(overview.nodes.map((node) => [node.id, node]));
   const turns = new Map(overview.workTurns?.map((turn) => [runKey(turn), turn]));
   const byTime = new Map<number, WorkDecision>();
@@ -243,50 +251,57 @@ export function decisionClock(
       decision,
     );
     if (!period?.summary?.trim()) continue;
+    const models = new Set(
+      period.models.flatMap(({ model }) => model.split(" / ").map((name) => name.trim())),
+    );
+    if (models.size) decision.models = [...models];
     decision.localSummary = period.summary;
     captions.set(decision.start, decision.quotes.join(" · "));
   }
   const moments = [...captions.keys()];
-  const at =
-    stop === null ? null : (moments.findLast((time) => time <= stop) ?? moments[0] ?? null);
-  const selectedTime = at ?? moments.at(-1);
-  const selected = selectedTime === undefined ? undefined : byTime.get(selectedTime);
-  const cutoff = at === null ? null : (selected?.end ?? null);
-  const visible = (event: SpaceEvent) => {
-    if (at === null) return true;
-    const owner = owners.get(turnKey(event) ?? event.id);
-    return owner ? owner.start <= at : Date.parse(event.date) <= at;
-  };
-  // A late delivery from this decision can arrive after another session's
-  // next decision. Exclude that later branch even if its run finished first.
-  const project: SpaceOverview =
-    at === null
-      ? overview
-      : {
-          ...overview,
-          events: overview.events.filter(visible),
-          quotes: (overview.quotes ?? []).filter((message) => Date.parse(message.date) <= at),
-          workTurns: (overview.workTurns ?? []).filter(
-            (turn) => (owners.get(runKey(turn))?.start ?? Date.parse(turn.date)) <= at,
-          ),
-          nodes: overview.nodes.filter(
-            (node) =>
-              !node.sessionCreatedAt ||
-              Date.parse(node.sessionCreatedAt) <= at ||
-              bySession.get(node.id)?.some((item) => item.start <= at) ||
-              (node.subagent && ownerAt(node.id, Date.parse(node.sessionCreatedAt))?.start === at),
-          ),
-        };
-  return {
-    moments,
-    byTime,
-    captions,
-    at,
-    cutoff,
-    selected,
-    choices: at === null ? choices : choices.filter((event) => Date.parse(event.date) <= at),
-    project,
-    records: at === null ? records : records.filter(visible),
+  return (overview: SpaceOverview, stop: number | null) => {
+    const at =
+      stop === null ? null : (moments.findLast((time) => time <= stop) ?? moments[0] ?? null);
+    const selectedTime = at ?? moments.at(-1);
+    const selected = selectedTime === undefined ? undefined : byTime.get(selectedTime);
+    const cutoff = at === null ? null : (selected?.end ?? null);
+    const visible = (event: SpaceEvent) => {
+      if (at === null) return true;
+      const owner = owners.get(turnKey(event) ?? event.id);
+      return owner ? owner.start <= at : Date.parse(event.date) <= at;
+    };
+    // A late delivery from this decision can arrive after another session's
+    // next decision. Exclude that later branch even if its run finished first.
+    const project: SpaceOverview =
+      at === null
+        ? overview
+        : {
+            ...overview,
+            events: overview.events.filter(visible),
+            quotes: (overview.quotes ?? []).filter((message) => Date.parse(message.date) <= at),
+            workTurns: (overview.workTurns ?? []).filter(
+              (turn) => (owners.get(runKey(turn))?.start ?? Date.parse(turn.date)) <= at,
+            ),
+            nodes: overview.nodes.filter(
+              (node) =>
+                !node.sessionCreatedAt ||
+                Date.parse(node.sessionCreatedAt) <= at ||
+                bySession.get(node.id)?.some((item) => item.start <= at) ||
+                (node.subagent &&
+                  ownerAt(node.id, Date.parse(node.sessionCreatedAt))?.start === at),
+            ),
+          };
+    return {
+      moments,
+      byTime,
+      captions,
+      at,
+      cutoff,
+      selected,
+      choices: at === null ? choices : choices.filter((event) => Date.parse(event.date) <= at),
+      project,
+      records: at === null ? records : records.filter(visible),
+    };
   };
 }
 
@@ -355,4 +370,10 @@ export function periodIntent(
     raw,
     commit: fallback?.id.startsWith("git:") ? fallback.title : undefined,
   };
+}
+
+/** What the work tree and its ruler show. Unchanged records keep the same timeline. */
+export interface WorkTimeline {
+  readonly records: readonly SpaceEvent[];
+  readonly clockAt: ReturnType<typeof decisionBase>;
 }

@@ -1,0 +1,132 @@
+/* The name and summary have to share a line with a fixed-size favorite button. */
+.tool-header :is(.n-h1, .description),
+.tool-content :is(h2, h3, .n-form-item-label, .n-input-group-label, .label) {
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.tool-content > *,
+.tool-content :is(.c-select, .c-select-input, .c-input-text, .n-input-group > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tool-content .n-input-group-label {
+  white-space: normal;
+  height: auto;
+  align-content: center;
+}
+
+.tool-content .c-button:not(.circle) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tool-content :is([flex], .flex):has(> .c-button:not(.circle), > .n-button),
+.tool-content[data-tool="html-wysiwyg-editor"] [flex][items-center],
+.tool-content[data-tool="user-agent-parser"] [flex]:has(> span),
+.tool-content[data-tool="text-statistics"] [flex]:has(> .n-statistic) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.tool-content[data-tool="text-statistics"] .n-statistic {
+  min-width: min(108px, 100%);
+}
+
+/* Keep table rows and IP addresses intact. Keyboard users can scroll the
+   result region without moving the rest of the form out of view. */
+.tool-content .pac-result-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tool-content .pac-result-scroll :is(td, th) {
+  white-space: nowrap;
+}
+.tool-content .pac-result-scroll table .line-header {
+  max-width: none;
+}
+.tool-content[data-tool="ipv4-range-expander"] > div > [flex]:has(> .c-input-text) {
+  flex-wrap: wrap;
+}
+.tool-content[data-tool="ipv4-range-expander"] > div > [flex] > .c-input-text {
+  flex: 1 1 160px;
+}
+.tool-content[data-tool="regex-memo"] li {
+  overflow-wrap: anywhere;
+}
+.tool-content[data-tool="mime-types"] table {
+  table-layout: fixed;
+  width: 100%;
+}
+.tool-content[data-tool="mime-types"] :is(th, td, .n-tag) {
+  overflow-wrap: anywhere;
+}
+.tool-content[data-tool="mime-types"] .n-tag {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.tool-content[data-tool="mime-types"] .c-select-input:has(.placeholder) {
+  min-height: 34px;
+  height: auto;
+  padding-block: 6px;
+}
+.tool-content[data-tool="mime-types"] .c-select-input:has(.placeholder) :is(div, span) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* On narrow screens stack the label above the control, and let paired fields
+   share a row only when there is room to see both values. */
+@media (max-width: 680px) {
+  .tool-content :is(.flex, [flex]):not([flex-nowrap]):has(> .n-form-item, > .flex-col, > [flex-1], > .flex-1, > .n-input-number),
+  .tool-content[data-tool="token-generator"] [flex][justify-center],
+  .tool-content[data-tool="eta-calculator"] [flex][items-baseline] {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .tool-content[data-tool="list-converter"] [flex]:has(> [flex-1]) > * {
+    flex: 1 1 250px;
+    min-width: 0;
+  }
+  .tool-content[data-tool="list-converter"] .n-form-item:has(.c-input-text) {
+    display: block;
+  }
+  .tool-content[data-tool="list-converter"] .n-form-item:has(.c-input-text) .n-form-item-label {
+    width: auto !important;
+    justify-content: start;
+  }
+  .tool-content[data-tool="token-generator"] [flex][justify-center] > div {
+    flex: 1 1 190px;
+  }
+  .tool-content:is([data-tool="encryption"], [data-tool="hmac-generator"]) [flex] > [flex-1],
+  .tool-content[data-tool="svg-placeholder-generator"] [flex] > [flex-1] {
+    flex: 1 1 185px;
+    min-width: 0;
+  }
+  .tool-content[data-tool="og-meta-generator"] .n-input-group {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tool-content[data-tool="og-meta-generator"] .n-input-group > * {
+    flex: 1 1 100% !important;
+  }
+  .tool-content[data-tool="og-meta-generator"] .n-input-group-label {
+    line-height: 1.4;
+  }
+  .tool-content :is(.flex-row[items-baseline]:has(> label), .c-input-text.label-left) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tool-content .c-input-text.label-left > .label,
+  .tool-content .flex-row[items-baseline] > label {
+    flex: none !important;
+    text-align: left;
+  }
+  .tool-content:is([data-tool="base64-file-converter"], [data-tool="base64-string-converter"]) .n-form-item:has(> .n-form-item-blank .n-switch) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

@@ -5,8 +5,11 @@ import * as NodePath from "node:path";
 
 import type { PacStorageCategory, PacStorageReport } from "@t3tools/pac-contracts";
 
+import { hostPlatform } from "../util.ts";
+
 const CACHE_MS = 60_000;
 const HOST_FOLDERS = {
+  aco: ["/opt/pac", "/var/lib/pac-agent", "/var/lib/pac-node"],
   containers: ["/var/lib/docker", "/var/lib/containerd"],
   cache: ["/var/cache"],
   system: ["/usr", "/etc", "/var/log", "/boot", "/Applications", "/Library"],
@@ -33,6 +36,38 @@ async function sampleStorage(options: {
     .realpath(options.dataDir)
     .catch(() => NodePath.resolve(options.dataDir));
   const device = await NodeFS.promises.stat(home);
+  if (hostPlatform() === "linux") {
+    try {
+      const snapshot = JSON.parse(
+        await NodeFS.promises.readFile("/var/lib/pac-agent/storage-inventory.json", "utf8"),
+      ) as PacStorageReport & {
+        device: string;
+        sampledAt: number;
+        skipped: number;
+        wholeVolume: boolean;
+      };
+      if (
+        snapshot.device === String(device.dev) &&
+        Number.isFinite(snapshot.sampledAt) &&
+        Date.now() - snapshot.sampledAt < 3_600_000 &&
+        Array.isArray(snapshot.groups)
+      ) {
+        return {
+          totalBytes: snapshot.totalBytes,
+          usedBytes: snapshot.usedBytes,
+          availableBytes: snapshot.availableBytes,
+          groups: snapshot.groups,
+          inventory: {
+            sampledAt: snapshot.sampledAt,
+            skipped: snapshot.skipped,
+            wholeVolume: snapshot.wholeVolume,
+          },
+        };
+      }
+    } catch {
+      // The runtime can update before the updater installs and runs its first inventory.
+    }
+  }
   const entries = await NodeFS.promises.readdir(home).catch(() => []);
   const candidates = new Map<string, PacStorageCategory>();
   for (const entry of entries) {

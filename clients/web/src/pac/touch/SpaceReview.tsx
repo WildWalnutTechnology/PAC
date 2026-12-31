@@ -1,3 +1,4 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import type {
   EnvironmentId,
   ReviewDiffFileStat,
@@ -12,20 +13,11 @@ import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useEnvironmentQuery } from "~/state/query";
 import { reviewEnvironment } from "~/state/review";
 import { vcsEnvironment } from "~/state/vcs";
-import { usePacCompact } from "../shell/pacPhone";
-import {
-  PhoneReviewFiles,
-  PhoneReviewHeading,
-  PhoneReviewProject,
-  type ReviewWorkspace,
-} from "./PhoneReview";
 import { filePatch, patchLines } from "./spaceDiff";
-import "./touchSpace.css";
 
 interface ReviewTarget {
   readonly environmentId: EnvironmentId;
   readonly workspace: string;
-  readonly work?: ReviewWorkspace;
   readonly onChangeBranch?: (() => void) | undefined;
 }
 
@@ -126,7 +118,12 @@ function ReviewFile({
         >{gt`Retry`}</button>
       </p>
     );
-  if (!result.data) return <p role="status" className="px-4 py-3 text-sm">{gt`Loading…`}</p>;
+  if (!result.data)
+    return (
+      <p role="status" className="px-4 py-3 text-sm">
+        <TouchLoading page />
+      </p>
+    );
   return (
     <>
       {full?.diff ? (
@@ -143,7 +140,6 @@ export default function SpaceReview(props: ReviewTarget) {
   const gt = useGT();
   const resolve = useMessages();
   const openPr = useOpenPrLink();
-  const phone = usePacCompact();
   const [scope, choose] = useState<ReviewScope>("working-tree");
   const [selected, select] = useState<string | null>(null);
   const [maxFiles, setMaxFiles] = useState(60);
@@ -188,13 +184,6 @@ export default function SpaceReview(props: ReviewTarget) {
   };
   return (
     <section className="flex min-w-0 flex-col gap-4" data-pac-space-review="">
-      {phone ? (
-        <PhoneReviewHeading
-          work={props.work}
-          refresh={refresh}
-          changeBranch={props.onChangeBranch}
-        />
-      ) : (
         <header className="flex min-w-0 items-center gap-2">
           <h2 className="me-auto shrink-0 text-base font-semibold">{gt`Code review`}</h2>
           {repo?.refName && (
@@ -212,11 +201,9 @@ export default function SpaceReview(props: ReviewTarget) {
             <RefreshCwIcon size={16} />
           </button>
         </header>
-      )}
       {repo?.isRepo && (branch || !repo.isDefaultRef) && (
         <div
-          data-pac-touch-segments={phone ? undefined : ""}
-          data-phone-segments={phone ? "" : undefined}
+          data-pac-touch-segments=""
         >
           {(["working-tree", "branch-range"] as const).map((kind) => (
             <button
@@ -238,7 +225,6 @@ export default function SpaceReview(props: ReviewTarget) {
           ))}
         </div>
       )}
-      {props.work && <PhoneReviewProject work={props.work} branch={repo?.refName ?? undefined} />}
       {failure ? (
         <p role="alert" className="text-sm wrap-anywhere text-muted-foreground">
           {failure}
@@ -246,18 +232,7 @@ export default function SpaceReview(props: ReviewTarget) {
       ) : repo && !repo.isRepo ? (
         <p className="text-sm text-muted-foreground">{gt`Not a Git repository`}</p>
       ) : !preview.data ? (
-        <p role="status">{gt`Loading…`}</p>
-      ) : phone && files.length && source ? (
-        <PhoneReviewFiles
-          key={source.diffHash}
-          source={source}
-          select={select}
-          selected={selected}
-          refresh={refresh}
-          workspace={Boolean(props.work)}
-        >
-          <ReviewFile key={selected} result={fileDiff} range={range} />
-        </PhoneReviewFiles>
+        <TouchLoading page />
       ) : files.length && source ? (
         <ul className="divide-y divide-border overflow-hidden rounded-pac-card border border-border bg-card">
           {files.slice(0, maxFiles).map((file) => {
@@ -301,7 +276,7 @@ export default function SpaceReview(props: ReviewTarget) {
         <Patch diff={source.diff} />
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          {preview.data.incomplete ? gt`Loading…` : gt`No changes recorded yet`}
+          {preview.data.incomplete ? <TouchLoading /> : gt`No changes recorded yet`}
         </p>
       )}
       {source?.truncated && <p className="text-sm text-muted-foreground">{gt`Diff truncated`}</p>}

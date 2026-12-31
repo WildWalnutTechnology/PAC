@@ -1,11 +1,13 @@
 import { BotAvatar } from "@pac/mascot";
 import { SPACE, type SpaceTeam, type Bot } from "@t3tools/pac-contracts";
-import { BotIcon, ChevronDownIcon, CrownIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BotIcon, ChevronDownIcon, CrownIcon, RefreshCwIcon, LoaderCircleIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { toastManager } from "~/components/ui/toast";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { usePacApiFor } from "../usePacApi";
 import { currentPacApi, pacCache, pacCacheKey, pacReadName, usePacCached } from "../cache/pacCache";
+import { confirmedTeam, projectTeamBots, workspaceLead } from "./workspaceTeam.logic";
 import { workTeamReads } from "./workTeamReads";
 import { useGT } from "gt-react";
 
@@ -13,12 +15,7 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { initialLayout, TreeLayout } from "../space/spaceTreeEdits";
 import { usePacWorkspaceSidebarStore } from "./workspaceSidebarStore";
 import { projectTreeKey } from "./useWorkspaceTrees";
-import {
-  projectBotState,
-  projectTeamBots,
-  ProjectBotPills,
-  useProjectBotList,
-} from "../bots/ProjectBotRows";
+import { projectBotState, ProjectBotPills, useProjectBotList } from "../bots/ProjectBotRows";
 import type { PacSidebarProject } from "./workspaceSidebar.logic";
 
 /** Bots in the Work list: the same team and supervisor as Space. */
@@ -31,70 +28,96 @@ export interface WorkspaceBotActions<P> {
 }
 
 /** Both sidebars read the same project team. Never infer a lead from the folder order. */
-export function useProjectTeam(project: PacSidebarProject | undefined, watch = false) {
+export function useProjectTeam(
+  project: PacSidebarProject | undefined,
+  watch = false,
+  cacheOnly = false,
+) {
   const root = project?.workspaceRoot;
-  const { data } = useProjectBotList(root ? project.environmentId : null, watch);
-  const api = usePacApiFor(root ? project.environmentId : null);
   const scope = project?.environmentId;
   const id = root ? project.id : undefined;
   const key = scope && id ? pacCacheKey(scope, pacReadName(SPACE.collaboration(id))) : null;
   const savedTeam = usePacCached<SpaceTeam>(key)?.data;
-  const team = Array.isArray(savedTeam?.members) ? savedTeam : undefined;
+  const team = confirmedTeam(savedTeam);
+  // Reuse known member rows above the restored viewport. A deferred card
+  // must keep its height without starting reads or polling offscreen.
+  const roster = root && (!cacheOnly || team?.members.length) ? project.environmentId : null;
+  const { data, reload, failed: botListFailed } = useProjectBotList(roster, watch, cacheOnly);
+  const api = usePacApiFor(cacheOnly ? null : roster);
   const pinned = project?.pinnedAt != null;
+  const gt = useGT();
+  const reportFailure = useEffectEvent(() => {
+    toastManager.add({ type: "error", title: gt`Supervisor bot` + " · " + gt`Refresh failed.` });
+  });
   const [unavailable, setUnavailable] = useState<string>();
+  const loadNow = useRef<() => void>(undefined);
+  const retry = () => {
+    if (!loadNow.current) return;
+    setUnavailable(undefined);
+    if (team?.leadId) void reload();
+    loadNow.current();
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mounted cards join the connection queue and retry a missing read on focus.
   useEffect(() => {
     if (!api || !scope || !id || !key) return;
     const read = workTeamReads(api, scope);
     let timer: number | undefined;
     let release: (() => void) | undefined;
-    const load = () => {
+    const refresh = () => load(false);
+    const load = (manual: boolean) => {
       window.clearTimeout(timer);
-      window.removeEventListener("focus", load);
+      window.removeEventListener("focus", refresh);
       release?.();
-      release = read(id, pinned ? "pinned" : "card", () => {
+      release = read(id, manual ? "current" : pinned ? "pinned" : "card", () => {
         if (currentPacApi(api) !== api) return;
-        const saved = pacCache.read(key)?.data as SpaceTeam | undefined;
-        if (!Array.isArray(saved?.members)) {
-          setUnavailable(key);
-          timer = window.setTimeout(load, 30_000);
-          window.addEventListener("focus", load, { once: true });
-        } else {
-          setUnavailable(undefined);
+        const saved = confirmedTeam(pacCache.read(key)?.data as SpaceTeam | undefined);
+        setUnavailable(saved ? undefined : key);
+        if (manual && !saved) reportFailure();
+        if (!saved || watch) {
+          timer = window.setTimeout(() => {
+            if (!document.hidden) refresh();
+          }, 30_000);
+          window.addEventListener("focus", refresh, { once: true });
         }
       });
     };
-    load();
+    loadNow.current = () => load(true);
+    const visible = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    refresh();
     return () => {
+      loadNow.current = undefined;
       release?.();
-      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", refresh);
       window.clearTimeout(timer);
     };
-  }, [api, scope, id, key, pinned]);
+  }, [api, scope, id, key, pinned, watch]);
   const user = usePacWorkspaceSidebarStore((state) => state.userKey);
   const [layout] = useLocalStorage(
-    project ? projectTreeKey(user, project) : "pac:space-tree:inactive",
+    project && (!cacheOnly || roster) ? projectTreeKey(user, project) : "pac:space-tree:inactive",
     initialLayout,
     TreeLayout,
   );
-  // An unresolved team is not an empty team. In particular, do not show the
-  // supervisor among folder members while the collaboration read is in flight.
-  const pending = !!key && (!team || (!!team.leadId && !data?.bots));
-  // Older hosts may not serve a team. Keep their folder bots accessible after
-  // a failed read without claiming that a supervisor has been assigned.
-  const bots =
-    root && (!pending || unavailable === key)
-      ? projectTeamBots(data?.bots, root, team, layout.order)
-      : [];
-  return { bots, team, pending };
+  const bots = projectTeamBots(data?.bots, team, layout.order);
+  const role = workspaceLead(
+    team,
+    bots,
+    unavailable === key || (!!team?.leadId && botListFailed),
+    !!data?.bots,
+  );
+  return { bots, team, role, retry };
 }
 
-export function useWorkspaceBots(project: PacSidebarProject | undefined) {
-  const { bots, team, pending } = useProjectTeam(project, true);
-  const lead = team?.leadId ? bots.find((bot) => bot.botId === team.leadId) : undefined;
+export function useWorkspaceBots(project: PacSidebarProject | undefined, cacheOnly = false) {
+  const { bots, role, retry } = useProjectTeam(project, true, cacheOnly);
+  const lead = role.state === "assigned" ? role.lead : undefined;
   return {
     lead,
-    pending: pending || (!!team?.leadId && !lead),
+    pending: role.state === "pending",
+    retry: role.state === "unavailable" ? retry : undefined,
     members: lead ? bots.filter((bot) => bot !== lead) : bots,
   };
 }
@@ -110,12 +133,36 @@ export function EmptyWorkspaceLead({
   pending,
   onClick,
   compact = false,
+  phone = false,
+  retry,
 }: {
   pending: boolean;
   onClick: (() => void) | undefined;
   compact?: boolean;
+  phone?: boolean;
+  retry?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  if (retry) {
+    const label = [gt`Supervisor bot`, gt`Unavailable`, gt`Retry`].join(" · ");
+    return (
+      <SharedTooltipTrigger
+        side="right"
+        label={label}
+        render={
+          <button
+            type="button"
+            data-pac-work-lead="unavailable"
+            aria-label={label}
+            onClick={retry}
+            className={`grid shrink-0 place-items-center self-center rounded-full text-sidebar-muted-foreground active:bg-sidebar-row-hover ${compact ? "size-12" : "size-13"}`}
+          >
+            <RefreshCwIcon size={18} strokeWidth={1.6} aria-hidden />
+          </button>
+        }
+      />
+    );
+  }
   if (pending)
     return (
       <span
@@ -123,7 +170,11 @@ export function EmptyWorkspaceLead({
         data-pac-work-lead="pending"
         className={`grid shrink-0 place-items-center self-center ${compact ? "size-12" : "size-13"}`}
       >
-        <span className="size-7 rounded-full bg-sidebar-foreground/5" />
+        {phone ? (
+          <LoaderCircleIcon size={17} className="motion-safe:animate-spin" />
+        ) : (
+          <span className="size-7 rounded-full bg-sidebar-foreground/5" />
+        )}
       </span>
     );
   const label = gt`Create a supervisor`;
@@ -198,6 +249,7 @@ export function WorkProjectMembers(
   const roster = props.lead ? [props.lead, ...props.members] : props.members;
   const gt = useGT();
   const [open, setOpen] = useState(false);
+
   return (
     <div className="flex h-10.5 items-center gap-2 px-3 pb-1 text-xs text-sidebar-muted-foreground">
       <ul
@@ -217,6 +269,7 @@ export function WorkProjectMembers(
           render={
             <button
               type="button"
+              data-pac-work-member-menu={props.members.length}
               className="ml-auto flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             />
           }

@@ -2,7 +2,7 @@
 /**
  * Runs a Harness CLI's own login on this computer and reads the link and one-time code it prints.
  * `device` logins finish by themselves; `paste` logins wait for the code the browser shows.
- * T3's in-app sign-ins (Cursor, Antigravity, Codex via ChatGPT) stay with T3's provider auth.
+ * The server handles in-app sign-ins for Cursor, Antigravity and Codex via ChatGPT.
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

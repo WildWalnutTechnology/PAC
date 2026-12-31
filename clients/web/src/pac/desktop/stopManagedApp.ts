@@ -16,19 +16,23 @@ function unconfirmed() {
 }
 
 /** Never repeat a stop after losing the response. Verify the same computer's live status. */
-export async function stopManagedApp(api: PacApi, id: string): Promise<void> {
+export async function stopManagedApp(api: PacApi, id: string, onlyIfUnused = false): Promise<void> {
   if (currentPacApi(api) !== api) throw unconfirmed();
-  return trackDesktopSubmission(api, "app_stop", () => verifyStop(api, id), id);
+  return trackDesktopSubmission(api, "app_stop", () => verifyStop(api, id, onlyIfUnused), id);
 }
 
-async function verifyStop(api: PacApi, id: string): Promise<void> {
+async function verifyStop(api: PacApi, id: string, onlyIfUnused: boolean): Promise<void> {
   const key = pacApiScope(api);
   try {
     // The runtime allows up to five minutes for Docker Compose to stop.
-    const receipt = await api.post<InstalledApp>(APPS.action(id, "stop"), undefined, {
-      signal: AbortSignal.timeout(360_000),
-    });
-    if (receipt?.id !== id || receipt.state !== "stopped") throw unconfirmed();
+    const receipt = await api.post<InstalledApp | { inUse: true }>(
+      APPS.action(id, onlyIfUnused ? "stop-if-unused" : "stop"),
+      undefined,
+      { signal: AbortSignal.timeout(360_000) },
+    );
+    if (onlyIfUnused && receipt && "inUse" in receipt && receipt.inUse) return;
+    if (!receipt || !("id" in receipt) || receipt.id !== id || receipt.state !== "stopped")
+      throw unconfirmed();
   } catch (error) {
     if (
       !isPacApiError(error) ||

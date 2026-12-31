@@ -1,3 +1,4 @@
+import { revealAfterPhoneWait } from "../cache/phoneReveal";
 import { cn } from "~/lib/utils";
 import { useGT } from "gt-react";
 import {
@@ -29,7 +30,7 @@ export function PreviewLoading({ retry }: { retry?: (() => void) | undefined }) 
       data-pac-preview-loading=""
       className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 overflow-hidden bg-background"
     >
-      <PacLoader size="md" />
+      <PacLoader page size="md" />
       {slow && retry ? (
         <button type="button" className="text-sm underline" onClick={retry}>
           {gt`Try again`}
@@ -74,7 +75,13 @@ function DocumentAttempt({
   onPaint?: (() => void) | undefined;
 }) {
   const [ready, setReady] = useState(false);
+  const started = useRef<number | null>(null);
   const painted = useEffectEvent(() => {
+    if (!ready)
+      revealAfterPhoneWait(
+        host.current?.querySelector<HTMLElement>("[data-pac-document-body]") ?? null,
+        started.current,
+      );
     setReady(true);
     onPaint?.();
   });
@@ -83,6 +90,7 @@ function DocumentAttempt({
   useLayoutEffect(() => {
     const node = host.current;
     if (!node) return;
+    started.current = performance.now();
     let preparing = false;
     let frame = 0;
     const iframe = node.querySelector("iframe");
@@ -117,7 +125,7 @@ function DocumentAttempt({
   }, []);
   return (
     <div className={cn("relative", className)} ref={host}>
-      <div className="size-full" inert={!ready}>
+      <div data-pac-document-body="" className="size-full" inert={!ready}>
         {children}
       </div>
       {!ready && <PreviewLoading retry={retry} />}

@@ -1,18 +1,19 @@
 import { ui, uiLocale } from "./i18n.js";
 // Pa3 40.01–07. The phone owns its navigation. A narrow Mac or iPad window keeps
 // its desktop/compact calendar, even when the app is embedded as a split view.
-export function isPhoneCalendar(userAgent, phoneScreen) {
-  if (/PAC-iPhone\//i.test(userAgent)) return true;
-  if (/iPad|Macintosh/i.test(userAgent)) return false;
-  return /iPhone|iPod/i.test(userAgent) || phoneScreen;
+export function isPhoneCalendar(userAgent, coarse, layout, shortSide) {
+  if (/iPad/i.test(userAgent)) return false;
+  if (layout === "phone" || /PAC-iPhone\//i.test(userAgent)) return true;
+  if (/Macintosh|Windows NT|CrOS|X11/i.test(userAgent)) return false;
+  return /iPhone|iPod/i.test(userAgent) || (coarse && shortSide > 0 && shortSide <= 500);
 }
 
 const HOUR = 67;
 const colors = ["blue", "green", "orange", "violet"];
 const icons = {
   back: "M14.5 5 7.5 12l7 7",
-  previous: "m6 15 6-6 6 6",
-  next: "m6 9 6 6 6-6",
+  previous: "m15 6-6 6 6 6",
+  next: "m9 6 6 6-6 6",
   month: "M4 4h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M7 2v4m10-4v4M2 9h20M7 13h.1m4.9 0h.1m4.9 0h.1M7 17h.1m4.9 0h.1m4.9 0h.1",
   day: "M4 4h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M7 2v4m10-4v4M2 9h20M7 13h10M7 17h6",
   upcoming: "M3 5h.1M8 5h13M3 12h.1M8 12h13M3 19h.1M8 19h13",
@@ -21,7 +22,7 @@ const icons = {
   location: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   ask: "M4 16.2a9 9 0 1 1 3.8 3.8L3 21z",
   cancel: "M6 6l12 12M6 18 18 6",
-  save: "m5 12 4.5 4.5L19 7",
+  search: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 5 5",
 };
 
 function icon(name) {
@@ -64,6 +65,13 @@ function minutes(date) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
+// A 24px current-time badge obscures the nearby hour label, including across
+// the hour boundary. Keep the underlying hour button and its accessible name.
+export function coveredHour(minute) {
+  const hour = Math.round(minute / 60);
+  return hour < 24 && Math.abs(minute / 60 - hour) * HOUR < 24 ? hour : null;
+}
+
 // Lay out each connected group independently so simultaneous appointments remain
 // tappable, including short events whose visible minimum is longer than their slot.
 export function timelineLayout(items) {
@@ -78,7 +86,7 @@ export function timelineLayout(items) {
   }
   for (const { start, end, event } of items) {
     const top = (start / 60) * HOUR;
-    const height = Math.max(36, ((end - start) / 60) * HOUR);
+    const height = Math.max(44, ((end - start) / 60) * HOUR);
     if (active.every((bottom) => bottom <= top)) {
       finishGroup();
       active.length = 0;
@@ -91,6 +99,31 @@ export function timelineLayout(items) {
   }
   finishGroup();
   return slots;
+}
+
+export function searchEvents(events, query, month, { eventStart, eventEnd }) {
+  const term = query.trim().toLocaleLowerCase();
+  const until = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+  return events.filter((event) => eventStart(event) < until && eventEnd(event) > month &&
+    [event.title, event.location, event.notes].some((text) => text?.toLocaleLowerCase().includes(term)));
+}
+
+export function durationLabel(start, end, allDay) {
+  if (!start || !end) return "";
+  const duration = Date.parse(end) - Date.parse(start);
+  if (duration < 0 || (!allDay && !duration)) return ui("结束时间应在开始时间之后");
+  // Date-only strings are parsed at UTC midnight, independently of daylight saving.
+  const unitLabel = (unit, value) => new Intl.NumberFormat(uiLocale, {
+    style: "unit", unit, unitDisplay: "long",
+  }).format(value);
+  if (allDay && uiLocale !== "zh") return unitLabel("day", duration / 86_400_000 + 1);
+  if (allDay) return `共 ${duration / 86_400_000 + 1} 天`;
+  const minutes = Math.round(duration / 60_000);
+  const hours = Math.floor(minutes / 60);
+  if (uiLocale !== "zh") {
+    return [hours && unitLabel("hour", hours), minutes % 60 && unitLabel("minute", minutes % 60)].filter(Boolean).join(" ");
+  }
+  return [hours && `${hours} 小时`, minutes % 60 && `${minutes % 60} 分钟`].filter(Boolean).join(" ");
 }
 
 export function createPhoneCalendar({
@@ -112,22 +145,55 @@ export function createPhoneCalendar({
   content.setAttribute("aria-label", ui("日程"));
   const nav = el("nav", "calendar-nav");
   nav.setAttribute("aria-label", ui("日历视图"));
-  root.append(header, notice, strip, content, nav);
+  const searchBar = el("div", "calendar-search");
+  const query = el("input");
+  query.type = "search";
+  query.placeholder = ui("搜索标题、地点或备注");
+  query.setAttribute("aria-label", query.placeholder);
+  query.enterKeyHint = "search";
+  const clear = button("", ui("清除搜索"), () => {
+    query.value = "";
+    renderResults();
+    query.focus();
+  }, "cancel");
+  query.addEventListener("input", renderResults);
+  query.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") query.blur();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      back();
+    }
+  });
+  searchBar.append(icon("search"), query, clear);
+  root.append(header, notice, searchBar, strip, content, nav);
   document.body.prepend(root);
   document.documentElement.setAttribute("data-phone-calendar", host ? "embedded" : "standalone");
 
   let view = "month";
+  let searching = false;
+  let sourceScroll = 0;
   let detail = null;
   let previousScreen = "";
   let restoreScroll = 0;
   let clock = null;
   let pendingRemoval = null;
   const confirm = $("confirm-delete");
+  let ready = false;
+  let opened = false;
+  let loadFailed = false;
+  const hasMonth = () => state.loadedMonth === state.month.getTime();
+
+  function announceReady() {
+    if (ready || !opened || (!hasMonth() && !loadFailed && !detail)) return;
+    ready = true;
+    announce(true);
+  }
 
   const announce = (active) => {
-    if (!host) return;
-    if (active) host.announceReady();
+    if (!host || !ready) return;
     window.parent.postMessage({ type: "pac.app.phoneNavigation", appId: "pac.calendar", active }, "*");
+    if (active) host.announceReady();
   };
   addEventListener("pagehide", () => announce(false));
   addEventListener("pageshow", (event) => { if (event.persisted) announce(true); });
@@ -138,6 +204,10 @@ export function createPhoneCalendar({
       host?.reportContext({});
       render();
       content.scrollTop = restoreScroll;
+    } else if (searching) {
+      searching = false;
+      render();
+      content.scrollTop = sourceScroll;
     } else if (host) {
       window.parent.postMessage({ type: "pac.app.home", appId: "pac.calendar" }, "*");
     } else if (history.length > 1) history.back();
@@ -149,34 +219,78 @@ export function createPhoneCalendar({
 
   function showDetail(event) {
     if (!detail) restoreScroll = content.scrollTop;
+    query.blur();
     detail = event;
     render();
   }
 
   function renderHeader() {
     const previous = button("calendar-glass", ui("返回"), back, "back");
-    const title = el("strong");
-    let action;
     if (detail) {
-      title.textContent = ui("日程");
-      action = button("calendar-glass", ui("编辑"), () => openEditor(detail));
-    } else if (view === "upcoming") {
-      action = button("calendar-glass", ui("刷新"), refresh, "refresh");
+      header.replaceChildren(previous, el("strong", "", ui("日程")),
+        button("calendar-text", ui("编辑"), () => openEditor(detail)));
+      return;
+    }
+    if (searching) {
+      header.replaceChildren(previous, el("strong", "", monthName() + (uiLocale === "zh" ? "" : " · ") + ui("日程")));
+      return;
+    }
+    const actions = el("div", "calendar-glass");
+    if (view === "upcoming") {
+      actions.append(button("", ui("刷新"), refresh, "refresh"));
     } else {
-      title.textContent = view === "day" ? dayLabel(state.selectedDay) : state.month.toLocaleDateString(uiLocale, { year: "numeric" });
-      action = button("calendar-glass", ui("今天"), () => {
+      actions.append(button("", ui("今天"), () => {
         previousScreen = "";
         selectDay(new Date(), true);
-      });
+      }));
     }
-    header.replaceChildren(previous, title, action);
+    actions.append(button("work-entry", document.getElementById("to-work").textContent,
+      () => document.getElementById("to-work").click()));
+    actions.append(button("", ui("搜索日程"), () => {
+      sourceScroll = content.scrollTop;
+      searching = true;
+      query.value = "";
+      render();
+      query.focus();
+    }, "search"));
+    const add = button("calendar-add", ui("新建日程"), () => {
+      openEditor(null, state.showUpcoming ? undefined : state.selectedDay);
+    }, "add");
+    header.replaceChildren(previous, actions, add);
+  }
+
+  function monthName() {
+    return state.month.toLocaleDateString(uiLocale, { year: "numeric", month: "long" });
+  }
+
+  function moveWeek(direction) {
+    const next = new Date(state.selectedDay);
+    next.setDate(next.getDate() + direction * 7);
+    selectDay(next);
+  }
+
+  function heading() {
+    const group = el("div", "calendar-heading");
+    if (view === "upcoming") {
+      group.append(el("h1", "", ui("接下来")));
+      return group;
+    }
+    const week = view === "day";
+    const move = week ? moveWeek : moveMonth;
+    const arrows = el("div", "calendar-arrows");
+    arrows.append(
+      button("", week ? ui("上一周") : ui("上个月"), () => move(-1), "previous"),
+      button("", week ? ui("下一周") : ui("下个月"), () => move(1), "next"),
+    );
+    group.append(el("h1", "", week ? dayLabel(state.selectedDay) : monthName()), arrows);
+    return group;
   }
 
   function renderNav() {
-    nav.hidden = Boolean(detail);
-    if (detail) return;
+    nav.hidden = Boolean(detail || searching);
+    if (nav.hidden) return;
     const tabs = el("div", "calendar-glass");
-    for (const [name, label] of [["month", ui("月")], ["day", ui("日")], ["upcoming", ui("接下来")]]) {
+    for (const [name, label] of [["month", ui("月历")], ["day", ui("单日")], ["upcoming", ui("接下来")]]) {
       const tab = button("", label, () => {
         view = name;
         state.showUpcoming = view === "upcoming";
@@ -187,10 +301,7 @@ export function createPhoneCalendar({
       tab.setAttribute("aria-pressed", String(name === view));
       tabs.append(tab);
     }
-    const add = button("calendar-glass", ui("新建日程"), () => {
-      openEditor(null, state.showUpcoming ? undefined : state.selectedDay);
-    }, "add");
-    nav.replaceChildren(tabs, add);
+    nav.replaceChildren(tabs);
   }
 
   function dayGrid(week) {
@@ -203,15 +314,15 @@ export function createPhoneCalendar({
     for (const name of weekdays) grid.append(el("span", "", name));
     for (const day of week ? days.slice(start, start + 7) : days) {
       const key = dateKey(day);
-      const events = state.events.filter(overlapsDay(day));
+      const events = hasMonth() ? state.events.filter(overlapsDay(day)) : [];
       const control = button("", "", () => selectDay(day));
-      control.setAttribute("aria-label", ui("{0}，日程数：{1}", dayLabel(day), events.length));
+      control.setAttribute("aria-label", hasMonth() ? ui("{0}，日程数：{1}", dayLabel(day), events.length) : dayLabel(day));
       control.setAttribute("aria-pressed", String(key === selected));
       if (key === today) control.setAttribute("aria-current", "date");
       if (day.getMonth() !== state.month.getMonth()) control.className = "adjacent";
       control.append(el("span", "", String(day.getDate())));
       const dots = el("div");
-      for (const event of events.slice(0, week ? 1 : 3)) {
+      for (const event of events.slice(0, 3)) {
         const dot = el("i");
         dot.dataset.color = color(event);
         dots.append(dot);
@@ -254,32 +365,54 @@ export function createPhoneCalendar({
   }
 
   function renderMonth() {
-    const heading = el("div", "calendar-month-title");
-    heading.append(
-      el("h1", "", state.month.toLocaleDateString(uiLocale, { month: "long" })),
-      button("", ui("上个月"), () => moveMonth(-1), "previous"),
-      button("", ui("下个月"), () => moveMonth(1), "next"),
-    );
+    content.append(heading(), dayGrid(false));
+    if (!hasMonth()) return;
     const agenda = el("section", "calendar-agenda");
     const events = state.events.filter(overlapsDay(state.selectedDay));
-    const summary = el("div");
+    const summary = button("agenda-summary", "", () => {
+      view = "day";
+      render();
+    });
     summary.append(
-      el("h2", "", fullLabel(state.selectedDay)),
-      el("span", "", ui("日程数：{0}", events.length)),
+      el("strong", "", dateKey(state.selectedDay) === dateKey(new Date()) ? ui("今天") : fullLabel(state.selectedDay)),
+      el("span", "", events.length ? ui("{0} 项日程", events.length) : ui("暂无日程")),
+      icon("next"),
     );
     agenda.append(summary, ...events.map(eventRow));
     if (!events.length) {
-      agenda.append(button("calendar-empty", ui("添加当天日程"), () => openEditor(null, state.selectedDay)));
+      const add = button("agenda-add", ui("添加日程"), () => openEditor(null, state.selectedDay));
+      add.setAttribute("aria-label", ui("为{0}添加日程", dayLabel(state.selectedDay)));
+      add.prepend(icon("add"));
+      agenda.append(add);
     }
-    content.append(heading, dayGrid(false), agenda);
+    content.append(agenda);
+  }
+
+  function renderResults() {
+    clear.hidden = !query.value;
+    content.replaceChildren();
+    if (!hasMonth()) return;
+    const matches = searchEvents(state.events, query.value, state.month, dates);
+    if (!matches.length) {
+      const empty = el("p", "calendar-empty", query.value.trim() ? ui("这个月没有匹配的日程") : ui("这个月暂无日程"));
+      empty.setAttribute("role", "status");
+      content.append(empty);
+      return;
+    }
+    groupedEvents(matches);
   }
 
   function renderUpcoming() {
-    const now = new Date();
-    content.append(el("h1", "upcoming-title", ui("接下来")));
+    content.append(heading());
+    if (state.loadedMonth == null) return;
     if (!state.upcoming.length) content.append(el("p", "calendar-empty", ui("没有接下来的日程")));
+    else groupedEvents(state.upcoming);
+  }
+
+  function groupedEvents(events) {
+    const now = new Date();
     let lastKey = "";
-    for (const event of state.upcoming) {
+    for (const event of events) {
       const start = eventStart(event);
       const key = dateKey(start);
       if (key !== lastKey) {
@@ -293,7 +426,8 @@ export function createPhoneCalendar({
 
   function renderDay(resetScroll) {
     const day = state.selectedDay;
-    strip.append(dayGrid(true));
+    strip.append(heading(), dayGrid(true));
+    if (!hasMonth()) return;
     const events = state.events.filter(overlapsDay(day));
     const allDay = events.filter((event) => event.allDay);
     if (allDay.length) {
@@ -318,8 +452,15 @@ export function createPhoneCalendar({
     timeline.style.setProperty("--hour", HOUR + "px");
     const columns = Math.max(1, ...slots.map((item) => item.columns));
     if (columns > 1) timeline.style.minWidth = 72 + columns * 90 + "px";
+    const hourLabels = [];
     for (let hour = 0; hour < 24; hour++) {
-      timeline.append(el("div", "timeline-hour", String(hour).padStart(2, "0") + ":00"));
+      const time = String(hour).padStart(2, "0") + ":00";
+      const control = button("timeline-hour", "", () => openEditor(null, day, hour));
+      control.setAttribute("aria-label", time + " " + ui("新建日程"));
+      const label = el("span", "", time);
+      hourLabels.push(label);
+      control.append(label);
+      timeline.append(control);
     }
     const appointments = el("div", "timeline-events");
     for (const { event, top, height, lane, columns } of slots) {
@@ -333,19 +474,24 @@ export function createPhoneCalendar({
       const compact = height < 58;
       const caption = compact && event.location ? ` · ${event.location}` : "";
       slot.append(el("strong", "", event.title + caption));
-      if (!compact) slot.append(el("time", "", timing(event)));
+      if (columns > 1) slot.dataset.overlap = "";
+      if (!compact) {
+        const range = timing(event);
+        slot.append(el("time", "", columns > 1 ? range.replace(" – ", "–") : range));
+      }
       appointments.append(slot);
     }
-    timeline.append(appointments);
-    content.append(timeline);
-
+    // Draw the minute marker underneath ongoing appointments, never through text.
     const nowLine = el("time", "timeline-now");
-    timeline.append(nowLine);
+    timeline.append(nowLine, appointments);
+    content.append(timeline);
     function updateTime() {
       const now = new Date();
       nowLine.hidden = dateKey(now) !== dateKey(day);
       nowLine.textContent = timeLabel(now);
       nowLine.style.top = (minutes(now) / 60) * HOUR + "px";
+      const covered = nowLine.hidden ? null : coveredHour(minutes(now));
+      hourLabels.forEach((label, hour) => { label.hidden = hour === covered; });
     }
     updateTime();
     clock = setInterval(updateTime, 30_000);
@@ -382,9 +528,7 @@ export function createPhoneCalendar({
     const vertical = Math.abs(e.changedTouches[0].clientY - swipe.clientY);
     swipe = null;
     if (Math.abs(delta) < 48 || Math.abs(delta) < vertical * 2) return;
-    const next = new Date(state.selectedDay);
-    next.setDate(next.getDate() + (delta < 0 ? 7 : -7));
-    selectDay(next);
+    moveWeek(delta < 0 ? 1 : -1);
   }, { passive: true });
 
   function renderDetail(event) {
@@ -484,22 +628,32 @@ export function createPhoneCalendar({
   });
 
   function render() {
-    const page = detail ? "detail" : view;
-    const screen = detail ? detail.id : view === "day" ? view + dateKey(state.selectedDay) : view;
+    const page = detail ? "detail" : searching ? "search" : view;
+    const waiting = !detail && (page === "upcoming" ? state.loadedMonth == null : !hasMonth());
+    const screen = detail ? detail.id : page === "day" ? page + dateKey(state.selectedDay) + waiting : page;
     const scroll = content.scrollTop;
     const reset = previousScreen !== screen;
     previousScreen = screen;
     clearInterval(clock);
     root.dataset.view = page;
+    searchBar.hidden = page !== "search";
     renderHeader();
     renderNav();
     strip.replaceChildren();
     content.replaceChildren();
     if (detail) renderDetail(detail);
+    else if (searching) renderResults();
     else if (view === "day") renderDay(reset);
     else if (view === "upcoming") renderUpcoming();
     else renderMonth();
-    if (!reset || view !== "day" || detail) content.scrollTop = reset ? 0 : scroll;
+    content.setAttribute("aria-busy", String(waiting && !loadFailed));
+    if (waiting && !loadFailed) {
+      const status = el("p", "calendar-empty", ui("正在读取日程…"));
+      status.setAttribute("role", "status");
+      content.append(status);
+    }
+    if (!reset || page !== "day") content.scrollTop = reset ? 0 : scroll;
+    announceReady();
   }
 
   async function refreshDetail() {
@@ -527,7 +681,12 @@ export function createPhoneCalendar({
   }
 
   const form = $("form");
+  const duration = el("p", "calendar-duration");
+  duration.setAttribute("role", "status");
+  form.querySelector(".row").after(duration);
   function displayDates() {
+    duration.textContent = durationLabel(form.start.value, form.end.value, form.allDay.checked);
+    duration.classList.toggle("invalid", duration.textContent === ui("结束时间应在开始时间之后"));
     for (const input of [form.start, form.end]) {
       const [date, time] = input.value.split("T");
       const value = date ? dates.localDate(date) : null;
@@ -539,21 +698,46 @@ export function createPhoneCalendar({
         ? display + (time ? "  " + time.slice(0, 5) : "") : ui("未设置");
     }
   }
-  form.addEventListener("input", displayDates);
+  function validateEditor() {
+    const target = !form.title.value.trim() ? form.title : duration.classList.contains("invalid") ? form.end : null;
+    if (!target) return true;
+    target.setCustomValidity(target === form.title ? ui("请输入日程标题") : duration.textContent);
+    target.reportValidity();
+    target.setCustomValidity("");
+    return false;
+  }
+  form.addEventListener("input", () => {
+    $("form-error").hidden = true;
+    displayDates();
+  });
   form.addEventListener("change", displayDates);
   // Preserve the visual order for keyboard navigation and screen readers.
   form.title.closest("label").after(form.location.closest("label"));
   form.title.placeholder = ui("标题");
   form.location.placeholder = ui("地点");
-  const hint = el("p", "calendar-hint", ui("保存后会同步到云电脑的日历。"));
-  form.querySelector(".editor-fields").append(hint);
-  $("cancel").append(icon("cancel"));
-  $("save").append(icon("save"));
+  form.prepend($("editor-title"));
   $("remove").textContent = ui("删除日程");
-  announce(true);
   return {
-    render, showDetail, refreshDetail, restoreDetail, removeDetail, displayDates,
+    render, showDetail, refreshDetail, restoreDetail, removeDetail, displayDates, validateEditor,
+    initialVisitComplete() {
+      opened = true;
+      announceReady();
+    },
+    loadStatus(status) {
+      if (status === "loading") {
+        if (!notice.hidden) {
+          notice.disabled = true;
+          notice.textContent = ui("正在重新连接…");
+        }
+        return;
+      }
+      notice.disabled = false;
+      loadFailed = status === "failed";
+      if (loadFailed) render();
+    },
     updateSync(message) {
+      if (notice.disabled) return;
+      if (loadFailed) message = ui("无法读取日程");
       notice.hidden = message === ui("已同步") || message === ui("正在连接…");
       notice.textContent = message + " · " + ui("重试");
     },

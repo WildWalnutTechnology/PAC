@@ -1,3 +1,7 @@
+import { useSyncExternalStore } from "react";
+import { pacBridge } from "./account/pacAccountStore";
+import { PAC_WEBSITE_URL } from "./website";
+
 export interface Rates {
   readonly input: number;
   readonly output: number;
@@ -88,7 +92,212 @@ export function pacPausedOptions(prices: Prices, models: ReadonlyArray<{ slug: s
   );
 }
 
-// The self-hosted build uses the provider selected by the operator. It has no PAC quotes.
-export function usePacModelPrices(_enabled: boolean): Prices {
-  return empty;
+function tierMetadata(
+  row: Record<string, unknown>,
+  sale: Rates,
+  official: Rates | undefined,
+  long?: PacLongContextPrice,
+): PacModelMeta {
+  if (row.tier !== "standard" && row.tier !== "award") return {};
+  const tier = row.tier;
+  const queueNotice =
+    tier === "award" && (row.queueNotice === "long_queue" || row.queueNotice === "budget_route")
+      ? row.queueNotice
+      : undefined;
+  const ratio = official?.input ? Number((sale.input / official.input).toFixed(9)) : 0;
+  const matches = (rates: Rates, listRates?: Rates) =>
+    (Object.keys(rates) as (keyof Rates)[]).every((key) => {
+      const list = listRates?.[key];
+      const price = rates[key];
+      return list !== undefined && price !== undefined && Math.abs(price - list * ratio) < 1e-9;
+    });
+  const verified =
+    ratio > 0 &&
+    ratio <= 1 &&
+    matches(sale, official) &&
+    (!long?.usdPerMillion || matches(long.usdPerMillion, long.official));
+  return {
+    tier,
+    ...(verified ? { discountRatio: ratio } : {}),
+    ...(queueNotice ? { queueNotice } : {}),
+  };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function rates(value: unknown): Rates | undefined {
+  if (!isRecord(value)) return;
+  const { input, output, cacheRead, cacheWrite } = value;
+  if (!isAmount(input) || !isAmount(output) || !isAmount(cacheRead)) return;
+  if (cacheWrite !== undefined && !isAmount(cacheWrite)) return;
+  return cacheWrite !== undefined && cacheWrite > 0
+    ? { input, output, cacheRead, cacheWrite }
+    : { input, output, cacheRead };
+}
+
+function withinOfficial(sale: Rates, official: Rates): boolean {
+  if (
+    sale.input > official.input ||
+    sale.output > official.output ||
+    sale.cacheRead > official.cacheRead
+  ) {
+    return false;
+  }
+  if (sale.cacheWrite !== undefined) {
+    return official.cacheWrite !== undefined && sale.cacheWrite <= official.cacheWrite;
+  }
+  return true;
+}
+
+function parseMeta(
+  row: Record<string, unknown>,
+  paused: boolean,
+  dynamic: boolean,
+): PacModelMeta | null {
+  const rawCtx = row.contextTokens ?? (isRecord(row.agent) ? row.agent.contextTokens : undefined);
+  const contextTokens =
+    typeof rawCtx === "number" && Number.isSafeInteger(rawCtx) && rawCtx >= 1_000
+      ? rawCtx
+      : undefined;
+
+  let long: PacLongContextPrice | undefined;
+  if (isRecord(row.long)) {
+    const above = row.long.above;
+    if (typeof above === "number" && Number.isSafeInteger(above) && above > 0) {
+      if (paused) {
+        const list = rates(row.long.official) ?? rates(row.long.usdPerMillion);
+        if (list) long = { above, official: list };
+      } else {
+        const sale = rates(row.long.usdPerMillion);
+        const list = rates(row.long.official);
+        if (sale) {
+          if (dynamic && (!list || !withinOfficial(sale, list))) return null;
+          long = list
+            ? { above, usdPerMillion: sale, official: list }
+            : { above, usdPerMillion: sale };
+        }
+      }
+    }
+  }
+
+  return {
+    ...(contextTokens !== undefined ? { contextTokens } : {}),
+    ...(long !== undefined ? { long } : {}),
+  };
+}
+
+export function readPacModelPrices(catalog: unknown): Prices {
+  if (!isRecord(catalog) || !Array.isArray(catalog.data)) return empty;
+  const prices = new Map<string, PacModelPrice>();
+  for (const row of catalog.data) {
+    if (!isRecord(row) || row.kind !== "chat") continue;
+    if (typeof row.id !== "string" || !/^[a-z0-9.-]{1,100}$/u.test(row.id)) continue;
+    const usdPerMillion = rates(row.usdPerMillion);
+    if (!usdPerMillion) continue;
+    const official = rates(row.official);
+    if (row.tier !== undefined && row.tier !== pacTierFor(row.id)) continue;
+    // Legacy paused rows only have the official rate in usdPerMillion.
+    if (row.available === false) {
+      const meta = parseMeta(row, true, false);
+      const tier = tierMetadata(row, usdPerMillion, official);
+      prices.set(row.id, { official: official ?? usdPerMillion, ...meta, ...tier });
+      continue;
+    }
+    const dynamic = row.dynamicPricing === true;
+    const meta = parseMeta(row, false, dynamic || row.tier !== undefined);
+    if (!meta) continue;
+    const tier = tierMetadata(row, usdPerMillion, official, meta.long);
+    if (dynamic || tier.tier) {
+      if (!official || !withinOfficial(usdPerMillion, official)) {
+        continue;
+      }
+      prices.set(
+        row.id,
+        dynamic
+          ? { usdPerMillion, official, dynamicPricing: true, ...meta, ...tier }
+          : { usdPerMillion, official, ...meta, ...tier },
+      );
+      continue;
+    }
+    prices.set(
+      row.id,
+      official ? { usdPerMillion, official, ...meta } : { usdPerMillion, ...meta },
+    );
+  }
+  return prices;
+}
+
+async function fetchCatalog(signal: AbortSignal): Promise<unknown> {
+  const bridge = pacBridge();
+  if (bridge) return bridge.routerModels?.();
+  const response = await fetch(PAC_WEBSITE_URL + "/api/router/models", {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  return response.ok ? response.json() : null;
+}
+
+// The list and the effort column share one public quote, only while the picker is visible.
+let prices = empty;
+const listeners = new Set<() => void>();
+let request: AbortController | undefined;
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function publish(next: Prices) {
+  prices = next;
+  for (const notify of listeners) notify();
+}
+
+function refresh() {
+  request?.abort();
+  request = new AbortController();
+  const { signal } = request;
+  void fetchCatalog(signal)
+    .then((catalog) =>
+      isRecord(catalog) && Array.isArray(catalog.data) ? readPacModelPrices(catalog) : null,
+    )
+    .catch(() => null)
+    .then((next) => {
+      if (signal.aborted) return;
+      // A failed refresh cannot authorize a previously paused route. Hide
+      // stale prices until the public service supplies a valid quote again.
+      publish(next ?? new Map([...prices].filter(([, price]) => !price.usdPerMillion)));
+    });
+}
+
+function refreshWhenVisible() {
+  if (!document.hidden) refresh();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    timer = setInterval(refreshWhenVisible, 60_000);
+    refresh();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    document.removeEventListener("visibilitychange", refreshWhenVisible);
+    clearInterval(timer);
+    request?.abort();
+    prices = empty;
+  };
+}
+
+const inactive = () => () => {};
+const snapshot = () => prices;
+const noPrices = () => empty;
+
+export function usePacModelPrices(enabled: boolean): Prices {
+  return useSyncExternalStore(
+    enabled ? subscribe : inactive,
+    enabled ? snapshot : noPrices,
+    noPrices,
+  );
 }

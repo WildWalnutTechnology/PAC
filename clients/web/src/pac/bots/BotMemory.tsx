@@ -3,6 +3,7 @@ import {
   MEMORY,
   MEMORY_API,
   type MemoryItemsPage,
+  type MemoryKind,
   type MemoryScope,
   type MemoryStatusDetail,
   type NativeMemoryDoc,
@@ -16,6 +17,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 
 import { useLiveBotRoster } from "./botRoster";
 import { BotMemoryPrivacy, NativeMemorySection, type NoteDrafts } from "./NativeMemorySection";
+import { useMemoryTypeLabel } from "../memory/useMemoryTypeLabel";
 import { createMemorySearch, useMemoryItems } from "../memory/useMemoryItems";
 import type { PacApi } from "../api";
 import { PacSearchInput } from "../PacSearchInput";
@@ -29,6 +31,7 @@ const local = { persist: false, reportRefreshErrors: true, timeoutMs: 90_000 } a
 export interface MemoryInputs {
   readonly botId: string;
   readonly api: PacApi | null;
+  readonly kind?: MemoryKind;
   readonly search?: string;
   readonly notes?: NoteDrafts;
   readonly committed?: NativeMemoryDoc;
@@ -86,6 +89,8 @@ export function BotMemory(props: {
       ...update,
     }));
   };
+  const kind = inputs?.kind ?? "episode";
+  const kindLabel = useMemoryTypeLabel();
   const draft = inputs?.search ?? "";
   const setDraft = (search: string) =>
     patch(search ? { search } : { search, submitted: undefined });
@@ -130,7 +135,7 @@ export function BotMemory(props: {
     denied: itemsDenied,
   } = useMemoryItems({
     scope: verified ? scope : undefined,
-    kind: "episode",
+    kind,
     page,
     query,
     method: paused ? "keyword" : "hybrid",
@@ -151,10 +156,13 @@ export function BotMemory(props: {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col @container/library">
       <div className="flex shrink-0 items-center gap-2.5 border-b border-border/70 px-4 py-3">
-        <span className="grid size-8 shrink-0 place-items-center" aria-hidden="true">
+        <span
+          className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted/60"
+          aria-hidden="true"
+        >
           <BotAvatar
             bot={{ botId: props.homeId ?? props.botId, name, avatar }}
-            size={32}
+            size={40}
             skin={false}
             idleTricks={false}
           />
@@ -177,7 +185,7 @@ export function BotMemory(props: {
           <RefreshCwIcon />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-5">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/20 px-3 pt-3 pb-5 [&>section]:rounded-2xl [&>section]:border [&>section]:border-border/70 [&>section]:bg-background [&>section]:p-3">
         {!denied && scope?.role !== "viewer" && (
           <NativeMemorySection
             botId={props.botId}
@@ -190,29 +198,50 @@ export function BotMemory(props: {
             }}
           />
         )}
-        <section
-          data-bot-everos-memory=""
-          aria-label={history}
-          className="mt-4 border-t border-border/70 pt-3 first:mt-0 first:border-0 first:pt-0"
-        >
+        <section data-bot-everos-memory="" aria-label={history} className="mt-3 first:mt-0">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex min-w-0 items-center gap-2 text-pac-sm font-semibold text-foreground">
               <HistoryIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               {history}
             </h3>
-            <Button
-              size="xs"
-              className="shrink-0"
-              variant="ghost"
-              aria-label={gt`Add memory`}
-              disabled={denied || !ready || paused || !canWrite(scope)}
-              onClick={() => setOperation({ action: "note" })}
-            >
-              <PlusIcon />
-              {gt`Add`}
-            </Button>
+            {kind === "episode" && (
+              <Button
+                size="xs"
+                className="shrink-0"
+                variant="ghost"
+                aria-label={gt`Add memory`}
+                disabled={denied || !ready || paused || !canWrite(scope)}
+                onClick={() => setOperation({ action: "note" })}
+              >
+                <PlusIcon />
+                {gt`Add`}
+              </Button>
+            )}
           </div>
           {ready && !denied && (
+            <div
+              role="group"
+              aria-label={gt`Memory view`}
+              className="my-3 flex gap-1 rounded-xl bg-muted/60 p-1"
+            >
+              {(["episode", "agent_case", "agent_skill"] as const).map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={kind === view}
+                  className="min-h-9 min-w-0 flex-1 rounded-lg px-1 py-1 text-xs font-medium wrap-anywhere text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                  onClick={() => {
+                    if (view === kind) return;
+                    submitted?.request.cancel();
+                    patch({ kind: view, page: 1, search: "", submitted: undefined });
+                  }}
+                >
+                  {kindLabel(view)}
+                </button>
+              ))}
+            </div>
+          )}
+          {ready && !denied && (kind === "episode" || paused) && (
             <p className="mt-1 mb-2.5 text-xs leading-relaxed text-muted-foreground">
               {paused
                 ? gt`Saving and recall are paused. You can still search past memories.`
@@ -273,7 +302,8 @@ export function BotMemory(props: {
             </div>
           ) : ready ? (
             <Results
-              key={JSON.stringify([scope.id, query])}
+              key={JSON.stringify([scope.id, kind, query])}
+              label={kind === "episode" ? gt`Recent memories` : kindLabel(kind)}
               page={page}
               setPage={setPage}
               result={result}
@@ -313,6 +343,7 @@ export function BotMemory(props: {
 }
 
 function Results(props: {
+  readonly label: string;
   readonly page: number;
   readonly setPage: (page: number) => void;
   readonly scope: MemoryScope;
@@ -353,7 +384,7 @@ function Results(props: {
         </p>
       )}
       <h4 className="flex items-baseline gap-2 px-1 py-1 text-xs font-medium text-muted-foreground">
-        <span className="shrink-0">{query ? gt`Search results` : gt`Recent memories`}</span>
+        <span className="shrink-0">{query ? gt`Search results` : props.label}</span>
         {query && <span className="truncate font-normal text-muted-foreground">{query}</span>}
         <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
           {result.total}
@@ -363,7 +394,7 @@ function Results(props: {
         <MemoryPagination total={result.total} page={props.page} setPage={props.setPage} />
       )}
       {result.items.length === 0 ? (
-        <div className="py-4 text-center text-pac-sm text-muted-foreground select-none">
+        <div className="mt-2 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-5 text-center text-pac-sm text-muted-foreground">
           <p>{query || result.total > 0 ? gt`No matching memories.` : gt`No memories here yet.`}</p>
           {!query && !result.total && learning?.enabled && !props.paused && (
             <p className="mt-2 text-xs leading-relaxed">

@@ -17,19 +17,27 @@ import {
 import { uiMessage } from "../locale/messages.ts";
 
 import { ConnectorSecrets } from "./connectorSecrets.ts";
+import { migrateLegacyConnectorsIfNeeded } from "./legacyConnectorMigration.ts";
 import { McpStore } from "./mcpStore.ts";
 import { json, type PacModule, type PacRuntimeContext, type PacTool } from "../module.ts";
-import { capabilityCatalog, capabilityUsable } from "../harness-capabilities/catalog.ts";
+import {
+  capabilityUsable,
+  harnessConnectors as harnessConnectorList,
+} from "../harness-capabilities/catalog.ts";
 import { computerTargetGuard } from "../computer-link/computerUse.ts";
 import type { PacToolkitService } from "../runtime.ts";
 import { isRecord, PacHttpError, readJson, requireString } from "../util.ts";
 import { ToolkitRegistry, type ToolkitOptions } from "./registry.ts";
 import { McpServerRegistry, type McpServerRegistryOptions } from "./servers.ts";
 import { StdioBridges } from "./stdioBridge.ts";
-import type { IngressService } from "../ingress/module.ts";
+import { readIngressConfig, type IngressService } from "../ingress/module.ts";
 import { callbackPage, listToolsDirect, McpOAuth } from "./oauth.ts";
+import { controlPlaneBroker, type OAuthBroker } from "./oauthBroker.ts";
 
 export type { ToolkitRegistry } from "./registry.ts";
+
+/** Healthy servers on the internet are probed this often; all others on every tick. */
+const HEALTHY_REMOTE_PROBE_MS = 15 * 60_000;
 
 export interface ToolkitModuleOptions extends Pick<ToolkitOptions, "autoApprove"> {
   fetch?: typeof fetch;
@@ -41,6 +49,7 @@ export interface ToolkitModuleOptions extends Pick<ToolkitOptions, "autoApprove"
   /** Seams for tests. */
   oauthCallback?: () => { url: string; serverId: string } | undefined;
   googleClient?: () => { id: string; secret?: string } | undefined;
+  oauthBroker?: OAuthBroker;
 }
 
 export interface ToolkitService extends PacToolkitService {
@@ -71,11 +80,9 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
       .split(/[^\p{L}\p{N}]+/u)
       .filter((word) => word.length > 2);
     if (words.length === 0) return [];
-    const { capabilities } = await capabilityCatalog(ctx).catch(() => ({ capabilities: [] }));
-    return capabilities
+    return (await harnessConnectorList(ctx))
       .filter(
         (entry) =>
-          entry.kind === "mcp" &&
           entry.managedBy === "harness" &&
           capabilityUsable(entry) &&
           words.some((word) => entry.name.toLowerCase().includes(word)),
@@ -188,10 +195,18 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
         log: ctx.log,
       });
       const moduleTools = async () => (ctx.allTools ? ctx.allTools() : []);
+      type ServerStates = Pick<McpServerRegistry, "isDisabled" | "healthOf">;
+      const providerState = (states: () => ServerStates | undefined) => ({
+        providerDisabled: (tool: PacTool) =>
+          tool.source === "mcp" && states()?.isDisabled(tool.provider ?? "") === true,
+        healthOf: (tool: PacTool) =>
+          tool.source === "mcp" ? (states()?.healthOf(tool.provider ?? "") ?? "unknown") : "ok",
+      });
       const registry = new ToolkitRegistry({
         ...(ctx.t3?.threadPermissionMode
           ? { threadPermissionMode: ctx.t3.threadPermissionMode }
           : {}),
+        ...(ctx.t3?.threadStartedByUser ? { threadStartedByUser: ctx.t3.threadStartedByUser } : {}),
         dataDir: ctx.dataDir,
         tools: async () => {
           const own = await moduleTools();
@@ -199,10 +214,11 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
           return [...own, ...(servers?.tools() ?? [])];
         },
         ...(options.autoApprove === undefined ? {} : { autoApprove: options.autoApprove }),
-        providerDisabled: (tool) =>
-          tool.source === "mcp" && servers?.isDisabled(tool.provider ?? "") === true,
-        healthOf: (tool) =>
-          tool.source === "mcp" ? (servers?.healthOf(tool.provider ?? "") ?? "unknown") : "ok",
+        ...providerState(() => servers),
+        providerSnapshot: () => {
+          let states: ServerStates | undefined;
+          return providerState(() => (states ??= servers?.stateSnapshot()));
+        },
       });
       registry.registerInterceptor(computerTargetGuard(ctx));
       const secrets = new ConnectorSecrets({
@@ -229,6 +245,7 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
             const secret = process.env.PAC_GOOGLE_OAUTH_CLIENT_SECRET?.trim();
             return id ? { id, ...(secret ? { secret } : {}) } : undefined;
           }),
+        broker: options.oauthBroker ?? controlPlaneBroker(() => readIngressConfig(), fetchImpl),
         listTools: async (url, headers) => {
           if (options.previewClient) {
             const client = options.previewClient(url, headers);
@@ -258,6 +275,14 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
         confirmDefinitions: (catalog, server) => registry.confirmDefinitions(catalog, server),
         ...(options.previewClient ? { previewClient: options.previewClient } : {}),
       });
+      await migrateLegacyConnectorsIfNeeded({
+        homeDir: ctx.homeDir,
+        db: registry.db,
+        store,
+        credentials: secrets,
+        fetchImpl,
+        log: ctx.log,
+      });
       registry.confirmDefinitions(servers.tools());
       service = {
         registry,
@@ -270,13 +295,7 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
         isEnabled: (name, caller) => registry.isEnabled(name, caller),
         canCallWithoutApproval: async (name, caller) => {
           const tool = await registry.find(name);
-          if (!tool) return false;
-          // A policy-free read (e.g. the frame after an input) needs no thread projection.
-          if (registry.canCallWithoutApproval(tool, caller, undefined)) return true;
-          const mode = caller.threadId
-            ? await ctx.t3?.threadPermissionMode?.(caller.threadId)
-            : undefined;
-          return registry.canCallWithoutApproval(tool, caller, mode);
+          return tool !== undefined && registry.runsWithoutApproval(tool, caller);
         },
         canList: (tool, caller) => registry.usable(tool, caller),
         approvalFor: async (name, args, caller) => {
@@ -294,7 +313,7 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
         const tick = () => {
           if (service?.servers !== servers) return; // stopped
           void servers!
-            .probe()
+            .probe(HEALTHY_REMOTE_PROBE_MS)
             .then(() => (autoSyncMs > 0 ? servers!.syncStale(autoSyncMs) : []))
             .catch(() => undefined);
         };
@@ -521,7 +540,7 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
                   uiMessage(locale, "Authorized"),
                   uiMessage(
                     locale,
-                    "{0} is authorized for Pac. Go back to Pac to finish connecting. You can close this page.",
+                    "{0} is authorized for PAC. Go back to PAC to finish connecting. You can close this page.",
                     session.name,
                   ),
                 )
@@ -529,7 +548,7 @@ export function createToolkitModule(options: ToolkitModuleOptions = {}): PacModu
                   locale,
                   false,
                   uiMessage(locale, "Authorization failed"),
-                  session.error ?? uiMessage(locale, "Go back to Pac and try again."),
+                  session.error ?? uiMessage(locale, "Go back to PAC and try again."),
                 );
           } catch (error) {
             return callbackPage(

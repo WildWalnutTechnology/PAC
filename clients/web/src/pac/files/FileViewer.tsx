@@ -7,31 +7,19 @@ import { useFileOpenWith } from "./useFileOpenWith";
  */
 import type { FileEntry } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  EllipsisIcon,
-  FileTextIcon,
-  FilmIcon,
-  ImageIcon,
-  InfoIcon,
-  LayoutGridIcon,
-  MusicIcon,
-  ShareIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, FileTextIcon, FilmIcon, ImageIcon, LayoutGridIcon, MonitorIcon, MusicIcon, ShareIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
 import { Dialog, DialogPopup } from "~/components/ui/dialog";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+
 import { cn } from "~/lib/utils";
 
 import { PacLoaderBlock } from "../cache/PacLoading";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { usePacApi } from "../usePacApi";
+
 import { FilePreview, previewTooBig } from "./FilePreview";
 import { formatSize } from "./files.logic";
 import {
@@ -91,9 +79,11 @@ export function FileViewer(props: {
   readonly onDetails?: (() => void) | undefined;
   readonly onOpenWith: (entry: FileEntry, appId: string) => void;
   /** Opens the file inside the Agent 电脑; null where there is none to open it in. */
+  readonly onOpenOnComputer: ((entry: FileEntry) => void) | null;
 }) {
   const gt = useGT();
-  const phone = usePacCompact();
+
+
   const bodyRef = useRef<HTMLDivElement>(null);
   const api = usePacApi();
   const opened = useRef(false);
@@ -116,6 +106,8 @@ export function FileViewer(props: {
     ? (openWith?.apps.filter((candidate) => candidate.installed) ?? [])
     : [];
   const app = apps[0];
+  const onComputer =
+    props.hasDesktop && openWith?.computer === true ? props.onOpenOnComputer : null;
   const tryAsLabel: Record<TryAs, string> = {
     text: gt`View as text`,
     image: gt`View as an image`,
@@ -132,6 +124,8 @@ export function FileViewer(props: {
   const previous = index > 0 ? props.siblings[index - 1] : undefined;
   const next = index >= 0 ? props.siblings[index + 1] : undefined;
   const showSource = sourceOf === entry.path;
+  const showMenu =
+    true;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -154,7 +148,7 @@ export function FileViewer(props: {
   if (!openWith) {
     body = (
       <div className="flex size-full items-center justify-center bg-pac-base">
-        <PacLoaderBlock />
+        <PacLoaderBlock page />
       </div>
     );
   } else if (kind === null || tooBig) {
@@ -176,7 +170,7 @@ export function FileViewer(props: {
           {tooBig ? (
             <T>This file is too large to preview here. Choose another way to open it.</T>
           ) : (
-            <T>Pac has no built-in preview for this kind of file. Choose how to open it.</T>
+            <T>PAC has no built-in preview for this kind of file. Choose how to open it.</T>
           )}
         </p>
         <ul
@@ -191,6 +185,13 @@ export function FileViewer(props: {
               onClick={() => props.onOpenWith(entry, candidate.appId)}
             />
           ))}
+          {onComputer ? (
+            <OpenChoice
+              icon={<MonitorIcon size={16} />}
+              label={gt`Open on the Agent computer`}
+              onClick={() => onComputer(entry)}
+            />
+          ) : null}
           {/* Only a file of a kind Pac does not know is worth trying in another viewer. */}
           {openWith.preview === null
             ? TRY_AS.filter((candidate) => !previewTooBig(entry, candidate)).map((candidate) => (
@@ -224,120 +225,7 @@ export function FileViewer(props: {
 
   const Title = props.embedded ? "h2" : DialogPrimitive.Title;
   const Description = props.embedded ? "p" : DialogPrimitive.Description;
-  const contents = phone ? (
-    <>
-      <header data-pac-files-inspector="">
-        <button
-          type="button"
-          data-pac-phone-circle=""
-          aria-label={gt`Close preview`}
-          onClick={props.onClose}
-        >
-          <XIcon size={22} />
-        </button>
-        <div className="flex min-w-0 flex-1 flex-col text-center">
-          <Title className="truncate">{entry.name}</Title>
-          <Description className="truncate text-xs text-muted-foreground">
-            {formatSize(entry.size)} · {formatDay(entry.mtime)}
-          </Description>
-        </div>
-        <Menu>
-          <MenuTrigger
-            render={<button type="button" data-pac-phone-circle="" aria-label={gt`More actions`} />}
-          >
-            <EllipsisIcon size={23} />
-          </MenuTrigger>
-          <MenuPopup align="end" data-pac-files-menu="">
-            {kind === "markdown" && !tooBig && (
-              <MenuItem onClick={() => setSourceOf(showSource ? null : entry.path)}>
-                {showSource
-                  ? gt({ context: "show a Markdown file rendered" })`Reading`
-                  : gt({ context: "show a Markdown file as its raw text" })`Source`}
-                <FileTextIcon />
-              </MenuItem>
-            )}
-            {chosen && <MenuItem onClick={() => setTriedAs(null)}>{gt`Open another way`}</MenuItem>}
-            {props.onShareLink && (
-              <MenuItem onClick={() => props.onShareLink?.(entry)}>
-                {gt`Share…`}
-                <ShareIcon />
-              </MenuItem>
-            )}
-            {apps.map((candidate) => (
-              <MenuItem
-                key={candidate.appId}
-                onClick={() => props.onOpenWith(entry, candidate.appId)}
-              >
-                {gt`Open in “${{ app: candidate.title }}”`}
-                <LayoutGridIcon />
-              </MenuItem>
-            ))}
-            {previous && (
-              <MenuItem onClick={() => props.onNavigate(previous)}>
-                {gt`Previous file`}
-                <ChevronLeftIcon />
-              </MenuItem>
-            )}
-            {next && (
-              <MenuItem onClick={() => props.onNavigate(next)}>
-                {gt`Next file`}
-                <ChevronRightIcon />
-              </MenuItem>
-            )}
-            <MenuItem onClick={() => props.onDownload(entry)}>
-              {window.__pacExportFile ? gt`Save to Files` : gt`Download`}
-              <DownloadIcon />
-            </MenuItem>
-          </MenuPopup>
-        </Menu>
-      </header>
-      <div
-        ref={bodyRef}
-        data-pac-files-reading=""
-        tabIndex={-1}
-        className="min-h-0 flex-1 overflow-auto outline-none"
-      >
-        {body}
-      </div>
-      <div
-        data-pac-phone-capsule=""
-        data-pac-files-actions=""
-        role="group"
-        aria-label={gt`Actions`}
-      >
-        {(props.onShareOnDevice || props.onShareLink) && (
-          <button
-            type="button"
-            aria-label={props.onShareOnDevice ? gt`Share using iOS…` : gt`Share…`}
-            onClick={() => (props.onShareOnDevice ?? props.onShareLink)?.(entry)}
-          >
-            <ShareIcon size={23} />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label={window.__pacExportFile ? gt`Save to Files` : gt`Download`}
-          onClick={() => props.onDownload(entry)}
-        >
-          <DownloadIcon size={23} />
-        </button>
-        {app && (
-          <button
-            type="button"
-            aria-label={gt`Open in “${{ app: app.title }}”`}
-            onClick={() => props.onOpenWith(entry, app.appId)}
-          >
-            <LayoutGridIcon size={23} />
-          </button>
-        )}
-        {props.onDetails && (
-          <button type="button" aria-label={gt`Show details`} onClick={props.onDetails}>
-            <InfoIcon size={23} />
-          </button>
-        )}
-      </div>
-    </>
-  ) : (
+  const contents = ((
     <>
       {" "}
       <header
@@ -454,7 +342,7 @@ export function FileViewer(props: {
         {body}
       </div>
     </>
-  );
+  ));
   if (props.embedded)
     return (
       <div
@@ -482,13 +370,11 @@ export function FileViewer(props: {
         showCloseButton={false}
         initialFocus={bodyRef}
         onKeyDown={onKeyDown}
-        data-pac-preview-sheet={phone ? undefined : ""}
-        data-pac-files-viewer={phone ? "" : undefined}
-        variant={phone ? "fullscreen" : "default"}
+        data-pac-preview-sheet={("")}
+        data-pac-files-viewer={(undefined)}
+        variant={("default")}
         className={
-          phone
-            ? "overflow-hidden"
-            : "h-[calc(100dvh-3rem)] overflow-hidden sm:max-w-[min(78rem,calc(100vw-3rem))]"
+          ("h-[calc(100dvh-3rem)] overflow-hidden sm:max-w-[min(78rem,calc(100vw-3rem))]")
         }
       >
         {contents}

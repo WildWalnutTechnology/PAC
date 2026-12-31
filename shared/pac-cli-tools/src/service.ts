@@ -129,6 +129,7 @@ export function createCliToolsService(
       if (result.ok && !tool) {
         return {
           ok: false,
+          installFailure: "missing-command",
           output: `Installation finished but ${item.command} could not be found. Check your PATH.`,
         };
       }
@@ -142,7 +143,7 @@ export function createCliToolsService(
     const tool = (await report()).tools.find((entry) => entry.id === id);
     if (!tool) throw new CliToolsError("not_found", `No CLI tool ${id} on this computer`);
     if (!tool.update?.canRun) {
-      throw new CliToolsError("not_updatable", `${tool.name} has no update Pac can run`);
+      throw new CliToolsError("not_updatable", `${tool.name} has no update PAC can run`);
     }
     if (installing || updating.has(id))
       throw new CliToolsError("busy", "A CLI installation or update is already running.");

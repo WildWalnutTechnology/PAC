@@ -1,3 +1,5 @@
+import { PAC_APP_ORIGIN } from "@t3tools/pac-contracts"; // PAC
+import { isPacProduct, isPacWeb } from "./pac/product";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
@@ -10,7 +12,21 @@ export interface HostedPairingRequest {
 
 export type HostedAppChannel = "latest" | "nightly";
 
+// PAC: branding uses synchronous IPC. Read it once per native bridge, never once per rendered link.
+const nativeOrigins = new WeakMap<object, string>();
+
 export function configuredHostedAppUrl(): string {
+  if (isPacProduct()) {
+    if (isPacWeb()) return window.location.origin;
+    const bridge = typeof window === "undefined" ? undefined : window.desktopBridge;
+    if (!bridge?.pac) return PAC_APP_ORIGIN;
+    const known = nativeOrigins.get(bridge);
+    if (known) return known;
+    const origin =
+      bridge.getAppBranding?.()?.stageLabel === "Dev" ? "pac-dev://app" : PAC_APP_ORIGIN;
+    nativeOrigins.set(bridge, origin);
+    return origin;
+  }
   return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
 }
 
@@ -32,7 +48,7 @@ function originFromUrl(value: string): string | null {
 }
 
 export function isHostedStaticApp(url?: URL): boolean {
-  if (configuredBackendUrl()) {
+  if (isPacProduct() || configuredBackendUrl()) {
     return false;
   }
 

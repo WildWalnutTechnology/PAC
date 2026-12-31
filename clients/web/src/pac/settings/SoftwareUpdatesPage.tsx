@@ -20,11 +20,10 @@ import { HarnessUpdates } from "./HarnessUpdates";
 import { harnessUpdateRows, hasHarnessUpdate, showHarnessUpdate } from "./harnessUpdates.logic";
 import { Spinner } from "~/components/ui/spinner";
 
-import { PhoneSettingsLogo, SettingsIdentity } from "./PhoneSettingsRows";
-import { usePacCompact } from "../shell/pacPhone";
 import { pacPagePath } from "../pages.logic";
 import { PacUpdatesDialog } from "../updates/PacUpdatesRail";
 import { approvePacAppUpdate, clearPacUpdateRun, runPacUpdates } from "../updates/updateAllRun";
+import { dismissSystemUpdateFailure } from "./systemUpdate";
 import { pacUpdateStatus, runKinds, type PacAppApproval } from "../updates/updates.logic";
 import { systemUpdatePendingText } from "../updates/systemUpdateCopy";
 import { usePacUpdates } from "../updates/usePacUpdates";
@@ -37,7 +36,7 @@ import { UpdateGroup, UpdateIcon, UpdateRow } from "./UpdateRows";
 
 export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
   const gt = useGT();
-  const phone = usePacCompact();
+
   const mobile = window.__pacFormFactor !== undefined;
   const navigate = useNavigate();
   const { computer } = usePacComputer();
@@ -106,7 +105,7 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
   const items = [
     updates.system && "ACO",
     ...updates.apps.map((app) => app.title),
-    updates.pacApp && "PAC App",
+    updates.pacApp && "PAC",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -132,8 +131,8 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
         mobile
           ? gt`To update PAC on this device, use the same channel you installed it from.`
           : window.desktopBridge
-            ? gt`PAC App can check for and download updates in the background. Review the version before installing and restarting.`
-            : gt`Desktop updates are managed in PAC App on the device where it is installed.`
+            ? gt`PAC can check for and download updates in the background. Review the version before installing and restarting.`
+            : gt`Desktop updates are managed in PAC on the device where it is installed.`
       }
     >
       <AppUpdateCard updates={updates} compact />
@@ -141,34 +140,24 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
   );
   const refresh = cloud && (
     <PillButton tone="ghost" disabled={running || checkingCatalog} onClick={reload}>
-      {checkingCatalog ? <Spinner /> : !phone && <RefreshCwIcon />}
+      {checkingCatalog ? <Spinner /> : (<RefreshCwIcon />)}
       {checkingCatalog ? (
         <T>Checking…</T>
-      ) : phone ? (
-        gt`Check for updates`
-      ) : (
+      ) : ((
         <T>Check cloud computer for updates</T>
-      )}
+      ))}
     </PillButton>
   );
   return (
-    <SettingsPageBody title={gt`Software update`} actions={!phone && refresh}>
-      {phone && !showSummary && (
-        <SettingsIdentity
-          picture={<PhoneSettingsLogo />}
-          title={gt`PAC App`}
-          subtitle={gt`Choose a cloud computer to check for updates.`}
-        />
-      )}
+    <SettingsPageBody title={gt`Software update`} actions={(refresh)}>
+
       {showSummary && (
         <div
           role="status"
-          data-phone-update-status={phone ? "" : undefined}
+          data-phone-update-status={(undefined)}
           className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-pac-card border border-foreground/10 bg-card p-5"
         >
-          {phone ? (
-            <PhoneSettingsLogo />
-          ) : (
+          {((
             <span
               aria-hidden
               className={cn(
@@ -192,7 +181,7 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
                 <CheckCircle2Icon />
               )}
             </span>
-          )}
+          ))}
           <div className="flex min-w-[min(100%,12rem)] flex-1 flex-col gap-1 wrap-anywhere">
             <span className="text-lg font-semibold leading-6 text-foreground">
               {running
@@ -206,13 +195,11 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
                         ? gt`Checking…`
                         : incomplete
                           ? gt`No update information available.`
-                          : phone
-                            ? gt`Up to date`
-                            : gt`PAC App, ACO and installed apps are up to date.`))}
+                          : (gt`PAC, ACO and installed apps are up to date.`)))}
             </span>
             <span className="text-pac-sm leading-5 text-muted-foreground empty:hidden">
               {requiredOnly && !running ? (
-                gt`This cloud computer requires PAC App ${{ minimum: requiredOnly.minimum }} or later. You’re using ${{ current: requiredOnly.current }}.`
+                gt`This cloud computer requires PAC ${{ minimum: requiredOnly.minimum }} or later. You’re using ${{ current: requiredOnly.current }}.`
               ) : items && !running ? (
                 items
               ) : cloud && !connected ? (
@@ -220,7 +207,7 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
               ) : incomplete || checkingCatalog ? (
                 <T>Check ACO and installed apps on the selected computer.</T>
               ) : running || toolCount > 0 ? null : (
-                <T>PAC App checks for updates when you return to the app.</T>
+                <T>PAC checks for updates when you return to the app.</T>
               )}
             </span>
           </div>
@@ -250,8 +237,6 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
           ) : null}
         </div>
       )}
-
-      {phone && appVersion}
 
       <UpdateGroup
         title={computerLabel ?? computer?.label ?? gt`Cloud computer`}
@@ -352,7 +337,7 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
         ) : null}
       </UpdateGroup>
 
-      {!phone && appVersion}
+      {(appVersion)}
 
       {cloud ? (
         <button
@@ -365,7 +350,7 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
           </UpdateIcon>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm font-semibold leading-5 text-foreground">
-              {gt`Pac on your other devices`}
+              {gt`PAC on your other devices`}
             </span>
             <span className="text-xs leading-4.5 text-muted-foreground">
               {gt`Each device shows its version and update under Devices and remote control.`}
@@ -375,12 +360,15 @@ export default function SoftwareUpdatesPage(_props: PacSettingsPageProps) {
         </button>
       ) : null}
 
-      {phone && refresh && <div data-phone-settings-copy="">{refresh}</div>}
+
       <PacUpdatesDialog
         open={openFor === source.key}
         onOpenChange={(next) => {
           setOpenFor(next ? source.key : null);
-          if (!next) clearPacUpdateRun(source.key);
+          if (!next) {
+            clearPacUpdateRun(source.key);
+            if (status === "failed") dismissSystemUpdateFailure(source.key);
+          }
         }}
         run={run}
         systemPhase={phase}

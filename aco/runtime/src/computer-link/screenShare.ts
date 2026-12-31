@@ -582,7 +582,15 @@ export class ScreenShareStream {
             });
           } else if (message.type === "error") {
             if (typeof message.message !== "string") throw invalidHost();
-            yield JSON.stringify({ type: "error", message: message.message.slice(0, 1024) });
+            const code =
+              typeof message.code === "string" && /^[a-z0-9_]{1,64}$/u.test(message.code)
+                ? message.code
+                : undefined;
+            yield JSON.stringify({
+              type: "error",
+              ...(code ? { code } : {}),
+              message: message.message.slice(0, 1024),
+            });
             return;
           } else if (this.mode || message.type === "pong") {
             if (
@@ -682,10 +690,19 @@ export class ScreenShareStream {
         case "ready":
           yield this.ready(message);
           break;
-        case "error":
+        case "error": {
           if (typeof message.message !== "string") throw invalidHost();
-          yield JSON.stringify({ type: "error", message: message.message.slice(0, 1024) });
+          const code =
+            typeof message.code === "string" && /^[a-z0-9_]{1,64}$/u.test(message.code)
+              ? message.code
+              : undefined;
+          yield JSON.stringify({
+            type: "error",
+            ...(code ? { code } : {}),
+            message: message.message.slice(0, 1024),
+          });
           return;
+        }
         case "frame": {
           if (!this.mode || typeof message.data !== "string") throw invalidHost();
           if (congested()) break;

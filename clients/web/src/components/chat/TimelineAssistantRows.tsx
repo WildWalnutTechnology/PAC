@@ -1,5 +1,8 @@
+// PAC: keep the message actions inside the scrolling transcript.
+import { phoneMessageActions } from "~/pac/touch/phoneMessageActions";
 // PAC: the receipt reads measured usage for this provider turn.
 import { PacTurnUsage } from "~/pac/chat/usage";
+
 import { useReplyStrokeMotion } from "~/pac/chat/useReplyStrokeMotion";
 import {
   usePacedReplyText,
@@ -334,6 +337,7 @@ function AssistantMessageMeta({
   const receipt = usePacReplyReceipt(playback, message.id, message.text.length);
   return (
     <div
+      {...phoneMessageActions()}
       data-pac-receipt={isPacProduct() ? receipt : undefined}
       className={cn(
         "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
@@ -370,7 +374,14 @@ function AssistantMessageMeta({
           render={<p className="text-muted-foreground text-xs tabular-nums" />}
           label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
         >
-          {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
+          {/* PAC: the phone receipt keeps the full date in the timestamp tooltip. */}
+          {(formatDayAwareTimestamp(
+                message.updatedAt,
+                ctx.timestampFormat,
+                undefined,
+                undefined,
+                m,
+              ))}
         </SharedTooltipTrigger>
       )}
       {isPacProduct() && !message.streaming && projectedItem?.item.providerTurnId ? (

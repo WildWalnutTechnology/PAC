@@ -196,15 +196,15 @@ function formatServiceStatus(
   protection?: ServiceProtection.ServiceProtectionState,
 ): string {
   if (!status.supported) {
-    return "Pac service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
+    return "PAC service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
   }
   if (!status.installed) {
-    return `Pac service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
+    return `PAC service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
   }
   if (status.otherBaseDir !== undefined) {
     return [
-      "Pac service",
-      "  Status: installed for another Pac home",
+      "PAC service",
+      "  Status: installed for another PAC home",
       `  Base dir: ${status.otherBaseDir}`,
       `  Next: Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -219,7 +219,7 @@ function formatServiceStatus(
     compareExactServiceVersions(status.installedVersion, cliVersion) > 0
   ) {
     return [
-      "Pac service",
+      "PAC service",
       `  Status: installed · t3@${installedVersion} (newer than this t3@${cliVersion} CLI)`,
       `  Unit: ${status.unitPath}`,
       `  Logs: ${status.logPath}`,
@@ -229,7 +229,7 @@ function formatServiceStatus(
     ].join("\n");
   }
   return [
-    "Pac service",
+    "PAC service",
     `  Status: ${status.current ? `installed · t3@${installedVersion}` : "needs an update or repair"}`,
     `  Unit: ${status.unitPath}`,
     `  Logs: ${status.logPath}`,
@@ -258,7 +258,7 @@ const serviceReconcileFlags = {
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
   Command.withDescription(
-    "Install Pac as a background service for this user. `t3 up` also chooses how your other devices reach it.",
+    "Install PAC as a background service for this user. `t3 up` also chooses how your other devices reach it.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -271,7 +271,7 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
         }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
-            `Pac service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `PAC service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -298,7 +298,7 @@ const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
         const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
         if (!result.changed) {
           yield* Console.log(
-            `Pac service is already using t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `PAC service is already using t3@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -323,14 +323,14 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
           status.installedVersion === undefined ? "" : ` on t3@${status.installedVersion}`;
         yield* Console.log(
           outcome === "restarted"
-            ? `Restarted the Pac service${onVersion}.`
+            ? `Restarted the PAC service${onVersion}.`
             : outcome === "queued"
-              ? `Queued a restart of the Pac service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
+              ? `Queued a restart of the PAC service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
-                ? `The Pac service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
+                ? `The PAC service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
                 : status.installed
-                  ? `A Pac service definition was found, but its Pac home could not be determined, so it was not restarted. Check ${status.unitPath}.`
-                  : "Pac service is not installed.",
+                  ? `A PAC service definition was found, but its PAC home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "PAC service is not installed.",
         );
       }),
     ),
@@ -338,7 +338,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
 );
 
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
-  Command.withDescription("Stop and remove the Pac background service."),
+  Command.withDescription("Stop and remove the PAC background service."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -351,19 +351,19 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
         );
         if (otherBaseDir !== undefined) {
           yield* Console.log(
-            `The Pac service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
+            `The PAC service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
           );
           return;
         }
         const removed = yield* service.uninstall;
-        yield* Console.log(removed ? "Removed the Pac service." : "Pac service is not installed.");
+        yield* Console.log(removed ? "Removed the PAC service." : "PAC service is not installed.");
       }),
     ),
   ),
 );
 
 const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
-  Command.withDescription("Show whether the Pac background service is installed."),
+  Command.withDescription("Show whether the PAC background service is installed."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -410,7 +410,7 @@ const serviceProtectCommand = Command.make("protect", {
   ),
 }).pipe(
   Command.withDescription(
-    "Protect the Pac server from agents under memory pressure (Linux with systemd). Asks for sudo.",
+    "Protect the PAC server from agents under memory pressure (Linux with systemd). Asks for sudo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -419,7 +419,7 @@ const serviceProtectCommand = Command.make("protect", {
       // Before resolving config, which creates T3 directories that root would then own.
       if ((yield* HostProcess.UserId) === 0) {
         return yield* Console.log(
-          "Run `t3 service protect` as the user that runs Pac, without sudo. It asks for sudo when it needs root.",
+          "Run `t3 service protect` as the user that runs PAC, without sudo. It asks for sudo when it needs root.",
         );
       }
       return yield* runServiceCommand(
@@ -443,7 +443,7 @@ const serviceProtectCommand = Command.make("protect", {
               }),
             );
             if (installed === undefined) {
-              return yield* Console.log("Pac service protection is not set up.");
+              return yield* Console.log("PAC service protection is not set up.");
             }
             yield* Console.log(
               [
@@ -454,17 +454,17 @@ const serviceProtectCommand = Command.make("protect", {
                 ),
               ].join("\n"),
             );
-            if (!(yield* confirm(flags.yes, "Remove Pac service protection?"))) return;
+            if (!(yield* confirm(flags.yes, "Remove PAC service protection?"))) return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              `Removed Pac service protection. The server's OOM score returns to normal after \`${restart}\`.`,
+              `Removed PAC service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
           }
 
           yield* Console.log(
             [
-              "Keeps Pac running when agents fill this machine's memory:",
-              "  - reserves memory for the Pac server, so the kernel takes memory from agents first",
+              "Keeps PAC running when agents fill this machine's memory:",
+              "  - reserves memory for the PAC server, so the kernel takes memory from agents first",
               "  - makes the out-of-memory killer pick agents before the server",
               "It adds systemd drop-in files and changes nothing else. Undo with `t3 service protect --undo`.",
             ].join("\n"),
@@ -497,8 +497,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? `Protected Pac. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`t3 service protect --undo\`.`
-              : `Protected Pac's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`t3 service protect --undo\`.`,
+              ? `Protected PAC. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`t3 service protect --undo\`.`
+              : `Protected PAC's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`t3 service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );
@@ -507,7 +507,7 @@ const serviceProtectCommand = Command.make("protect", {
 );
 
 export const serviceCommand = Command.make("service").pipe(
-  Command.withDescription("Manage the Pac background service."),
+  Command.withDescription("Manage the PAC background service."),
   Command.withSubcommands([
     serviceInstallCommand,
     serviceRestartCommand,

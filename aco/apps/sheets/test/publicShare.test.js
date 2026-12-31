@@ -13,7 +13,7 @@ let child, base, dataDir;
 
 const visitor = (kind, id) => JSON.stringify({ kind, id, label: id });
 const OWNER = visitor("user", "owner"), OTHER = visitor("user", "other"), GUEST = visitor("guest", "guest-1");
-const GUEST_URL = "https://pc-1.example.test/pac/app/pac.sheets/~guest/";
+const GUEST_URL = "https://pc-1.pac.computer/pac/app/pac.sheets/~guest/";
 const setupUrl = "https://www.example.test/computers/s1";
 const domain = (state, url = GUEST_URL) => ({
   "x-pac-public-access": JSON.stringify({ state, setupUrl }), ...(url ? { "x-pac-guest-url": url } : {}),

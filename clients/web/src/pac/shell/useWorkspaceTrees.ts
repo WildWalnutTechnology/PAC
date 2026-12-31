@@ -37,7 +37,8 @@ export function useWorkspaceTrees(user: string, projects: readonly PacSidebarPro
   const serialized = useSyncExternalStore(subscribe, snapshot, () => "[]");
   const values = JSON.parse(serialized) as (string | null)[];
   const layouts: Record<string, TreeLayout> = {};
-  for (const [i, [project]] of keys.entries()) {
+  for (const [i, key] of keys.entries()) {
+    const [project] = key;
     const raw = values[i];
     if (raw) layouts[project] = Option.getOrElse(decodeLayout(raw), () => initialLayout);
   }

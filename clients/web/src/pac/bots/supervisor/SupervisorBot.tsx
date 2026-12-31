@@ -1,6 +1,4 @@
-import type { SupervisorConversation } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
-import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { PacPageFrame, PacPageMessage } from "../../PacPageFrame";
 import type { PacApi } from "../../api";
@@ -8,12 +6,7 @@ import { usePacApi } from "../../usePacApi";
 import { OpenMausHome } from "../OpenMausHome";
 import { SupervisorPlanPanel } from "./SupervisorPlanPanel";
 import { SupervisorHeader, type SupervisorSidebarProps } from "../../space/SupervisorButton";
-import {
-  clearCachedSupervisorConversation,
-  openSupervisorConversation,
-  readCachedSupervisorConversation,
-  useSupervisor,
-} from "./useSupervisor";
+import { useSupervisorConversation, useSupervisor } from "./useSupervisor";
 
 export function SupervisorBot({ botId, projectId }: { botId: string; projectId: string }) {
   const api = usePacApi();
@@ -35,35 +28,12 @@ export function SupervisorConversationView({
   sidebar?: SupervisorSidebarProps;
 }) {
   const gt = useGT();
-  const lead = state.data?.leadId === botId;
-  const supported = state.data?.workspaceConversation === true;
-  const sandboxError = lead && state.data?.sandboxError;
-  const thread = state.data?.thread;
-  const cacheKey = JSON.stringify([projectId, botId, thread]);
-  const cached = readCachedSupervisorConversation(api, projectId, botId);
-
-  const [resolved, setResolved] = useState<{
-    readonly api: PacApi | null;
-    readonly key: string;
-    readonly value: SupervisorConversation | null;
-  }>();
-  const candidate =
-    cached ??
-    (resolved && resolved.api === api && resolved.key === cacheKey ? resolved.value : undefined);
-
-  const opened = candidate && thread && candidate.thread !== thread ? undefined : candidate;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Join the in-flight or cached open-supervisor read before placing the shared Bot frame.
-  useEffect(() => {
-    if (!api || !lead || !supported || sandboxError || opened !== undefined) return;
-    let active = true;
-    void openSupervisorConversation(api, projectId, botId).then((value) => {
-      if (active) setResolved({ api, key: cacheKey, value });
-    });
-    return () => {
-      active = false;
-    };
-  }, [api, lead, projectId, botId, cacheKey, opened, supported, sandboxError]);
+  const { opened, lead, supported, sandboxError, retry } = useSupervisorConversation(
+    api,
+    projectId,
+    botId,
+    state,
+  );
   if (!opened || !lead || !supported || sandboxError) {
     const error =
       !!sandboxError || opened === null || state.failed || (!!state.data && (!lead || !supported));
@@ -86,17 +56,7 @@ export function SupervisorConversationView({
               ? gt`Ask the cloud computer administrator to check bubblewrap, then retry.`
               : undefined
         }
-        action={
-          error && (
-            <Button
-              onClick={() => {
-                clearCachedSupervisorConversation(api, projectId, botId);
-                setResolved(undefined);
-                state.retry();
-              }}
-            >{gt`Retry`}</Button>
-          )
-        }
+        action={error && <Button onClick={retry}>{gt`Retry`}</Button>}
       />
     );
     return sidebar ? (

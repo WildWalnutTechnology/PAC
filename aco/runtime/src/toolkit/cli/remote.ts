@@ -6,7 +6,7 @@ export const REMOTE_USAGE = `  pac remote list [--json]
       在 ACO 上查询当前云电脑已获授权的远程设备
   pac remote <control|view|files|terminal> <设备ID> [--computer 云电脑ID]
       依次为控制桌面、仅观看、远程文件、远程终端
-      在 ACO 上生成链接。在主控电脑上加 --computer，提交给 PAC App 并手动确认`;
+      在 ACO 上生成链接。在主控电脑上加 --computer，提交给 PAC 并手动确认`;
 
 const devicePattern = /^tnd_[a-f0-9]{24}$/u;
 const computerPattern = /^server-[a-zA-Z0-9-]{1,100}$/u;
@@ -87,7 +87,7 @@ async function openApp(link: string) {
       await run("xdg-open", [link], options);
     } else throw new Error("unsupported platform");
   } catch {
-    throw new Error("无法打开远程链接，请在主控电脑上安装并启动 PAC App。");
+    throw new Error("无法打开远程链接，请在主控电脑上安装并启动 PAC。");
   }
 }
 
@@ -132,5 +132,5 @@ export async function remoteCommand(
   )
     throw new Error(REMOTE_USAGE);
   await open(link(computerId));
-  return "已提交打开请求，请在 PAC App 中确认。";
+  return "已提交打开请求，请在 PAC 中确认。";
 }

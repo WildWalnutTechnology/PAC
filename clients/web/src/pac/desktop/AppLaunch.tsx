@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -23,6 +24,7 @@ export function AppLaunchScreen(props: {
   readonly stage?: string | undefined;
   readonly className?: string;
 }) {
+
   return (
     <div
       role="status"
@@ -306,6 +308,7 @@ export function ComputerLaunchScreen(props: {
   readonly previewOnly: boolean;
 }) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+
   return (
     <div
       role="status"

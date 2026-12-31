@@ -10,7 +10,13 @@ import {
   type SpaceLiveContext,
 } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import { type ReactNode, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -29,19 +35,16 @@ import {
 } from "../files/fileActions";
 import { openEverythingSelection } from "./everythingSelection";
 import { usePacComputer } from "../usePacApi";
-import { PhoneWindowNavigation } from "../touch/PhoneWindowNavigation";
+
 import { AppLaunchScreen } from "./AppLaunch";
+
+import { PAC_DOWNLOAD_URL } from "../website";
 import { nativeAppMessage, preloadAppFrame, startingPollDelay, takeAppOpen } from "./appWarmup";
 import { registerLoadedEditor } from "./closedAppWindows";
 import { setAppStopped, useDesktopStore } from "./desktopStore";
-import {
-  appWindowPhase,
-  hasAppTicket,
-  IOS_EDITOR_APP_IDS,
-  resolvesLocalhostSubdomains,
-  selectAppFrameUrl,
-} from "./desktop.logic";
+import { appWindowPhase, hasAppTicket, EDITOR_APP_IDS, resolvesLocalhostSubdomains, selectAppFrameUrl } from "./desktop.logic";
 import { PacLoader } from "../cache/PacLoading";
+
 
 interface Opened {
   readonly url: string;
@@ -147,8 +150,6 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
   const [opened, setOpened] = useState<Opened | null>(null);
   /** The frame (url#load) whose page has finished loading. */
   const [loadedFrame, setLoadedFrame] = useState<string | null>(null);
-  const phoneWindow = useContext(PhoneWindowNavigation);
-  const [ownNavigation, setOwnNavigation] = useState<string | null>(null);
   // A gateway error page can also fire load. Only a live editor announces readiness.
   const [readyFrame, setReadyFrame] = useState<string | null>(null);
   /** Opens the app again (the error state's 重试); set while the effect is live. */
@@ -163,7 +164,7 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
   /** The target on screen now: `openTarget`, or where the page was navigated since. */
   const shownTargetRef = useRef(props.target);
   const [nativeFailed, setNativeFailed] = useState(false);
-  const frameKey = opened ? `${opened.url}#${opened.load}` : null;
+  const frameKey = opened ? `${opened.url}#${opened.load}:desktop` : null;
   const navigableRef = useRef<{
     key: string | null;
     navigate: (target: string | null) => void;
@@ -196,6 +197,7 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
     const pickUrl = (response: Partial<AppOpenResponse>) => {
       const locationUrl = selectAppFrameUrl(response, api.connection?.baseUrl, location.href, {
         subdomains: resolvesLocalhostSubdomains(navigator.userAgent),
+        ...(({})),
       });
       const source = props.sourceRef;
       if (!source || response.external || source.appId !== appId || !locationUrl)
@@ -324,32 +326,35 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
 
   const onAppMessage = useStableCallback(
     (value: unknown, ports: readonly MessagePort[], navigate: (target: string | null) => void) => {
+      const data = value as Record<string, unknown> | null;
       if (props.parked) return;
+
       const message = openFileMessage(appId);
       const target = props.target;
       if (api && message && target && value === message && ports[0]) {
         void sendOpenedFile(api, appId, target, ports[0]);
         return;
       }
-      const data = value as Record<string, unknown> | null;
       if (!data || typeof data !== "object") return;
-      // Only a first-party page with its own iPhone controls can replace the
-      // window bar. Existing installations keep the host's Back button.
-      if (data.type === "pac.app.phoneNavigation" || data.type === "pac.app.home") {
+      if (data.type === "pac.calendar.authoredPRs") {
+        const port = ports[0];
         if (
+          appId !== "pac.calendar" ||
           props.sourceRef ||
-          !phoneWindow ||
-          data.appId !== appId ||
-          !frameKey ||
-          !frameRef.current ||
-          (!IOS_EDITOR_APP_IDS.has(appId) && appId !== "pac.calendar")
+          !opened?.url ||
+          opened.external ||
+          !api ||
+          !computerKey ||
+          !port
         )
           return;
-        if (data.type === "pac.app.phoneNavigation") {
-          setOwnNavigation(data.active === true ? frameKey : null);
-        } else if (props.visible && api && !frameRef.current.inert && !opened?.error) {
-          phoneWindow.back();
-        }
+        void import("./calendarPullRequests")
+          .then(({ calendarPullRequests }) => calendarPullRequests(computerKey))
+          .then((answer) => {
+            if (currentPacApi(api) === api) port.postMessage(answer);
+          })
+          .catch(() => port.postMessage({ unavailable: true }))
+          .finally(() => port.close());
         return;
       }
       if (
@@ -366,16 +371,16 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
           !opened.error &&
           frameRef.current &&
           !frameRef.current.inert &&
-          IOS_EDITOR_APP_IDS.has(appId)
+          EDITOR_APP_IDS.has(appId)
         ) {
-          if (data.type === "pac.app.activate") {
-            if (window.__pacFormFactor === "tablet") props.onTouchActivate?.();
-          } else {
+          if (data.type !== "pac.app.activate") {
             offerFrameDownload(data, appId);
           }
         }
         return;
       }
+
+
       if (data.type === "pac.app.ready" && data.navigate === true) {
         navigableRef.current = { key: frameKey, navigate };
         setReadyFrame(frameKey);
@@ -488,10 +493,10 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
     appId === "pac.vlc"
       ? "autoplay; clipboard-read; clipboard-write; fullscreen"
       : "clipboard-read; clipboard-write; microphone; fullscreen";
-  const frameLoaded = showFrame && loadedFrame === frameKey;
   // A spent gateway ticket returns an HTML error page, which also fires load.
   // Docs signals readiness from both the native view and the embedded frame.
   const retryUnready = props.retryUnreadyOnShow ?? appId === "pac.docs";
+  const frameLoaded = showFrame && loadedFrame === frameKey;
   const recoverOnShow = useEffectEvent(() => {
     if (phase.kind === "error") retryRef.current?.();
   });
@@ -500,14 +505,10 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
     if (props.visible && retryUnready) recoverOnShow();
   }, [props.visible, retryUnready]);
   const recovered = useRef(false);
-  const awaitingReady =
-    retryUnready && showFrame && readyFrame !== frameKey && phase.kind === "ready";
+  const awaitingReady = retryUnready && showFrame && readyFrame !== frameKey && phase.kind === "ready";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load can precede the editor handshake; allow one recovery per visit for a stalled frame.
   useEffect(() => {
     if (!props.visible) {
-      // A parked WebKit frame retains focus even when hidden. Release its input
-      // session so the software keyboard doesn't cover the next page.
-      if (window.__pacFormFactor) frameRef.current?.blur();
       recovered.current = false;
       return;
     }
@@ -540,9 +541,10 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
       return;
     return registerLoadedEditor(api, props.windowId, appId);
   }, [api, appId, props.windowId, props.target, canRetain]);
+  // Looking at an unresponsive page is not a successful launch. Keep Retry
+  // outside the frame until this exact page announces real content.
   const launching =
-    !external &&
-    (phase.kind === "starting" || (phase.kind === "ready" && (!frameLoaded || awaitingReady)));
+    !external && (phase.kind === "starting" || (phase.kind === "ready" && (!frameLoaded || awaitingReady)));
   const stage =
     opened === null
       ? gt`Connecting…`
@@ -555,18 +557,9 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
     <div
       className="relative flex min-h-0 flex-1 flex-col bg-background"
       data-pac-app-window={appId}
-      data-phone-own-navigation={
-        phoneWindow &&
-        frameLoaded &&
-        ownNavigation === frameKey &&
-        phase.kind === "ready" &&
-        !panel &&
-        !external
-          ? ""
-          : undefined
-      }
       hidden={!props.visible}
     >
+
       {showFrame &&
       nativeView &&
       props.desktop &&
@@ -635,7 +628,7 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
       ) : external && opened !== null ? (
         <WindowCover
           title={gt`${{ name: props.title }} opens in your browser`}
-          detail={gt`It is an online service run by its maker, so it does not show inside Pac.`}
+          detail={gt`It is an online service run by its maker, so it does not show inside PAC.`}
           action={
             <Button
               variant="outline"
@@ -646,7 +639,7 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
             </Button>
           }
         />
-      ) : showFrame && (launching || phase.kind === "offline") ? (
+      ) : (showFrame && (launching || phase.kind === "offline") ? (
         <span
           role="status"
           className="pointer-events-none absolute end-3 top-3 max-w-sm rounded-md bg-background px-2 py-1 text-xs text-muted-foreground shadow-sm"
@@ -655,16 +648,29 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
             ? gt`The app keeps running on your computer. This window reloads when you are back.`
             : stage}
         </span>
-      ) : phase.kind === "offline" ? (
+      ) : (phase.kind === "offline" ? (
         <WindowCover
           title={gt`Offline`}
           detail={gt`The app keeps running on your computer. This window reloads when you are back.`}
         />
       ) : opened?.nativeOnly ? (
-        <WindowCover title={props.title} detail={nativeAppMessage()} />
+        <WindowCover
+          title={props.title}
+          detail={nativeAppMessage()}
+          action={
+            <a
+              className="text-sm underline"
+              href={PAC_DOWNLOAD_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {gt`Download PAC`}
+            </a>
+          }
+        />
       ) : phase.kind === "error" && opened?.notInstalled && props.notInstalledFallback ? (
         props.notInstalledFallback
-      ) : phase.kind === "error" ? (
+      ) : (phase.kind === "error" ? (
         <WindowCover
           title={gt`${{ name: props.title }} did not start`}
           detail={phase.message}
@@ -682,7 +688,7 @@ function RunningAppWindow(props: AppWindowProps & { readonly computerKey: string
           title={props.title}
           stage={stage}
         />
-      ) : null}
+      ) : null)))}
     </div>
   );
 }
@@ -695,7 +701,7 @@ export function WindowCover(props: {
 }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/85 p-8 text-center backdrop-blur-sm">
-      {props.busy ? <PacLoader /> : null}
+      {props.busy ? <PacLoader page /> : null}
       <p className="text-sm font-medium">{props.title}</p>
       {props.detail ? (
         <p className="max-w-md text-sm whitespace-pre-wrap text-muted-foreground">{props.detail}</p>

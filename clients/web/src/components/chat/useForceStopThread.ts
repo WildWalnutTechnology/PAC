@@ -27,13 +27,14 @@ export function useForceStopThread(environmentId: EnvironmentId) {
   const [stoppingThreadId, setStoppingThreadId] = useState<ThreadId | null>(null);
   /** Pass the run that ignored Stop, so a Force stop left open cannot hit a newer run. */
   const forceStopThread = async (threadId: ThreadId, runId?: RunId) => {
-    if (!canForceStop || stoppingThreadId !== null) return;
+    // PAC: a list of sessions can end several at once, so only a repeat is dropped.
+    if (!canForceStop || stoppingThreadId === threadId) return;
     setStoppingThreadId(threadId);
     const result = await forceStop({
       environmentId,
       input: runId === undefined ? { threadId } : { threadId, runId },
     });
-    setStoppingThreadId(null);
+    setStoppingThreadId((current) => (current === threadId ? null : current));
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);

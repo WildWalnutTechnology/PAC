@@ -1,0 +1,17 @@
+{
+  "admin.update.releaseChannel.latest": "Laida su versijos numeriu („latest“)",
+  "conf.query.filter.include_article_tags_label": "Įtraukti straipsnių žymas iš kanalų",
+  "conf.query.filter.include_user_labels_label": "Įtraukti naudotojo etiketes su priešdėliu:",
+  "conf.query.filter.order": "Rikiuoti pagal",
+  "conf.reading.title_opens_website": "Spustelėjus straipsnio pavadinimą, atverti jį pradinėje svetainėje",
+  "gen.action.demote": "Atimti administratoriaus teises",
+  "gen.action.promote": "Suteikti administratoriaus teises",
+  "gen.action.purge": "Ištrinti visus straipsnius",
+  "gen.action.read_in_freshrss": "Skaityti „FreshRSS“",
+  "gen.date.format_date": "Y \\m\\. %s j \\d\\.",
+  "gen.date.format_date_hour": "Y \\m\\. %s j \\d\\. H\\:i",
+  "gen.short.damn": "Klaida",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Taikyti pasirinktą kriterijų, net jei kanale yra pasikartojančių straipsnių.\">Palikti pasirinktą kriterijų</span>",
+  "sub.feed.websub_pending": "„WebSub“ prenumerata aktyvi. Laukiama pirmojo pranešimo.",
+  "user.password.provided_password_too_long": "Įvestas slaptažodis per ilgas."
+}

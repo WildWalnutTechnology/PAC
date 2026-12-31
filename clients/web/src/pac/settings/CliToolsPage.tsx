@@ -380,7 +380,7 @@ function CliToolRow(props: {
     : gt`Sign in with the tool's own command in a terminal on the computer.`;
 
   return (
-    <div className="border-b border-foreground/6">
+    <div data-pac-settings-row="" className="border-b border-foreground/6">
       <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-3">
         <ExtensionIcon kind="cli" id={tool.command} size="row" />
         <button

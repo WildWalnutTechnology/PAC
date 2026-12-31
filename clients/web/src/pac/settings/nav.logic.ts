@@ -1,4 +1,9 @@
-/** Local browser preferences and settings for the paired server. */
+import { isCommunity } from "../community.ts";
+/**
+ * The settings navigation of the PAC App. There are two sets of settings and nothing else: the
+ * PAC App's (this App, this device and the account) and the cloud computer's (the one chosen in
+ * the picker). A setting belongs to the cloud computer when it changes with the computer.
+ */
 import { type Msg, msg } from "gt-react";
 
 export const PAC_SETTINGS_SECTIONS = [
@@ -12,8 +17,10 @@ export const PAC_SETTINGS_SECTIONS = [
   "updates",
   "about",
   "my-pac",
+  "performance",
   "hardware",
   "network",
+  "proxy",
   "agents",
   "media-generation",
   "code",
@@ -40,7 +47,13 @@ export interface PacSettingsSection {
   readonly label: string | Msg;
 }
 
-export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
+const allSections: ReadonlyArray<PacSettingsSection> = [
+  {
+    id: "account",
+    domain: "app",
+    scope: "account",
+    label: msg({ context: "PAC settings section" })`Account & subscription`,
+  },
   {
     id: "general",
     domain: "app",
@@ -78,6 +91,14 @@ export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
     label: msg({ context: "PAC settings section" })`Notifications`,
   },
   {
+    id: "device",
+    domain: "app",
+    scope: "client",
+    label: msg({
+      context: "PAC settings section: what this device lets cloud computers do",
+    })`This device`,
+  },
+  {
     id: "updates",
     domain: "app",
     scope: "client",
@@ -94,6 +115,30 @@ export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
     domain: "computer",
     scope: "computer",
     label: msg({ context: "PAC settings section: state and storage of a computer" })`Overview`,
+  },
+  {
+    id: "performance",
+    domain: "computer",
+    scope: "computer",
+    label: msg({ context: "current computer resource usage" })`Performance`,
+  },
+  {
+    id: "hardware",
+    domain: "computer",
+    scope: "computer",
+    label: msg("Devices and remote control"),
+  },
+  {
+    id: "network",
+    domain: "computer",
+    scope: "computer",
+    label: msg("Network management"),
+  },
+  {
+    id: "proxy",
+    domain: "computer",
+    scope: "computer",
+    label: msg({ context: "PAC settings section: the user's own proxy" })`Proxy`,
   },
   {
     id: "agents",
@@ -137,8 +182,13 @@ export const PAC_SETTINGS_NAV: ReadonlyArray<PacSettingsSection> = [
   },
 ];
 
+export const isUnavailableSection = (path: string) =>
+  isCommunity && /^(?:account|hardware|device|network|egress|updates|notch|my-pac)(?:\/|$)/.test(path);
+
+export const PAC_SETTINGS_NAV = allSections.filter(({ id }) => !isUnavailableSection(id));
+
 export const PAC_SETTINGS_DOMAIN_LABELS: Record<PacSettingsDomain, string | Msg> = {
-  app: msg({ context: "product name, keep in English" })`PAC App`,
+  app: msg({ context: "product name, keep in English" })`PAC`,
   computer: msg({ context: "PAC settings group: selected cloud computer" })`Cloud computer`,
 };
 
@@ -190,11 +240,8 @@ const PAC_SETTINGS_MOVED: Readonly<Record<string, string>> = {
   onboarding: "about",
 };
 
-export const isUnavailableSection = (path: string) =>
-  /^(?:account|hardware|device|network|egress)(?:\/|$)/.test(path);
-
 const isSectionId = (value: string): value is PacSettingsSectionId =>
-  PAC_SETTINGS_NAV.some((section) => section.id === value);
+  (PAC_SETTINGS_SECTIONS as readonly string[]).includes(value);
 
 export interface PacSettingsLocation {
   readonly section: PacSettingsSectionId;
@@ -230,7 +277,7 @@ export function pacSettingsSubpath(location: PacSettingsLocation): string {
 }
 
 export function pacSettingsSection(id: PacSettingsSectionId): PacSettingsSection {
-  return PAC_SETTINGS_NAV.find((section) => section.id === id)!;
+  return allSections.find((section) => section.id === id)!;
 }
 
 /**
@@ -286,6 +333,17 @@ const SETTINGS_TARGETS: Readonly<Record<string, string>> = {
   "text-generators": "agents/defaults/threads",
   "provider-auto-update": "agents/updates",
   "provider-health-check-interval": "agents/updates",
+  "shared-panel-width": "appearance/chat",
+  "chat-width": "appearance/chat",
+  "html-preview-width": "appearance/chat",
+  "thread-details-items": "appearance/chat",
+  "sidebar-row-layout": "appearance/chat",
+  "effort-display": "appearance/chat",
+  "math-rendering": "appearance/chat",
+  "word-wrap": "appearance/chat",
+  "panel-animations": "appearance/chat",
+  "environment-identification": "appearance/chat",
+  "composer-context": "appearance/chat",
   "app-version": "about",
   "privacy-policy": "privacy",
   "secret-providers": "secrets/providers",

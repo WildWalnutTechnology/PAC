@@ -41,7 +41,7 @@ export function PivotPanel({ ctx, ctl, id, close }: { ctx: cmd.Ctx; ctl: Workboo
   useEffect(() => setAt(pivot?.at ?? "A1"), [pivot?.at]);
   const src = pivot && ctl.sheet(pivot.source.sheet);
   const srcValues = src && ctl.valuesOf(src.id);
-  const fields = useMemo(() => pivot && src && srcValues ? pivotFields(pivot.source, src, srcValues) : [], [pivot, src, srcValues]);
+  const fields = useMemo(() => pivot && src && srcValues ? pivotFields(pivot.source, src, srcValues, pivot.locale) : [], [pivot, src, srcValues]);
   const types = useMemo(() => new Map(fields.map(({ col }) => [col, pivotFieldType(ctx, pivot!, col)])), [fields, pivot, ctx.ctl]);
   if (!pivot) return <div className="empty-hint">{ui("当前工作表不是数据透视表。选中数据区域后，从「插入 → 数据透视表」创建。")}</div>;
   const chooseSource = () => showDialog((dismiss) => <PivotSourceDialog ctx={ctx} pivot={pivot} close={dismiss} />);

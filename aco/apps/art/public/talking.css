@@ -1,0 +1,168 @@
+dialog:has(.talking) {
+  width: min(94vw, 806px);
+}
+.talking {
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  font-size: 13px;
+}
+.talk-subject,
+.talk-controls,
+.talk-recording,
+.talk-script {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.talking .talk-subject p,
+.talking small,
+.talk-alert {
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 0;
+}
+.talk-photo {
+  background: var(--soft);
+  position: relative;
+  border-radius: 14px;
+  min-height: 240px;
+  flex: 1;
+  overflow: hidden;
+}
+.talk-photo :is(img, button) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.talk-photo button,
+.talk-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text);
+}
+.talk-photo button:hover,
+.talk-drop:hover {
+  background: var(--hover);
+}
+.talk-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.talk-row.talk-settings {
+  grid-template-columns: minmax(0, 1fr) 112px;
+}
+.talking .talk-flex,
+.talking .talk-flex label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.talk-flex label {
+  white-space: nowrap;
+}
+.talking button,
+.talk-flex output {
+  flex: none;
+}
+.talk-flex output {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.talk-flex [name="picture"],
+.talk-flex input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ink);
+}
+.talking :is(textarea, select) {
+  text-overflow: ellipsis;
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 8px 10px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.talk-row label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.talking select {
+  max-width: 100%;
+  cursor: pointer;
+}
+.talking textarea {
+  resize: vertical;
+  min-height: 76px;
+  padding: 12px;
+  font-size: 14px;
+}
+.talk-script:has(textarea[hidden]) textarea {
+  min-height: 100px;
+}
+.talk-script,
+.talk-recording {
+  gap: 8px;
+}
+.talk-script .talk-flex {
+  margin-top: 2px;
+}
+.talk-recording audio {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+.talk-drop {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 18px 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.talk-drop span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.talk-alert {
+  color: var(--danger);
+}
+.talk-alert:empty {
+  display: none;
+}
+.talk-price {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text);
+}
+@media (max-width: 740px) {
+  .talking {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .talk-photo {
+    min-height: 170px;
+  }
+  .talking .talk-flex {
+    flex-wrap: wrap;
+  }
+  .talk-row.talk-settings {
+    grid-template-columns: minmax(0, 1fr) 88px;
+  }
+  .talk-price {
+    font-size: 11px;
+  }
+}

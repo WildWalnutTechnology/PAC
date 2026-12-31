@@ -1,0 +1,22 @@
+{
+  "name": "@t3tools/pacli",
+  "version": "1.10.0",
+  "private": true,
+  "description": "ACO's own coding agent CLI, built on Pi.",
+  "bin": {
+    "pacli": "bin/pacli"
+  },
+  "type": "module",
+  "scripts": {
+    "brand": "node brand.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "typebox": "1.3.27"
+  },
+  "piConfig": {
+    "name": "pacli",
+    "configDir": ".pacli"
+  }
+}

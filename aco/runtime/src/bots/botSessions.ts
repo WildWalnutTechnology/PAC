@@ -94,6 +94,7 @@ function formatSnapshot(snapshot: PacSessionSnapshot, record?: BotSessionRecord)
     engine: snapshot.engine,
     ...(snapshot.driver ? { driver: snapshot.driver } : {}),
     model: snapshot.model,
+    ...(snapshot.effort ? { effort: snapshot.effort } : {}),
     runtimeMode: snapshot.runtimeMode,
     branch: snapshot.branch,
     worktreePath: snapshot.worktreePath,
@@ -208,7 +209,7 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
       name: "pac_session_targets",
       readOnly: true,
       description:
-        "列出当前 Bot 可用于开启 PAC Session 的项目（projectId、标题、路径）以及可用引擎与模型（如 Claude Code、Codex、Pacli 等）。在工作区和 Space 中开启 Session 前可先调用。",
+        "列出当前 Bot 可用于开启 PAC Session 的项目（projectId、标题、路径）以及可用引擎、模型（如 Claude Code、Codex、Pacli 等）和各模型的思考程度（efforts）。在工作区和 Space 中开启 Session 前可先调用。",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -284,6 +285,12 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
             maxLength: 200,
             description: "可选模型 ID；省略使用该引擎的默认模型。",
           },
+          effort: {
+            type: "string",
+            maxLength: 60,
+            description:
+              "可选思考程度，取 pac_session_targets 中该模型 efforts 的值；省略使用默认值。",
+          },
           worktree: {
             type: "boolean",
             description: "是否新建独立 Git worktree 运行（并行改代码避免冲突时设为 true）。",
@@ -323,6 +330,7 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
         const title = optionalString(args.title, "title", 120);
         const engine = optionalString(args.engine, "engine", 120);
         const model = optionalString(args.model, "model", 200);
+        const effort = optionalString(args.effort, "effort", 60);
         const requestId = optionalString(args.requestId, "requestId", 128);
         if (requestId && !/^[A-Za-z0-9_-]{1,128}$/u.test(requestId)) {
           throw new PacHttpError(400, "invalid_argument", "requestId 格式无效。");
@@ -363,6 +371,7 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
           ...(title ? { title } : {}),
           ...(engine ? { engine } : {}),
           ...(model ? { model } : {}),
+          ...(effort ? { effort } : {}),
           ...(requestedMode ? { runtimeMode: requestedMode } : {}),
           maxRuntimeMode: ceiling,
           ...(args.worktree !== undefined ? { worktree: args.worktree } : {}),
@@ -453,6 +462,7 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
               title: snapshot?.title ?? record.title,
               engine: snapshot?.engine ?? record.engine,
               model: snapshot?.model ?? record.model,
+              ...(snapshot?.effort ? { effort: snapshot.effort } : {}),
               status: snapshot?.status ?? "unknown",
               pendingApprovals: snapshot?.pendingRequests.length ?? 0,
               branch: snapshot?.branch ?? null,
@@ -504,7 +514,8 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
       name: "pac_session_send",
       readOnly: false,
       approval: "by-policy",
-      description: "向当前 Bot 发起的 PAC Session 续发消息，用于补充要求、追问或返工。",
+      description:
+        "向当前 Bot 发起的 PAC Session 续发消息，用于补充要求、追问或返工。可同时更换模型或思考程度，之后的回合沿用。换引擎需新建 Session。",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -512,6 +523,16 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
         properties: {
           sessionId: { type: "string" },
           message: { type: "string", maxLength: 16000 },
+          model: {
+            type: "string",
+            maxLength: 200,
+            description: "可选，从这条消息起改用同一引擎的这个模型。",
+          },
+          effort: {
+            type: "string",
+            maxLength: 60,
+            description: "可选，从这条消息起改用的思考程度。",
+          },
         },
       },
       async handler(args, caller) {
@@ -528,15 +549,27 @@ export function createBotSessionTools(ctx: PacRuntimeContext, getStore: () => Bo
         if (/<!--\s*pac:\s*task=/iu.test(message)) {
           throw new PacHttpError(400, "invalid_argument", "message 不能包含内部任务保留标记。");
         }
+        const model = optionalString(args.model, "model", 200);
+        const effort = optionalString(args.effort, "effort", 60);
         const record = requireOwnedSession(botCaller, sessionId);
-        await ctx.t3.sendThreadMessage(sessionId, message, {
-          projectId: record.projectId,
-          maxRuntimeMode: botCaller.botApprovalCeiling ?? "supervised",
-        });
+        const changed = await ctx.t3.sendThreadMessage(
+          sessionId,
+          message,
+          {
+            projectId: record.projectId,
+            maxRuntimeMode: botCaller.botApprovalCeiling ?? "supervised",
+          },
+          { ...(model && { model }), ...(effort && { effort }) },
+        );
         const snapshot = await ctx.t3.readSession?.(sessionId, { limit: 2 }).catch(() => undefined);
         return {
           ok: true,
           sessionId,
+          // A busy Session queues the message, so its snapshot still shows the previous choice.
+          ...(changed && {
+            model: changed.model,
+            ...(changed.effort && { effort: changed.effort }),
+          }),
           status: snapshot?.status ?? "running",
         };
       },

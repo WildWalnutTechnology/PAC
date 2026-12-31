@@ -143,6 +143,11 @@ function stripCodeSpans(line: string): string {
   return kept + line.slice(from);
 }
 
+// PAC: formatting whose slug is that of the source, because it only drops backticks and stars: a
+// code span, or bold words in any script.
+const SIMPLE_HEADING_FORMAT =
+  /`[\w.-]+`|(?<![`\\])`[^`\s](?:[^`]*[^`\s])?`(?!`)|\*\*(?! )[\p{L}\p{N} .\-、（），：]+(?<! )\*\*/gu;
+
 interface ScanResult {
   readonly blocks: MarkdownStreamBlocks;
   readonly checkpoint: StreamBlockCheckpoint | null;
@@ -174,7 +179,7 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
   let hadFormattedHeading = base?.hadFormattedHeading ?? false;
   let checkpointStart = 0;
   let checkpointHadFormattedHeading = hadFormattedHeading;
-  // Whether a "<" sits outside code fences, where it may be raw HTML.
+  // Whether a "<" sits outside code fences and spans, where it may be raw HTML.
   let mayHaveHtml = base?.mayHaveHtml ?? false;
   let checkpointMayHaveHtml = mayHaveHtml;
   let mayHaveHtmlId = base?.mayHaveHtmlId ?? false;
@@ -188,7 +193,7 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
   const needsWholeHeading = (headingText: string | undefined) => {
     if (headingText === undefined) return false;
     // Simple code and bold identifiers keep the same slug because it drops backticks and stars.
-    const remainingSyntax = headingText.replace(/`[\w.-]+`|\*\*[a-zA-Z0-9.-]+\*\*/g, "x");
+    const remainingSyntax = headingText.replace(SIMPLE_HEADING_FORMAT, "x");
     if (remainingSyntax !== headingText) hadFormattedHeading = true;
     if (/[`*_~[\]<&\\!$]|:(?!\s|$)/.test(remainingSyntax)) return true;
     const key = githubHeadingSlug(headingText);
@@ -276,6 +281,7 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
       const opensEmptyItem =
         lineStart + line.length === source.length &&
         !mayHaveHtml &&
+        !paragraphHasTag && // PAC
         /^-[ \t]*$/.test(line) &&
         /^-(?:[ \t]|$)/.test(previousLine);
       if (headingNeedsWholeDocument(line, mayUnderline && !opensEmptyItem)) return null;
@@ -303,7 +309,9 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
     inCode = startsCode && (inCode || !mayUnderline) && /^(?: {4}| {0,3}\t)/.test(line);
     if (!isFencedCode && line.includes("<")) {
       if (HTML_BLOCK_PATTERN.test(line)) return null;
-      mayHaveHtml = true;
+      // PAC: "<" in a code span is text. A span can be misread here, as when a link target holds a
+      // backtick, so an id or structural tag still counts below, once its paragraph ends.
+      mayHaveHtml ||= stripCodeSpans(line).includes("<");
       paragraphHasTag ||= !inCode && /<[a-z]/i.test(line);
     }
     if (!inCode && paragraphHasTag) {
@@ -318,6 +326,7 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
       )
         return null;
       mayHaveHtmlId ||= paragraphHasId && hasHtmlId(source.slice(paragraphStart, lineStart));
+      mayHaveHtml ||= paragraphHasId || paragraphHasHtml; // PAC
       paragraphHasHtml = paragraphHasTag = paragraphHasId = paragraphEndsWithId = false;
       paragraphStart = lineStart + line.length + 1;
     }
@@ -325,6 +334,7 @@ function scanMarkdownBlocks(text: string, base: StreamBlockCheckpoint | null): S
     previousLine = line;
   }
   mayHaveHtmlId ||= paragraphHasId && hasHtmlId(source.slice(paragraphStart));
+  mayHaveHtml ||= paragraphHasId || paragraphHasHtml; // PAC
   // Raw HTML can supply its own ids, which renumber the slugs the formatted headings were given.
   if (hadFormattedHeading && mayHaveHtml) return null;
   if (mayHaveHtmlId && (getClonedHeadingKeys()?.size ?? base?.headingKeys.size)) return null;

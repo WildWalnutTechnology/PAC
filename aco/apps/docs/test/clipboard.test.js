@@ -3,7 +3,61 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
+import { createServer } from "vite";
 import { cleanClipboard, clipboardText, prefersFiles, readClipboard } from "../src/shared/clipboard.js";
+
+test("编辑和阅读模式全选复制 Markdown，局部复制及禁止导出时保留普通文本", async (t) => {
+  const server = await createServer({
+    configFile: false, appType: "custom", optimizeDeps: { noDiscovery: true },
+    resolve: { dedupe: ["react", "react-dom", "fflate"] },
+    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+  });
+  t.after(() => server.close());
+  const window = new Window();
+  const { document, Element } = window;
+  Object.assign(globalThis, { window, document, Element, location: window.location });
+  let detach;
+  t.after(() => {
+    detach?.();
+    for (const key of ["window", "document", "Element", "location"]) delete globalThis[key];
+  });
+  const { attachClipboard } = await server.ssrLoadModule("/src/client/clipboard.ts");
+  const root = document.body.appendChild(document.createElement("div"));
+  root.innerHTML = "<h2>正文</h2>";
+  const slice = { size: 4, content: { childCount: 1 } };
+  const selection = { from: 0, to: 4, content: () => slice };
+  const doc = { content: { size: 4 }, slice: () => slice };
+  const view = {
+    dom: root, editable: true, hasFocus: () => true, state: { selection, doc },
+    serializeForClipboard: () => ({ dom: root.cloneNode(true) }),
+    posAtDOM: (_, offset) => offset === 0 ? 0 : 4,
+  };
+  const editor = { view, getJSON: () => ({
+    type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "正文" }] }],
+  }) };
+  const guard = { allowed: () => true, markdownTitle: "标题" };
+  detach = attachClipboard(editor, guard);
+  function copy() {
+    const clipboardData = new window.DataTransfer();
+    root.dispatchEvent(new window.ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData }));
+    return clipboardData;
+  }
+  const full = copy();
+  assert.equal(full.getData("text/plain"), "# 标题\n\n## 正文");
+  assert.equal(full.getData("text/markdown"), full.getData("text/plain"));
+  assert.match(full.getData("text/html"), /<h2[^>]*>正文<\/h2>/);
+  // 单独选中唯一的图片节点也覆盖全文，仍走原来的节点复制路径。
+  selection.node = { type: { name: "image" } };
+  assert.equal(copy().getData("text/markdown"), "");
+  delete selection.node;
+  selection.from = 1;
+  assert.equal(copy().getData("text/plain"), "正文");
+  view.editable = false;
+  window.getSelection().selectAllChildren(root);
+  assert.equal(copy().getData("text/plain"), full.getData("text/plain"));
+  guard.markdownTitle = null;
+  assert.equal(copy().getData("text/plain"), "正文");
+});
 
 const dom = (html) => {
   const root = new Window().document.createElement("div");
@@ -11,7 +65,7 @@ const dom = (html) => {
   return root;
 };
 const PNG = "data:image/png;base64,AAAA";
-const options = { from: "pc-1", image: () => PNG, docUrl: (id, block) => `https://name.example.test/?doc=${id}${block ? `#block-${block}` : ""}` };
+const options = { from: "pc-1", image: () => PNG, docUrl: (id, block) => `https://name.pac.computer/?doc=${id}${block ? `#block-${block}` : ""}` };
 const clean = (html, extra) => cleanClipboard(dom(html), { ...options, ...extra });
 
 test("复制的内容没有块 id、类名、相对地址和修订标记", () => {
@@ -22,7 +76,7 @@ test("复制的内容没有块 id、类名、相对地址和修订标记", () =>
   const html = root.innerHTML;
   assert.doesNotMatch(html, /data-block-id|class=|data-comment|data-suggest|删/);
   assert.match(html, /一评论增/);
-  assert.equal(root.querySelector("a").getAttribute("href"), "https://name.example.test/?doc=d2#block-b9");
+  assert.equal(root.querySelector("a").getAttribute("href"), "https://name.pac.computer/?doc=d2#block-b9");
   assert.equal(root.querySelectorAll("a")[1].hasAttribute("href"), false);
   assert.equal(root.querySelector("img").getAttribute("src"), PNG);
 });
@@ -65,7 +119,7 @@ test("从别的电脑粘贴：图片重新上传，文档和附件只留文字�
   assert.deepEqual(sent, [PNG]);
   assert.equal(root.querySelector("img").getAttribute("src"), "blob:1");
   assert.equal(root.querySelector("a").hasAttribute("data-doc-mention"), false);
-  assert.equal(root.querySelector("a").getAttribute("href"), "https://name.example.test/?doc=d2");
+  assert.equal(root.querySelector("a").getAttribute("href"), "https://name.pac.computer/?doc=d2");
   assert.equal(root.querySelector("[data-file-block]"), null);
   assert.match(root.textContent, /a\.pdf/);
   assert.doesNotMatch(root.innerHTML, /data-pac-/);

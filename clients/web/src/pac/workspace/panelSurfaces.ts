@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { PacDeviceNode } from "@t3tools/pac-bridge";
 import { type Msg, msg } from "gt-react";
-import { CloudIcon, LayoutGridIcon } from "lucide-react";
+import { CloudIcon, LayoutGridIcon, MonitorIcon } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import type { PacComputer } from "./computers.logic";
 
@@ -29,10 +29,12 @@ const UPSTREAM_SHORTCUT = {
 
 export const APP_DESKTOP_SURFACE = "@pac/desktop";
 export const DEVICE_CONTROL_SURFACE = "@pac/device-control";
+/** A project's pull requests and issues; its target names the list and the project. */
+export const PROJECT_TASKS_SURFACE = "@pac/project-tasks";
 export const providerLocalBrowserLabel = msg("Local browser");
 export const pacBrowserLabel = msg({
   context: "panel chooser entry: the browser running on the cloud computer",
-})`Pac browser`;
+})`PAC browser`;
 
 /** The Pac browser: upstream's browser running on the cloud computer. Upstream leaves C unused. */
 const PAC_BROWSER_SHORTCUT = "C";
@@ -106,7 +108,8 @@ export function localBrowserLabel(deviceName: string | null): string | Msg {
 
 /**
  * The PAC panel list, built from upstream's surfaces: the Pac browser on the cloud computer,
- * installed apps and the browser. Upstream surfaces the design
+ * installed apps, Remote control… (to pick any connectable cloud computer or linked
+ * device), then this device's own browser and the design's order. Upstream surfaces the design
  * does not list (Device) are left out.
  */
 export function pacPanelSurfaceActions(
@@ -134,6 +137,14 @@ export function pacPanelSurfaceActions(
       available: pac.onOpenApps !== undefined,
       disabledReason: msg("This computer is offline."),
       onClick: () => pac.onOpenApps?.(),
+    },
+    {
+      label: msg({ context: "panel chooser entry" })`Remote control…`,
+      icon: MonitorIcon,
+      shortcut: "M",
+      available: pac.remoteControlAvailable && pac.onOpenRemoteControl !== undefined,
+      disabledReason: msg("No computers are available for remote control."),
+      onClick: () => pac.onOpenRemoteControl?.(),
     },
   ];
   for (const shortcut of PAC_ORDER) {

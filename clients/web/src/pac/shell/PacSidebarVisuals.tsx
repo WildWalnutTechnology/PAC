@@ -398,12 +398,16 @@ export function PacProjectAddMenu<T extends PacSidebarThread>(props: ProjectAddA
   );
 }
 
-function ProjectAddItems<T extends PacSidebarThread>(props: ProjectAddActions<T>) {
-  const gt = useGT();
-  const parents = props.threads.filter(
+function forkParents<T extends PacSidebarThread>(threads: readonly T[]) {
+  return threads.filter(
     (thread) =>
       !thread.lineage?.sideChat && !thread.lineage?.parentThreadId && thread.latestRun?.runId,
   );
+}
+
+function ProjectAddItems<T extends PacSidebarThread>(props: ProjectAddActions<T>) {
+  const gt = useGT();
+  const parents = forkParents(props.threads);
   return (
     <>
       <MenuItem disabled={!props.onNewConversation} onClick={props.onNewConversation}>
@@ -588,7 +592,9 @@ export function PacSessionRail(props: {
           : { top, height, visible: true },
       );
     };
-    measure();
+    // A new subscription also gets an initial measurement before paint. Avoid
+    // forcing layout during each project mount inside a long phone drawer.
+    if (typeof ResizeObserver === "undefined" || !rail.closest("[data-phone-work-list]")) measure();
     return observeResize(rail, measure);
   }, [props.activeKey]);
 
@@ -672,7 +678,7 @@ export function PacBranchConnectorList(props: {
           : next,
       );
     };
-    measure();
+    if (typeof ResizeObserver === "undefined" || !list.closest("[data-phone-work-list]")) measure();
     return observeResize(list, measure);
   }, [branchSignature]);
 

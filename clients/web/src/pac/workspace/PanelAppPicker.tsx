@@ -1,3 +1,4 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -65,7 +66,7 @@ function PanelAppPicker({ host, onClose }: { host: PanelHost; onClose: () => voi
                   appsError && api ? (
                     <Button variant="outline" size="sm" onClick={reloadApps}>{gt`Retry`}</Button>
                   ) : api ? (
-                    gt`Loading…`
+                    <TouchLoading />
                   ) : (
                     gt`This computer is offline.`
                   )

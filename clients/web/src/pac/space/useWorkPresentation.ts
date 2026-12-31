@@ -12,9 +12,9 @@ import { clientId, currentPacApi, pacCache, usePacCached } from "../cache/pacCac
 import type { SpaceEvent, SpaceNode, SpaceOverview } from "./spaceOverview.types";
 import { periodRecap, isWorkReceipt } from "./spaceWorkSummary.logic";
 import type { TreeActions } from "./useSpaceTreeActions";
-import { decisionClock, periodIntent } from "./spaceWorkDecisions.logic";
+import { periodIntent, type WorkTimeline } from "./spaceWorkDecisions.logic";
 import { workPeriod, workClock } from "./spaceWorkPeriod.logic";
-import { treeRecords, workSnapshot } from "./spaceWorkTree.logic";
+import { workSnapshot } from "./spaceWorkTree.logic";
 import { useWorkMap } from "./useWorkMap";
 
 export interface WorkTreeProps {
@@ -35,7 +35,8 @@ export interface WorkTreeProps {
   onOpen: (node: SpaceNode) => void;
   onChat: () => void;
 }
-type Inputs = Pick<WorkTreeProps, "projectId" | "canWrite" | "overview" | "records" | "loading"> & {
+type Inputs = Pick<WorkTreeProps, "projectId" | "canWrite" | "overview" | "loading"> & {
+  timeline: WorkTimeline;
   enabled: boolean;
   api: PacApi;
   stop: number | null;
@@ -44,8 +45,8 @@ type Inputs = Pick<WorkTreeProps, "projectId" | "canWrite" | "overview" | "recor
 // Compute the ruler and the local recap together. A later model response can
 // enrich only the exact selection that requested it, never the next one.
 export function useWorkPresentation(props: Inputs) {
-  const records = treeRecords(props.overview, props.records);
-  const clock = decisionClock(props.overview, records, props.stop);
+  const { records, clockAt } = props.timeline;
+  const clock = clockAt(props.overview, props.stop);
   const { moments, at, cutoff, selected, project } = clock;
   const snapshot = workSnapshot(project, clock.records, cutoff);
   const work = snapshot.work;

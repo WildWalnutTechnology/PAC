@@ -3,6 +3,9 @@ const root = "/pac/space";
 
 export const SPACE = {
   list: root,
+  /** GET/POST personal project organization for this account on this computer. */
+  layout: "/pac/project-spaces",
+  factory: "/pac/factory/tasks",
   collaboration: (id: string) => `/pac/project-spaces/${encodeURIComponent(id)}/collaboration`,
   workMap: (id: string) => `/pac/project-spaces/${encodeURIComponent(id)}/work-map`,
   workSummary: (id: string) => `/pac/project-spaces/${encodeURIComponent(id)}/work-summary`,
@@ -273,6 +276,10 @@ export interface SupervisorTask {
   prompt: string;
   botId?: string;
   sessionId?: string;
+  /** Set only when the plan chose them. */
+  engine?: string;
+  model?: string;
+  effort?: string;
   state: "queued" | "dispatching" | "running" | "waiting" | "completed" | "failed" | "skipped";
   result?: string;
 }
@@ -305,4 +312,59 @@ export interface SupervisorStatus {
 export interface SupervisorConversation {
   bot: string;
   thread: string;
+}
+
+// Client-local environment keys and collapsed state never cross devices.
+export interface ProjectLayout {
+  readonly groups: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly projects: readonly string[];
+  }[];
+  readonly order: readonly string[];
+}
+export interface ProjectLayoutSnapshot extends ProjectLayout {
+  readonly revision: number;
+}
+
+export function isProjectLayoutSnapshot(value: unknown): value is ProjectLayoutSnapshot {
+  if (!value || typeof value !== "object") return false;
+  const { revision, groups, order } = value as Partial<ProjectLayoutSnapshot>;
+  const id = (s: unknown): s is string =>
+    typeof s === "string" &&
+    s.length > 0 &&
+    s.length <= 256 &&
+    !Array.from(s).some((c) => c.charCodeAt(0) < 32);
+  if (
+    typeof revision !== "number" ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    !Array.isArray(groups) ||
+    groups.length > 512 ||
+    !Array.isArray(order) ||
+    order.length > 10000 ||
+    !order.every(id) ||
+    new Set(order).size !== order.length
+  )
+    return false;
+  const ids = new Set<string>(),
+    members = new Set<string>();
+  for (const group of groups) {
+    if (
+      !group ||
+      !id(group.id) ||
+      ids.has(group.id) ||
+      !id(group.name) ||
+      !group.name.trim() ||
+      !Array.isArray(group.projects) ||
+      !group.projects.length
+    )
+      return false;
+    ids.add(group.id);
+    for (const project of group.projects) {
+      if (!id(project) || members.has(project) || members.size >= 10000) return false;
+      members.add(project);
+    }
+  }
+  return true;
 }

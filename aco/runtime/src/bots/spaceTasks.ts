@@ -7,6 +7,67 @@ import { activePrivateTask, privateTask } from "./homeMemory.ts";
 import { object, request, type MausEndpoint } from "./openMausHost.ts";
 import type { BotStore } from "./store.ts";
 
+export function spaceSendId(
+  projectId: string,
+  botId: string,
+  requestId: string,
+  replacedTaskId?: string,
+) {
+  const key = ["pac-space", projectId, botId, requestId];
+  if (replacedTaskId !== undefined) key.push(replacedTaskId);
+  return NodeCrypto.createHash("sha256").update(JSON.stringify(key)).digest("base64url");
+}
+
+export function invitationReply(
+  history: Record<string, unknown>[],
+  sendId: string,
+  known?: string,
+) {
+  const user = history.find((m) => m.role === "user" && m.sendId === sendId);
+  const request = known ?? (typeof user?.id === "string" ? user.id : undefined);
+  const terminal =
+    request &&
+    history.findLast(
+      (m) => m.role === "bot" && m.requestMessageId === request && m.turnTerminal === true,
+    );
+  if (
+    terminal &&
+    terminal.turnSucceeded === true &&
+    terminal.kind === "text" &&
+    typeof terminal.text === "string"
+  )
+    return { status: "completed", text: terminal.text, request };
+  return { status: user?.requestCancelled || terminal ? "failed" : "running", text: "", request };
+}
+
+// Recover a turn even when Home finished while ACO was offline. Only keep candidate
+// terminal messages across pages, never correlate by position or message text.
+export async function findInvitationReply(
+  fetchPage: (before?: string) => Promise<Record<string, unknown>>,
+  sendId: string,
+  known?: string,
+) {
+  const terminal: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  let before: string | undefined;
+  for (;;) {
+    const page = await fetchPage(before);
+    const history = rows(page.messages);
+    const result = invitationReply([...history, ...terminal], sendId, known);
+    if (
+      result.status !== "running" ||
+      page.hasMore !== true ||
+      history.some((m) => m.role === "user" && (m.sendId === sendId || (known && m.id === known)))
+    )
+      return result;
+    const cursor = history[0]?.id;
+    if (typeof cursor !== "string" || seen.has(cursor)) return result;
+    seen.add(cursor);
+    before = cursor;
+    terminal.push(...history.filter((m) => m.turnTerminal === true && m.role === "bot"));
+  }
+}
+
 interface SpaceSend {
   botId: string;
   projectId: string;
@@ -38,6 +99,17 @@ export function spaceBinding(db: BotStore, id: string, thread: string) {
   return { projectId: owner[0], cwd: owner[1] };
 }
 
+function conversationApproval(task: Record<string, unknown>, bot: Record<string, unknown>) {
+  const approvalMode =
+    task.approvalMode ??
+    (task.autoApprove === undefined
+      ? bot.approvalMode
+      : task.autoApprove === true
+        ? "auto"
+        : "ask");
+  return typeof approvalMode === "string" ? approvalMode : "ask";
+}
+
 /** Resolves both the active private conversation thread and (when applicable) its bound Space project. */
 export async function activeBotConversation(db: BotStore, ep: MausEndpoint, id: string) {
   const active = await activePrivateTask(ep, id);
@@ -53,17 +125,10 @@ export async function activeBotConversation(db: BotStore, ep: MausEndpoint, id: 
   const owner = spaceBinding(db, id, active.thread);
   if (owner && owner.cwd !== active.task.cwd) return undefined;
   const spaceProjectId = owner?.projectId;
-  const approvalMode =
-    active.task.approvalMode ??
-    (active.task.autoApprove === undefined
-      ? active.bot.approvalMode
-      : active.task.autoApprove === true
-        ? "auto"
-        : "ask");
   return {
     threadId: active.thread,
     spaceProjectId,
-    approvalMode: typeof approvalMode === "string" ? approvalMode : "ask",
+    approvalMode: conversationApproval(active.task, active.bot),
     cwd: active.task.cwd,
   };
 }
@@ -104,7 +169,7 @@ export function createSpaceTasks(
     if (!task || !privateTask(bot, taskId) || task.routineRunId) throw missing();
     return task;
   }
-  async function prepareTask(input: Omit<SpaceSend, "text">) {
+  async function prepareTask(input: Omit<SpaceSend, "text">, recoverMissing = false) {
     const { botId, projectId, requestId } = input;
     const { ep, bot, path, id } = await resolve(botId);
     if (bot.paused || store().getBot(botId)?.paused)
@@ -114,14 +179,25 @@ export function createSpaceTasks(
     await prepare?.(ep, bot);
     if (homeIdForBot(botId) !== id) throw missing();
     const cwd = NodePath.resolve(input.cwd);
-    const sendId = NodeCrypto.createHash("sha256")
-      .update(JSON.stringify(["pac-space", projectId, botId, requestId]))
-      .digest("base64url");
+    const owner = JSON.stringify([projectId, cwd]);
+    // Only an explicit supervisor open may replace a deleted, previously owned task.
+    // Never redirect sends, or treat a present but inaccessible task as deleted.
+    const previous = input.taskId;
+    const replace =
+      recoverMissing &&
+      previous !== undefined &&
+      Array.isArray(bot.tasks) &&
+      bot.tasks.every((task) => {
+        const thread = object(task).threadId;
+        return typeof thread === "string" && thread !== previous;
+      }) &&
+      store().getSetting(binding(id, previous)) === owner;
+    const sendId = spaceSendId(projectId, botId, requestId, replace ? previous : undefined);
     // OpenMausBot deduplicates both creation and message delivery by sendId.
     // Do not change the Bot's default folder or switch its active conversation.
     const task =
-      input.taskId !== undefined
-        ? lookup(bot, input.taskId)
+      previous !== undefined && !replace
+        ? lookup(bot, previous)
         : object(
             (
               await request(ep, path + "/tasks", {
@@ -137,21 +213,41 @@ export function createSpaceTasks(
     if (typeof taskId !== "string" || !privateTask({ tasks: [task] }, taskId) || task.routineRunId)
       throw missing();
     const key = binding(id, taskId);
-    const owner = JSON.stringify([projectId, cwd]);
     const saved = store().getSetting(key);
     if (
       task.cwd !== cwd ||
-      (saved !== owner && (saved !== undefined || input.taskId !== undefined))
+      (saved !== owner && (saved !== undefined || (previous !== undefined && !replace)))
     )
       throw new PacHttpError(409, "task_mismatch", "Space task or working folder changed");
     if (!saved) store().setSetting(key, owner);
     return { ep, path, id, taskId, sendId };
   }
+  async function boundTask(botId: string, taskId: string, project: { id: string; path: string }) {
+    const { ep, bot, id, queued } = await resolve(botId);
+    const task = lookup(bot, taskId);
+    const cwd = NodePath.resolve(project.path);
+    if (
+      task.cwd !== cwd ||
+      store().getSetting(binding(id, taskId)) !== JSON.stringify([project.id, cwd])
+    )
+      throw missing();
+    return { ep, bot, id, queued, task };
+  }
   return {
     turnContext,
+    async approvalMode(
+      botId: string,
+      taskId: string,
+      project: { id: string; path: string },
+      homeBot: string,
+    ) {
+      const { bot, id, task } = await boundTask(botId, taskId, project);
+      if (id !== homeBot || bot.paused) throw missing();
+      return conversationApproval(task, bot);
+    },
     sandboxCheck: createSandboxCheck(),
     async open(input: Omit<SpaceSend, "text">) {
-      const { id, taskId } = await prepareTask(input);
+      const { id, taskId } = await prepareTask(input, true);
       return { bot: id, thread: taskId };
     },
     async send(input: SpaceSend) {
@@ -168,15 +264,35 @@ export function createSpaceTasks(
       });
       return { taskId };
     },
+    async reply(
+      botId: string,
+      taskId: string,
+      project: { id: string; path: string },
+      requestId: string,
+      known?: string,
+    ) {
+      const { ep, id, task, queued } = await boundTask(botId, taskId, project);
+      const url = "threads/" + taskId + "/messages?limit=100";
+      const sendId = spaceSendId(project.id, botId, requestId);
+      const active = !!(
+        task.busy ||
+        task.waitingForTeammates ||
+        rows(queued[taskId]).length ||
+        task.activity === "waiting-on-you"
+      );
+      const result = await findInvitationReply(
+        (before) => request(ep, before ? url + "&before=" + encodeURIComponent(before) : url),
+        sendId,
+        known,
+      );
+      if (!active && result.status === "running") throw missing();
+      if (homeIdForBot(botId) !== id) throw missing();
+      if (result.status === "running" && task.activity === "waiting-on-you")
+        result.status = "waiting";
+      return result;
+    },
     async read(botId: string, taskId: string, project: { id: string; path: string }) {
-      const { ep, bot, id, queued } = await resolve(botId);
-      const task = lookup(bot, taskId);
-      const cwd = NodePath.resolve(project.path);
-      if (
-        task.cwd !== cwd ||
-        store().getSetting(binding(id, taskId)) !== JSON.stringify([project.id, cwd])
-      )
-        throw missing();
+      const { ep, id, queued, task } = await boundTask(botId, taskId, project);
       const page = await request(ep, "threads/" + taskId + "/messages?limit=100");
       if (homeIdForBot(botId) !== id) throw missing();
       const history = rows(page.messages);

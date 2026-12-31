@@ -1,28 +1,14 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  COMPUTER,
-  isComputerSiteOrigin,
-  type ComputerFocusBrowserRequest,
-  type ComputerOpenSiteRequest,
-} from "@t3tools/pac-contracts";
+import { isComputerSiteOrigin } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  CheckIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  MonitorIcon,
-  ShieldQuestionMarkIcon,
-  XIcon,
-} from "lucide-react";
-import { useState } from "react";
+import { ExternalLinkIcon, MonitorIcon, ShieldQuestionMarkIcon, XIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
 import { toastManager } from "~/components/ui/toast";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { ensureLocalApi } from "~/localApi";
-
-import type { PacApi } from "../api";
 
 // Neither destination needs the remote tab's sign-in redirect or challenge parameters.
 function siteOrigin(url: string) {
@@ -105,7 +91,7 @@ function VerificationSheet({
         <ShieldQuestionMarkIcon size={20} />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25" />
+        <Dialog.Backdrop data-phone-site-dim="" className="fixed inset-0 z-50 bg-black/25" />
         <Dialog.Popup data-phone-site-sheet="">
           <header>
             <Dialog.Close aria-label={gt`Close`}>
@@ -120,7 +106,7 @@ function VerificationSheet({
             onClick={() => copyToClipboard(origin)}
           >
             <span className="truncate">{origin}</span>
-            {isCopied ? <CheckIcon size={19} /> : <CopyIcon size={19} />}
+            <PacMorphIcon name={isCopied ? "check" : "copy"} size={20} />
           </button>
           {onComputer && (
             <Dialog.Close onClick={() => onComputer(origin)}>
@@ -143,55 +129,5 @@ function VerificationSheet({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-export function ComputerSiteBar(props: {
-  readonly origin: string;
-  readonly api: PacApi;
-  readonly lease: ComputerFocusBrowserRequest | null;
-}) {
-  const gt = useGT();
-  const [state, setState] = useState<"ready" | "opening" | "opened" | "failed">("ready");
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    onError: (error) => toastManager.add({ type: "error", title: error.message }),
-  });
-  const { origin, lease } = props;
-  if (state === "opened" || !isComputerSiteOrigin(origin)) return null;
-  const openSite = async () => {
-    if (!lease || state === "opening") return;
-    setState("opening");
-    try {
-      const result = await props.api.post<{ ok: boolean }>(COMPUTER.openSite, {
-        origin,
-        ...lease,
-      } satisfies ComputerOpenSiteRequest);
-      setState(result.ok ? "opened" : "failed");
-    } catch {
-      setState("failed");
-    }
-  };
-  return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-pac-fg/8 bg-pac-card px-3 py-2 text-xs">
-      <span className="select-text break-all font-pac-mono">{origin}</span>
-      <Button
-        size="icon-xs"
-        variant="ghost-muted"
-        aria-label={isCopied ? gt`Copied` : gt`Copy address`}
-        onClick={() => copyToClipboard(origin)}
-      >
-        {isCopied ? <CheckIcon /> : <CopyIcon />}
-      </Button>
-      <span role="status" className="ms-auto text-pac-muted">
-        {state === "failed" ? (
-          <T>Could not open the site. Copy the address and paste it into Chrome.</T>
-        ) : null}
-      </span>
-      {lease ? (
-        <Button size="sm" disabled={state === "opening"} onClick={() => void openSite()}>
-          <T>Open in Chrome</T>
-        </Button>
-      ) : null}
-    </div>
   );
 }

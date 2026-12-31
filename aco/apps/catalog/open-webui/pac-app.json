@@ -1,0 +1,45 @@
+{
+  "id": "catalog.open-webui",
+  "version": "0.13.4.1",
+  "minAcoVersion": "0.5.48",
+  "description": "给模型一个聊天界面：接 OpenAI 兼容接口或本机的 Ollama，带对话记录、知识库和多人账号。",
+  "category": "ai",
+  "tags": [
+    "local-llm",
+    "self-hosted"
+  ],
+  "featured": {
+    "headline": "你自己的 AI 聊天界面，\n跑在你的工作电脑上",
+    "body": "Open WebUI 一键部署到工作电脑，\n对话和知识库都留在你自己的磁盘里。"
+  },
+  "homepage": "https://openwebui.com",
+  "source": "https://github.com/open-webui/open-webui",
+  "license": "BSD-3-Clause (Open WebUI License)",
+  "ui": {
+    "title": "Open WebUI",
+    "icon": "message-square",
+    "entry": "/"
+  },
+  "runtime": {
+    "image": "ghcr.io/pac/open-webui:0.13.4.1",
+    "port": 8080,
+    "health": "/health",
+    "env": {
+      "WEBUI_AUTH": "true",
+      "ENABLE_OLLAMA_API": "false",
+      "SCARF_NO_ANALYTICS": "true",
+      "DO_NOT_TRACK": "true",
+      "ANONYMIZED_TELEMETRY": "false"
+    }
+  },
+  "data": {
+    "volumes": [
+      "/app/backend/data"
+    ]
+  },
+  "needs": {
+    "memory_mb": 2048,
+    "network": "egress",
+    "idle_stop": "1h"
+  }
+}

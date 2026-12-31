@@ -35,6 +35,7 @@ export const COMPUTER = {
   status: "/pac/computer/status", // GET -> ComputerStatus (never starts the desktop)
   start: "/pac/computer/start", // POST -> ComputerStatus (starts it, waits up to ~20 s)
   restart: "/pac/computer/restart", // POST -> ComputerStatus
+  stop: "/pac/computer/stop", // POST -> ComputerStatus. Ends Chrome and every program on it. The next open starts it again.
   focusBrowser: "/pac/computer/focus-browser", // POST ComputerFocusBrowserRequest -> { ok: true }
   openSite: "/pac/computer/open-site", // POST ComputerOpenSiteRequest -> { ok: true }
   events: "/pac/computer/events", // GET ?viewerId=&activity=sync text/event-stream: ComputerEvent. Activity resume is opt-in.
@@ -58,10 +59,12 @@ export interface ComputerMediaViewer {
 /** The current personal desktop controller can bring its Chrome window to the front. */
 export interface ComputerFocusBrowserRequest extends ComputerMediaViewer {
   expectedGeneration: number;
+  /** A reconnect can refocus a live window but must not start a desktop or reopen Chrome. */
+  existingOnly?: boolean;
 }
 
 /** A viewer opens the site home page in the personal desktop, without sharing the original URL. */
-export interface ComputerOpenSiteRequest extends ComputerFocusBrowserRequest {
+export interface ComputerOpenSiteRequest extends Omit<ComputerFocusBrowserRequest, "existingOnly"> {
   origin: string;
 }
 

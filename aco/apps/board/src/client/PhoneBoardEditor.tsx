@@ -8,6 +8,7 @@ import {
   PlaitPointerType,
   Transforms,
   canSetZIndex,
+  clearSelectedElement,
   deleteFragment,
   duplicateElements,
   getSelectedElements,
@@ -26,7 +27,7 @@ import { saveAsJSON, loadFromJSON } from "../../vendor/drawnix/src/data/json";
 import { fitPhoneBoard } from "./boardTouch";
 
 import { BoardIcon } from "./BoardIcon";
-import { BoardDialog, BoardRecordActions, type PhoneBoardActions } from "./PhoneBoardLibrary";
+import { BoardDialog, BoardRecordActions, type PhoneBoardActions, type BoardStart } from "./PhoneBoardLibrary";
 import { DiagramImport, BoardExport } from "./PhoneBoardTransfer";
 
 const insertTools = [
@@ -39,10 +40,9 @@ const insertTools = [
 ] as const;
 const tools = [
   { id: "pointer", label: ui("选择") },
-  { id: "hand", label: ui("移动画布") },
+  { id: "hand", label: ui("平移") },
   { id: "pen", label: ui("画笔") },
   { id: "shapes", label: ui("图形") },
-  { id: "mind", label: ui("思维导图") },
   { id: "text", label: ui("文本") },
   { id: "plus", label: ui("插入") },
 ] as const;
@@ -71,7 +71,6 @@ const colors = [
 type Tool = (typeof tools)[number]["id"] | (typeof insertTools)[number]["id"];
 type Menu =
   | "more"
-  | "title"
   | "zoom"
   | "pen"
   | "color"
@@ -82,12 +81,19 @@ type Menu =
   | "imageExport"
   | "open";
 
+export function initialPointer(tool?: BoardStart): DrawnixPointerType {
+  if (tool === "pen") return FreehandShape.feltTipPen;
+  if (tool === "mind") return MindPointerType.mind;
+  if (tool === "text") return BasicShapes.text;
+  return PlaitPointerType.selection;
+}
+
 function toolFor(pointer: DrawnixPointerType) {
   if (pointer === PlaitPointerType.hand) return "hand";
   if (pointer === PlaitPointerType.selection) return "pointer";
   if (pointer === FreehandShape.feltTipPen || pointer === FreehandShape.eraser) return "pen";
   if (pointer === BasicShapes.text) return "text";
-  if (pointer === MindPointerType.mind) return "mind";
+  if (pointer === MindPointerType.mind) return "plus";
   return "shapes";
 }
 
@@ -111,17 +117,21 @@ export function PhoneBoardEditor({
   const selected = getSelectedElements(board);
   const editing = PlaitBoard.hasBeenTextEditing(board);
   const active = toolFor(appState.toolState.pointer);
-  const activeTool =
-    selected.length && active === "pointer"
-      ? selected[0].type === "mindmap"
-        ? "mind"
-        : "shapes"
-      : active;
+  const erasing = appState.toolState.pointer === FreehandShape.eraser;
+  const hint = active === "pointer" ? ui("点下方工具开始绘制") :
+    active === "hand" ? ui("单指平移，双指缩放") :
+    active === "plus" ? ui("轻点空白处放置导图") :
+    active === "text" ? ui("轻点空白处输入文字") :
+    active === "pen" ? erasing ? "" : ui("在画布上滑动绘制") : ui("拖动画出图形");
   const canFill = selected.some((element) => isClosedElement(board, element));
   const zoom = board.viewport?.zoom ?? 1;
   const percent = Math.round(zoom * 100) + "%";
   const preset = appState.toolState.freehandPresets[appState.toolState.activeFreehandPresetIndex];
   const close = () => setMenu(undefined);
+  const finishSelection = () => {
+    clearSelectedElement(board);
+    Transforms.setSelection(board, null);
+  };
   const transfer = async (read: boolean) => {
     try {
       if (read) {
@@ -209,29 +219,23 @@ export function PhoneBoardEditor({
         <button
           type="button"
           className="board-pill board-document-title"
-          onClick={() => setMenu("title")}
-          aria-label={ui("画板选项，{0}", record.title)}
+          onClick={() => setMenu("zoom")}
+          aria-label={ui("{0}，缩放 {1}", record.title, percent)}
         >
+          <span>{record.title}<small>{percent}</small></span>
           <BoardIcon icon="down" size={18} />
-          <span>{record.title}</span>
         </button>
-        <button
-          type="button"
-          className="board-circle"
-          onClick={() => board.undo()}
-          aria-label={ui("撤销")}
-          disabled={!board.history.undos.length}
-        >
-          <BoardIcon icon="undo" />
-        </button>
-        <button
-          type="button"
-          className="board-circle"
-          onClick={() => setMenu("more")}
-          aria-label={ui("更多")}
-        >
-          <BoardIcon icon="more" />
-        </button>
+        <div className="board-pill board-history">
+          <button type="button" onClick={() => board.undo()} aria-label={ui("撤销")} disabled={!board.history.undos.length}>
+            <BoardIcon icon="undo" />
+          </button>
+          <button type="button" onClick={() => board.redo()} aria-label={ui("重做")} disabled={!board.history.redos.length}>
+            <BoardIcon icon="redo" />
+          </button>
+          <button type="button" onClick={() => setMenu("more")} aria-label={ui("更多")}>
+            <BoardIcon icon="more" />
+          </button>
+        </div>
       </header>
       {error && (
         <button
@@ -243,92 +247,80 @@ export function PhoneBoardEditor({
           {error}
         </button>
       )}
-      {selected.length > 0 && !editing && (
-        <div role="group" aria-label={ui("所选图形")} className="board-pill board-selection">
+      {!board.children.length && !editing && hint && (
+        <p className="board-hint" role="status">{hint}</p>
+      )}
+      {!editing && (selected.length > 0 ? (
+        <div role="toolbar" aria-label={ui("所选图形")} className="board-pill board-tools">
           <button type="button" aria-label={ui("复制图形")} onClick={() => duplicateElements(board)}>
-            <BoardIcon icon="copy" />
+            <BoardIcon icon="copy" /><span className="board-tool-label">{ui("复制")}</span>
           </button>
-          <button
-            type="button"
-            aria-label={ui("颜色")}
-            onClick={() => {
-              setPaint(canFill ? "fill" : "stroke");
-              setMenu("color");
-            }}
-          >
-            <BoardIcon icon="color" />
+          <button type="button" onClick={() => { setPaint(canFill ? "fill" : "stroke"); setMenu("color"); }}>
+            <BoardIcon icon="color" /><span className="board-tool-label">{ui("颜色")}</span>
           </button>
-          <button
-            type="button"
-            aria-label={ui("置于顶层")}
-            disabled={!canSetZIndex(board)}
-            onClick={() => Transforms.moveToTop(board)}
-          >
-            <BoardIcon icon="front" />
+          <button type="button" aria-label={ui("置于顶层")} disabled={!canSetZIndex(board)} onClick={() => Transforms.moveToTop(board)}>
+            <BoardIcon icon="front" /><span className="board-tool-label">{ui("置顶")}</span>
           </button>
-          <button
-            type="button"
-            aria-label={ui("删除图形")}
-            className="board-danger"
-            onClick={() => deleteFragment(board)}
-          >
-            <BoardIcon icon="delete" />
+          <button type="button" aria-label={ui("删除图形")} className="board-danger" onClick={() => deleteFragment(board)}>
+            <BoardIcon icon="delete" /><span className="board-tool-label">{ui("删除")}</span>
+          </button>
+          <button type="button" className="board-done" aria-label={ui("取消选择")} onClick={finishSelection}>
+            <BoardIcon icon="check" /><span className="board-tool-label">{ui("完成")}</span>
           </button>
         </div>
-      )}
-      <div className="board-canvas-zoom">
-        <button
-          type="button"
-          className="board-pill"
-          onClick={() => setMenu("zoom")}
-          aria-label={ui("缩放 {0}", percent)}
-        >
-          <BoardIcon icon="down" size={18} />
-          {percent}
-        </button>
-        <button
-          type="button"
-          className="board-circle"
-          onClick={() => fitPhoneBoard(board)}
-          aria-label={ui("适合窗口")}
-        >
-          <BoardIcon icon="fit" />
-        </button>
-      </div>
-      <div role="toolbar" className="board-pill board-tools" aria-label={ui("画板工具")}>
-        {tools.map(({ id, label }) => (
-          <button
-            type="button"
-            key={id}
-            aria-label={label}
-            aria-pressed={activeTool === id}
-            onClick={() => activate(id)}
-          >
-            <BoardIcon icon={id} size={23} />
+      ) : active === "pen" ? (
+        <div role="toolbar" className="board-pill board-tools" aria-label={ui("绘制工具")}>
+          <button type="button" aria-pressed={!erasing} onClick={() => choose(FreehandShape.feltTipPen)}>
+            <BoardIcon icon="pen" /><span className="board-tool-label">{ui("画笔")}</span>
           </button>
-        ))}
-      </div>
-      {(menu === "more" || menu === "title") && (
+          <button type="button" onClick={() => setMenu("pen")}>
+            <span className="board-stroke" style={{ background: preset?.strokeColor }} /><span className="board-tool-label">{ui("颜色")}</span>
+          </button>
+          <button type="button" onClick={() => setMenu("pen")}>
+            <span className="board-weight">{preset?.strokeWidth ?? 2}</span><span className="board-tool-label">{ui("粗细")}</span>
+          </button>
+          <button type="button" aria-pressed={erasing} onClick={() => choose(FreehandShape.eraser)}>
+            <BoardIcon icon="eraser" /><span className="board-tool-label">{ui("橡皮")}</span>
+          </button>
+          <button type="button" className="board-done" onClick={() => choose(PlaitPointerType.selection)}>
+            <BoardIcon icon="check" /><span className="board-tool-label">{ui("完成")}</span>
+          </button>
+        </div>
+      ) : (
+        <div role="toolbar" className="board-pill board-tools" aria-label={ui("画板工具")}>
+          {tools.map(({ id, label }) => (
+            <button
+              type="button"
+              key={id}
+              aria-label={id === "hand" ? ui("平移画布") : label}
+              aria-pressed={active === id}
+              onClick={() => activate(id)}
+            >
+              <BoardIcon icon={id === "plus" && active === id ? "mind" : id} size={21} />
+              <span className="board-tool-label">{id === "plus" && active === id ? ui("导图") : label}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+      {menu === "more" && (
         <BoardRecordActions record={record} actions={actions} close={close}>
-          {menu === "title" && (
-            <div className="board-group">
-              <label>
-                {ui("画板主题")}
-                <ThemePicker />
-              </label>
-              <button
-                type="button"
-                onClick={() => (board.children.length ? setMenu("open") : void transfer(true))}
-              >
-                <BoardIcon icon="markdown" />
-                {ui("打开画板文件")}
-              </button>
-              <button type="button" onClick={() => void transfer(false)}>
-                <BoardIcon icon="copy" />
-                {ui("另存为画板文件")}
-              </button>
-            </div>
-          )}
+          <div className="board-group">
+            <label>
+              {ui("画板主题")}
+              <ThemePicker />
+            </label>
+            <button
+              type="button"
+              onClick={() => (board.children.length ? setMenu("open") : void transfer(true))}
+            >
+              <BoardIcon icon="markdown" />
+              {ui("打开画板文件")}
+            </button>
+            <button type="button" onClick={() => void transfer(false)}>
+              <BoardIcon icon="copy" />
+              {ui("另存为画板文件")}
+            </button>
+          </div>
           <div className="board-group">
             <button
               type="button"
@@ -339,41 +331,16 @@ export function PhoneBoardEditor({
               {ui("导出图片")}
               <BoardIcon icon="next" />
             </button>
-            <button
-              type="button"
-              disabled={!board.history.redos.length}
-              onClick={() => {
-                board.redo();
-                close();
-              }}
-            >
-              <BoardIcon icon="redo" />
-              {ui("重做")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                back();
-              }}
-            >
-              <BoardIcon icon="grid" />
-              {ui("我的画板")}
-            </button>
           </div>
         </BoardRecordActions>
       )}
       {menu === "open" && (
-        <BoardDialog title={ui("打开画板文件")} close={close}>
+        <BoardDialog title={ui("打开画板文件")} close={() => setMenu("more")}>
           <p>{ui("打开文件将替换当前画板的内容。是否继续？")}</p>
-          <div className="board-group">
-            <button type="button" onClick={() => void transfer(true)}>
-              {ui("选择文件")}
-            </button>
-            <button type="button" onClick={close}>
-              {ui("取消")}
-            </button>
-          </div>
+          <footer>
+            <button type="button" onClick={close}>{ui("取消")}</button>
+            <button type="button" onClick={() => void transfer(true)}>{ui("选择文件")}</button>
+          </footer>
         </BoardDialog>
       )}
       {menu === "insert" && (
@@ -431,6 +398,12 @@ export function PhoneBoardEditor({
       )}
       {menu === "zoom" && (
         <BoardDialog title={ui("缩放")} close={close}>
+          <div className="board-group">
+            <button type="button" onClick={() => { fitPhoneBoard(board); close(); }}>
+              <BoardIcon icon="fit" />
+              {ui("适合窗口")}
+            </button>
+          </div>
           <div className="board-group board-zoom-options">
             <button
               type="button"
@@ -479,7 +452,7 @@ export function PhoneBoardEditor({
           ) : (
             <div className="board-group">
               <label>
-                {ui("粗细")}
+                {ui("粗细")} {preset?.strokeWidth ?? 2}
                 <input
                   type="range"
                   aria-label={ui("粗细")}
@@ -489,9 +462,9 @@ export function PhoneBoardEditor({
                   onChange={(event) => setPen({ strokeWidth: Number(event.target.value) })}
                 />
               </label>
-              <button type="button" onClick={() => choose(FreehandShape.eraser)}>
-                <BoardIcon icon="eraser" />
-                {ui("橡皮擦")}
+              <button type="button" onClick={() => choose(FreehandShape.feltTipPen)}>
+                <BoardIcon icon="pen" />
+                {ui("使用画笔")}
               </button>
             </div>
           )}
@@ -501,6 +474,7 @@ export function PhoneBoardEditor({
                 type="button"
                 key={color}
                 aria-label={label}
+                aria-pressed={menu === "pen" ? preset?.strokeColor === color : undefined}
                 onClick={() => updateColor(color)}
               >
                 <span style={{ background: color }} />
@@ -510,9 +484,9 @@ export function PhoneBoardEditor({
         </BoardDialog>
       )}
       {(menu === "markdown" || menu === "mermaid") && (
-        <DiagramImport board={board} type={menu} close={close} />
+        <DiagramImport board={board} type={menu} close={close} cancel={() => setMenu("insert")} />
       )}
-      {menu === "imageExport" && <BoardExport title={record.title} board={board} close={close} />}
+      {menu === "imageExport" && <BoardExport title={record.title} board={board} close={() => setMenu("more")} />}
     </div>
   );
 }

@@ -1,5 +1,8 @@
+
+
 import type { SpaceSummary } from "@t3tools/pac-contracts";
 import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities";
+import { useStoredThreadOrders } from "../shell/usePacThreadOrders";
 import { useWorkspaceTrees } from "../shell/useWorkspaceTrees";
 import { useProjectOrganization } from "../shell/useProjectOrganization";
 import { buildPacSidebarModel, projectListThreads } from "../shell/workspaceSidebar.logic";
@@ -18,10 +21,15 @@ export function useSpaceProjectGroups(
   const userKey = usePacWorkspaceSidebarStore((state) => state.userKey);
   const collapsed = usePacWorkspaceSidebarStore((state) => state.collapsedSections);
   const setCollapsed = usePacWorkspaceSidebarStore((state) => state.setSectionCollapsed);
-  const { workOrder, projectByThread } = useProjectOrganization(userKey);
+  const { workOrder, setWorkOrder, projectByThread } = useProjectOrganization(userKey);
   const treeLayouts = useWorkspaceTrees(userKey, projects);
+
+  const [threadOrderByProject] = useStoredThreadOrders(userKey);
   const threads = projectListThreads(
-    useQuietThreadShells().filter((thread) => thread.environmentId === computer.environmentId),
+    useQuietThreadShells().filter(
+      (thread) =>
+        thread.environmentId === computer.environmentId && (true),
+    ),
     useDelegatedUnderParent(),
   );
   const model = buildPacSidebarModel({
@@ -42,6 +50,8 @@ export function useSpaceProjectGroups(
     selectedComputerIds: null,
     pinnedPlacement: "first",
     treeLayouts,
+    threadOrderByProject:
+      ((undefined)),
     collapsedProjectKeys: {},
     projectOrder: workOrder,
     projectByThread,
@@ -49,7 +59,7 @@ export function useSpaceProjectGroups(
     activeThreadKey: null,
   });
   const { byProject, additionalSpaces } = spaceProjectLinks(projects, spaces);
-  const { groups, sections } = useSpaceSections(
+  const { groups, sections, pinned, setPins } = useSpaceSections(
     userKey,
     model.projects,
     additionalSpaces,
@@ -65,5 +75,15 @@ export function useSpaceProjectGroups(
       ),
     );
   }
-  return { byProject, sections, toggle, nodes: model.projects };
+  return {
+    byProject,
+    sections,
+    pinned,
+    setPins,
+    toggle,
+    nodes: model.projects,
+    groups,
+    workOrder,
+    setWorkOrder,
+  };
 }

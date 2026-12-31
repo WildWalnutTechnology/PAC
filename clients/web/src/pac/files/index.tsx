@@ -1,5 +1,6 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import { PacSearchInput } from "../PacSearchInput";
-import { useDuoLayout } from "../touch/useDuoLayout";
+
 import { usePacCompact } from "../shell/pacPhone";
 import { FILE_COLOR_TAGS, fileTagLabel } from "./fileColorTags";
 import { BlendIcon } from "lucide-react";
@@ -30,7 +31,7 @@ import {
   type FileRoot,
   PAC_UPLOADS_DIR,
 } from "@t3tools/pac-contracts";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   AppWindowIcon,
@@ -46,7 +47,7 @@ import {
   SearchIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useSidebar } from "~/components/ui/sidebar";
 
 import { cn } from "~/lib/utils";
@@ -61,19 +62,16 @@ import { useFavoriteFolders } from "./useFavoriteFolders";
 import { PacComputerScope, usePacApi, usePacResource, usePacComputer } from "../usePacApi";
 import { carriesDeviceFiles, dropTarget, useDragStore } from "./dragMove";
 import { FilesBrowser, filesHref, type FilesSearch } from "./FilesBrowser";
-import {
-  activeColumnKey,
-  filesSubpath,
-  type FilesLocation,
-  moveBlocked,
-  parseFilesLocation,
-  parentPath,
-} from "./files.logic";
+import { activeColumnKey, filesSubpath, type FilesLocation, moveBlocked, parseFilesLocation, parentPath } from "./files.logic";
 import { FilesViewSwitch, type ViewMode } from "./FilesViewControls";
-import { PhoneFilesBrowse, PhoneFilesTabs } from "./PhoneFilesNavigation";
-import { PhoneFilesHeader } from "./PhoneFilesHeader";
+
+import { type OverviewPosition } from "./PhoneFilesNavigation";
+
+
 import { GRID_CLASS, GridSkeleton } from "./FileViews";
-import { FileGridName, FileTagDot } from "./parts";
+
+
+import { FileGridName, FileTagDot, useDayStampFormatter } from "./parts";
 import { uploadDropped, uploadsFor } from "./uploads";
 import { useFileMoves } from "./useFileMoves";
 import { useRootLabel } from "./labels";
@@ -90,22 +88,54 @@ export function FilesPage(props: PacPageProps) {
   );
 }
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** Only a drill-down within this computer has a Files parent to return to. */
+    pacFileParent?: string;
+  }
+}
+
+type PhoneFileStep = "place" | "child" | "query";
+
 function FilesWorkspace({ subpath }: PacPageProps) {
+  const { computer } = usePacComputer();
+  const parent = useLocation({
+    select: ({ state }) =>
+      (state.pacFileParent),
+  });
+  const index = useLocation({ select: (location) => location.state.__TSR_index });
+  const [lastChild, setLastChild] = useState<number | null>(null);
   const sidebar = useSidebar();
   const navigate = useNavigate();
   const rawSearch = useSearch({ strict: false });
+  const router = useRouter();
+  const computerId = computer?.environmentId;
   return (
     <FilesWorkspaceView
       subpath={subpath}
       rawSearch={rawSearch}
       sidebar={sidebar}
-      navigateTo={(path, search) =>
+      hasFileParent={!!parent && parent === computer?.environmentId}
+      hasFileForward={lastChild !== null && index < lastChild}
+      navigateTo={(path, search, step) => {
+        // A new place starts its own stack. A query replaces the current visit.
+        if (step === "place") setLastChild(null);
+        if (step === "child") setLastChild(index + 1);
         void navigate({
+          ...(step && {
+            replace: step === "query",
+            state:
+              step === "query"
+                ? (true as const)
+                : step === "child" && computer
+                  ? { pacFileParent: computer.environmentId }
+                  : {},
+          }),
           to: "/pac/$",
           params: { _splat: `files/${path}` },
           search: search as never,
-        })
-      }
+        });
+      }}
     />
   );
 }
@@ -117,12 +147,16 @@ export function FilesWorkspaceView({
   rawSearch,
   sidebar,
   navigateTo,
+  hasFileParent,
+  hasFileForward,
   embedded,
 }: {
   subpath: string;
   rawSearch: { q?: unknown; target?: unknown };
   sidebar?: Pick<ReturnType<typeof useSidebar>, "isMobile" | "openMobile" | "setOpenMobile">;
-  navigateTo: (path: string, search: FilesQuery) => void;
+  navigateTo: (path: string, search: FilesQuery, step?: PhoneFileStep) => void;
+  hasFileParent?: boolean;
+  hasFileForward?: boolean;
   embedded?: {
     navigation: { back: (() => void) | null; forward: (() => void) | null };
     controls: ReactNode;
@@ -136,16 +170,23 @@ export function FilesWorkspaceView({
 }) {
   const { computer } = usePacComputer();
   const phone = usePacCompact();
-  const duo = useDuoLayout();
-  const paired = !embedded && !!duo?.split;
+  const phoneFiles = false;
+  const drawer = false;
+  const router = useRouter();
+  const localPosition = useRef<OverviewPosition>(null);
+
+  const [placesOpen, setPlacesOpen] = useState(false);
   // A history entry for another computer must not reopen it or replay its target on this one.
   const route = subpath.split("/");
   const stale = route[0] === ":computer" && route[1] !== computer?.environmentId;
-  const place = stale
-    ? ""
-    : ((!phone || paired) && subpath === ":browse") || (!subpath && phone)
-      ? ":recent"
-      : subpath;
+  // Old phone bookmarks used :browse for the full-screen list of places.
+  const compactTablet = false;
+  const place =
+    stale || (false)
+      ? ""
+      : ((subpath === ":browse")) || (!subpath && compactTablet)
+        ? ":recent"
+        : subpath;
   const [kind, owner, slug] = stale ? [] : route;
   const special = [
     ":pac",
@@ -160,9 +201,7 @@ export function FilesWorkspaceView({
   const links = usePacComputerLinks();
   const [searchInput, setSearchInput] = useState<HTMLInputElement | null>(null);
   const searchAfterClose = useRef(false);
-  const onPlaces = phone
-    ? () => goTo(":browse")
-    : (embedded?.toggle ?? (() => sidebar?.setOpenMobile(!sidebar.openMobile)));
+  const openPlaces = ((((embedded?.toggle ?? (() => sidebar?.setOpenMobile(!sidebar.openMobile))))));
   const targetPath = !stale && typeof rawSearch.target === "string" ? rawSearch.target : "";
   const device =
     slug && owner ? links[owner]?.devices.find((entry) => entry.slug === slug) : undefined;
@@ -192,89 +231,75 @@ export function FilesWorkspaceView({
     !stale && typeof rawSearch.q === "string" && rawSearch.q.trim() !== ""
       ? { q: rawSearch.q }
       : {};
-  const goTo = (path: string, query: FilesQuery = {}) => navigateTo(path, query);
-  const openSearch = () => {
-    if (searchInput) searchInput.focus();
-    else {
-      searchAfterClose.current = true;
-      goTo(":recent");
-    }
+  const goTo = (path: string, query: FilesQuery = {}, step: PhoneFileStep = "child") => {
+    if (placesOpen) setPlacesOpen(false);
+    navigateTo(path, query, (undefined));
   };
+  // The full list is the phone tab root. A window or split layout already has its own column.
+  const standalone = false;
+  const overview = false;
+  const onPlaces = (openPlaces);
+  // The normal browser registers its own back step, including search and selection.
+
   const mountSearch = (input: HTMLInputElement | null) => {
     setSearchInput(input);
-    if (phone && input && searchAfterClose.current) {
-      searchAfterClose.current = false;
-      input.focus();
-    }
+
   };
   const go = (next: FilesLocation, search?: FilesSearch) => goTo(filesSubpath(next), search);
   const roots = useRoots();
+  const shortcutRef = useRef<HTMLDivElement>(null);
+  const placeStep = ("place");
   const openComputer = (target: PacComputer, path: string, deviceSlug?: string) => {
-    goTo(`:computer/${target.environmentId}${deviceSlug ? "/" + deviceSlug : ""}`, {
-      target: path,
-    });
+    goTo(
+      `:computer/${target.environmentId}${deviceSlug ? "/" + deviceSlug : ""}`,
+      {
+        target: path,
+      },
+      placeStep,
+    );
   };
-  return (
+  const tabs =
+    (null);
+  const column = ((
+    <FilesColumn
+      shortcutRef={shortcutRef}
+      phoneMode={((null))}
+      placesOpen={placesOpen}
+      setPlacesOpen={setPlacesOpen}
+      windowColumn={embedded}
+      place={place}
+      targetPath={targetPath}
+      openComputer={openComputer}
+      goTo={(path) => goTo(path, {}, placeStep)}
+      searchFiles={(q) => goTo(":recent", { q })}
+      location={((special && !cloudFolder)) || search.q ? null : location}
+      roots={roots}
+      onGo={(next) => goTo(filesSubpath(next), {}, placeStep)}
+      mobileFinalFocus={() => {
+        if (!searchAfterClose.current) return true;
+        searchAfterClose.current = false;
+        return searchInput ?? true;
+      }}
+      onSearch={
+        searchInput
+          ? () => {
+              if (sidebar?.isMobile && sidebar.openMobile) {
+                searchAfterClose.current = true;
+                sidebar.setOpenMobile(false);
+              } else {
+                searchInput.focus();
+              }
+            }
+          : undefined
+      }
+    />
+  ));
+  const frame = (
     <PacPageFrame
       className={cn(embedded && "relative h-full min-h-0")}
-      column={
-        paired ? (
-          <aside data-duo-column="files">
-            <PhoneFilesBrowse
-              roots={roots.data?.roots ?? []}
-              goTo={goTo}
-              companion
-              currentFolder={cloudFolder ? targetPath : undefined}
-              openFolder={(path, slug) => {
-                if (computer) openComputer(computer, path, slug);
-              }}
-            />
-            <PhoneFilesTabs place={place} goTo={goTo} search={openSearch} />
-          </aside>
-        ) : (
-          !phone && (
-            <FilesColumn
-              windowColumn={embedded}
-              place={place}
-              targetPath={targetPath}
-              openComputer={openComputer}
-              goTo={goTo}
-              location={(special && !cloudFolder) || search.q ? null : location}
-              roots={roots}
-              onGo={(next) => go(next)}
-              mobileFinalFocus={() => {
-                if (!searchAfterClose.current) return true;
-                searchAfterClose.current = false;
-                return searchInput ?? true;
-              }}
-              onSearch={
-                searchInput
-                  ? () => {
-                      if (sidebar?.isMobile && sidebar.openMobile) {
-                        searchAfterClose.current = true;
-                        sidebar.setOpenMobile(false);
-                      } else {
-                        searchInput.focus();
-                      }
-                    }
-                  : undefined
-              }
-            />
-          )
-        )
-      }
+      column={(column)}
     >
-      {phone && !paired && kind === ":browse" ? (
-        <PhoneFilesBrowse
-          roots={roots.data?.roots ?? []}
-          goTo={goTo}
-          onSearchInputMount={mountSearch}
-          onSearch={(q) => goTo(":recent", { q })}
-          openFolder={(path, slug) => {
-            if (computer) openComputer(computer, path, slug);
-          }}
-        />
-      ) : kind === ":projects" ? (
+      {((kind === ":projects" ? (
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
           <FilesSectionHeader
             back={onPlaces}
@@ -323,6 +348,7 @@ export function FilesWorkspaceView({
                 api={api}
                 device={device}
                 path={targetPath || "~"}
+                phoneBack={(undefined)}
                 onNavigate={(target) => goTo(place, { target })}
                 onSearchInputMount={mountSearch}
                 onPlaces={onPlaces}
@@ -357,6 +383,7 @@ export function FilesWorkspaceView({
                 >
                   {kind === ":everything" ? (
                     <FilesEverything
+                      focusOnMount={standalone}
                       key={computer?.environmentId ?? "none"}
                       roots={roots.data?.roots ?? []}
                       modules={system.runtime.modules}
@@ -373,6 +400,9 @@ export function FilesWorkspaceView({
               </section>
             ) : (
               <FilesBrowser
+                phoneFiles={phoneFiles}
+                hasFileParent={!!hasFileParent && !stale}
+                hasFileForward={!!hasFileForward && !stale}
                 {...(embedded
                   ? {
                       windowNavigation: embedded.navigation,
@@ -381,15 +411,14 @@ export function FilesWorkspaceView({
                     }
                   : {})}
                 initialView={
-                  (phone && location.kind === "recent") ||
-                  (!phone && cloudFolder) ||
+                  (((cloudFolder))) ||
                   appRoot ||
                   (location.kind === "folder" && !location.path)
                     ? "grid"
                     : "list"
                 }
                 appRoot={appRoot}
-                onPlaces={onPlaces}
+                onPlaces={(onPlaces)}
                 windowControls={embedded?.controls}
                 key={JSON.stringify([computer?.environmentId, filesHref(location, search)])}
                 location={location}
@@ -401,6 +430,8 @@ export function FilesWorkspaceView({
                 }
                 modules={system.runtime.modules}
                 onGo={(next, nextSearch) => {
+                  // Updating or cancelling a query must not add a second visit to the same folder.
+
                   if (appRoot && next.kind === "folder") {
                     if (next.path === appRoot || next.path.startsWith(appRoot + "/")) {
                       goTo(place, { ...nextSearch, target: next.path });
@@ -414,11 +445,11 @@ export function FilesWorkspaceView({
             )
           }
         </PacComputerGate>
-      )}
-      {phone && !paired && !search.q && kind !== ":everything" && (
-        <PhoneFilesTabs place={place} goTo={goTo} search={openSearch} />
-      )}
+      )))}
     </PacPageFrame>
+  );
+  return (
+    frame
   );
 }
 
@@ -434,7 +465,7 @@ function FilesSectionHeader({
   back: () => void;
 }) {
   const phone = usePacCompact();
-  if (phone) return <PhoneFilesHeader back={back} title={children ?? ""} />;
+
   return (
     <header
       data-pac-section-header=""
@@ -455,6 +486,7 @@ function ColumnItem(props: {
   readonly label: ReactNode;
   readonly active: boolean;
   readonly onClick: () => void;
+  readonly offline?: boolean;
   /**
    * Dragged files can be dropped here: `key` names the place, `accepts` refuses a no-op.
    * `onUpload` takes files dragged in from the device.
@@ -470,11 +502,18 @@ function ColumnItem(props: {
     | undefined;
 }) {
   const over = useDragStore((state) => state.over);
+  const filter = "";
+  if (
+    filter &&
+    (typeof props.label !== "string" || !props.label.toLocaleLowerCase().includes(filter))
+  )
+    return null;
   const dropping = props.drop !== undefined && over === props.drop.key;
   return (
     <button
       type="button"
       aria-current={props.active ? "page" : undefined}
+      disabled={props.offline}
       onClick={props.onClick}
       {...(props.drop
         ? dropTarget(
@@ -505,19 +544,45 @@ function ColumnItem(props: {
   );
 }
 
-function PlacesGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
+function PlacesGroup({
+  title,
+  children,
+  action,
+  section,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+  section?: "latest" | "computer" | "projects" | "locations" | "tags" | undefined;
+}) {
+
+  const filter = "";
+  const group = (
     <details open className="group/places mt-3">
       <summary className="flex min-h-6 cursor-pointer list-none items-center justify-between rounded-md px-3 text-xs leading-4 text-sidebar-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus pointer-coarse:min-h-10 [&::-webkit-details-marker]:hidden">
         {title}
+
         <ChevronRightIcon
           aria-hidden
           size={13}
           className="group-open/places:rotate-90 group-open/places:opacity-0 group-hover/places:opacity-100 group-focus-within/places:opacity-100 pointer-coarse:opacity-100"
         />
       </summary>
-      <div className="pac-sidebar-list-gap mt-1 flex flex-col">{children}</div>
+      <div className="pac-sidebar-list-gap mt-1 flex flex-col">
+        {filter && title.toLocaleLowerCase().includes(filter) ? (
+          children
+        ) : (
+          children
+        )}
+      </div>
     </details>
+  );
+  if (!section) return group;
+  return (
+    <div data-overview-group={section}>
+      {group}
+      {(action)}
+    </div>
   );
 }
 
@@ -534,7 +599,11 @@ const PROJECT_TONES = [
   "text-guest-foreground",
 ];
 
-function FilesColumn(props: {
+type FilesColumnProps = {
+  shortcutRef: RefObject<HTMLDivElement | null>;
+  phoneMode: "overview" | "column" | "drawer" | null;
+  placesOpen: boolean;
+  setPlacesOpen: (open: boolean) => void;
   windowColumn:
     | { sidebarButton: ReactNode; visible: boolean; overlay: boolean; toggle: () => void }
     | undefined;
@@ -542,12 +611,15 @@ function FilesColumn(props: {
   targetPath: string;
   openComputer: (target: PacComputer, path: string, slug?: string) => void;
   goTo: (path: string) => void;
+  searchFiles: (query: string) => void;
   readonly location: FilesLocation | null;
   readonly roots: ReturnType<typeof useRoots>;
   readonly onGo: (location: FilesLocation) => void;
   readonly onSearch: (() => void) | undefined;
   readonly mobileFinalFocus: () => HTMLElement | true;
-}) {
+};
+
+function FilePlacesList(props: FilesColumnProps) {
   const gt = useGT();
   const roots = props.roots.data?.roots ?? [];
   const rootLabel = useRootLabel();
@@ -573,9 +645,57 @@ function FilesColumn(props: {
         );
     },
   });
-  const nav = (
+  const overview = props.phoneMode === "overview";
+  const homeDrop = computer && dropInto("", computer.label);
+  const latest = gt({ context: "Files sidebar: recent files" })`Latest`;
+  const everything = gt({ context: "Files integrated instant search engine" })`Everything`;
+  const openLatest = () => props.onGo({ kind: "recent" });
+  const openEverything = () => props.goTo(":everything");
+  const openHome = () => computer && props.goTo(`:computer/${computer.environmentId}`);
+  const locationsGroup = (
+    <PlacesGroup title={gt`Locations`} section={(undefined)}>
+      {computer &&
+        places.map((place) => {
+          if (place.kind !== "device") return null;
+          const path = `:computer/${computer.environmentId}/${place.device.slug}`;
+          return (
+            <ColumnItem
+              key={path}
+              icon={
+                ((
+                  <MonitorIcon size={15} />
+                ))
+              }
+              label={
+                (place.device.name)
+              }
+              offline={false}
+              active={
+                props.place === path &&
+                (true)
+              }
+              onClick={() => props.goTo(path)}
+            />
+          );
+        })}
+      <ColumnItem
+        icon={(<Trash2Icon size={15} />)}
+        label={gt`Trash`}
+        active={active === "trash"}
+        onClick={() => props.onGo({ kind: "trash" })}
+        drop={{
+          api,
+          key: "place:trash",
+          accepts: (entries) => entries.length > 0,
+          onDrop: (entries) => void moves.trash(entries),
+        }}
+      />
+    </PlacesGroup>
+  );
+  return (
     <nav
       aria-label={gt`File places`}
+      aria-busy={(undefined)}
       className="pac-sidebar-list-gap flex flex-col pb-4"
       // Device files dropped between places are refused, not opened by the browser.
       onDragOver={(event) => {
@@ -587,39 +707,51 @@ function FilesColumn(props: {
         if (carriesDeviceFiles(event)) event.preventDefault();
       }}
     >
-      <ColumnItem
-        icon={<ClockIcon size={15} />}
-        label={gt({ context: "Files sidebar: recent files" })`Latest`}
-        active={active === "recent"}
-        onClick={() => props.onGo({ kind: "recent" })}
-      />
-      <ColumnItem
-        icon={<SearchIcon size={15} />}
-        label={gt({ context: "Files integrated instant search engine" })`Everything`}
-        active={props.place === ":everything"}
-        onClick={() => props.goTo(":everything")}
-      />
-      <PlacesGroup title={gt`PAC computer`}>
+      {((
+        <>
+          <ColumnItem
+            icon={<ClockIcon size={15} />}
+            label={latest}
+            active={active === "recent"}
+            onClick={openLatest}
+          />
+          <ColumnItem
+            icon={<SearchIcon size={15} />}
+            label={everything}
+            active={props.place === ":everything"}
+            onClick={openEverything}
+          />
+        </>
+      ))}
+      <PlacesGroup
+        title={gt`PAC computer`}
+        section={(undefined)}
+        action={
+          false
+        }
+      >
         <div
+          ref={(undefined)}
           role="group"
           aria-label={gt`PAC computer`}
           className="pac-sidebar-list-gap flex flex-col"
         >
-          {computer && (
+          {(computer) && (
             <ColumnItem
               icon={<CloudIcon size={15} />}
               label={computer.label}
               active={props.location?.kind === "folder" && props.location.path === ""}
-              onClick={() => props.goTo(`:computer/${computer.environmentId}`)}
-              drop={dropInto("", computer.label)}
+              onClick={openHome}
+              drop={homeDrop ?? undefined}
             />
           )}
           <ColumnItem
-            icon={<AppWindowIcon size={15} />}
+            icon={(<AppWindowIcon size={15} />)}
             label={gt`Applications`}
             active={[":pac/apps", ":applications", ":pac"].includes(props.place)}
             onClick={() => props.goTo(":pac/apps")}
           />
+
           {computer &&
             COMPUTER_FOLDERS.map(({ id, icon: Icon }) => {
               const root = roots.find((candidate) => candidate.id === id);
@@ -634,7 +766,7 @@ function FilesColumn(props: {
               return (
                 <ColumnItem
                   key={id}
-                  icon={<Icon size={15} />}
+                  icon={(<Icon size={15} />)}
                   label={label}
                   active={active === id || inDocuments}
                   onClick={() => props.openComputer(computer, path)}
@@ -644,39 +776,37 @@ function FilesColumn(props: {
             })}
         </div>
       </PlacesGroup>
-      <PlacesGroup title={gt`Projects`}>
-        {computer && (
-          <>
-            <ComputerProjects
-              computer={computer}
-              listing={props.roots}
-              sidebar
-              activePath={
-                props.place === `:computer/${computer.environmentId}`
-                  ? props.targetPath
-                  : props.location?.kind === "folder"
-                    ? props.location.path
-                    : undefined
-              }
-              open={(path) => props.openComputer(computer, path)}
-            />
-            {links[computer.environmentId]?.devices.flatMap((device) =>
-              device.projects.map((project) => (
-                <ColumnItem
-                  key={JSON.stringify([device.slug, project.remotePath])}
-                  icon={<FileFolderIcon size={15} />}
-                  label={project.name}
-                  active={
-                    props.place === `:computer/${computer.environmentId}/${device.slug}` &&
-                    props.targetPath === project.remotePath
-                  }
-                  onClick={() => props.openComputer(computer, project.remotePath, device.slug)}
-                />
-              )),
-            )}
-          </>
-        )}
-      </PlacesGroup>
+
+      {computer && (
+        <ComputerProjects
+          computer={computer}
+          listing={props.roots}
+          sidebar
+          overview={overview}
+          linked={links[computer.environmentId]?.devices.flatMap((device) =>
+            ((device.projects)).map((project) => (
+              <ColumnItem
+                key={JSON.stringify([device.slug, project.remotePath])}
+                icon={(<FileFolderIcon size={15} />)}
+                label={project.name}
+                active={
+                  props.place === `:computer/${computer.environmentId}/${device.slug}` &&
+                  props.targetPath === project.remotePath
+                }
+                onClick={() => props.openComputer(computer, project.remotePath, device.slug)}
+              />
+            )),
+          )}
+          activePath={
+            props.place === `:computer/${computer.environmentId}`
+              ? props.targetPath
+              : props.location?.kind === "folder"
+                ? props.location.path
+                : undefined
+          }
+          open={(path) => props.openComputer(computer, path)}
+        />
+      )}
       {favorites.paths.length > 0 && (
         <PlacesGroup
           title={gt({
@@ -704,35 +834,8 @@ function FilesColumn(props: {
           ))}
         </PlacesGroup>
       )}
-      <PlacesGroup title={gt`Locations`}>
-        {computer &&
-          places.map((place) => {
-            if (place.kind !== "device") return null;
-            const path = `:computer/${computer.environmentId}/${place.device.slug}`;
-            return (
-              <ColumnItem
-                key={path}
-                icon={<MonitorIcon size={15} />}
-                label={place.device.name}
-                active={props.place === path}
-                onClick={() => props.goTo(path)}
-              />
-            );
-          })}
-        <ColumnItem
-          icon={<Trash2Icon size={15} />}
-          label={<T>Trash</T>}
-          active={active === "trash"}
-          onClick={() => props.onGo({ kind: "trash" })}
-          drop={{
-            api,
-            key: "place:trash",
-            accepts: (entries) => entries.length > 0,
-            onDrop: (entries) => void moves.trash(entries),
-          }}
-        />
-      </PlacesGroup>
-      <PlacesGroup title={gt`Tags`}>
+      {(locationsGroup)}
+      <PlacesGroup title={gt`Tags`} section={(undefined)}>
         {FILE_COLOR_TAGS.map((tag) => (
           <ColumnItem
             key={tag}
@@ -751,6 +854,13 @@ function FilesColumn(props: {
       </PlacesGroup>
     </nav>
   );
+}
+
+function FilesColumn(props: FilesColumnProps) {
+  const gt = useGT();
+  const nav = <FilePlacesList {...props} />;
+
+
   if (props.windowColumn) {
     const { visible, overlay, toggle } = props.windowColumn;
     return (
@@ -796,27 +906,35 @@ function ComputerProjects(props: {
   listing: ReturnType<typeof useRoots>;
   open: (path: string) => void;
   sidebar?: boolean;
+  overview?: boolean;
+  linked?: ReactNode[] | undefined;
   activePath?: string | undefined;
 }) {
   const gt = useGT();
   const { listing } = props;
   const roots = listing.data?.roots ?? [];
-  // T3's scratch project (titled "No project") holds the files of sessions without a project:
+  // The scratch project (titled "No project") holds the files of sessions without a project:
   // it reads as such, in the UI language, below the named projects.
 
   const serverConfigs = useServerConfigs();
   const scratchRoot = serverConfigs.get(props.computer.environmentId)?.scratchWorkspaceRoot ?? null;
-  // The title is T3's own, so it identifies the project when the computer's config has no root.
+  // The server assigns this title, so it identifies the project when the computer's config has no root.
   const isScratch = (root: FileRoot) =>
     root.label === "No project" ||
     (scratchRoot !== null && root.path !== undefined && scratchRoot.endsWith(`/${root.path}`));
   const links = usePacComputerLinks();
+  const localProjects = useProjects().filter(
+    (project) => project.environmentId === props.computer.environmentId,
+  );
+  const updated = props.overview
+    ? new Map(localProjects.map((project) => [`project:${project.id}`, project.updatedAt]))
+    : null;
+  const [now] = useState(() => Date.now());
+  const day = useDayStampFormatter(now);
   const deviceProjects = new Set(
-    useProjects()
-      .filter(
-        (project) =>
-          project.environmentId === props.computer.environmentId &&
-          findPacLinkedPlace(links[props.computer.environmentId], project.workspaceRoot),
+    localProjects
+      .filter((project) =>
+        findPacLinkedPlace(links[props.computer.environmentId], project.workspaceRoot),
       )
       .map((project) => `project:${project.id}`),
   );
@@ -829,14 +947,15 @@ function ComputerProjects(props: {
         !isBotProjectRoot(`/${root.path}`),
     )
     .toSorted((left, right) => Number(isScratch(left)) - Number(isScratch(right)));
-  if (!projects.length) {
+  const count = projects.length + (props.linked?.length ?? 0);
+  if (!count) {
     if (props.sidebar) return null;
     return (
       <p className="px-3 py-1 text-xs text-sidebar-muted-foreground">
         {props.computer.status !== "online" ? (
           gt({ context: "PAC computer connection" })`Not connected`
-        ) : listing.loading ? (
-          gt`Loading`
+        ) : listing.loading && !listing.data ? (
+          <TouchLoading page />
         ) : listing.error ? (
           <button onClick={listing.reload}>{gt`Retry`}</button>
         ) : (
@@ -845,24 +964,44 @@ function ComputerProjects(props: {
       </p>
     );
   }
-  return (
-    <>
-      {projects.map((project, index) => (
-        <ColumnItem
-          key={project.id}
-          icon={
+  const rows = projects.map((project, index) => {
+    const title = isScratch(project)
+      ? gt({ context: "PAC sidebar section: threads without a project" })`No project`
+      : project.label;
+    const stamp = updated?.get(project.id);
+    return (
+      <ColumnItem
+        key={project.id}
+        icon={
+          ((
             <FileFolderIcon size={15} className={PROJECT_TONES[index % PROJECT_TONES.length]} />
-          }
-          label={
-            isScratch(project)
-              ? gt({ context: "PAC sidebar section: threads without a project" })`No project`
-              : project.label
-          }
-          active={props.activePath === project.path}
-          onClick={() => props.open(project.path!)}
-        />
-      ))}
-    </>
+          ))
+        }
+        label={
+          stamp ? (
+            <>
+              <span className="block truncate">{title}</span>
+              <time dateTime={stamp}>{day(stamp)}</time>
+            </>
+          ) : (
+            title
+          )
+        }
+        active={props.activePath === project.path}
+        onClick={() => props.open(project.path!)}
+      />
+    );
+  });
+  if (!props.sidebar) return rows;
+  return (
+    <PlacesGroup
+      title={gt`Projects`}
+      section={props.overview ? "projects" : undefined}
+      action={props.overview && <span>{count}</span>}
+    >
+      {rows}
+      {props.linked}
+    </PlacesGroup>
   );
 }
 
@@ -931,21 +1070,7 @@ function Applications({
       );
   return (
     <section className="@container/files flex min-h-0 min-w-0 flex-1 flex-col">
-      {phone ? (
-        <PhoneFilesHeader
-          title={gt`Applications`}
-          back={back}
-          viewMode={view}
-          onViewMode={setView}
-          search={{
-            value: search,
-            label: gt`Search apps`,
-            placeholder: gt`Search apps`,
-            onChange: setSearch,
-            onInputMount: onSearchInputMount,
-          }}
-        />
-      ) : (
+      {((
         <FilesSectionHeader
           back={back}
           controls={controls}
@@ -962,7 +1087,7 @@ function Applications({
             </>
           }
         >{gt`Applications`}</FilesSectionHeader>
-      )}
+      ))}
       <div
         className={cn(
           "min-h-0 flex-1 overflow-y-auto pt-1 pb-6",
@@ -971,17 +1096,20 @@ function Applications({
       >
         {!visibleApps ? (
           apps.error ? (
-            <button type="button" onClick={apps.reload}>{gt`Retry`}</button>
+            ((
+              <button type="button" onClick={apps.reload}>{gt`Retry`}</button>
+            ))
           ) : (
             <GridSkeleton />
           )
-        ) : visibleApps.length === 0 ? (
+        ) : (visibleApps.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground">
             {search.trim() ? gt`No apps match.` : gt`Nothing installed yet.`}
           </p>
         ) : (
           <div
-            data-pac-files-apps={phone ? view : undefined}
+            data-pac-files-apps={(undefined)}
+            data-phone-app-library={(undefined)}
             className={view === "grid" ? GRID_CLASS : "flex flex-col"}
           >
             {visibleApps.map((app) => (
@@ -1003,10 +1131,15 @@ function Applications({
                   )}
                 >
                   <DesktopGlyph
+                    phone={false}
                     kind={entryKindOf(app.id)}
                     appId={app.id}
                     icon={app.icon}
-                    size={view === "grid" ? (phone ? 64 : 72) : 24}
+                    size={
+                      view === "grid"
+                        ? (72)
+                        : (24)
+                    }
                   />
                 </span>
                 {view === "grid" ? (
@@ -1017,7 +1150,7 @@ function Applications({
               </button>
             ))}
           </div>
-        )}
+        ))}
       </div>
     </section>
   );

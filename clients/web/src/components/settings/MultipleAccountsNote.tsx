@@ -3,6 +3,8 @@ import type { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import { T, Var } from "gt-react";
 import { InfoIcon } from "lucide-react";
 
+import { isPacProduct } from "../../pac/product";
+import { PAC_ACCOUNT_GUIDE_URL } from "../../pac/website";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { Alert, AlertDescription } from "../ui/alert";
 
@@ -40,7 +42,7 @@ export function MultipleAccountsNote({
           <T>
             We do not recommend managing multiple <Var>{providerName}</Var> accounts in T3 Code.{" "}
             <a
-              href={MULTIPLE_ACCOUNTS_FAQ_URL}
+              href={isPacProduct() ? PAC_ACCOUNT_GUIDE_URL : MULTIPLE_ACCOUNTS_FAQ_URL}
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-2 hover:text-foreground"

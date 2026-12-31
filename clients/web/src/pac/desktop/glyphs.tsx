@@ -25,6 +25,7 @@ import {
   FileSpreadsheetIcon,
   FileTextIcon,
   FolderIcon,
+  GaugeIcon,
   GlobeIcon,
   KeyRoundIcon,
   LayoutGridIcon,
@@ -46,6 +47,7 @@ import {
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
@@ -79,6 +81,8 @@ const APP_ICON_HUES: Readonly<Record<string, readonly [number, number]>> = {
   "pac.computer": [225, 203],
   "pac.network": [249, 270],
   "pac.memory": [292, 316],
+  "pac.mail": [199, 226],
+  "custom.pac-mail": [199, 226],
   "pac.system": [91, 165],
 };
 
@@ -95,11 +99,21 @@ const APP_GLYPHS: Readonly<Record<string, LucideIcon>> = {
   "pac.paper": PenToolIcon,
   "pac.calendar": CalendarIcon,
   "@pac/device-control": MonitorIcon,
+  "@pac/project-tasks": PullRequestGlyph.pullRequest,
 };
 
 const ARTWORK_IDS = new Map([
   ["custom.pac-slides", "pac.slides"],
+  ["custom.pac-mail", "pac.mail"],
   ["@pac/device-control", "pac.device-control"],
+]);
+
+// These upstream icons already include their own tile.
+const FULL_BLEED_BRANDS = new Set([
+  "catalog.open-design",
+  "catalog.opentv",
+  "catalog.excalidraw",
+  "catalog.open-webui",
 ]);
 
 /** Glyphs by the manifest's `ui.icon` name (catalog apps); anything else gets a box. */
@@ -160,7 +174,9 @@ const KIND_GLYPHS: Readonly<Record<Exclude<DesktopEntryKind, "app">, LucideIcon>
   "create-app": HammerIcon,
   network: NetworkIcon,
   memory: BrainIcon,
+  mail: MailIcon,
   system: CpuIcon,
+  activity: GaugeIcon,
 };
 
 function appIconHue(appId: string): number {
@@ -180,7 +196,7 @@ interface DesktopGlyphProps {
   readonly artworkSize?: number;
   /** `glyph` is the linear icon of navigation. `dock` keeps the artwork and takes the theme's Dock icon. */
   readonly variant?: "artwork" | "glyph" | "dock";
-  /** The Pa3 Home Screen pins some artwork across both appearances. */
+  /** The Pa3 Home Screen uses brand tiles and pins some artwork across both appearances. */
   readonly phone?: boolean;
   /** A store preview must stay independent of the currently applied theme. */
   readonly previewTheme?: "default" | "3d";
@@ -243,11 +259,12 @@ function AppGlyph(props: DesktopGlyphProps) {
   const builtin = artworkId.startsWith("pac.");
   const name = builtin ? artworkId.slice(4) : artworkId;
   const artwork = builtin ? APP_ARTWORK[`./app-icons/${name}.webp`] : undefined;
+  const brand = APP_ARTWORK[`./app-icons/brands/${name}.webp`];
   const external = props.kind === "app" && isImageIcon(props.icon) ? props.icon : undefined;
   const iconStyle = { "--pac-app-icon-size": `${artworkSize}px` } as CSSProperties;
   if (props.previewTheme ? props.previewTheme === "3d" : threeD) {
     const model = APP_ARTWORK[`./app-icons/skeuo/${artworkId}.webp`];
-    const image = external === broken ? undefined : external;
+    const image = [external, brand].find((candidate) => candidate && candidate !== broken);
     return (
       <span aria-hidden className={props.className} data-pac-app-icon="3d" style={iconStyle}>
         <img
@@ -274,8 +291,9 @@ function AppGlyph(props: DesktopGlyphProps) {
   // The paired artwork already includes its transparent corners and directional rim.
   const pairedLight = APP_ARTWORK[`./app-icons/paired/${artworkId}.light.webp`];
   const pairedDark = APP_ARTWORK[`./app-icons/paired/${artworkId}.dark.webp`];
+  const phoneBrand = props.phone && !!brand;
   const systemTile = props.phone && artworkId === "pac.system";
-  const paired = Boolean(pairedLight && pairedDark);
+  const paired = Boolean(pairedLight && pairedDark && !phoneBrand);
   const staticDark =
     props.phone &&
     ["pac.slides", "pac.computer", "pac.terminal", "pac.memory", "pac.create-app"].includes(
@@ -294,7 +312,7 @@ function AppGlyph(props: DesktopGlyphProps) {
       : paired
         ? pairedDark
         : APP_ARTWORK[`./app-icons/dark/${artworkId}.webp`];
-  if (light && dark && (systemTile || paired || !artwork)) {
+  if (!phoneBrand && light && dark && (systemTile || paired || !artwork)) {
     return (
       <span
         aria-hidden
@@ -320,17 +338,19 @@ function AppGlyph(props: DesktopGlyphProps) {
       </span>
     );
   }
-  const image = artwork ?? external;
+  const image = artwork ?? brand ?? external;
   if (image && image !== broken) {
+    const fullBleed = artwork !== undefined || FULL_BLEED_BRANDS.has(artworkId);
     return (
       <span
         aria-hidden
         className={props.className}
-        data-pac-app-icon={artwork ? "artwork" : "generated"}
+        data-pac-app-icon={fullBleed ? "artwork" : brand ? "brand" : "generated"}
         style={iconStyle}
       >
         <img
           data-pac-app-icon-part={artwork ? "artwork" : "brand"}
+          data-pac-brand={image === brand ? artworkId : undefined}
           src={image}
           alt=""
           draggable={false}
@@ -403,8 +423,12 @@ export function useEntryTitle() {
         return gt`Network management`;
       case "memory":
         return "AIOS";
+      case "mail":
+        return gt`PAC Mail`;
       case "system":
         return gt`Work computer`;
+      case "activity":
+        return gt`Activity manager`;
       case "app":
         return title ?? "";
     }

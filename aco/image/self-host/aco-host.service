@@ -1,0 +1,47 @@
+[Unit]
+Description=ACO on a user-owned Linux host
+After=network.target
+ConditionPathExists=/opt/aco-host/current/t3
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=aco-host
+StateDirectory=aco-host
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/aco-host
+Environment=HOME=/var/lib/aco-host
+Environment=PAC_AGENT_STATE=/opt/aco-host
+Environment=LD_LIBRARY_PATH=/opt/aco-host/current/lib
+Environment=PATH=/var/lib/aco-host/.local/bin:/opt/aco-host/current/pac-cli:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/aco-host/current/t3 serve --host 127.0.0.1 --port @PORT@ --base-dir /var/lib/aco-host/.t3
+# Standalone serve prints pairing details to stdout. Issue credentials only on request.
+StandardOutput=null
+StandardError=journal
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=90s
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+# ProtectHome does not cover file storage mounted outside /home.
+InaccessiblePaths=-/data/home -/insta_volume -/etc/instabox -/run/instabox
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+ProtectProc=invisible
+InaccessiblePaths=-/etc/pac -/opt/pac -/run/docker.sock -/run/podman -/run/containerd
+MemoryHigh=70%
+MemoryMax=80%
+TasksMax=2048
+
+[Install]
+WantedBy=multi-user.target

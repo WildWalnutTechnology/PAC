@@ -22,6 +22,8 @@ export function NotchDesktopPreview({
   return <Snapshot key={key} computerKey={computerKey} publish={publish} />;
 }
 
+const loadSnapshotRenderer = () => import("html-to-image");
+
 function Snapshot({
   computerKey,
   publish,
@@ -34,7 +36,7 @@ function Snapshot({
   useEffect(() => {
     let stopped = false;
     const render = async () => {
-      const { toJpeg } = await import("html-to-image");
+      const { toJpeg } = await loadSnapshotRenderer();
       const node = host.current?.querySelector<HTMLElement>("[data-pac-monitor-desktop]");
       if (stopped || !node) return;
       const image = await toJpeg(node, {

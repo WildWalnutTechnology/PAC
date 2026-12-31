@@ -20,6 +20,7 @@ import { connectionModule } from "./connection/module.ts";
 import { portabilityModule } from "./maintenance/portability.ts";
 import { maintenanceModule } from "./maintenance/module.ts";
 import { llmModule } from "./llm/module.ts";
+import { createMailModule } from "./mail/native.ts";
 import { memoryModule } from "./memory/module.ts";
 import { nodesModule } from "./nodes/module.ts";
 import { notificationsModule } from "./notifications/module.ts";
@@ -59,6 +60,7 @@ export const pacModules: PacModule[] = [
   computerLinkModule,
   { ...maintenanceModule, critical: true },
   notificationsModule,
+  createMailModule(),
   { ...secretsModule, critical: true },
   sessionsModule,
   portabilityModule,

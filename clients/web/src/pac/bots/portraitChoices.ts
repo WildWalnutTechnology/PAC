@@ -18,6 +18,15 @@ export const spiritNames = {
   triangle: msg("Rice ball"),
   octopus: msg("Octopus"),
   jellyfish: msg("Jellyfish"),
+  circle: msg("Bubble"),
+  diamond: msg("Diamond"),
+  squircle: msg("Squircle"),
+  capsule: msg("Capsule"),
+  hexagon: msg("Hexagon"),
+  pebble: msg("Pebble"),
+  spark: msg("Spark"),
+  pentagon: msg("Pentagon"),
+  flower: msg("Flower"),
 } satisfies Record<Spirit["id"], string>;
 
 const withVariants = new Set(portraits.filter((p) => p.variant > 0).map((p) => p.profession));

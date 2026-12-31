@@ -1,8 +1,10 @@
+
+import type { useItemMenuGesture } from "../touch/useItemMenuGesture";
 import { BotIcon, GitBranchIcon, LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import "../pacMotion.css";
 import { usePhoneSwipeRow } from "./PhoneSwipeActions";
 import { type Msg, msg, useGT, useMessages } from "gt-react";
-import { memo, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import type { SidebarProviderEntry } from "~/components/sidebar/SidebarThreadRow";
 import { cn } from "~/lib/utils";
@@ -52,6 +54,9 @@ function PacThreadLeadingIcon(props: { readonly status: PacThreadStatus; readonl
 }
 
 export interface PacThreadRowProps {
+  readonly touchGesture?: ReturnType<ReturnType<typeof useItemMenuGesture>["bind"]>;
+  readonly inlineAction?: ReactNode;
+  readonly touchStatus?: string | undefined;
   readonly draggable?: boolean | undefined;
   readonly group?: string;
   readonly threadKey: string;
@@ -147,7 +152,10 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
   const { environmentId, threadId, status } = props;
   const [refreshing, setRefreshing] = useState(false);
   const busy = refreshing || props.regeneratingTitle === true;
-  const statusLabel = status === "idle" ? null : m(PAC_THREAD_STATUS_LABELS[status]);
+  const statusLabel =
+    props.touchStatus ?? (status === "idle" ? null : m(PAC_THREAD_STATUS_LABELS[status]));
+  const touchLabel = props.touchStatus ? props.touchStatus + " · " + props.title : undefined;
+  const title = props.touchGesture ? props.title : props.title;
   const openMenu = (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -158,26 +166,30 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
     const rect = event.currentTarget.getBoundingClientRect();
     props.onMenu(environmentId, threadId, { x: rect.left, y: rect.bottom + 4 });
   };
-  // On a phone the row's actions are a left swipe away, as in iOS Mail.
+  // Work keeps its action in the row. Other phone lists retain their swipe actions.
   const onFork = props.onFork;
-  const swipe = usePhoneSwipeRow([
-    ...(onFork
-      ? [
+  const swipe = usePhoneSwipeRow(
+    props.inlineAction
+      ? []
+      : [
+          ...(onFork
+            ? [
+                {
+                  label: gt({ context: "PAC phone: swipe action that forks a session" })`Fork`,
+                  icon: <GitBranchIcon aria-hidden />,
+                  tone: "accent" as const,
+                  run: () => onFork(environmentId, threadId),
+                },
+              ]
+            : []),
           {
-            label: gt({ context: "PAC phone: swipe action that forks a session" })`Fork`,
-            icon: <GitBranchIcon aria-hidden />,
-            tone: "accent" as const,
-            run: () => onFork(environmentId, threadId),
+            label: gt({ context: "PAC phone: swipe action that opens a session's menu" })`More`,
+            icon: <MoreIcon aria-hidden />,
+            run: (anchor: { readonly x: number; readonly y: number }) =>
+              props.onMenu(environmentId, threadId, anchor),
           },
-        ]
-      : []),
-    {
-      label: gt({ context: "PAC phone: swipe action that opens a session's menu" })`More`,
-      icon: <MoreIcon aria-hidden />,
-      run: (anchor: { readonly x: number; readonly y: number }) =>
-        props.onMenu(environmentId, threadId, anchor),
-    },
-  ]);
+        ],
+  );
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (props.onSelect) {
@@ -209,6 +221,8 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
         render={
           <button
             type="button"
+            {...props.touchGesture}
+            aria-label={touchLabel}
             className="flex shrink-0 items-center gap-1 truncate"
             data-pac-thread-key={props.threadKey}
             data-pac-thread-group={props.group}
@@ -218,7 +232,7 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
             data-pac-row-selected={props.selected || undefined}
             aria-current={props.active ? "page" : undefined}
             onClick={handleClick}
-            onContextMenu={openMenu}
+            onContextMenu={props.touchGesture?.onContextMenu ?? openMenu}
           >
             <BotIcon size={12} className="shrink-0" aria-hidden />
             <span className="truncate">{props.title}</span>
@@ -286,6 +300,8 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
           <>
             <button
               type="button"
+              {...props.touchGesture}
+              aria-label={touchLabel}
               data-pac-folder-row-btn=""
               className={cn(
                 "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus",
@@ -312,6 +328,7 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
                 />
               )}
               <span
+                data-pac-touch-session={props.touchGesture ? "" : undefined}
                 data-pac-shimmer={busy || undefined}
                 className={cn(
                   "min-w-0 flex-1 truncate text-sidebar-foreground",
@@ -319,7 +336,7 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
                   props.active && "font-medium",
                 )}
               >
-                {props.title}
+                {title}
               </span>
               {props.pinned && (
                 <PinIcon size={11} className="shrink-0 text-sidebar-muted-foreground" />
@@ -335,44 +352,50 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
                 </span>
               ) : null}
             </button>
-            <div data-pac-row-hover-fade="">
-              {props.onRegenerateTitle && (
+            {props.inlineAction ?? (
+              <div data-pac-row-hover-fade="">
+                {props.onRegenerateTitle && (
+                  <PacRowAction
+                    label={busy ? m(msg("Regenerating…")) : m(msg("Regenerate title"))}
+                    aria-busy={busy}
+                    aria-disabled={busy}
+                    onClick={async (event) => {
+                      event.stopPropagation();
+                      if (busy || !props.onRegenerateTitle) return;
+                      await runRowAction(props.onRegenerateTitle, setRefreshing);
+                    }}
+                  >
+                    {busy ? (
+                      <LoaderCircleIcon
+                        aria-hidden
+                        size={14}
+                        className="motion-safe:animate-spin"
+                      />
+                    ) : (
+                      <RefreshCwIcon aria-hidden size={13} strokeWidth={1.75} />
+                    )}
+                  </PacRowAction>
+                )}
+                {!props.isBranch && props.onFork ? (
+                  <PacRowAction
+                    label={forkLabel}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      props.onFork?.(environmentId, threadId);
+                    }}
+                  >
+                    <PlusIcon size={13} />
+                  </PacRowAction>
+                ) : null}
                 <PacRowAction
-                  label={busy ? m(msg("Regenerating…")) : m(msg("Regenerate title"))}
-                  aria-busy={busy}
-                  aria-disabled={busy}
-                  onClick={async (event) => {
-                    event.stopPropagation();
-                    if (busy || !props.onRegenerateTitle) return;
-                    await runRowAction(props.onRegenerateTitle, setRefreshing);
-                  }}
+                  label={gt`Thread actions`}
+                  data-pac-thread-actions=""
+                  onClick={openMenuFromButton}
                 >
-                  {busy ? (
-                    <LoaderCircleIcon aria-hidden size={14} className="motion-safe:animate-spin" />
-                  ) : (
-                    <RefreshCwIcon aria-hidden size={13} strokeWidth={1.75} />
-                  )}
+                  <MoreIcon size={13} />
                 </PacRowAction>
-              )}
-              {!props.isBranch && props.onFork ? (
-                <PacRowAction
-                  label={forkLabel}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    props.onFork?.(environmentId, threadId);
-                  }}
-                >
-                  <PlusIcon size={13} />
-                </PacRowAction>
-              ) : null}
-              <PacRowAction
-                label={gt`Thread actions`}
-                data-pac-thread-actions=""
-                onClick={openMenuFromButton}
-              >
-                <MoreIcon size={13} />
-              </PacRowAction>
-            </div>
+              </div>
+            )}
           </>
         )}
         {swipe.tray}
@@ -414,6 +437,8 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
         <>
           <button
             type="button"
+            {...props.touchGesture}
+            aria-label={touchLabel}
             className={cn(rowClassName, props.draggable && "cursor-grab active:cursor-grabbing")}
             data-pac-selected={props.selected ? "true" : undefined}
             aria-current={props.active ? "page" : undefined}
@@ -422,30 +447,37 @@ export const PacThreadRow = memo(function PacThreadRow(props: PacThreadRowProps)
           >
             <PacThreadLeadingIcon status={status} todo={props.todo} />
             <span
+              data-pac-touch-session={props.touchGesture ? "" : undefined}
               className={cn(
                 "min-w-0 flex-1 truncate text-sm leading-5.5 text-sidebar-foreground",
                 props.active && "font-medium",
               )}
             >
-              {props.title}
+              {title}
             </span>
             {statusLabel ? <span className="sr-only">{statusLabel}</span> : null}
             <span
               aria-hidden={statusLabel !== null || undefined}
-              className="ml-1 min-w-6 max-w-[40%] shrink-0 truncate text-right text-xs leading-4 text-sidebar-muted-foreground tabular-nums group-focus-within/pac-thread:invisible group-hover/pac-thread:invisible"
+              className={cn(
+                "ml-1 min-w-6 max-w-[40%] shrink-0 truncate text-right text-xs leading-4 text-sidebar-muted-foreground tabular-nums",
+                !props.inlineAction &&
+                  "group-focus-within/pac-thread:invisible group-hover/pac-thread:invisible",
+              )}
             >
               {statusLabel ?? props.timeLabel}
             </span>
           </button>
-          <button
-            type="button"
-            aria-label={gt`Thread actions`}
-            data-pac-thread-actions=""
-            className="pointer-events-none absolute top-1/2 right-0.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-sidebar-muted-foreground opacity-0 outline-none hover:text-sidebar-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus group-focus-within/pac-thread:pointer-events-auto group-focus-within/pac-thread:opacity-100 group-hover/pac-thread:pointer-events-auto group-hover/pac-thread:opacity-100"
-            onClick={openMenuFromButton}
-          >
-            <MoreIcon size={14} />
-          </button>
+          {props.inlineAction ?? (
+            <button
+              type="button"
+              aria-label={gt`Thread actions`}
+              data-pac-thread-actions=""
+              className="pointer-events-none absolute top-1/2 right-0.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-sidebar-muted-foreground opacity-0 outline-none hover:text-sidebar-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus group-focus-within/pac-thread:pointer-events-auto group-focus-within/pac-thread:opacity-100 group-hover/pac-thread:pointer-events-auto group-hover/pac-thread:opacity-100"
+              onClick={openMenuFromButton}
+            >
+              <MoreIcon size={14} />
+            </button>
+          )}
         </>
       )}
       {swipe.tray}

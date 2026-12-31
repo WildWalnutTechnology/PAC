@@ -1,4 +1,5 @@
 // XLSX 只携带可复现布局的字段。工作簿标识、协作身份和本次查看状态均不跨文件传递。
+import { isPivotLocale } from "../shared/pivotLabels.js";
 import { createHash } from "node:crypto";
 import { parseRange } from "../shared/formula.js";
 import { prepareCondition } from "../shared/filter.js";
@@ -71,6 +72,7 @@ export function pivotConfig(raw) {
   const { rows = [], cols = [], values, display } = raw;
   if (!fields(rows) || !fields(cols) || !Array.isArray(values) || !values.length || values.length > 1000) invalid();
   const cfg = {
+    ...(isPivotLocale(raw.locale) && { locale: raw.locale }),
     rows, cols, values: values.map((v) => {
       if (!Number.isSafeInteger(v.col) && !(label(v.col) && v.col.startsWith("calc:"))) invalid();
       if (!optional(label)(v.name) || !optional(label)(v.agg) || !optional(label)(v.show) ||

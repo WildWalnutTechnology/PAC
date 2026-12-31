@@ -2,7 +2,6 @@ import {
   MEMORY,
   MEMORY_API,
   type MemoryProfile,
-  type MemoryQuota,
   type MemoryScope,
   type MemorySettings,
   type MemoryStatusDetail,
@@ -11,7 +10,7 @@ import { T, useGT } from "gt-react";
 import { BrainIcon, PlusIcon, RefreshCwIcon, Settings2Icon, Trash2Icon } from "lucide-react";
 import { readThreadShells } from "~/state/entities";
 import { MemoryDocuments } from "./MemoryDocuments";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useEffectEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -19,6 +18,7 @@ import { BotMemoryPrivacy, NativeMemorySection } from "../bots/NativeMemorySecti
 import { usePacComputer, usePacApi, usePacResource } from "../usePacApi";
 import { usePacCompact } from "../shell/pacPhone";
 import { PAC_SPACE_COLLABORATION_ENABLED } from "../spaceFeature";
+import { MemoryBalance, useMemoryBalance } from "./MemoryBalance";
 import { allowsDreaming, MemoryChangeDialog, MemorySettingsDialog } from "./MemoryControls";
 import { MemoryProfilePanel } from "./MemoryProfilePanel";
 import { MemorySelect, MemoryTimeline } from "./MemoryTimeline";
@@ -48,7 +48,7 @@ export function MemoryPalace({
   const status = usePacResource<MemoryStatusDetail>(MEMORY.status, local);
   const settings = usePacResource<MemorySettings>(MEMORY_API.settings, local);
   const scopes = usePacResource<{ scopes: MemoryScope[] }>(MEMORY_API.scopes, local);
-  const availability = usePacResource<MemoryQuota>(MEMORY_API.quota, local);
+  const balance = useMemoryBalance();
   const { computer } = usePacComputer();
   const [recent] = useState(() =>
     documents && !initialBotId && !compact && !startInSettings && !timelineOnly
@@ -94,8 +94,8 @@ export function MemoryPalace({
     !!api &&
     enabled &&
     status.data?.available === true &&
-    availability.data?.state === "active" &&
-    !availability.error;
+    balance.data?.state === "active" &&
+    !balance.error;
   const failures = status.data?.failedDigests ?? 0;
   const nativeMemory =
     api && !scopes.error && scope?.kind === "bot" && scope.botId && canWrite(scope) ? (
@@ -118,14 +118,25 @@ export function MemoryPalace({
         : gt`Memory is paused. Agents neither recall nor record anything.`
       : failures > 0
         ? gt`Conversations to retry · ${{ count: failures }}`
-        : null;
+        : !unavailable && (balance.error || (balance.data && balance.data.state !== "active"))
+          ? gt`API credit is unavailable. You can still browse and delete memories.`
+          : null;
   const reload = () => {
     status.reload();
     settings.reload();
     scopes.reload();
-    availability.reload();
+    balance.reload();
     refresh((value) => value + 1);
   };
+  const pollDream = useEffectEvent(() => {
+    if (!status.refreshing) status.reload();
+  });
+  const dreaming = status.data?.dream?.running;
+  useEffect(() => {
+    if (!dreaming) return;
+    const timer = setInterval(() => pollDream(), 5000);
+    return () => clearInterval(timer);
+  }, [dreaming]);
   const change = (action: MemoryOperation) => {
     setPreferences(false);
     setNotice("");
@@ -133,7 +144,9 @@ export function MemoryPalace({
   };
   const closeSettings = () => {
     setPreferences(false);
-    if (startInSettings) open("library");
+    if (startInSettings) {
+      open("library", { replace: compact });
+    }
   };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col @container/library">
@@ -148,7 +161,7 @@ export function MemoryPalace({
           online={online}
           settingsNotice={settingsNotice}
           nativeMemory={nativeMemory}
-          revision={revision}
+          revision={revision + (scope?.kind === "user" ? (status.data?.dream?.last?.at ?? 0) : 0)}
           notice={notice}
           dream={
             scope?.kind === "user" &&
@@ -158,12 +171,13 @@ export function MemoryPalace({
             !status.error
               ? {
                   ...status.data.dream,
+                  refresh: status.reload,
                   enabled: settings.data.dream && allowsDreaming(settings.data),
                 }
               : undefined
           }
           unavailable={unavailable || (!!scopes.data && !scope)}
-          settings={() => open("library/settings")}
+          settings={() => ((open("library/settings")))}
           reload={reload}
           change={change}
           timelineOnly={timelineOnly}
@@ -177,6 +191,9 @@ export function MemoryPalace({
             <h1 className="min-w-0 flex-1 truncate text-base font-semibold @[640px]/library:text-lg">
               <T>Memory library</T>
             </h1>
+            <div className="hidden @[720px]/library:block">
+              <MemoryBalance resource={balance} compact />
+            </div>
             <Button
               variant="ghost"
               size="icon"
@@ -324,6 +341,7 @@ export function MemoryPalace({
           }
           settings={settings}
           status={status}
+          balance={balance}
           online={online}
           close={closeSettings}
           change={change}

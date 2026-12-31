@@ -6,6 +6,7 @@ export type SignInErrorKind =
   | "browser"
   | "stale"
   | "expired"
+  | "code"
   | "unreachable"
   | "intercepted"
   | "session"

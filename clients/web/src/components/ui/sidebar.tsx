@@ -142,11 +142,9 @@ function useMobileSidebarSheetMounted() {
 // The `max-md` breakpoint, also read when a shortcut fires.
 // PAC: keep the sidebar and touch desktop on the same navigation stack across rotations.
 const SIDEBAR_MOBILE_QUERY =
-  typeof window !== "undefined" && window.__pacFormFactor === "phone"
-    ? "all"
-    : isPacProduct()
+  (isPacProduct()
       ? `(max-width: 767px), ${PAC_COMPACT_QUERY}`
-      : "(max-width: 767px)";
+      : "(max-width: 767px)");
 
 function isMobileViewport(): boolean {
   return typeof window !== "undefined" && window.matchMedia(SIDEBAR_MOBILE_QUERY).matches;

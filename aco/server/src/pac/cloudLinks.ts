@@ -1,5 +1,5 @@
 /**
- * 同账号云电脑互联 for T3's peer links. A linked cloud computer of the same account is known by
+ * 同账号云电脑互联 uses the server's peer links. A linked cloud computer of the same account is known by
  * `pacCloudLinkUrl`, which no resolver answers; the PAC runtime opens it on a loopback port over
  * ssh through the account network. Its credentials so never cross a network unencrypted.
  */

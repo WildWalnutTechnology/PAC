@@ -1,0 +1,598 @@
+.page-content.skills {
+  padding-top: 24px;
+}
+.skills .page-heading {
+  margin: 0 0 10px;
+  justify-content: space-between;
+}
+.skills .page-heading h1 {
+  font-size: 18px;
+}
+.skill-create {
+  display: flex;
+  align-items: center;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.skill-create button {
+  min-height: 36px;
+  min-width: 28px;
+  border-radius: 0;
+}
+.skill-create button:first-child {
+  padding: 0 4px 0 16px;
+  font-size: 13px;
+}
+.skill-create button:hover {
+  background: #8885;
+}
+.skill-create svg {
+  width: 13px;
+}
+.skill-nav,
+.skill-groups,
+.skill-search,
+.skill-by,
+.chosen-variant {
+  display: flex;
+  align-items: center;
+}
+.skill-nav {
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+  height: 40px;
+}
+.skill-nav .switch {
+  height: 100%;
+  gap: 18px;
+}
+.skill-nav .switch button {
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  min-width: 28px;
+  font-size: 13px;
+}
+.skill-nav .switch .active {
+  box-shadow: 0 1px var(--ink);
+}
+.skill-search {
+  cursor: text;
+  gap: 6px;
+  color: var(--muted);
+  padding-left: 9px;
+}
+.skill-search input {
+  width: 1px;
+  height: 32px;
+  transition: width 0.18s;
+}
+.skill-search input:focus,
+.skill-search input:not(:placeholder-shown) {
+  width: min(27vw, 200px);
+}
+.skill-search:focus-within {
+  background: var(--soft);
+  border-radius: 8px;
+}
+.skill-nav [data-act="skill-filter"] {
+  color: var(--muted);
+}
+.skill-groups {
+  gap: 10px;
+  overflow: auto;
+  margin-top: 20px;
+  scrollbar-width: none;
+}
+.skill-groups button {
+  font-size: 13px;
+  padding: 0 12px;
+  border-radius: 18px;
+  color: var(--muted);
+  min-height: 30px;
+}
+.skill-groups .on {
+  color: var(--ink);
+  background: var(--hover);
+}
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 16px;
+  margin-top: 28px;
+}
+.skill-tile {
+  position: relative;
+  min-width: 0;
+}
+.skill-tile > button:first-child,
+.variants button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.skill-tile > button:first-child:hover,
+.variants button:hover {
+  background: transparent;
+}
+.skill-picture,
+.variants button > div {
+  width: 100%;
+  aspect-ratio: 4/3;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+  background: var(--soft);
+  margin-bottom: 9px;
+}
+.skill-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.skill-showcase {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.5;
+  background: var(--soft);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sample-rail {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+}
+.sample-rail button {
+  width: 17%;
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.sample-rail button[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+.sample-rail i {
+  border-radius: 6px;
+}
+.brief-slot + .brief-slot {
+  margin-top: 20px;
+}
+.brief-slot .add-brief:focus-visible {
+  outline: 1px solid var(--ink);
+}
+.sent-ref video,
+.inline-ref video {
+  width: 21px;
+  height: 21px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.choice-row video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reference-list video {
+  width: 100%;
+  border-radius: 7px;
+  display: block;
+}
+
+.skill-picture .skill-art {
+  transition: transform 0.3s;
+}
+.skill-tile:hover .skill-art {
+  transform: scale(1.025);
+}
+.skill-picture .kind,
+.variants i:last-child {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  border-radius: 5px;
+  background: #0006;
+  color: white;
+  width: 18px;
+  height: 18px;
+}
+.skill-picture .try-skill,
+.save-recipe {
+  opacity: 0;
+  position: absolute;
+  top: 10px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  transition: opacity 0.16s;
+}
+.skill-picture .try-skill {
+  right: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.save-recipe {
+  left: 10px;
+}
+.skill-tile:is(:hover, :focus-within) :is(.save-recipe, .try-skill),
+.save-recipe[aria-pressed="true"] {
+  opacity: 1;
+}
+.skill-tile :is(strong, p, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 4px;
+}
+.skill-tile p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 2px 0 4px;
+}
+.skill-tile small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.skill-tile small img,
+.skill-by img {
+  width: 14px;
+  border-radius: 50%;
+}
+.skill-empty {
+  grid-column: 1/-1;
+  text-align: center;
+  color: var(--muted);
+  padding: 80px 0;
+}
+.skills #saved-list {
+  margin-top: 24px;
+}
+#modal[data-panel="recipe"] {
+  width: 1200px;
+  height: 820px;
+  max-height: 90dvh;
+  max-width: 94vw;
+  border: 0;
+  border-radius: 16px;
+}
+#modal[data-panel="recipe"]::backdrop {
+  backdrop-filter: none;
+  background: #0006;
+}
+#modal[data-panel="recipe"] .dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+}
+#modal[data-panel="recipe"] .dialog-head {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  padding: 0;
+  z-index: 1;
+  color: var(--muted);
+}
+#modal[data-panel="recipe"] .dialog-head h2 {
+  display: none;
+}
+.skill-details,
+.skill-brief {
+  min-width: 0;
+  padding: 20px 24px 24px;
+  overflow: auto;
+}
+.skill-details h2,
+.skill-brief h2 {
+  font-size: 16px;
+  margin-bottom: 20px;
+}
+.skill-by {
+  font-weight: 550;
+  gap: 9px;
+}
+.skill-by img {
+  width: 31px;
+}
+.skill-details p {
+  margin: 11px 0 6px;
+  color: var(--text);
+}
+.skill-details h3 {
+  margin-top: 24px !important;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.variants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.variants button {
+  color: var(--muted);
+  font-size: 13px;
+  text-indent: 4px;
+}
+.variants button:hover,
+.variants [aria-pressed="true"] {
+  color: var(--ink);
+}
+.variants button:hover > div {
+  box-shadow: 0 0 0 1px var(--border);
+}
+.variants [aria-pressed="true"] > div {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.variants .skill-art {
+  position: absolute;
+  inset: 11% 10%;
+  width: 80%;
+  height: 78%;
+  box-shadow: 0 5px 18px #0001;
+  transform: rotate(3deg);
+}
+.variants button:nth-child(even) .skill-art {
+  transform: rotate(-3deg);
+}
+.variants i:last-child {
+  left: auto;
+  bottom: auto;
+  right: 10px;
+  top: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 50%;
+  display: none;
+}
+.variants [aria-pressed="true"] i:last-child {
+  display: grid;
+}
+.skill-brief {
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-inline: 0;
+}
+.skill-brief h2 {
+  margin-inline: 24px;
+}
+.brief-fields {
+  flex: 1;
+  padding: 0 24px 16px;
+  overflow: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chosen-variant {
+  margin: 8px 0;
+  padding: 7px;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.chosen-variant i {
+  width: 54px;
+  aspect-ratio: 4/3;
+  height: auto;
+  border-radius: 4px;
+}
+.chosen-variant strong {
+  color: var(--ink);
+  flex: 1;
+}
+.brief-fields > label:not(.add-brief) {
+  display: block;
+  margin-top: 24px;
+}
+.brief-fields b {
+  color: var(--danger);
+}
+.brief-fields textarea {
+  display: block;
+  width: 100%;
+  border-radius: 7px;
+  padding: 9px;
+  margin: 8px 0 24px;
+  resize: vertical;
+  field-sizing: content;
+  min-height: 36px;
+  max-height: 180px;
+  background: var(--hover);
+  color: var(--ink);
+  line-height: 1.6;
+}
+.brief-fields textarea:focus {
+  box-shadow: 0 0 0 1px var(--border);
+}
+.add-brief {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--hover);
+  height: 108px;
+  border-radius: 11px;
+  border: 1px dashed var(--border);
+  cursor: pointer;
+}
+.add-brief:hover,
+.add-brief.over {
+  border-color: var(--ink);
+}
+.add-brief + small {
+  display: block;
+  margin: 8px 0 0;
+}
+.brief-images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 8px 0;
+}
+.brief-images > div {
+  position: relative;
+  aspect-ratio: 1;
+}
+.brief-images img,
+.brief-images video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9px;
+  position: absolute;
+}
+.brief-images button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-height: 20px;
+  min-width: 20px;
+  color: white;
+  background: #0009;
+  border-radius: 50%;
+}
+.brief-images button svg {
+  width: 13px;
+}
+.skill-brief > button {
+  margin: 16px 24px 0;
+  min-height: 36px;
+}
+@media (hover: none) {
+  .save-recipe {
+    opacity: 1;
+  }
+}
+@media (max-width: 1300px) {
+  .skill-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1020px) {
+  .skill-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #modal[data-panel="recipe"] .dialog-body {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 760px) {
+  .page-content.skills {
+    padding-top: 58px;
+  }
+  #modal[data-panel="recipe"] .dialog-body {
+    display: block;
+    overflow: auto;
+  }
+  #modal[data-panel="recipe"] .dialog-head button {
+    background: var(--panel);
+  }
+  .variants {
+    display: flex;
+    overflow: auto;
+    padding: 2px;
+    scroll-snap-type: x mandatory;
+  }
+  .variants button {
+    width: 48%;
+    scroll-snap-align: start;
+  }
+  .skill-details {
+    padding: 18px;
+  }
+  .skill-details h2,
+  .skill-brief h2 {
+    margin-bottom: 10px;
+  }
+  .skill-details h3 {
+    margin-top: 14px !important;
+  }
+  .skill-brief {
+    overflow: visible;
+  }
+  .skill-nav .switch {
+    gap: 12px;
+  }
+  .skill-grid {
+    gap: 16px 10px;
+  }
+  .skill-nav {
+    gap: 0;
+  }
+  .skill-tile strong {
+    font-size: 13px;
+  }
+  .skill-tile p {
+    font-size: 12px;
+  }
+}
+
+.brief-source {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+.brief-source section {
+  width: 100%;
+  min-width: 0;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px;
+}
+.brief-source strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.brief-source div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.brief-source pre {
+  font:
+    12px/1.7 ui-monospace,
+    monospace;
+  white-space: pre;
+  overflow: auto;
+  padding: 9px;
+  max-height: 155px;
+  background: var(--bg);
+  border-radius: 7px;
+  margin-block: 8px;
+  user-select: text;
+}
+.brief-source input[type="number"] {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  max-width: 85px;
+  padding: 6px;
+  border-radius: 6px;
+}
+.brief-source button {
+  font-size: 13px;
+  min-height: 32px;
+}
+.brief-source small {
+  font-size: 12px;
+  color: var(--muted);
+}

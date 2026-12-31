@@ -22,6 +22,7 @@ import {
 export function useHarnessEntries(kind: "mcp" | "skill"): {
   readonly entries: HarnessEntry[] | undefined;
   readonly error: unknown;
+  readonly reload: () => void;
 } {
   const catalog = usePacResource<PacCapabilityCatalog>(HARNESS_CAPABILITIES.catalog, {
     reuseMs: PAC_NAVIGATION_REUSE_MS,
@@ -35,8 +36,21 @@ export function useHarnessEntries(kind: "mcp" | "skill"): {
     older && kind === "skill" ? HARNESS_CAPABILITIES.skills : null,
     { reuseMs: PAC_NAVIGATION_REUSE_MS },
   );
-  if (!older) return { entries: harnessEntriesOf(catalog.data, kind), error: catalog.error };
+  if (!older)
+    return {
+      entries: harnessEntriesOf(catalog.data, kind),
+      error: catalog.error,
+      reload: catalog.reload,
+    };
   return kind === "mcp"
-    ? { entries: legacyHarnessEntries(servers.data?.servers), error: servers.error }
-    : { entries: legacyHarnessEntries(skills.data?.skills), error: skills.error };
+    ? {
+        entries: legacyHarnessEntries(servers.data?.servers),
+        error: servers.error,
+        reload: servers.reload,
+      }
+    : {
+        entries: legacyHarnessEntries(skills.data?.skills),
+        error: skills.error,
+        reload: skills.reload,
+      };
 }

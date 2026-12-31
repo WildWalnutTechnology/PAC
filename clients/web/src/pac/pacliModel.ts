@@ -1,9 +1,7 @@
-import {
-  chatgptLogo as gpt,
-  claudeLogo as claude,
-  geminiLogo as gemini,
-} from "~/components/mcp/appMonograms";
+import claude from "~/components/mcp/logos/claude.png";
+import gpt from "~/components/mcp/logos/chatgpt.png";
 import deepseek from "./model-logos/deepseek.png";
+import gemini from "./model-logos/gemini.svg";
 import glm from "./model-logos/glm.png";
 import grok from "./model-logos/grok.png";
 import kimi from "./model-logos/kimi.png";

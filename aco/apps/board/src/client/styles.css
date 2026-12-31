@@ -130,8 +130,7 @@ html, body, #root { height: 100%; margin: 0; }
   padding: 10px 14px; border-radius: 8px; background: #262931; color: #fff; font: 14px/1.5 system-ui, sans-serif;
 }
 .board-note-toast button { font: inherit; margin-left: 10px; background: none; color: #bed3ff; cursor: pointer; border: 0; }
-.pac-board-app[data-phone] .board-map-picker { bottom: 104px; min-height: 40px; }
-.pac-board-app[data-phone] .board-mind-note .mm-foot { padding-left: 6px; }
+.pac-board-app[data-phone] .board-map-picker { bottom: 104px; min-height: 44px; border-radius: 22px; font-size: 16px; }
 @media (prefers-color-scheme: dark) {
   .board-map-picker { background: #22232a; color: #abc4ff; border-color: #393b44; }
   .board-map-picker:is(:hover, :focus-within) { background: #29374f; border-color: #7890bd; }

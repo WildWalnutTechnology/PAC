@@ -2,13 +2,20 @@ import { useLayoutEffect, useRef, useState, type Touch, type TouchEvent } from "
 import type { Editor } from "@tiptap/react";
 
 // iPhone 横屏仍使用单栏。桌面窄窗口只收起侧栏，不切换编辑手势。
+const ua = globalThis.navigator?.userAgent ?? "";
+const phoneHost = new URLSearchParams(location.search).get("pac_layout") === "phone";
+const shortSide = typeof screen === "undefined" ? 0 : Math.min(screen.width, screen.height);
+const phoneDevice = !/iPad/i.test(ua) && (
+  phoneHost || /iPhone|iPod/i.test(ua) ||
+  (!/Macintosh|Windows NT|CrOS|X11/i.test(ua) && shortSide > 0 && shortSide <= 500 &&
+    matchMedia("(any-pointer: coarse)").matches)
+);
 const phoneQuery = matchMedia("(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-width: 1000px) and (max-height: 450px)");
 const narrowQuery = matchMedia("(max-width: 760px)");
 
 function layout() {
-  // iPad mini 和 iPad 分屏也可能小于 768pt。用设备短边区别于 iPhone 窗口。
-  const phone = phoneQuery.matches && Math.min(screen.width, screen.height) < 600;
-  return { phone, compact: phoneQuery.matches || narrowQuery.matches };
+  // iPad 分屏只折叠侧栏，窗口高度变化不应切换手机编辑手势。
+  return { phone: phoneDevice, compact: phoneDevice || phoneQuery.matches || narrowQuery.matches };
 }
 
 export function useDocsLayout() {

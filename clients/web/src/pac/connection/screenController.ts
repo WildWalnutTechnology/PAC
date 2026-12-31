@@ -119,7 +119,12 @@ export async function prepareScreenController(api: PacApi, mode: ScreenMode, tar
  * Start the key lookup alongside the direct address lookup. One viewer attempt has one
  * storage budget even on fallback. Each route still needs its own ticket and challenge.
  */
-export function createScreenTicketIssuer(api: PacApi, mode: ScreenMode, target: string) {
+export function createScreenTicketIssuer(
+  api: PacApi,
+  mode: ScreenMode,
+  target: string,
+  options?: { readonly requireIdentity: boolean },
+) {
   const lookup = prepareScreenController(api, mode, target);
   return async function issue<T extends { ticket: string } = { ticket: string }>(
     path: string,
@@ -128,6 +133,8 @@ export function createScreenTicketIssuer(api: PacApi, mode: ScreenMode, target: 
   ) {
     const controller = await lookup;
     signal.throwIfAborted();
+    if (options?.requireIdentity && !controller.fields.hostControllerKey)
+      throw new Error("Controller identity unavailable");
     const answer = await api.post<T>(
       path,
       {

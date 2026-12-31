@@ -1,11 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers, effecttsgo/global-fetch -- The Agent 电脑 supervisor owns child processes, timers and its Chrome CDP probe outside Effect.
 /**
  * 07 · 7.2/7.3 The Agent 电脑 itself: starts the virtual display, session bus, window manager, dock,
- * wallpaper, VNC (Unix socket only) and Chrome on first use, and restarts any of them that
- * exits (backing off after quick exits). Upstream T3 has no server desktop, so PAC owns it here.
+ * wallpaper and VNC (Unix socket only). Chrome starts on a browser request and stays closed
+ * after a clean exit. The upstream app has no server desktop, so PAC owns it here.
  */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -32,6 +33,7 @@ import {
 } from "./appearance.ts";
 import {
   chromeHolding,
+  chromeDownloadsIdle,
   closeChrome,
   dropRenamedHostLock,
   ensureOwnProfile,
@@ -170,6 +172,15 @@ export const nodeDesktopHost = (): DesktopHost => {
   };
 };
 
+function localeEnvironment(language: PacUiLocale) {
+  const locale = posixLocale(language);
+  return {
+    LANG: locale,
+    LC_MESSAGES: locale,
+    LANGUAGE: locale.replace(".UTF-8", "") + ":" + language.slice(0, 2),
+  };
+}
+
 /** Debian packages the host lacks (the window manager counts once: xfwm4 or openbox). */
 export function missingPackages(host: DesktopHost): string[] {
   const missing = DESKTOP_TOOLS.filter((tool) => !host.has(tool.command)).map((t) => t.aptPackage);
@@ -234,6 +245,8 @@ export interface DesktopSupervisorOptions {
   sharesLogin?: () => boolean;
   /** A Bot's profile: on its first shared start, logins it already had on a site give way. */
   adoptSharedLogin?: boolean;
+  /** A desktop shortcut bypasses the viewer API. Refresh activity before it races an idle sweep. */
+  onBrowserRequest?: () => void;
   /** Runs once a verified Chrome CDP endpoint is ready, before callers navigate it. */
   onChromeReady?: (endpoint: string) => Promise<void>;
   /** Runs right before stopping a live Chrome so sub-interval cookie edits sync out. */
@@ -243,12 +256,13 @@ export interface DesktopSupervisorOptions {
   onUnexpectedExit?: (kind: "browserExited" | "displayExited") => void;
 }
 
-/** VNC can accept connections a little before Chrome has published its CDP socket. */
+/** Browser actions opt in to launch. Probes and login sync only read devToolsEndpoint(). */
 export async function waitForDesktopChrome(
   bridge: DesktopBridge | undefined,
   locale: PacUiLocale = PAC_UI_DEFAULT_LOCALE,
 ): Promise<string> {
   if (bridge?.devToolsEndpoint) {
+    await bridge.ensureBrowser?.();
     const deadline = Date.now() + READY_WAIT_MS;
     do {
       const endpoint = bridge.devToolsEndpoint();
@@ -285,6 +299,9 @@ export class DesktopSupervisor implements DesktopBridge {
   private proxy: { ip: string; port: number } | undefined;
   /** The CDP port of this desktop's Chrome and the endpoint found for its current process. */
   private devTools: { port: number; pid?: number; endpoint?: string } | undefined;
+  private browserStart: Promise<void> | undefined;
+  private browserLauncher: NodeHttp.Server | undefined;
+  private downloadDir: string | undefined;
   private devToolsLookup: Promise<void> | undefined;
   /** The last Chrome started on this profile; a new one waits for it to exit. */
   private chrome: NodeChildProcess.ChildProcess | undefined;
@@ -311,9 +328,6 @@ export class DesktopSupervisor implements DesktopBridge {
     } catch {
       // The next request sends the language again.
     }
-    const chrome = this.processes.find((entry) => entry.name === "chrome" && !entry.stopped);
-    const child = chrome?.child;
-    if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
   }
 
   private readUiLocale(): PacUiLocale {
@@ -361,6 +375,19 @@ export class DesktopSupervisor implements DesktopBridge {
       case "failed":
         return this.phase.status;
     }
+  }
+
+  running(): ReturnType<NonNullable<DesktopBridge["running"]>> {
+    const { phase, processes } = this;
+    if (phase.state !== "starting" && phase.state !== "running") return undefined;
+    const scope = this.scope?.unit;
+    return {
+      ...(scope ? { scope } : {}),
+      ...(phase.state === "running" ? { session: phase.session } : {}),
+      pids: processes.flatMap(({ child }) =>
+        child?.pid && child.exitCode === null && child.signalCode === null ? [child.pid] : [],
+      ),
+    };
   }
 
   async ensure(): Promise<DesktopSessionInfo> {
@@ -424,19 +451,27 @@ export class DesktopSupervisor implements DesktopBridge {
     const { session } = this.phase;
     const pid = this.browserPid();
     const endpoint = this.devToolsEndpoint();
-    if (!pid || !endpoint) return false;
+    // A pending launch or a Chrome without a confirmed window might still be doing work.
+    const idle = () =>
+      !this.browserStart && !this.processes.some((entry) => entry.name === "chrome");
+    if (pid ? !endpoint : !idle()) return false;
     const windows = await new X11Tools().browserOnly(session, pid);
     return (
       windows &&
-      (await isEmptyChrome(endpoint)) &&
+      (!endpoint ||
+        ((await isEmptyChrome(endpoint)) &&
+          chromeDownloadsIdle(this.profileDir, this.downloadDir))) &&
       this.phase.session === session &&
       this.browserPid() === pid &&
-      this.devToolsEndpoint() === endpoint
+      this.devToolsEndpoint() === endpoint &&
+      (pid !== undefined || (idle() && chromeHolding(this.profileDir) === undefined)) &&
+      (!this.scope || this.scope.onlyDesktopProcesses?.(this.running()?.pids ?? [], pid) === true)
     );
   }
 
   async stop(): Promise<void> {
     if (this.phase.state === "starting") await this.phase.done.catch(() => undefined);
+    this.closeBrowserLauncher();
     // Let Chrome sync live cookie changes, flush the session and release its profile before X11 stops.
     const chrome = this.processes.find((entry) => entry.name === "chrome");
     const child = chrome?.child;
@@ -520,7 +555,7 @@ export class DesktopSupervisor implements DesktopBridge {
   }
 
   async restoreBrowserWindow(assertCurrent: () => void) {
-    // If Chrome exited, the supervisor itself will restart it and restore the session.
+    // Recovery is passive. An explicit focus request already started the browser.
     const endpoint = this.devToolsEndpoint();
     if (endpoint && this.browserPid())
       await openChromeTarget(endpoint, undefined, READY_WAIT_MS, assertCurrent);
@@ -545,6 +580,7 @@ export class DesktopSupervisor implements DesktopBridge {
       );
     }
     await this.ensure();
+    assertCurrent?.();
     const endpoint = await waitForDesktopChrome(this, this.uiLocale);
     return openChromeTarget(endpoint, valid.href, READY_WAIT_MS, assertCurrent);
   }
@@ -615,13 +651,7 @@ export class DesktopSupervisor implements DesktopBridge {
       );
     }
     const chrome = findChrome(host, this.options.chromeKind?.() ?? "stable");
-    if (!chrome) {
-      throw new PacHttpError(503, "computer_failed", this.ui("Chrome was not found."), {
-        message: this.ui(
-          "Chrome for Testing or Google Chrome was not found. Set PAC_COMPUTER_CHROME or install one, then try again.",
-        ),
-      });
-    }
+
     NodeFS.mkdirSync(this.sessionDir, { recursive: true });
     const sharedWith = ensureOwnProfile(
       this.profileDir,
@@ -645,10 +675,7 @@ export class DesktopSupervisor implements DesktopBridge {
       );
     });
     assertCurrent();
-    const port = await freeLoopbackPort();
-    assertCurrent();
     this.proxy = proxy;
-    this.devTools = { port };
     const socketDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "pac-computer-"));
     this.socketDir = socketDir;
     const overrides = this.options.diagnostic ? undefined : getDesktopOverrides();
@@ -667,7 +694,6 @@ export class DesktopSupervisor implements DesktopBridge {
     const { display, socket, backend, viewerSocket } = await this.startDisplay(geometry, socketDir);
     assertCurrent();
     this.scope?.displayStarted();
-    const locale = posixLocale(this.uiLocale);
     const env: Record<string, string> = {
       ...(this.options.diagnostic
         ? {
@@ -680,16 +706,20 @@ export class DesktopSupervisor implements DesktopBridge {
       CHROME_USER_DATA_DIR: this.profileDir,
       XDG_CONFIG_HOME: NodePath.join(this.sessionDir, "config"),
       XDG_RUNTIME_DIR: socketDir,
-      LANG: locale,
-      LC_MESSAGES: locale,
-      LANGUAGE: locale.replace(".UTF-8", "") + ":" + this.uiLocale.slice(0, 2),
+      ...localeEnvironment(this.uiLocale),
       // Terminals and other programs opened on this desktop leave from the same address.
       ...(this.proxy ? proxyEnvironment(this.proxy.port) : {}),
     };
     // A service-level LC_ALL would override the viewer's language in every GUI application.
     delete env.LC_ALL;
     this.stepKey = "Preparing the appearance…";
-    const look = this.options.diagnostic ? undefined : this.prepareAppearance(chrome, env);
+    const look = this.options.diagnostic
+      ? undefined
+      : this.prepareAppearance(chrome ?? "google-chrome", env);
+    if (env.BROWSER && !this.options.diagnostic) {
+      await this.listenForBrowser(socketDir);
+      assertCurrent();
+    }
     this.stepKey = "Starting the session…";
     env.DBUS_SESSION_BUS_ADDRESS = await this.startBus(env);
     assertCurrent();
@@ -754,12 +784,121 @@ export class DesktopSupervisor implements DesktopBridge {
         env,
         () => NodeFS.rmSync(x11Socket, { force: true }),
       );
-    this.stepKey = "Opening the browser…";
-    const [chromeExe] = this.chromeArgs(chrome);
-    // stopAll() doesn't wait for Chrome. Let it flush Preferences, Sessions and Cookies first.
+    // Xtigervnc can accept connections while xfwm4 is still taking over the screen.
+    // Chrome can report paint on that display before any of its pixels reach VNC.
+    // Check the manager itself (-m), since an empty desktop may have no client list yet.
+    const deadline = Date.now() + READY_WAIT_MS;
+    for (let delay = 25; ; delay = Math.min(delay * 2, 200)) {
+      const listening = host.exists(socket);
+      const ready = listening && (await this.windowManagerReady(env));
+      assertCurrent();
+      if (ready) break;
+      if (Date.now() >= deadline)
+        throw new Error(
+          this.ui(
+            listening
+              ? "The window manager failed to start."
+              : "The VNC display service failed to start.",
+          ),
+        );
+      await sleep(delay);
+      assertCurrent();
+    }
+    this.options.log.info("Agent 电脑 started", {
+      display,
+      backend,
+      viewer: x11Socket ? "x11vnc" : "Xtigervnc",
+    });
+    return {
+      socket,
+      display,
+      env,
+      displayBackend: backend,
+      ...(this.scope ? { scope: this.scope } : {}),
+      ...(viewerSocket ? { viewerSocket } : {}),
+    };
+  }
+
+  private windowManagerReady(env: Record<string, string>): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+      const probe = this.spawn("wmctrl", ["-m"], {
+        env,
+        stdio: "ignore",
+        timeout: 1000,
+        killSignal: "SIGKILL",
+      });
+      probe.once("error", reject);
+      probe.once("exit", (code) => resolve(code === 0));
+    });
+  }
+
+  /** A desktop shortcut and an Agent request may arrive on the same frame. */
+  async ensureBrowser(): Promise<void> {
+    if (this.phase.state !== "running" || !this.socketDir)
+      throw new PacHttpError(
+        503,
+        "browser_unavailable",
+        this.ui("Chrome is not ready on this Agent computer yet."),
+      );
+    this.options.onBrowserRequest?.();
+    if (this.browserStart) return this.browserStart;
+    if (this.processes.some((entry) => entry.name === "chrome")) return;
+    const start = this.startChrome(this.phase.session.env, this.socketDir).finally(() => {
+      if (this.browserStart === start) this.browserStart = undefined;
+    });
+    this.browserStart = start;
+    return start;
+  }
+
+  /** Only the desktop's private Unix socket accepts a wake-up. No URLs, flags or commands cross it. */
+  private async listenForBrowser(socketDir: string) {
+    const server = NodeHttp.createServer((request, response) => {
+      if (request.method !== "POST" || request.url !== "/" || this.browserLauncher !== server) {
+        response.writeHead(403).end();
+        return;
+      }
+      const running = this.browserPid() !== undefined;
+      void waitForDesktopChrome(this, this.uiLocale).then(
+        () => response.end(running ? "running" : "started"),
+        () => response.writeHead(503).end(),
+      );
+    });
+    this.browserLauncher = server;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(NodePath.join(socketDir, "web.sock"), resolve);
+      });
+    } catch (error) {
+      // Direct browser requests (PAC and Agent tools) still work without a desktop shortcut.
+      if (this.browserLauncher === server) this.closeBrowserLauncher();
+      this.options.log.warn("Agent 电脑 browser shortcut unavailable", { error: String(error) });
+    }
+  }
+
+  private closeBrowserLauncher() {
+    this.browserLauncher?.close();
+    this.browserLauncher?.closeAllConnections();
+    this.browserLauncher = undefined;
+  }
+
+  private async startChrome(env: Record<string, string>, socketDir: string) {
+    const chrome = findChrome(this.host, this.options.chromeKind?.() ?? "stable");
+    if (!chrome) {
+      throw new PacHttpError(503, "computer_failed", this.ui("Chrome was not found."), {
+        message: this.ui(
+          "Chrome for Testing or Google Chrome was not found. Set PAC_COMPUTER_CHROME or install one, then try again.",
+        ),
+      });
+    }
+    const overrides = this.options.diagnostic ? undefined : getDesktopOverrides();
+    // A desktop can stay up for hours before anyone opens Chrome. Pick its port now.
     await this.chromeExited();
-    assertCurrent();
+    const port = await freeLoopbackPort();
+    if (this.socketDir !== socketDir) throw new Error("Desktop closed during browser startup");
+    this.devTools = { port };
     const downloadDir = overrides?.downloadDir;
+    this.downloadDir = downloadDir;
     if (downloadDir) {
       try {
         writeChromeDownloadDir(this.profileDir, downloadDir);
@@ -776,12 +915,12 @@ export class DesktopSupervisor implements DesktopBridge {
     const sharedLogin = this.options.sharedLogin;
     this.supervise(
       "chrome",
-      chromeExe!,
+      chrome,
       () => {
         const [, ...flags] = this.chromeArgs(chrome);
         return [...flags, startup];
       },
-      env,
+      { ...env, ...localeEnvironment(this.uiLocale) },
       () => {
         const prepare = () => {
           if (this.socketDir !== socketDir) return;
@@ -810,6 +949,7 @@ export class DesktopSupervisor implements DesktopBridge {
       (child, code, signal) => {
         if (child.pid !== undefined) supervisedChromes.delete(child.pid);
         if (this.chrome !== child) return;
+        this.chrome = undefined;
         if (!this.sharing) return;
         sharedLogin?.publish(this.profileDir);
         if (code === 0 && signal === null) this.options.onChromeCleanExit?.(this.profileDir);
@@ -819,24 +959,6 @@ export class DesktopSupervisor implements DesktopBridge {
         if (child.pid !== undefined) supervisedChromes.add(child.pid);
       },
     );
-    for (let i = 0; i < 800 && !host.exists(socket); i++) {
-      await sleep(25);
-      assertCurrent();
-    }
-    if (!host.exists(socket)) throw new Error(this.ui("The VNC display service failed to start."));
-    this.options.log.info("Agent 电脑 started", {
-      display,
-      backend,
-      viewer: x11Socket ? "x11vnc" : "Xtigervnc",
-    });
-    return {
-      socket,
-      display,
-      env,
-      displayBackend: backend,
-      ...(this.scope ? { scope: this.scope } : {}),
-      ...(viewerSocket ? { viewerSocket } : {}),
-    };
   }
 
   /** 7.3 step 3: WhiteSur theme, dock and wallpaper; any failure keeps the basic look. */
@@ -1023,6 +1145,11 @@ export class DesktopSupervisor implements DesktopBridge {
       child.on("exit", (code, signal) => {
         exited?.(child, code, signal);
         if (entry.stopped) return;
+        if (name === "chrome" && code === 0 && signal === null) {
+          entry.stopped = true;
+          this.processes = this.processes.filter((item) => item !== entry);
+          return;
+        }
         if (name === "chrome" && (code !== 0 || signal !== null))
           this.options.onUnexpectedExit?.("browserExited");
         quickExits = Date.now() - startedAt < HEALTHY_RUN_MS ? quickExits + 1 : 0;
@@ -1057,6 +1184,9 @@ export class DesktopSupervisor implements DesktopBridge {
 
   private stopAll() {
     this.generation++;
+    this.closeBrowserLauncher();
+    this.browserStart = undefined;
+    this.devTools = undefined;
     for (const entry of this.processes.reverse()) {
       entry.stopped = true;
       try {

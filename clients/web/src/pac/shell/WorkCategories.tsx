@@ -1,25 +1,17 @@
 import { cn, randomUUID } from "~/lib/utils";
-import * as Schema from "effect/Schema";
+import { Categories } from "./projectLayout.logic";
 import { useGT } from "gt-react";
-import { EllipsisIcon, FolderIcon, PencilIcon, PinIcon, Trash2Icon } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { CheckIcon, EllipsisIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { SidebarRowSlot, useSidebarRows, type SidebarRow, type SidebarAnchor } from "./SidebarRows";
 import { moveRelative, useOrderedDrag } from "../useOrderedDrag";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { ChevronIcon, PlusIcon } from "./icons";
-import { usePaperTouch } from "./pacPhone";
-import { spaceSidebarIcon, spaceSidebarRow } from "./spaceSidebarStyles";
 
-export const WorkCategoryList = Schema.Array(
-  Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    keys: Schema.Array(Schema.String),
-    collapsed: Schema.Boolean,
-  }),
-);
+
+export const WorkCategoryList = Categories;
 
 export function useWorkCategories(userKey: string) {
   const [categories, setCategories] = useLocalStorage(
@@ -28,7 +20,11 @@ export function useWorkCategories(userKey: string) {
     WorkCategoryList,
   );
   const [creation, setCreation] = useState<{ key: string | null } | null>(null);
-  const startCreating = (key: string | null = null) => setCreation({ key });
+  const creatingRef = useRef(false);
+  const startCreating = (key: string | null = null) => {
+    creatingRef.current = true;
+    setCreation({ key });
+  };
   const membership = new Map(categories.flatMap((c) => c.keys.map((key) => [key, c.id] as const)));
   const idFor = (key: string) => membership.get(key) ?? "";
   const assign = (key: string, id: string) => {
@@ -53,6 +49,7 @@ export function useWorkCategories(userKey: string) {
         { id, name, keys: source ? [source] : [], collapsed: false },
       ]);
     }
+    creatingRef.current = false;
     setCreation(null);
   };
   return {
@@ -61,6 +58,7 @@ export function useWorkCategories(userKey: string) {
     idFor,
     assign,
     creating: creation !== null,
+    isCreating: () => creatingRef.current,
     startCreating,
     finishCreating,
   };
@@ -69,26 +67,91 @@ export function useWorkCategories(userKey: string) {
 export function CategoryName(props: {
   readonly name: string;
   readonly onFinish: (name: string) => void;
+  readonly label?: string;
+  readonly maxLength?: number;
+  readonly tile?: boolean;
 }) {
   const gt = useGT();
-  return (
+  const label = props.label ?? gt`Group name`;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const settledRef = useRef(false);
+  const finish = (value: string) => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    props.onFinish(value);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus and select the mounted rename input if popup teardown raced with autoFocus.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (document.activeElement !== input) input.focus({ preventScroll: true });
+    input.select();
+  }, []);
+  const input = (
     <input
+      ref={inputRef}
       autoFocus
-      aria-label={gt`Group name`}
-      placeholder={gt`Group name`}
-      className="h-8 min-w-0 flex-1 rounded-lg bg-sidebar px-2 text-sm outline-none ring-1 ring-inset ring-pac-focus"
+      aria-label={label}
+      placeholder={label}
+      maxLength={props.maxLength}
+      className={cn(
+        "h-8 min-w-0 flex-1 rounded-lg bg-sidebar px-2 text-sm text-sidebar-foreground outline-none ring-1 ring-inset ring-pac-focus",
+        props.tile && "-my-1 h-6 w-full flex-none rounded-md px-1 text-center text-xs",
+      )}
       defaultValue={props.name}
       onFocus={(e) => e.currentTarget.select()}
-      onBlur={(e) => props.onFinish(e.currentTarget.value.trim())}
+      onBlur={props.label ? undefined : (e) => finish(e.currentTarget.value.trim())}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key !== "Escape" && e.key !== "Enter") return;
         e.preventDefault();
         e.stopPropagation();
-        if (e.key === "Escape") e.currentTarget.value = "";
-        e.currentTarget.blur();
+        finish(e.key === "Escape" ? "" : e.currentTarget.value.trim());
       }}
     />
+  );
+  if (!props.label) return input;
+  return (
+    <div
+      className={cn("flex min-w-0 flex-1 items-center gap-0.5", props.tile && "relative w-full")}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) finish("");
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+          event.stopPropagation();
+          finish("");
+        }
+      }}
+    >
+      {input}
+      <div
+        className={cn(
+          "flex items-center",
+          props.tile &&
+            "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rounded-full bg-sidebar shadow-sm",
+        )}
+      >
+        <button
+          type="button"
+          aria-label={gt`Save`}
+          className="grid size-7 shrink-0 place-items-center rounded-full text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => finish(inputRef.current?.value.trim() ?? "")}
+        >
+          <CheckIcon size={15} />
+        </button>
+        <button
+          type="button"
+          aria-label={gt`Cancel`}
+          className="grid size-7 shrink-0 place-items-center rounded-full text-sidebar-muted-foreground hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => finish("")}
+        >
+          <XIcon size={15} />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -140,7 +203,6 @@ export type WorkSectionTarget = Pick<ReturnType<typeof workCategoryLayout>[numbe
 
 export function WorkCategories<N extends WorkNode>(props: {
   readonly anchor: SidebarAnchor | "selection" | null;
-  readonly variant?: "space";
   readonly state: ReturnType<typeof useWorkCategories>;
   readonly layout: ReturnType<typeof workCategoryLayout<N>>;
   readonly createLabel?: string;
@@ -155,9 +217,13 @@ export function WorkCategories<N extends WorkNode>(props: {
 }) {
   const gt = useGT();
   const { setCategories, assign } = props.state;
-  const space = props.variant === "space";
-  const touch = usePaperTouch();
+
   const [editing, setEditing] = useState<string | null>(null);
+  const editingRef = useRef(false);
+  const startEditing = (id: string) => {
+    editingRef.current = true;
+    setEditing(id);
+  };
   const [target, setTarget] = useState<string | null>(null);
   const drag = useOrderedDrag();
   const cards = useSidebarRows(
@@ -167,21 +233,20 @@ export function WorkCategories<N extends WorkNode>(props: {
         : section.items.map((item) => ({ key: item.key, ...props.estimateCard(item) })),
     ),
     props.anchor,
-    space ? 8 : 16,
+    16,
   );
   const newWorkspace = props.createLabel ?? gt`New workspace`;
   const pinnedLabel = gt({ context: "Work sidebar: pinned workspaces" })`Pinned`;
   const uncategorizedLabel =
-    touch && !space && !props.state.categories.length ? gt`Projects` : gt`Uncategorized`;
+    (gt`Uncategorized`);
   return (
     <>
       {props.layout.map((section, index) => {
         const { id, collapsed, items, kind } = section;
-        if (touch && !space && kind === "pinned" && items.length === 0) return null;
+
         const showCards = !collapsed && items.length > 0;
         const custom = kind === "custom";
         const create = newWorkspace;
-        const GroupIcon = kind === "pinned" ? PinIcon : FolderIcon;
         const name = custom ? section.name : kind === "pinned" ? pinnedLabel : uncategorizedLabel;
         const canDrop = kind !== "pinned" && props.draggingKey !== null;
         const move = (source: string, after: boolean) =>
@@ -206,15 +271,10 @@ export function WorkCategories<N extends WorkNode>(props: {
             <li
               data-pac-work-section={kind}
               data-pac-category={custom ? id : undefined}
-              className={cn("flex min-w-0 flex-col", space && showCards && "not-last:mb-3")}
+              className="flex min-w-0 flex-col"
             >
               <div
-                className={cn(
-                  "flex items-center gap-1 rounded-lg text-sidebar-muted-foreground data-[target=true]:bg-sidebar-row-active data-[target=true]:ring-1 data-[target=true]:ring-inset data-[target=true]:ring-pac-focus",
-                  space
-                    ? "relative h-9 [&_[data-pac-work-section-action]]:relative pr-2 hover:bg-sidebar-row-hover"
-                    : "h-8 pr-1",
-                )}
+                className="flex h-8 items-center gap-1 rounded-lg pr-1 text-sidebar-muted-foreground data-[target=true]:bg-sidebar-row-active data-[target=true]:ring-1 data-[target=true]:ring-inset data-[target=true]:ring-pac-focus"
                 data-pac-work-section-header=""
                 data-target={canDrop && target === id}
                 onDragOver={(e) => {
@@ -244,7 +304,8 @@ export function WorkCategories<N extends WorkNode>(props: {
                   <CategoryName
                     name={name}
                     onFinish={(value) => {
-                      if (value)
+                      editingRef.current = false;
+                      if (value && value !== name)
                         setCategories((current) =>
                           current.map((c) => (c.id === id ? { ...c, name: value } : c)),
                         );
@@ -256,12 +317,7 @@ export function WorkCategories<N extends WorkNode>(props: {
                     <button
                       type="button"
                       {...(custom ? drag.bind("category", id, move) : {})}
-                      className={cn(
-                        "flex-1 outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus [&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing border-pac-focus data-[drop-edge=before]:border-t-2 data-[drop-edge=after]:border-b-2",
-                        space
-                          ? `${spaceSidebarRow} font-normal text-sidebar-foreground after:absolute after:inset-0 after:rounded-lg`
-                          : "flex h-8 min-w-0 items-center gap-1 rounded-lg pl-2 text-pac-sm font-semibold",
-                      )}
+                      className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border-pac-focus pl-2 text-pac-sm font-semibold outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus data-[drop-edge=before]:border-t-2 data-[drop-edge=after]:border-b-2 [&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing"
                       aria-expanded={!collapsed}
                       onClick={toggle}
                       aria-keyshortcuts={custom ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -274,15 +330,10 @@ export function WorkCategories<N extends WorkNode>(props: {
                         if (neighbor?.kind === "custom") move(neighbor.id, !down);
                       }}
                     >
-                      {space && <GroupIcon aria-hidden className={spaceSidebarIcon} />}
                       <span className="truncate">{name}</span>
-                      {!space && <ChevronIcon size={12} direction={collapsed ? "right" : "down"} />}
+                      <ChevronIcon size={12} direction={collapsed ? "right" : "down"} />
                       {custom && (
-                        <span
-                          className={
-                            space ? "sr-only" : "ml-0.5 text-xs font-normal tabular-nums opacity-70"
-                          }
-                        >
+                        <span className="ml-0.5 text-xs font-normal tabular-nums opacity-70">
                           {items.length}
                         </span>
                       )}
@@ -302,11 +353,15 @@ export function WorkCategories<N extends WorkNode>(props: {
                         >
                           <EllipsisIcon size={16} />
                         </PopoverTrigger>
-                        <PopoverPopup padding="compact" align="end">
+                        <PopoverPopup
+                          padding="compact"
+                          align="end"
+                          finalFocus={() => !editingRef.current}
+                        >
                           <button
                             type="button"
                             className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-sm hover:bg-accent"
-                            onClick={() => setEditing(id)}
+                            onClick={() => startEditing(id)}
                           >
                             <PencilIcon size={14} />
                             {gt`Rename`}
@@ -340,26 +395,11 @@ export function WorkCategories<N extends WorkNode>(props: {
                       </TooltipTrigger>
                       <TooltipPopup side="top">{create}</TooltipPopup>
                     </Tooltip>
-                    {space && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none flex shrink-0 items-center gap-1 text-xs tabular-nums text-sidebar-muted-foreground"
-                      >
-                        {items.length}
-                        <ChevronIcon size={14} direction={collapsed ? "right" : "down"} />
-                      </span>
-                    )}
                   </>
                 )}
               </div>
               {showCards && (
-                <ul
-                  className={
-                    space
-                      ? "mt-1 flex flex-col gap-2"
-                      : "mt-1 mb-2 flex flex-col gap-pac-sidebar-section"
-                  }
-                >
+                <ul className="mt-1 mb-2 flex flex-col gap-pac-sidebar-section">
                   {items.map((item) => (
                     <SidebarRowSlot
                       key={item.key}

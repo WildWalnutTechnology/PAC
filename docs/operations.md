@@ -5,10 +5,10 @@
 ## 先确认边界
 
 - 用单独的普通系统用户运行。配对成功的 App 或浏览器获得对这台 ACO 的操作权限，包括终端和文件。请只配对自己信任的设备。
-- 默认数据目录是运行账户的 `~/.pac-community/`。`workspace/` 是文件入口，`state/` 保存会话、设置和授权。CLI 还可能把凭证写到自己的配置目录或系统钥匙串。不要提交这些数据。
+- 默认数据目录是运行账户的 `~/.pac-community/`。`workspace/` 是文件入口，`state/` 保存会话、设置和授权，`system/` 保存 Agent 状态。CLI 还可能把凭证写到自己的配置目录或系统钥匙串。不要提交这些数据。
 - `PAC_DATA_DIR` 可以设为专用目录的绝对路径。更改后，启动和配对必须使用同一设置。不要指向现有的 PAC、T3 或其他应用数据目录。
 - 安装依赖、查询工具或模型目录、用户启用的服务与外部资源仍可能联网。桌面天气只在设置城市后向 Open-Meteo 查询。产品分析单独遵守[统计设置](../shared/pac-analytics/README.md)。
-- Docker 是四款独立应用的可选依赖。请使用你控制的隔离环境。不要为了安装应用把生产环境的 Docker 套接字交给 Agent。
+- 九款可选应用使用 Docker，文件、终端和基础对话无需安装 Docker。请使用你控制的隔离环境。不要为了安装应用把生产环境的 Docker 套接字交给 Agent。
 
 ## 作为 Linux 用户服务运行
 
@@ -30,7 +30,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=%h/PAC
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=%h/.local/pac-node26/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PAC_PORT=13773
 ExecStart=/usr/local/bin/node %h/PAC/tools/start.mjs
 Restart=on-failure

@@ -1,6 +1,6 @@
 /**
  * Framework-free core of the PAC runtime: builds the module context, starts and stops modules,
- * matches /pac/* routes and host routes, and dispatches tool calls. `index.ts` wraps this for T3
+ * matches /pac/* routes and host routes, and dispatches tool calls. `index.ts` wraps this for the server
  * (Effect HTTP + MCP); tests use it directly.
  */
 import type { PacModuleFailure } from "@t3tools/pac-contracts";

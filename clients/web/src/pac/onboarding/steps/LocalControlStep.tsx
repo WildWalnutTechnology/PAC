@@ -1,13 +1,5 @@
 import { useGT } from "gt-react";
-import {
-  CameraIcon,
-  CheckIcon,
-  FolderIcon,
-  KeyboardIcon,
-  MicIcon,
-  MonitorIcon,
-  NetworkIcon,
-} from "lucide-react";
+import { CheckIcon, FolderIcon, KeyboardIcon, MonitorIcon, NetworkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Switch } from "~/components/ui/switch";
@@ -47,64 +39,13 @@ async function readPermissions(): Promise<LocalPermissions | null> {
  * deleting or paying" switch have no backing feature yet.
  */
 export function LocalControlStep(props: OnboardingStepProps) {
-  return typeof window !== "undefined" && window.__pacFormFactor ? (
-    <MobilePermissions {...props} />
-  ) : (
+  return ((
     <ComputerPermissions {...props} />
-  );
+  ));
 }
 
 /** iOS prompts at the point of use. Advancing records that the step was read, never a grant. */
-function MobilePermissions(props: OnboardingStepProps) {
-  const gt = useGT();
-  const next = () => void props.complete("done");
-  const rows = [
-    { Icon: MicIcon, label: gt`Microphone`, detail: gt`Dictate messages in a conversation.` },
-    {
-      Icon: CameraIcon,
-      label: gt`Camera and photos`,
-      detail: gt`Attach a photo or take a new one.`,
-    },
-    {
-      Icon: FolderIcon,
-      label: gt({ context: "PAC phone tab: files" })`Files`,
-      detail: gt`Choose which files to upload or save on this device.`,
-    },
-  ];
-  usePacKeys([
-    { key: "Enter", run: next, disabled: props.busy },
-    { key: "ArrowLeft", run: () => props.back?.(), disabled: props.busy || props.back === null },
-  ]);
-  return (
-    <OnboardingFrame
-      scrollBody
-      back={props.busy ? null : props.back}
-      title={gt`Access on this device`}
-      subtitle={gt`You can choose what to share when you use each feature.`}
-      actions={
-        <PacPillButton
-          variant="primary"
-          disabled={props.busy}
-          onClick={next}
-        >{gt`Next step`}</PacPillButton>
-      }
-    >
-      <ul className="divide-y divide-pac-fg/10">
-        {rows.map(({ Icon, label, detail }) => (
-          <li key={label} className="flex items-center gap-3 py-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-pac-fg/5">
-              <Icon size={18} />
-            </span>
-            <div>
-              <h3 className="text-sm font-semibold">{label}</h3>
-              <p className="mt-1 text-xs leading-5 text-pac-muted">{detail}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </OnboardingFrame>
-  );
-}
+
 
 function ComputerPermissions(props: OnboardingStepProps) {
   const gt = useGT();
@@ -241,7 +182,7 @@ function ComputerPermissions(props: OnboardingStepProps) {
     <OnboardingFrame
       scrollBody
       back={busy ? null : props.back}
-      title={isMac ? gt`Let Pac use this Mac` : gt`Let Pac use this computer`}
+      title={isMac ? gt`Let PAC use this Mac` : gt`Let PAC use this computer`}
       subtitle={
         bridge
           ? gt`These permissions are optional. You can change them later in Settings.`

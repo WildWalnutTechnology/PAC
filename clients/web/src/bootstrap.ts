@@ -3,11 +3,9 @@ import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 import { missingPacDesktopBridge } from "./pac/product"; // PAC: never start browser auth in a broken desktop window.
 
 import { startBotReload } from "./pac/bots/botReload"; // PAC: overlap a live BOTS reload with startup.
-import { startPhoneConnection } from "./pac/connection/phoneStartup"; // PAC: overlap mobile SSH setup with startup.
 
 const stopChunkLoadHandler = handleChunkLoadErrors();
 startBotReload();
-void startPhoneConnection();
 
 // Safari has no Symbol.dispose, so a lowered `using` finds no disposer there and throws.
 for (const name of ["dispose", "asyncDispose"] as const) {
@@ -23,8 +21,9 @@ export const boot = (
     : import("./main")
 )
   .then(({ startup }) => startup)
-  .catch((error: unknown) => {
-    if (!chunkLoadState.reloadScheduled) {
+  .catch(async (error: unknown) => {
+    // PAC: with the server gone the reload waits, so explain that instead of holding the splash.
+    if (!chunkLoadState.reloadScheduled || (await chunkLoadState.stalled)) {
       // PAC: recovery artwork loads independently and must not schedule another reload.
       stopChunkLoadHandler();
       return showBootError(error);

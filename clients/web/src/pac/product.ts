@@ -14,6 +14,18 @@ export function isPacProduct(): boolean {
   return bridge?.pac != null || missingPacDesktopBridge();
 }
 
+/** Resolve the product at the point of use, including when the desktop bridge loads late. */
+export function productName(surface?: "Desktop" | "Web"): string {
+  const name = isPacProduct() ? "PAC" : "T3 Code";
+  return surface ? `${name} ${surface}` : name;
+}
+
+/** Pairing tokens and old sessions keep their original labels for peer discovery. */
+export function clientDisplayLabel(label: string | null | undefined) {
+  if (!label || !isPacProduct()) return label;
+  return label.replace(/^(?:T3 Code|Pac)(?= · | (?:Desktop|Mobile|Nitro|Web)$)/, "PAC");
+}
+
 /** The browser bundle shipped with ACO. Native shells and the upstream web build keep their own startup. */
 export function isPacWeb(): boolean {
   return (

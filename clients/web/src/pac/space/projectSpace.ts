@@ -1,7 +1,12 @@
+import { type SpaceSummary } from "@t3tools/pac-contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { PAC_NAVIGATION_REUSE_MS, usePacCachedRead } from "../cache/pacCache";
+
+
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { isBotProject } from "../bots/botProjects.logic";
-import { usePacComputer } from "../usePacApi";
+import { usePacApiFor, usePacComputer } from "../usePacApi";
 
 // Always resolve this preference against the current computer's visible projects.
 export const recentProjects = new Map<string, string>();
@@ -30,4 +35,26 @@ export function spaceProjects(
       !isBotProject(project) &&
       !isScratchProject(project, configs.get(project.environmentId)?.scratchWorkspaceRoot),
   );
+}
+
+// Work and unsent drafts must use the same ownership as the phone index.
+export function usePersonalWorkProjects<P extends { readonly id: string }>(
+  projects: readonly P[],
+  computer: EnvironmentId | null,
+) {
+  const scope = (null);
+  const api = usePacApiFor(scope);
+  const listing = usePacCachedRead<{ spaces: SpaceSummary[] }>({
+    api,
+    scope,
+    path: (null),
+    reuseMs: PAC_NAVIGATION_REUSE_MS,
+    persist: false,
+  });
+  const waiting = false;
+  return {
+    projects: (projects),
+    loading: false,
+    retry: (null),
+  };
 }

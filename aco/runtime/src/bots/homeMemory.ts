@@ -1,5 +1,5 @@
 import type { BotRequest } from "../memory/botQueue.ts";
-import { normalizeToolName, type IngestRun } from "../memory/messages.ts";
+import { normalizeToolName, unsafeToolPayload, type IngestRun } from "../memory/messages.ts";
 import { looksSecret, turnAllowsMemory } from "../memory/privacy.ts";
 import { MausHttpError, object, request, type MausEndpoint } from "./openMausHost.ts";
 
@@ -194,8 +194,13 @@ export function readBotTurn(
     if (toolName === "pac_memory_save" && tool.ok === true) return;
     // Memory recall returns EverOS content (skipped during ingest) and is routinely clipped past 1,000 chars.
     if (toolName === "pac_memory_recall") continue;
-    if (tool.clipped) return;
-    tools.push({ type: "dynamic_tool", payload: JSON.stringify({ ...tool, toolName }) });
+    const payload = JSON.stringify({ ...tool, toolName });
+    // Check whole-turn exclusions before dropping a preview. Never teach from incomplete output.
+    if (tool.clipped) {
+      if (unsafeToolPayload(payload)) return;
+      continue;
+    }
+    tools.push({ type: "dynamic_tool", payload });
   }
   return {
     provider: "openmausbot",

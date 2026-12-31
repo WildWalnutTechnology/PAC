@@ -1,0 +1,41 @@
+{
+  "id": "pac.vlc",
+  "opens": [".3g2", ".3gp", ".aac", ".ac3", ".aif", ".aiff", ".alac", ".amr", ".ape", ".asf", ".avi", ".divx", ".dts", ".dv", ".f4v", ".flac", ".flv", ".m2ts", ".m3u", ".m3u8", ".m4a", ".m4b", ".m4v", ".mkv", ".mka", ".mov", ".mp1", ".mp2", ".mp3", ".mp4", ".mpeg", ".mpg", ".mts", ".mxf", ".oga", ".ogg", ".ogm", ".ogv", ".opus", ".pls", ".ra", ".rm", ".rmvb", ".spx", ".ts", ".vob", ".wav", ".webm", ".wma", ".wmv", ".wv", ".xspf"],
+  "version": "3.0.24.4",
+  "kind": "linux",
+  "description": "播放 PAC 文件和网络串流，管理播放列表、字幕、音视频轨道、播放速度和转换任务。",
+  "category": "design",
+  "tags": [
+    "linux-desktop"
+  ],
+  "homepage": "https://www.videolan.org/vlc/",
+  "ui": {
+    "title": "VLC",
+    "icon": "video",
+    "entry": "/?sharing=true"
+  },
+  "runtime": {
+    "image": "localhost/pac-community/vlc:3.0.24.4",
+    "port": 3000,
+    "health": "/ready"
+  },
+  "data": {
+    "volumes": [
+      "/config"
+    ],
+    "mounts": [
+      "~/Desktop:/files/Desktop",
+      "~/Documents:/files/Documents",
+      "~/Downloads:/files/Downloads",
+      "~/Music:/files/Music",
+      "~/Pictures:/files/Pictures",
+      "~/Videos:/files/Videos"
+    ]
+  },
+  "needs": {
+    "memory_mb": 1024,
+    "network": "egress",
+    "idle_stop": "1h",
+    "shm_mb": 256
+  }
+}

@@ -805,7 +805,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Claude is disabled in Pac settings.",
+        message: "Claude is disabled in PAC settings.",
       },
     });
   }
@@ -1054,7 +1054,7 @@ export const makePendingClaudeProvider = Effect.fn("ClaudeProvider.makePendingCl
           version: null,
           status: "warning",
           auth: { status: "unknown" },
-          message: "Claude is disabled in Pac settings.",
+          message: "Claude is disabled in PAC settings.",
         },
       });
     }

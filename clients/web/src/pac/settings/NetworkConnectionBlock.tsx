@@ -8,13 +8,7 @@ import {
   type PacTodayLogins,
 } from "@t3tools/pac-contracts";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import {
-  ActivityIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  NetworkIcon,
-  RefreshCwIcon,
-} from "lucide-react";
+import { ActivityIcon, ChevronRightIcon, NetworkIcon, RefreshCwIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -27,8 +21,8 @@ import { recentDeviceRead } from "./recentDeviceRead";
 import type { ConnectionReadout } from "../desktop/desktop.logic";
 import { useApiGet } from "../desktop/useApiGet";
 import { formatPeerTraffic } from "../shell/accountMenu.logic";
-import { isPacPhoneDevice } from "../shell/pacPhone";
-import { PhoneLoginLine, usePhoneNetworkRefresh } from "./PhoneNetwork";
+
+
 import { useBridgeComputer } from "./useBridgeComputer";
 import {
   CopyPillButton,
@@ -145,9 +139,7 @@ export function NetworkConnectionBlock({
     readout.path === "direct"
       ? gt`Direct · peer to peer`
       : readout.path === "relay"
-        ? readout.relayRegion
-          ? gt`Through relay ${{ region: readout.relayRegion }}`
-          : gt`Through a relay`
+        ? gt`Via PAC Channel`
         : gt`Not reported in this window`;
   if (overview) {
     const appLatency =
@@ -296,46 +288,6 @@ export function TodayLoginsBlock({ api }: { readonly api: PacApi }) {
     persist: false,
   });
   const data = logins.data;
-  usePhoneNetworkRefresh(logins.reload);
-  if (isPacPhoneDevice() && data?.available) {
-    return (
-      <>
-        <div data-network-heading="">
-          <h2>{gt`Signed in today`}</h2>
-          <button
-            type="button"
-            onClick={logins.reload}
-            disabled={logins.refreshing}
-          >{gt`Refresh`}</button>
-        </div>
-        <div data-network-login-group="">
-          {data.logins.length ? (
-            data.logins.map((entry) => <LoginLine key={entry.ip} entry={entry} />)
-          ) : (
-            <p className="p-5 text-base text-pac-muted">{gt`No sign-ins today.`}</p>
-          )}
-        </div>
-        {data.failedTotal > 0 && (
-          <>
-            <div data-network-heading="">
-              <h2>{gt`Rejected attempts`}</h2>
-            </div>
-            <details data-network-login-group="" open>
-              <summary>
-                {gt`${plural({ count: data.failedTotal }, { one: part`${{ count: data.failedTotal }} rejected attempt`, other: part`${{ count: data.failedTotal }} rejected attempts` })} today from ${plural({ addresses: data.failed.length }, { one: part`${{ addresses: data.failed.length }} address`, other: part`${{ addresses: data.failed.length }} addresses` })}`}
-                <ChevronDownIcon size={18} aria-hidden />
-              </summary>
-              {data.failed.map((entry) => (
-                <LoginLine key={entry.ip} entry={entry} failed />
-              ))}
-            </details>
-          </>
-        )}
-        <InlineError error={logins.error} />
-        <p data-network-label="">{gt`Times are shown in this device’s time zone.`}</p>
-      </>
-    );
-  }
 
   return (
     <SettingsBlock
@@ -360,11 +312,11 @@ export function TodayLoginsBlock({ api }: { readonly api: PacApi }) {
         <SettingsNote boxed>
           {data.reason === "no-permission" ? (
             <T>
-              This cloud computer does not let Pac read its sign-in log yet. It gets the permission
+              This cloud computer does not let PAC read its sign-in log yet. It gets the permission
               with the next runtime update.
             </T>
           ) : (
-            <T>This cloud computer keeps no sign-in log Pac can read.</T>
+            <T>This cloud computer keeps no sign-in log PAC can read.</T>
           )}
         </SettingsNote>
       ) : null}
@@ -405,7 +357,7 @@ export function TodayLoginsBlock({ api }: { readonly api: PacApi }) {
       )}
       <SettingsNote>
         <T>
-          Both direct and relayed connections can appear as 127.0.0.1. Check the current path in
+          Both direct and PAC Channel connections can appear as 127.0.0.1. Check the current path in
           Overview. The cloud computer looks up each region.
         </T>
       </SettingsNote>
@@ -416,7 +368,7 @@ export function TodayLoginsBlock({ api }: { readonly api: PacApi }) {
 function useSourceLabels(): Record<PacLoginSource, string> {
   const gt = useGT();
   return {
-    gateway: gt({ context: "connection path through a relay server" })`Relay`,
+    gateway: gt`PAC Channel`,
     "private-network": gt`Local forwarding`,
     private: gt`Private address`,
     public: gt`Public internet`,
@@ -427,7 +379,7 @@ function timeOf(iso: string, locale: string): string {
   return new Date(iso).toLocaleTimeString(locale, {
     hour: "2-digit",
     minute: "2-digit",
-    ...(isPacPhoneDevice() ? { hourCycle: "h23" as const } : {}),
+    ...(({})),
   });
 }
 
@@ -444,18 +396,7 @@ function LoginLine(props: { readonly entry: PacLoginAddress; readonly failed?: b
     : entry.methods.length > 0
       ? `${entry.users.join(", ")} · ${entry.methods.join(", ")}`
       : entry.users.join(", ");
-  if (isPacPhoneDevice()) {
-    return (
-      <PhoneLoginLine
-        entry={entry}
-        source={labels[entry.source]}
-        time={span}
-        who={who}
-        count={gt`${plural({ count: entry.count }, { one: part`${{ count: entry.count }} time`, other: part`${{ count: entry.count }} times` })}`}
-        failed={!!props.failed}
-      />
-    );
-  }
+
   return (
     <div className="flex items-center gap-3 border-b border-foreground/6 py-2.5 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

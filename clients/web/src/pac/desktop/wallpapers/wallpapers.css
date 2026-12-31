@@ -1,0 +1,126 @@
+@reference "../../../index.css";
+
+[data-pac-wallpaper] {
+  --pac-wallpaper-perihelion: url("./perihelion-light.webp");
+  --pac-wallpaper-lightspeed: url("./lightspeed-light.webp");
+  --pac-wallpaper-drift: url("./drift-light.webp");
+  --pac-wallpaper-parallax: url("./parallax-light.webp");
+  --pac-wallpaper-eclipse: url("./eclipse-light.webp");
+  --pac-wallpaper-binary: url("./binary-light.webp");
+  --pac-wallpaper-comet: url("./comet-light.webp");
+  --pac-wallpaper-vortex: url("./vortex-light.webp");
+  --pac-wallpaper-amber: url("./amber.webp");
+  --pac-wallpaper-arctic: url("./arctic.webp");
+  --pac-wallpaper-bamboo: url("./bamboo.webp");
+  --pac-wallpaper-beacon: url("./beacon.webp");
+  --pac-wallpaper-borealis: url("./borealis.webp");
+  --pac-wallpaper-canal: url("./canal.webp");
+  --pac-wallpaper-cassini: url("./cassini.webp");
+  --pac-wallpaper-cyclone: url("./cyclone.webp");
+  --pac-wallpaper-delta: url("./delta.webp");
+  --pac-wallpaper-earthrise: url("./earthrise.webp");
+  --pac-wallpaper-helix: url("./helix.webp");
+  --pac-wallpaper-highlands: url("./highlands.webp");
+  --pac-wallpaper-horizon: url("./horizon.webp");
+  --pac-wallpaper-infinity: url("./infinity.webp");
+  --pac-wallpaper-jade: url("./jade.webp");
+  --pac-wallpaper-karst: url("./karst.webp");
+  --pac-wallpaper-meadow: url("./meadow.webp");
+  --pac-wallpaper-medusa: url("./medusa.webp");
+  --pac-wallpaper-moonlit: url("./moonlit.webp");
+  --pac-wallpaper-nebula: url("./nebula.webp");
+  --pac-wallpaper-nightline: url("./nightline.webp");
+  --pac-wallpaper-opal: url("./opal.webp");
+  --pac-wallpaper-portico: url("./portico.webp");
+  --pac-wallpaper-prism: url("./prism.webp");
+  --pac-wallpaper-redwoods: url("./redwoods.webp");
+  --pac-wallpaper-resonance: url("./resonance.webp");
+  --pac-wallpaper-satin: url("./satin.webp");
+  --pac-wallpaper-saturn: url("./saturn.webp");
+  --pac-wallpaper-singularity: url("./singularity.webp");
+  --pac-wallpaper-slipstream: url("./slipstream.webp");
+  --pac-wallpaper-snowfall: url("./snowfall.webp");
+  --pac-wallpaper-solstice: url("./solstice.webp");
+  --pac-wallpaper-sossusvlei: url("./sossusvlei.webp");
+  --pac-wallpaper-stardust: url("./stardust.webp");
+  --pac-wallpaper-summit: url("./summit.webp");
+  --pac-wallpaper-terraces: url("./terraces.webp");
+  --pac-wallpaper-titan: url("./titan.webp");
+  --pac-wallpaper-totality: url("./totality.webp");
+  --pac-wallpaper-undertow: url("./undertow.webp");
+  --pac-wallpaper-yakushima: url("./yakushima.webp");
+
+  @variant dark {
+    --pac-wallpaper-perihelion: url("./perihelion-dark.webp");
+    --pac-wallpaper-lightspeed: url("./lightspeed-dark.webp");
+    --pac-wallpaper-drift: url("./drift-dark.webp");
+    --pac-wallpaper-parallax: url("./parallax-dark.webp");
+    --pac-wallpaper-eclipse: url("./eclipse-dark.webp");
+    --pac-wallpaper-binary: url("./binary-dark.webp");
+    --pac-wallpaper-comet: url("./comet-dark.webp");
+    --pac-wallpaper-vortex: url("./vortex-dark.webp");
+  }
+}
+
+/* Thumbnails use their own small files instead of the full-resolution wallpaper. */
+button[data-pac-wallpaper-thumb] [data-pac-wallpaper] {
+  --pac-wallpaper-perihelion: url("./perihelion-light-thumb.webp");
+  --pac-wallpaper-lightspeed: url("./lightspeed-light-thumb.webp");
+  --pac-wallpaper-drift: url("./drift-light-thumb.webp");
+  --pac-wallpaper-parallax: url("./parallax-light-thumb.webp");
+  --pac-wallpaper-eclipse: url("./eclipse-light-thumb.webp");
+  --pac-wallpaper-binary: url("./binary-light-thumb.webp");
+  --pac-wallpaper-comet: url("./comet-light-thumb.webp");
+  --pac-wallpaper-vortex: url("./vortex-light-thumb.webp");
+  --pac-wallpaper-amber: url("./amber-thumb.webp");
+  --pac-wallpaper-arctic: url("./arctic-thumb.webp");
+  --pac-wallpaper-bamboo: url("./bamboo-thumb.webp");
+  --pac-wallpaper-beacon: url("./beacon-thumb.webp");
+  --pac-wallpaper-borealis: url("./borealis-thumb.webp");
+  --pac-wallpaper-canal: url("./canal-thumb.webp");
+  --pac-wallpaper-cassini: url("./cassini-thumb.webp");
+  --pac-wallpaper-cyclone: url("./cyclone-thumb.webp");
+  --pac-wallpaper-delta: url("./delta-thumb.webp");
+  --pac-wallpaper-earthrise: url("./earthrise-thumb.webp");
+  --pac-wallpaper-helix: url("./helix-thumb.webp");
+  --pac-wallpaper-highlands: url("./highlands-thumb.webp");
+  --pac-wallpaper-horizon: url("./horizon-thumb.webp");
+  --pac-wallpaper-infinity: url("./infinity-thumb.webp");
+  --pac-wallpaper-jade: url("./jade-thumb.webp");
+  --pac-wallpaper-karst: url("./karst-thumb.webp");
+  --pac-wallpaper-meadow: url("./meadow-thumb.webp");
+  --pac-wallpaper-medusa: url("./medusa-thumb.webp");
+  --pac-wallpaper-moonlit: url("./moonlit-thumb.webp");
+  --pac-wallpaper-nebula: url("./nebula-thumb.webp");
+  --pac-wallpaper-nightline: url("./nightline-thumb.webp");
+  --pac-wallpaper-opal: url("./opal-thumb.webp");
+  --pac-wallpaper-portico: url("./portico-thumb.webp");
+  --pac-wallpaper-prism: url("./prism-thumb.webp");
+  --pac-wallpaper-redwoods: url("./redwoods-thumb.webp");
+  --pac-wallpaper-resonance: url("./resonance-thumb.webp");
+  --pac-wallpaper-satin: url("./satin-thumb.webp");
+  --pac-wallpaper-saturn: url("./saturn-thumb.webp");
+  --pac-wallpaper-singularity: url("./singularity-thumb.webp");
+  --pac-wallpaper-slipstream: url("./slipstream-thumb.webp");
+  --pac-wallpaper-snowfall: url("./snowfall-thumb.webp");
+  --pac-wallpaper-solstice: url("./solstice-thumb.webp");
+  --pac-wallpaper-sossusvlei: url("./sossusvlei-thumb.webp");
+  --pac-wallpaper-stardust: url("./stardust-thumb.webp");
+  --pac-wallpaper-summit: url("./summit-thumb.webp");
+  --pac-wallpaper-terraces: url("./terraces-thumb.webp");
+  --pac-wallpaper-titan: url("./titan-thumb.webp");
+  --pac-wallpaper-totality: url("./totality-thumb.webp");
+  --pac-wallpaper-undertow: url("./undertow-thumb.webp");
+  --pac-wallpaper-yakushima: url("./yakushima-thumb.webp");
+
+  @variant dark {
+    --pac-wallpaper-perihelion: url("./perihelion-dark-thumb.webp");
+    --pac-wallpaper-lightspeed: url("./lightspeed-dark-thumb.webp");
+    --pac-wallpaper-drift: url("./drift-dark-thumb.webp");
+    --pac-wallpaper-parallax: url("./parallax-dark-thumb.webp");
+    --pac-wallpaper-eclipse: url("./eclipse-dark-thumb.webp");
+    --pac-wallpaper-binary: url("./binary-dark-thumb.webp");
+    --pac-wallpaper-comet: url("./comet-dark-thumb.webp");
+    --pac-wallpaper-vortex: url("./vortex-dark-thumb.webp");
+  }
+}

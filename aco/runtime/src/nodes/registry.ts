@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- plain TypeScript PAC module outside the Effect runtime.
 /**
  * Device registry and usage records: dataDir/devices.sqlite.
- * Self-contained node:sqlite (the same driver T3 uses underneath).
+ * Self-contained node:sqlite (the same driver the host server uses).
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

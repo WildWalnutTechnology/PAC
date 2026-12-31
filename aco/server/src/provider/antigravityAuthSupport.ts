@@ -660,7 +660,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     helperExecutable.includes("%s")
   ) {
     return yield* authSupportError(
-      "The Pac runtime path cannot be used to suppress Antigravity browser launches.",
+      "The PAC runtime path cannot be used to suppress Antigravity browser launches.",
     );
   }
 

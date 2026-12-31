@@ -1,4 +1,7 @@
-/** Local Simple Icons 15.22.0 vectors (CC0) and attributed additions. Marks belong to their owners. */
+/**
+ * 连接器 brand marks by preset id, from Simple Icons 15.22.0 (CC0, 24x24 viewBox). Services it
+ * lacks use ./connector-icons (each site's own icon). Marks belong to their owners. Generated.
+ */
 export interface ConnectorGlyph {
   readonly d: string;
   readonly fill: string;

@@ -39,6 +39,10 @@ export class SkillService {
     return this.changes;
   }
 
+  invalidateCatalog() {
+    this.changes += 1;
+  }
+
   constructor(options: SkillServiceOptions) {
     this.options = options;
     this.db = openMemoryDb(options.dataDir);
@@ -97,7 +101,9 @@ export class SkillService {
         enabled: true,
       };
     });
-    return [...active, ...disabled];
+    // A native installer may recreate a parked name. Keep the switch authoritative.
+    const blocked = new Set(disabled.map((s) => s.root + "/" + s.name));
+    return [...active.filter((s) => !blocked.has(s.root + "/" + s.name)), ...disabled];
   }
 
   /**
@@ -294,13 +300,14 @@ export class SkillService {
 
   async deleteSkill(name: string, shared: boolean): Promise<void> {
     this.changes += 1;
-    const off = this.db.run(
-      "DELETE FROM skill_disabled WHERE name = ? AND shared = ?",
+    const off = this.db.get(
+      "SELECT name FROM skill_disabled WHERE name = ? AND shared = ?",
       name,
       shared ? 1 : 0,
     );
-    if (Number(off.changes) > 0) {
+    if (off) {
       await this.options.store.dropParkedSkill?.(name, shared ? SHARED_SKILLS : USER_SKILLS);
+      this.db.run("DELETE FROM skill_disabled WHERE name = ? AND shared = ?", name, shared ? 1 : 0);
       if (shared) this.db.run("DELETE FROM skill_import WHERE name = ?", name);
       return;
     }

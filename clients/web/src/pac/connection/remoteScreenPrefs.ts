@@ -29,7 +29,7 @@ export interface RemoteScreenPrefs {
 
 export const DEFAULT_REMOTE_SCREEN_PREFS: RemoteScreenPrefs = {
   quality: "auto",
-  route: "auto",
+  route: "normal",
   clipboard: true,
   limits: PAC_SCREEN_DEFAULT_LIMITS,
   touchMode: "direct",
@@ -58,9 +58,11 @@ export function parseRemoteScreenPrefs(raw: string | null): RemoteScreenPrefs {
       ? (value.quality as PacScreenQuality)
       : defaults.quality,
     route:
-      value.route === "auto" || value.route === "direct" || value.route === "relay"
-        ? value.route
-        : defaults.route,
+      value.route === "global"
+        ? "global"
+        : value.route === "weak" || value.route === "relay"
+          ? "weak"
+          : defaults.route,
     limits: limits.fps > 60 ? { ...limits, fps: 60 } : limits,
     touchMode: value.touchMode === "trackpad" ? "trackpad" : "direct",
     sensitivity:

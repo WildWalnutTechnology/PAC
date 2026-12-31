@@ -1,7 +1,7 @@
 /**
  * 密码箱 · 卡片存入: a value the user saves in an agent's `request_secret` card is also kept in the
  * vault, so 设置 · 密码箱 lists every credential the user has given an agent, and later sessions
- * find it with `pac_vault_get` instead of asking again. T3's SecretRequests calls
+ * find it with `pac_vault_get` instead of asking again. The server's SecretRequests service calls
  * `pacSaveSecretRequestToVault` once a card is saved; the secrets module installs the sink.
  */
 import type { PacSecretInput } from "@t3tools/pac-contracts";
@@ -35,7 +35,7 @@ export const pacSaveSecretRequestToVault = (saved: PacSecretRequestSaved): void 
   sink?.(saved);
 };
 
-/** What T3 asks before opening a one-value card: is a saved vault value already the answer? */
+/** The server checks the vault before opening a single-value request card. */
 export interface PacSecretRequestLookup {
   readonly threadId: string;
   readonly projectId: string;

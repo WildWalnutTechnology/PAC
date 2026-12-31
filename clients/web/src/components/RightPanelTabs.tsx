@@ -1,3 +1,4 @@
+import { isCommunity } from "~/pac/community";
 import { useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
@@ -202,6 +203,7 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddDevice: () => void;
   /** PAC: the Agent computer, the Pac browser and this device's name for the local browser. */
   pacSurfaces?: PacPanelSurfaces | undefined;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
@@ -214,6 +216,7 @@ export interface RightPanelTabsProps {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
+  deviceAvailable: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
@@ -397,6 +400,7 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddDevice: () => void;
   pacSurfaces: PacPanelSurfaces | undefined;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
@@ -408,6 +412,7 @@ function RightPanelEmptyState(props: {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
+  deviceAvailable: boolean;
   subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
@@ -466,6 +471,15 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
       onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
+    },
+    {
+      label: msg("Device"),
+      description: msg("Watch an iOS Simulator or Android Emulator."),
+      icon: Smartphone,
+      shortcut: "M",
+      available: !isCommunity && props.deviceAvailable,
+      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
+      onClick: props.onAddDevice,
     },
     ...(props.onAddSubagents
       ? [
@@ -1496,6 +1510,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
     },
+    {
+      label: msg("Device"),
+      icon: Smartphone,
+      shortcut: "M",
+      available: !isCommunity && props.deviceAvailable,
+      disabledReason: messages(SURFACE_DISABLED_REASONS.device),
+      onClick: props.onAddDevice,
+    },
     ...(props.onAddSubagents
       ? [
           {
@@ -2109,6 +2131,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
+            onAddDevice={props.onAddDevice}
             pacSurfaces={pacSurfaces}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
@@ -2118,6 +2141,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             filesAvailable={props.filesAvailable}
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
+            deviceAvailable={props.deviceAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}

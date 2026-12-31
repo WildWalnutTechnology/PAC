@@ -56,6 +56,8 @@
   --color-pac-chart-blue: #8fa5ff;
   --color-pac-chart-cyan: #4fd6e8;
   --color-pac-chart-neutral: #f1f3f7;
+  /* Performance mode is on. */
+  --color-pac-boost: #ff8f3d;
   --font-pac-mono: "Departure Mono", "Fusion Pixel 12px Proportional SC", ui-monospace, monospace;
   --text-pac-sm: 13px;
   --text-pac-md: 15px;
@@ -93,6 +95,7 @@
   --color-pac-chart-blue: #3b5bff;
   --color-pac-chart-cyan: #0a819a;
   --color-pac-chart-neutral: #242424;
+  --color-pac-boost: #f2681d;
   --color-pac-bezel: #1c1c1e;
 }
 
@@ -298,6 +301,16 @@
 :root [data-slot="dialog-popup"][data-pac-dialog] [data-slot="dialog-description"] {
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+/* Keep the existing dismissal target when the dialog already supplies one. */
+html[data-pac-ios="phone"]
+  [data-slot="dialog-popup"]:is(
+    :not([data-phone-dialog="card"]):has([data-slot="dialog-footer"] [data-phone-cancel]),
+    :has([data-slot="dialog-header"] button[data-pac-phone-circle] > .lucide-x)
+  )
+  > [data-pac-dialog-dismiss] {
+  display: none;
 }
 
 :root[data-pac-product] [data-slot="dialog-popup"][data-pac-dialog] > button.absolute {
@@ -897,7 +910,7 @@
   gap: 8px;
 }
 
-/* Paper · T3 新 07 & 09. Attach the rim to the editor so opening a drawer
+/* Paper · composer boards 07 & 09. Attach the rim to the editor so opening a drawer
    or collapsing the mobile controls never moves the outline onto the drawer. */
 :root[data-pac-product] [data-slot="composer-host"]:has([data-pac-composer-rim])::after,
 :root[data-pac-product] [data-chat-composer-main-surface]:has(> [data-pac-composer-rim])::after {

@@ -1,5 +1,6 @@
 import { shownLocation } from "../pages.logic";
 import { useRouterState } from "@tanstack/react-router";
+
 import { trackSubmission } from "../submissionAnalytics";
 import {
   SPACE,
@@ -22,11 +23,11 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { toastManager } from "~/components/ui/toast";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { PAC_SPACE_COLLABORATION_ENABLED } from "../spaceFeature";
 import type { PacApi } from "../api";
 import type { CachedRead } from "../cache/pacCache";
-import { TouchHistory, TouchIssues } from "../touch/TouchActivity";
+
 import { SpaceLoadingLogo } from "./SpaceLoadingLogo";
 import { formatSpaceTime } from "./formatSpaceTime";
 
@@ -36,8 +37,7 @@ const ProjectOverview = lazy(() => import("./SpaceProjectOverview"));
 export function SpaceActivityView(props: {
   api: PacApi;
   activity: CachedRead<SpaceActivity>;
-  needsInvite: boolean;
-  onJoin: () => void;
+  onJoin: (() => void) | undefined;
   onReview: (() => void) | undefined;
   detail: SpaceDetail | undefined;
   projectId: string | undefined;
@@ -49,16 +49,17 @@ export function SpaceActivityView(props: {
   onChangeBranch?: (() => void) | undefined;
   searchOpen: boolean;
   onSearchOpenChange: (value: boolean) => void;
-  onOpenMembers: () => void;
+  onOpenMembers: (() => void) | undefined;
   workspace: string | undefined;
   environmentId: EnvironmentId | null;
   ensureSpace: () => Promise<SpaceDetail>;
   canWrite: boolean;
 }) {
   const gt = useGT();
-  const phone = usePacCompact();
+
   const resolve = useMessages();
-  const spaceView = useRouterState({ select: (state) => shownLocation(state).search.spaceView });
+  const { search } = useRouterState({ select: shownLocation });
+  const { spaceView } = search;
   const project =
     props.environmentId && props.projectId && props.workspace
       ? {
@@ -143,7 +144,7 @@ export function SpaceActivityView(props: {
     : activity.loading
       ? gt`Loading…`
       : gt`No changes recorded yet`;
-  if (props.needsInvite && view !== "review") {
+  if (props.onJoin && view !== "review") {
     return (
       <section className="m-4 space-y-3 rounded-pac-card border border-border bg-card p-4">
         <h2 className="text-base font-semibold">{gt`Join Space`}</h2>
@@ -179,7 +180,7 @@ export function SpaceActivityView(props: {
         </Button>
       )}
       {project && view === "overview" && (
-        <Suspense fallback={<SpaceLoadingLogo />}>
+        <Suspense fallback={<SpaceLoadingLogo inline={false} />}>
           <ProjectOverview
             key={JSON.stringify([project.environmentId, project.projectId])}
             {...project}
@@ -195,6 +196,7 @@ export function SpaceActivityView(props: {
             onOpenMembers={props.onOpenMembers}
             canWrite={props.canWrite}
             phoneBranch={props.phoneBranch}
+            onChangeBranch={props.onChangeBranch}
             boardHeader={props.boardHeader}
             searchOpen={props.searchOpen}
             onSearchOpenChange={props.onSearchOpenChange}
@@ -210,16 +212,7 @@ export function SpaceActivityView(props: {
           />
         </Suspense>
       )}
-      {project && view === "changes" && props.onReview ? (
-        <TouchHistory
-          {...project}
-          paths={paths}
-          changes={changes}
-          onReview={props.onReview}
-          onRefresh={activity.reload}
-          empty={activityError?.message ?? (paths.length || changes.length ? null : emptyHistory)}
-        />
-      ) : (
+      {((
         (view === "changes" || view === "shared") && (
           <section>
             <div className="mb-3 flex items-center gap-2">
@@ -261,13 +254,13 @@ export function SpaceActivityView(props: {
             </ul>
           </section>
         )
-      )}
+      ))}
 
       {(view === "issues" || view === "shared") && (
-        <section data-phone-issues={phone ? "" : undefined}>
+        <section data-phone-issues={(undefined)}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-semibold">
-              {phone && adding ? gt`New issue` : gt`Issues`}
+              {(gt`Issues`)}
             </h2>
             {props.canWrite && !adding && !activityRouteMissing && (
               <Button size="sm" onClick={() => setAdding(true)}>
@@ -279,26 +272,14 @@ export function SpaceActivityView(props: {
           {view === "issues" && activityError && <p role="alert">{activityError.message}</p>}
           {adding && props.canWrite && (
             <form
-              data-phone-issue-form={phone ? "" : undefined}
+              data-phone-issue-form={(undefined)}
               className="mb-3 space-y-3 rounded-pac-card border border-border bg-card p-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 void save();
               }}
             >
-              {phone && (
-                <>
-                  <span className="block text-sm text-muted-foreground">{gt`Project`}</span>
-                  <p
-                    data-work-body=""
-                    className="mb-8 flex min-h-14 items-center gap-3 rounded-2xl bg-(--pac-touch-card) px-4"
-                  >
-                    <FolderIcon size={21} className="shrink-0" />
-                    <span className="truncate">{props.name}</span>
-                  </p>
-                  <span className="block text-sm text-muted-foreground">{gt`Title`}</span>
-                </>
-              )}
+
               <Input
                 autoFocus
                 aria-label={gt`Title`}
@@ -307,9 +288,7 @@ export function SpaceActivityView(props: {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
-              {phone && (
-                <span className="mt-6 block text-sm text-muted-foreground">{gt`Description`}</span>
-              )}
+
               <Textarea
                 aria-label={gt`Description`}
                 placeholder={gt`Description`}
@@ -324,7 +303,9 @@ export function SpaceActivityView(props: {
                   variant="ghost"
                   disabled={busy}
                   onClick={() => setAdding(false)}
-                >{gt`Cancel`}</Button>
+                >
+                  {(gt`Cancel`)}
+                </Button>
                 <Button
                   size="sm"
                   type="submit"
@@ -333,14 +314,7 @@ export function SpaceActivityView(props: {
               </div>
             </form>
           )}
-          {phone && adding && props.canWrite ? null : props.onReview && issues.length ? (
-            <TouchIssues
-              issues={issues}
-              canWrite={props.canWrite}
-              busy={busy}
-              onChange={(issue) => void save(issue)}
-            />
-          ) : (
+          {(((
             <ul className="divide-y divide-border rounded-pac-card border border-border bg-card px-4">
               {issues.map((issue) => (
                 <li key={issue.number} className="flex items-start gap-3 py-3">
@@ -386,19 +360,8 @@ export function SpaceActivityView(props: {
                 </li>
               )}
             </ul>
-          )}
-          {phone && !adding && props.canWrite && !activityRouteMissing && (
-            <button
-              type="button"
-              data-work-primary=""
-              aria-label={gt`Create issue`}
-              className="sticky bottom-0 mt-8 w-full"
-              onClick={() => setAdding(true)}
-            >
-              <PlusIcon size={20} />
-              {gt`New issue`}
-            </button>
-          )}
+          )))}
+
         </section>
       )}
     </main>

@@ -1,4 +1,5 @@
 import { appUsage } from "../analytics";
+import { PacMorphIcon } from "../PacMorphIcon";
 import {
   type EnvironmentId,
   type ProviderDriverKind,
@@ -8,7 +9,6 @@ import {
 } from "@t3tools/contracts";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import type { ProviderIdentityDraft } from "~/components/settings/AddProviderInstanceDialog.logic";
 import { ProviderAccentColorPicker } from "~/components/settings/ProviderAccentColorPicker";
@@ -390,7 +390,7 @@ export function AgentSetupDialog(props: AgentSetupProps) {
                         onClick={() => setAdvanced(!expanded)}
                       >
                         <T>Advanced configuration (optional)</T>
-                        <ChevronDownIcon className={expanded ? "size-4 rotate-180" : "size-4"} />
+                        <PacMorphIcon name={expanded ? "down" : "right"} />
                       </button>
                       {expanded && (
                         <div className="grid min-w-0 gap-3 pt-2" inert={props.saving}>

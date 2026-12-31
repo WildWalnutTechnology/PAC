@@ -1,6 +1,6 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/abort-controller-in-effect, effecttsgo/process-env-in-effect, effecttsgo/global-json-in-effect -- The adapter bridges plain TypeScript PAC modules, web requests and environment switches into T3.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/abort-controller-in-effect, effecttsgo/process-env-in-effect, effecttsgo/global-json-in-effect -- The adapter bridges plain TypeScript PAC modules, web requests and environment switches into the host server.
 /**
- * PAC adapter: the only PAC file that touches T3 internals (with t3ThreadEvents.ts). It runs the
+ * This adapter and t3ThreadEvents.ts access server internals. The adapter runs the
  * modules with the server (`layer`), mounts /pac/* and host routes (`layerRoutes`) and hands the
  * core tools to McpHttpServer (`pacMcpRegistrations`). README.md has auth, scopes and env vars.
  */
@@ -24,7 +24,7 @@ import {
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
-import { CLOUD_SIMULATOR, COMPUTER, externalDesktopOwner } from "@t3tools/pac-contracts";
+import { CLOUD_SIMULATOR, COMPUTER, SPACE, externalDesktopOwner } from "@t3tools/pac-contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -58,6 +58,7 @@ import {
   capabilityDiscoveryTools,
 } from "@t3tools/pac-aco-runtime/bots/capabilities.ts";
 import { pacMentionForAgent } from "@t3tools/pac-contracts";
+import { AgentScope } from "@t3tools/shared/AgentScope";
 import { registerRecordlessContextFormatter } from "@t3tools/shared/composerContextReferences";
 import packageJson from "../../package.json" with { type: "json" };
 import { setPacThreadCapabilityGranted } from "@t3tools/pac-aco-runtime/capability.ts";
@@ -71,6 +72,7 @@ import { screenShareRoutes } from "./computer-link/screenShareRoutes.ts";
 import { bindConnectionEvents, withMediaSession } from "./mobileDisconnect.ts";
 import { recordSystemEvent } from "@t3tools/pac-aco-runtime/system/events.ts";
 import { threadScreenTargets } from "./computer-link/screenTargets.ts";
+import { makeActivityOwners } from "./activityOwners.ts";
 import { attachPreviewCleanup } from "./previewCleanup.ts";
 import { attachTaskPreview } from "./taskPreview.ts";
 import { attachSpeechCleanup } from "./speechCleanup.ts";
@@ -99,8 +101,13 @@ import {
 import { pacModules } from "@t3tools/pac-aco-runtime/modules.ts";
 import { errorText, localizeFailure } from "@t3tools/pac-aco-runtime/locale/routeErrors.ts";
 import { PacRuntime } from "@t3tools/pac-aco-runtime/runtime.ts";
-import { projectThreadFacts, workRequests } from "./projectThreadFacts.ts";
-import { makeBotSessionBridge } from "./botSessionBridge.ts";
+import {
+  makeProjectHasThread,
+  makeProjectThreadFacts,
+  workRequests,
+} from "./projectThreadFacts.ts";
+import { makeArtAgent } from "./artAgent.ts";
+import { makeBotSessionBridge, startedByUser } from "./botSessionBridge.ts";
 import { makeWorkSummarizer } from "./workSummary.ts";
 import { createThreadEventHub, followT3ThreadEvents } from "./t3ThreadEvents.ts";
 import { errorResponse } from "@t3tools/pac-aco-runtime/util.ts";
@@ -113,7 +120,7 @@ export {
 } from "@t3tools/pac-aco-runtime/bots/capabilities.ts";
 export { botDesktopTools } from "@t3tools/pac-aco-runtime/computer/mcpTools.ts";
 
-/** `PAC_MODULES=0` turns the PAC runtime off (upstream T3 behaviour). */
+/** `PAC_MODULES=0` turns the PAC runtime off (upstream behaviour). */
 const pacEnabled = (): boolean => process.env.PAC_MODULES !== "0";
 
 if (pacEnabled()) {
@@ -302,7 +309,14 @@ export const layer = Layer.effect(
     const summarizeWork = yield* makeWorkSummarizer(readWorkRequests);
     const idleAgents = (yield* ProviderSessionManagerV2).pacIdleAgents;
     const loginEnvironment = yield* makeLoginEnvironment;
+    const activityOwners = yield* makeActivityOwners(ownershipDatabase);
+    const artAgent = yield* makeArtAgent(botSessions.listSessionEngines);
+    const { setPerformanceMode } = yield* AgentScope;
     const t3: PacT3Access = {
+      ...(setPerformanceMode && {
+        setAgentPerformanceMode: (enabled: boolean) => run(setPerformanceMode(enabled)),
+      }),
+      ...(artAgent && { artAgent }),
       ...loginEnvironment,
       ...summarizeWork,
       workRequests: readWorkRequests,
@@ -317,7 +331,9 @@ export const layer = Layer.effect(
               ),
           }
         : {}),
-      projectThreadFacts: (id) => projectThreadFacts(ownershipDatabase, id),
+      activityOwners: () => run(activityOwners),
+      projectThreadFacts: makeProjectThreadFacts(ownershipDatabase),
+      projectHasThread: makeProjectHasThread(ownershipDatabase),
       ...(Option.isSome(projectFolders)
         ? {
             createAppProject: async (name: string, id: string) => {
@@ -336,6 +352,9 @@ export const layer = Layer.effect(
         retry: () => Effect.runPromiseWith(databaseContext)(retry),
       },
       origin: `http://${loopbackHostOf(config.host)}:${config.port}`,
+      // PAC: 网页访问地址 (aco/runtime/src/web-access): a browser the PAC account vouched for.
+      issueBrowserPairingCredential: (label) =>
+        run(auth.issuePairingCredential({ label }).pipe(Effect.map((issued) => issued.credential))),
       mcpAuthorization: (label, onIssued) =>
         run(
           auth
@@ -367,6 +386,17 @@ export const layer = Layer.effect(
         );
         const mode = projection.thread.runtimeMode;
         return mode === "approval-required" ? "supervised" : mode;
+      },
+      threadStartedByUser: async (threadId) => {
+        if (Option.isNone(threadManagement)) return false;
+        const threads = threadManagement.value;
+        return startedByUser(threadId, async (id) => {
+          const { thread } = await run(threads.getThreadRecords(ThreadId.make(id), []));
+          return {
+            createdBy: thread.createdBy,
+            parentThreadId: thread.lineage.parentThreadId,
+          };
+        });
       },
       pendingRequests: async (threadId) => {
         if (Option.isNone(threadManagement)) return [];
@@ -599,6 +629,7 @@ const authenticate = (
   settingsWrite = false,
   direct?: "terminal" | "session" | "browser",
   writableMedia = false,
+  requireOperator = false,
 ): Effect.Effect<AuthOutcome> =>
   (direct
     ? auth.authenticateHttpRequest(request)
@@ -626,7 +657,8 @@ const authenticate = (
           response: pacError(403, "scope_required", "This session lacks terminal access."),
         };
       // Input-capable desktop streams still require the normal GET read permission.
-      const required = writableMedia ? [scope, AuthOrchestrationOperateScope] : [scope];
+      const required =
+        writableMedia || requireOperator ? [scope, AuthOrchestrationOperateScope] : [scope];
       const missing = required.find((item) => !session.scopes.includes(item));
       return missing
         ? {
@@ -643,7 +675,7 @@ const authenticate = (
       Effect.succeed<AuthOutcome>({
         ok: false,
         response: EnvironmentAuth.isServerAuthCredentialError(error)
-          ? pacError(401, "unauthorized", "A valid Pac session is required.")
+          ? pacError(401, "unauthorized", "A valid PAC session is required.")
           : pacError(500, "auth_failed", "Authentication failed."),
       }),
     ),
@@ -734,6 +766,7 @@ const handleRoute = Effect.fn("pac.handleRoute")(function* (
       compiled.route.path === CLOUD_SIMULATOR.status,
       typeof compiled.route.auth === "string" ? compiled.route.auth : undefined,
       desktopMedia && url.value.searchParams.has("expectedGeneration"),
+      compiled.route.path === SPACE.factory,
     );
     if (!authorized.ok) return webFailure(request, authorized.response);
     sessionId = authorized.sessionId;
@@ -765,7 +798,7 @@ const handleRoute = Effect.fn("pac.handleRoute")(function* (
 const hostnameOf = (host: string | undefined) =>
   (host ?? "").trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 
-/** Host-based routes (`<slug>.localhost`) run before T3's router and never use T3 session auth. */
+/** Host-based routes (`<slug>.localhost`) run before the server router and skip server session auth. */
 const makeHostMiddleware = (runtime: PacRuntime) =>
   HttpRouter.middleware(
     (httpEffect) =>

@@ -30,6 +30,8 @@ export function sanitizeName(title) {
 }
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 16);
+const sidecar = (relPath) => relPath.replace(/\.md$/, " (文档).md");
+const samePaths = (a, b) => a?.size === b.size && [...b].every(([id, path]) => a.get(id) === path);
 const posixJoin = (...parts) => parts.filter(Boolean).join("/");
 const relLink = (fromFile, toFile) => {
   let rel = posix.relative(posix.dirname(fromFile), toFile);
@@ -47,6 +49,9 @@ export class Mirror {
     this.enabled = false;
     this.indexFile = join(dirname(store.docsDir), INDEX_NAME);
     this.index = new Map(); // 镜像相对路径 -> {docId, hash}
+    this.paths = undefined; // 上一轮完成时的 docId -> 镜像相对路径
+    this.dirty = new Set(); // 等待重写的 docId
+    this.full = false; // 等待全量对齐
     this.timer = undefined;
     this.syncing = Promise.resolve();
   }
@@ -70,16 +75,32 @@ export class Mirror {
     await this.resync();
   }
 
-  /** 每次存盘/树变化后调用；内部 1s 防抖合并成一次全量对齐。 */
-  schedule() {
+  /** 正文变化传 docId，只重写这一篇；树变化不传，全量对齐。内部 1s 防抖合并。 */
+  schedule(id) {
     if (!this.enabled) return;
+    if (id === undefined) this.full = true;
+    else this.dirty.add(id);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
       this.syncing = this.syncing
-        .then(() => this.resync())
+        .then(() => this.syncPending())
         .catch((error) => this.log.warn?.(`docs mirror sync failed: ${error}`));
     }, 1000);
+  }
+
+  // 开始前取走标记，对齐期间到达的修改留给下一轮；失败时放回。
+  async syncPending() {
+    const { full, dirty } = this;
+    this.full = false;
+    this.dirty = new Set();
+    try {
+      await this.resync(full ? undefined : dirty);
+    } catch (error) {
+      this.full ||= full;
+      for (const id of dirty) this.dirty.add(id);
+      throw error;
+    }
   }
 
   /** 所有文档的镜像相对路径：目录用祖先标题，同级重名按顺序加 " (n)"。 */
@@ -135,12 +156,20 @@ export class Mirror {
     await rename(tmp, absPath);
   }
 
-  async resync() {
+  /**
+   * 不传 dirty 时全量对齐；传了就只重写这些文档，其余索引条目原样保留。
+   * 前提：fullMarkdown 只取决于本篇内容，同步块、子页面列表写成指令，不展开别的文档。
+   */
+  async resync(dirty) {
     if (!this.enabled) return;
     await this.writeAtomic(join(this.dir, NOTICE_NAME), `# 说明\n\n${NOTICE}`);
     const paths = this.docPaths();
+    // 路径一变，别的文档里的相对链接也要跟着改。
+    if (dirty && (!samePaths(this.paths, paths) || [...dirty].some((id) => !paths.has(id)))) dirty = undefined;
     const next = new Map();
+    if (dirty) for (const [relPath, entry] of this.index) if (!dirty.has(entry.docId)) next.set(relPath, entry);
     for (const [id, relPath] of paths) {
+      if (dirty && !dirty.has(id)) continue;
       try {
         const md = await this.docs.fullMarkdown(id);
         const { markdown, assets } = this.rewrite(md, relPath, paths);
@@ -153,7 +182,7 @@ export class Mirror {
           const cur = await readFile(abs).then(sha).catch(() => null);
           if (cur !== null && cur !== prev.hash) {
             this.log.warn?.(`docs mirror: ${relPath} modified externally, left in place`);
-            target = relPath.replace(/\.md$/, " (文档).md");
+            target = sidecar(relPath);
           }
         }
         let skip = false;
@@ -164,19 +193,25 @@ export class Mirror {
           else await this.writeAtomic(join(this.dir, target), markdown);
         }
         next.set(target, { docId: id, hash });
-        if (target !== relPath) next.set(relPath, prev);
+        if (target !== relPath) next.set(relPath, { ...prev, docId: id });
         if (skip) void 0;
         for (const file of assets) {
           const src = join(this.store.assetsDir, file);
           const dst = join(this.dir, "_assets", file);
           await mkdir(dirname(dst), { recursive: true });
-          const same = await readFile(dst)
-            .then((b) => readFile(src).then((s) => b.equals(s)))
-            .catch(() => false);
-          if (!same) await copyFile(src, dst).catch(() => {});
+          // 资源按内容哈希命名，同名同大小就是同一份。mtime 不能用：copyFile 会写成新时间。
+          const from = await stat(src).catch(() => null);
+          const to = await stat(dst).catch(() => null);
+          if (from && from.size !== to?.size) await copyFile(src, dst).catch(() => this.dirty.add(id));
         }
       } catch (error) {
         this.log.warn?.(`docs mirror: ${id} skipped: ${error}`);
+        this.dirty.add(id);
+        // 留住索引条目：否则下一轮认不出外部改动，会把它覆盖掉。
+        for (const path of [relPath, sidecar(relPath)]) {
+          const prev = this.index.get(path);
+          if (prev && !next.has(path)) next.set(path, { ...prev, docId: id });
+        }
       }
     }
     // 删掉索引里本轮不再生成、且没被外部改动的文件；清掉空目录。
@@ -205,6 +240,7 @@ export class Mirror {
       }
     }
     this.index = next;
+    this.paths = paths;
     await mkdir(dirname(this.indexFile), { recursive: true });
     await this.writeAtomic(
       this.indexFile,

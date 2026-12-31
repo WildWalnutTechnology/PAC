@@ -63,7 +63,7 @@ export function machineGuide(ctx: PacRuntimeContext, threadId: string, homeBotId
     ? ` (${hostPlatform()} ${hostArch()}, ${NodeOS.availableParallelism()} logical CPUs, ${Math.floor(memoryCeilingBytes() / 1024 ** 2)} MiB memory ceiling)`
     : "";
   return [
-    `ACO is the cloud computer connected to PAC App${host}. These actions remain subject to approval and target restrictions.`,
+    `ACO is the cloud computer connected to PAC${host}. These actions remain subject to approval and target restrictions.`,
     available.map(([name, purpose]) => `${name} (${purpose})`).join("\n"),
     ...(deferred ? ["Use pac_call for tools that are not listed directly."] : []),
     ...(tools.has("pac_system_doctor")

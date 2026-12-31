@@ -1,6 +1,6 @@
 /**
- * Adapter piece (with index.ts, the only PAC code that reads T3 internals):
- * follows T3's orchestration event stream and republishes the bits PAC
+ * Adapter piece (with index.ts, the only PAC code that reads the host server's internals):
+ * follows the server's orchestration event stream and republishes the bits PAC
  * modules care about as plain `PacThreadEvent`s (module.ts). The files module
  * uses them for 来源 and 会话产出 (05 · 5.6, 5.7) and for session search (5.10).
  */
@@ -41,7 +41,7 @@ export function createThreadEventHub(onError?: (error: unknown) => void): PacThr
 
 const TERMINAL_RUN = new Set(["completed", "interrupted", "failed", "cancelled"]);
 
-/** Maps one T3 domain event to zero or more PAC thread events. Pure; exported for tests. */
+/** Maps one server domain event to zero or more PAC thread events. Exported for tests. */
 function toPacThreadEvents(
   event: OrchestrationV2DomainEvent,
   attachmentsDir: string | undefined,
@@ -138,7 +138,7 @@ function toPacThreadEvents(
 }
 
 /**
- * Forks a fiber (scoped to the PAC layer) that tails T3's live domain events
+ * Forks a fiber (scoped to the PAC layer) that tails the server's live domain events
  * (OrchestratorV2.streamDomainEvents, which starts at the latest sequence)
  * and feeds `hub`; resubscribes after errors. Returns false when the
  * orchestrator is not part of this server.

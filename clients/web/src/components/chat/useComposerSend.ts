@@ -1,4 +1,6 @@
 import { appUsage, measureAppOperation } from "~/pac/analytics"; // PAC: count submissions without message data.
+import { botInvites, inviteBot } from "~/pac/mention/botMentions";
+import { pacApiFor } from "~/pac/usePacApi";
 import { containsThemeCommand } from "~/pac/themes/themeCommand"; // PAC: Work-only commands.
 import { CREATE_APP_ICON_ID } from "~/pac/desktop/desktop.logic"; // PAC: /create-app opens Create App Studio.
 import { isPacProduct } from "~/pac/product"; // PAC: /create-app slash command.
@@ -951,6 +953,29 @@ export function useComposerSend(input: ComposerSendInput) {
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(resolvedDraftPrompt, replyTo);
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
+    const registerBots = (threadId: string, messageId: string) => {
+      if (!activeProject) return;
+      if (isPacProduct() && promptAtSend.includes("pac-bot")) {
+        const invites = botInvites(promptAtSend);
+        for (const bot of invites.bots) {
+          void inviteBot(
+            pacApiFor(environmentId),
+            activeProject.id,
+            bot,
+            messageId,
+            threadId,
+          ).catch(() => {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: m(msg("Could not invite the project bot.")),
+                description: bot.label,
+              }),
+            );
+          });
+        }
+      }
+    };
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
       if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
@@ -981,7 +1006,7 @@ export function useComposerSend(input: ComposerSendInput) {
           replyTo,
         },
         setThreadError,
-        { dispatchMode, submissionIntent },
+        { dispatchMode, submissionIntent, registerBots },
       );
       return;
     }
@@ -1572,6 +1597,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (multipleModelSelections !== null) {
       appUsage(environmentId).action("chat_multi_model_requested"); // PAC: one request per group.
       await sendToMultipleModels({
+        registerBots,
         threadId: threadIdForSend,
         project: activeProject,
         branch: activeThreadBranch!,
@@ -1829,6 +1855,7 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        registerBots(threadIdForSend, messageIdForSend);
         // PAC: count only accepted turns, without file or message details.
         if (composerAttachmentsSnapshot.length) usage.action("chat_attachment_sent");
         if (isSkillReloadCommand(trimmed)) {

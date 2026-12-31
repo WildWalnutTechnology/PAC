@@ -5,21 +5,21 @@ import type { PacSettingsSectionId } from "./nav.logic";
 
 export const panelModule = pageModule<PacSettingsPageProps>;
 
-const general = panelModule(() => import("./GeneralPage"));
-
 export const SETTINGS_PANELS = {
-  general,
+  general: panelModule(() => import("./GeneralPage")),
   updates: panelModule(() => import("./SoftwareUpdatesPage")),
   appearance: panelModule(() => import("./AppearancePage")),
   notch: panelModule(() => import("../notch/NotchSetting")),
   workspace: panelModule(() => import("./WorkspacePage")),
   notifications: panelModule(() => import("./NotificationsPage")),
-  device: general,
-  account: general,
+  device: panelModule(() => import("./ThisDevicePage")),
+  account: panelModule(() => import("./AccountPage")),
   about: panelModule(() => import("./AboutPage")),
   "my-pac": panelModule(() => import("./MyPacPage")),
-  hardware: general,
-  network: general,
+  performance: panelModule(() => import("./PerformancePage")),
+  hardware: panelModule(() => import("./HardwarePage")),
+  network: panelModule(() => import("./DevicesNetworkPage")),
+  proxy: panelModule(() => import("./ProxyPage")),
   agents: panelModule(() => import("./AgentsPage")),
   "media-generation": panelModule(() => import("./MediaGenerationPage")),
   code: panelModule(() => import("./CodePage")),

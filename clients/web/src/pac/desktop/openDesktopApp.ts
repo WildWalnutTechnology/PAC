@@ -30,11 +30,12 @@ export function openAppCenter(
   router: AnyRouter,
   { computerKey, environmentId }: { computerKey: string; environmentId: EnvironmentId | null },
   appId: string | null = null,
+  section: "discover" | "create" = "discover",
 ) {
   updateDesktop(computerKey, (cache) => ({
     ...cache,
     appCenterRequested: false,
-    appCenterSection: "discover",
+    appCenterSection: section,
     appCenterSelectedId: appId,
   }));
   if (environmentId) selectPacComputer(environmentId);
@@ -46,6 +47,7 @@ interface LaunchContext {
   key: string;
   onCreateApp: () => Promise<void>;
   onOpenMemory: () => void;
+  onOpenPerformance: () => void;
   onShowDesktop?: () => void;
   preferMaximized?: boolean;
 }
@@ -59,6 +61,10 @@ export async function launchDesktopApp(
 ) {
   if (appId === PAC_CREATE_APP_ID) {
     await context.onCreateApp();
+    return "external";
+  }
+  if (appId === PAC_APP_IDS.activity) {
+    context.onOpenPerformance();
     return "external";
   }
   if (appId === PAC_APP_IDS.memory) {
@@ -90,20 +96,6 @@ export async function launchDesktopApp(
     (context.preferMaximized && !Object.values(desktopCacheOf(context.key).tiles).includes(id))
   ) {
     placeDesktopWindow(context.key, id, "maximized");
-  }
-  if (browser) {
-    updateDesktop(context.key, (cache) => {
-      const windowKey = cache.mountKeys?.get(cache.active);
-      if (!windowKey) return cache;
-      return {
-        ...cache,
-        browserLaunch: {
-          windowKey,
-          sequence: (cache.browserLaunch?.sequence ?? 0) + 1,
-          pending: true,
-        },
-      };
-    });
   }
   await opening;
   return "desktop";

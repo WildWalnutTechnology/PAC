@@ -238,7 +238,7 @@ import {
   splitMarkdownStreamBlocks,
   type MarkdownStreamBlocks,
 } from "@t3tools/shared/markdownStreamBlocks";
-import { PhoneMarkdownBlocks } from "~/pac/chat/PhoneMarkdownBlocks"; // PAC: batch iPhone catch-up renders.
+ // PAC: batch iPhone catch-up renders.
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
 import { MarkdownTable } from "./chat/MarkdownTable";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
@@ -268,7 +268,8 @@ import {
   nodeToPlainText,
 } from "./chat/MarkdownCodeBlock.logic";
 import { reportMarkdownActionFailure } from "./chat/markdownActionFailure";
-// PAC: pac-app links open apps in the thread's side panel or on the desktop.
+
+
 import {
   BotComputerLinkContext,
   openPacAppFromLink,
@@ -1675,6 +1676,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const pacAppLink = href ? parsePacAppHref(href) : null;
     if (pacAppLink) {
       const openBotComputer = use(BotComputerLinkContext);
+
       return (
         <a
           {...props}
@@ -2716,14 +2718,9 @@ function ChatMarkdown({
     >
       <ChatMarkdownRendererContext value={componentState}>
         {/* PAC: preserve mounted blocks while WebKit appends a large missed section. */}
-        {isPacProduct() &&
-        typeof window !== "undefined" &&
-        window.__pacFormFactor === "phone" &&
-        canSplitStreamingBlocks ? (
-          <PhoneMarkdownBlocks key={streamingId} blocks={sources} />
-        ) : (
+        {((
           sources
-        )}
+        ))}
       </ChatMarkdownRendererContext>
       {localMediaPreview ? (
         <ExpandedImageDialog preview={localMediaPreview} onClose={closeLocalMediaPreview} />

@@ -1,7 +1,8 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -22,6 +23,16 @@ interface ExternalMcpTokenResponse {
   };
 }
 
+function tokenRequest(api: PacApi | null, label: string) {
+  return {
+    api,
+    label,
+    loading: api !== null,
+    data: null as ExternalMcpTokenResponse | null,
+    error: null as string | null,
+  };
+}
+
 /**
  * Issues a least-privilege `pac-desktop` scoped MCP token so external terminal Agents
  * (Claude Code / Codex CLI / Cursor) can drive PAC Spaces and Apps without exposing secrets.
@@ -33,52 +44,43 @@ export function ExternalMcpDialog(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
-  const [data, setData] = useState<ExternalMcpTokenResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"claude" | "codex" | "json">("claude");
   const [copied, setCopied] = useState<string | null>(null);
-
+  const api = props.open ? props.api : null;
   const label = props.appTitle ? gt`External CLI (${{ app: props.appTitle }})` : gt`External CLI`;
+  const [request, setRequest] = useState(() => tokenRequest(api, label));
+  if (request.api !== api || request.label !== label) {
+    // Never expose the previous computer's command, even for the first frame of a new visit.
+    setRequest(tokenRequest(api, label));
+    setCopied(null);
+  }
+  const { loading, data, error } = request;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches a fresh scoped token when the dialog opens
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- initial issuance and rotation belong to the same dialog visit.
   useEffect(() => {
-    if (!props.open || !props.api) return;
+    if (!request.api || !request.loading) return;
     let cancelled = false;
-    void props.api
-      .post<ExternalMcpTokenResponse>("/pac/desktop/external-mcp-token", { label })
-      .then((response) => {
-        if (cancelled) return;
-        setData(response);
-        setError(null);
-      })
-      .catch((cause) => {
-        if (cancelled) return;
-        setError(isPacApiError(cause) ? cause.message : String(cause));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    void request.api
+      .post<ExternalMcpTokenResponse>("/pac/desktop/external-mcp-token", { label: request.label })
+      .then(
+        (response) => {
+          if (!cancelled) setRequest({ ...request, loading: false, data: response });
+        },
+        (cause: unknown) => {
+          if (cancelled) return;
+          const message = isPacApiError(cause) ? cause.message : String(cause);
+          setRequest({ ...request, loading: false, error: message });
+        },
+      );
     return () => {
       cancelled = true;
     };
-  }, [props.open, props.api, label]);
+  }, [request]);
 
-  const rotateToken = async () => {
-    if (!props.api || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await props.api.post<ExternalMcpTokenResponse>(
-        "/pac/desktop/external-mcp-token",
-        { label },
-      );
-      setData(response);
-    } catch (cause) {
-      setError(isPacApiError(cause) ? cause.message : String(cause));
-    } finally {
-      setLoading(false);
-    }
+  const rotateToken = () => {
+    if (!api || loading) return;
+    setCopied(null);
+    setRequest(tokenRequest(api, label));
   };
 
   const jsonSnippet = data
@@ -164,7 +166,7 @@ export function ExternalMcpDialog(props: {
               variant="outline"
               size="sm"
               disabled={loading || !props.api}
-              onClick={() => void rotateToken()}
+              onClick={rotateToken}
             >
               <RefreshCwIcon className={loading ? "animate-spin" : ""} />
               <T>Rotate token</T>
@@ -187,7 +189,7 @@ export function ExternalMcpDialog(props: {
               className="shrink-0"
               onClick={() => void copy(activeSnippet, tab)}
             >
-              {copied === tab ? <CheckIcon /> : <CopyIcon />}
+              <PacMorphIcon name={copied === tab ? "check" : "copy"} />
               {copied === tab ? <T>Copied</T> : <T>Copy command</T>}
             </Button>
           </div>

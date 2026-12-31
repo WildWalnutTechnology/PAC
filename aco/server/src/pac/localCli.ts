@@ -1,7 +1,7 @@
 /**
  * This computer's own command line on /mcp: `pacli` and `pac mcp` sign in with the token the
  * runtime writes to ~/.config/pac/cli.json (0600, readable only by the computer's user). It gets
- * the PAC tools (desktop, apps, devices, files, connectors) and none of T3's thread tools. Tools
+ * the PAC tools (desktop, apps, devices, files, connectors) and none of the server's thread tools. Tools
  * that need approval ask over MCP elicitation and are refused when the client cannot ask.
  */
 import { localCliTokenMatches } from "@t3tools/pac-aco-runtime/cliToken.ts";

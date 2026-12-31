@@ -1,4 +1,5 @@
 /** Shared settings layout for PAC pages and panels embedded from the workspace. */
+
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, InfoIcon } from "lucide-react";
 import {
@@ -33,13 +34,14 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
 import { usePageIntent } from "../usePageIntent";
-import { usePaperTouch } from "../shell/pacPhone";
+
 import { PacMorphIcon } from "../PacMorphIcon";
 import type { PacComputer } from "../workspace/computers.logic";
 import type { PacSettingsScope } from "./nav.logic";
 
 import { PacSettingsControls, SETTINGS_PAGE_TARGET } from "./controlsContext";
 import "./embeddedSettings.css";
+import "./settingsCards.css";
 import type { PacTone } from "./ui.logic";
 
 export type { PacTone };
@@ -259,7 +261,10 @@ export function SettingsBlock(props: {
       className={cn("flex min-w-0 flex-col", props.className)}
     >
       {props.title || props.action ? (
-        <div className="flex min-h-6 items-center justify-between flex-wrap gap-x-3 gap-y-1 pb-2">
+        <div
+          data-pac-settings-title=""
+          className="flex min-h-6 items-center justify-between flex-wrap gap-x-3 gap-y-1 pb-2"
+        >
           <h2 className="flex items-center gap-2 text-lg font-semibold leading-6.5 pointer-coarse:text-xl pointer-coarse:leading-7 text-foreground">
             {props.title}
           </h2>
@@ -288,6 +293,7 @@ export function SettingsLine(props: {
       ref={target}
       tabIndex={props.id ? -1 : undefined}
       data-pac-settings-line=""
+      data-pac-settings-row=""
       className={cn(
         "flex min-h-13 flex-wrap items-center gap-x-4 gap-y-2 border-b border-foreground/6 py-2 last:border-b-0",
         props.className,
@@ -322,7 +328,7 @@ export function PillButton(
   return (
     <button
       type="button"
-      {...rest}
+      {...(rest)}
       className={cn(
         "inline-flex min-h-9 items-center justify-center pointer-coarse:min-h-11 gap-2 rounded-full px-4 text-sm font-semibold leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5",
         tone === "primary"
@@ -446,13 +452,19 @@ export function Segmented<V extends string>(props: {
   readonly onChange: (value: V) => void;
   readonly label: string;
   readonly disabled?: boolean;
+  /** Equal segments across the available width. */
+  readonly fill?: boolean;
 }) {
   return (
     <div
       role="radiogroup"
+      data-pac-segmented=""
       onKeyDown={moveGroupFocus}
       aria-label={props.label}
-      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-full border border-foreground/12 bg-card p-0.75"
+      className={cn(
+        "max-w-full gap-0.5 rounded-full border border-foreground/12 bg-card p-0.75",
+        props.fill ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex flex-wrap",
+      )}
     >
       {props.options.map((option) => {
         const active = option.value === props.value;
@@ -467,6 +479,7 @@ export function Segmented<V extends string>(props: {
             onClick={() => props.onChange(option.value)}
             className={cn(
               "flex min-h-8 items-center pointer-coarse:min-h-11 rounded-full px-3 text-pac-sm leading-4.5 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50",
+              props.fill && "min-w-0 justify-center px-1 text-center",
               active
                 ? "bg-pac-action font-medium text-pac-ink"
                 : "text-muted-foreground hover:text-foreground",
@@ -574,7 +587,9 @@ export function PacSelect<V extends string>(props: {
 /** Hosts upstream settings rows inside a PAC block, flush with the PAC rows around them. */
 export function UpstreamRows(props: { readonly children: ReactNode }) {
   return (
-    <div className="border-b border-foreground/6 [&>*]:!px-0 [&>*]:!py-3">{props.children}</div>
+    <div data-pac-settings-row="" className="border-b border-foreground/6 [&>*]:!px-0 [&>*]:!py-3">
+      {props.children}
+    </div>
   );
 }
 
@@ -641,10 +656,10 @@ export function SettingsTabs<T extends string>(props: {
   readonly onChange: (id: T) => void;
 }) {
   const gt = useGT();
-  const touch = usePaperTouch();
+
   const list = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
-  const canFold = !touch && props.tabs.length > 4;
+  const canFold = (props.tabs.length > 4);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the content column changes width independently of the window.
   useLayoutEffect(() => {
     const element = list.current;
@@ -753,6 +768,7 @@ export function CollapsibleSettingsBlock(props: {
     >
       <button
         type="button"
+        data-pac-settings-fold=""
         aria-expanded={expanded}
         onClick={() => setToggleState({ forceOpen, open: !expanded })}
         className="flex w-full items-center justify-between gap-3 border-b border-foreground/6 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"

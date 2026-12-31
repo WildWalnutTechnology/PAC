@@ -2,21 +2,8 @@ import { useAppFailure } from "./appFailure";
 import { submitAppAction } from "./appActions";
 import { APPS, type InstalledApp } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import {
-  ArrowRightIcon,
-  ArrowUpRightIcon,
-  BookmarkIcon,
-  ChartColumnIcon,
-  ChevronRightIcon,
-  Columns3Icon,
-  TimerIcon,
-  ExternalLinkIcon,
-  FileTextIcon,
-  HammerIcon,
-  MessageSquarePlusIcon,
-  RotateCwIcon,
-} from "lucide-react";
-import { useState } from "react";
+import { ArrowRightIcon, BookmarkIcon, ChartColumnIcon, Columns3Icon, TimerIcon, ExternalLinkIcon, FileTextIcon, HammerIcon, MessageSquarePlusIcon, RotateCwIcon } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -27,17 +14,19 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+
 import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
 
 import { isPacApiError, type PacApi } from "../api";
 import { PacLoaderBlock } from "../cache/PacLoading";
-import { AppCenter, CreateAppWizard, stateLabel } from "./AppCenter";
-import type { AppCenterSection } from "./appCenter.logic";
-import { PhoneMarketLogs } from "./PhoneMarketLogs";
+
+import { CreateAppWizard } from "./AppCenter";
+
+
 import { usePacCompact } from "../shell/pacPhone";
-import { usePacComputer } from "../usePacApi";
+
 import { isEmbeddedCapabilityApp } from "./desktop.logic";
 import { DesktopGlyph } from "./glyphs";
 import { useApiGet } from "./useApiGet";
@@ -69,15 +58,7 @@ function CustomAppLogsDialog(props: {
     props.api,
     props.app ? `${APPS.logs(props.app.id)}?tail=160` : null,
   );
-  if (phone && props.app)
-    return (
-      <PhoneMarketLogs
-        app={props.app}
-        status={stateLabel(gt, props.app.state)}
-        logs={logs}
-        onClose={props.onClose}
-      />
-    );
+
   return (
     <Dialog open={props.app !== null} onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup className="max-w-2xl">
@@ -118,27 +99,7 @@ interface CreateAppWindowProps {
 
 export function CreateAppWindow(props: CreateAppWindowProps) {
   const phone = usePacCompact();
-  return phone ? <PhoneCreateWindow {...props} /> : <CreateAppStudio {...props} />;
-}
-
-function PhoneCreateWindow(props: CreateAppWindowProps) {
-  const gt = useGT();
-  const { computer } = usePacComputer();
-  const [section, setSection] = useState<AppCenterSection>("create");
-  const [selected, setSelected] = useState<string | null>(null);
-  if (!computer) return <p>{gt`No computer yet`}</p>;
-  return (
-    <AppCenter
-      {...props}
-      title={gt`Applications`}
-      environmentId={computer.environmentId}
-      computerLabel={computer.label}
-      section={section}
-      onSection={setSection}
-      selectedId={selected}
-      onSelect={setSelected}
-    />
-  );
+  return (<CreateAppStudio {...props} />);
 }
 
 const icons = {
@@ -151,6 +112,7 @@ const icons = {
 export function CreateAppStudio(
   props: CreateAppWindowProps & {
     readonly initialTab?: StudioTab;
+    readonly phoneIdea?: readonly [string, (value: string) => void];
     readonly onCreated?: (app: InstalledApp) => void;
   },
 ) {
@@ -165,7 +127,9 @@ export function CreateAppStudio(
       app.id !== "custom.pac-slides",
   );
   const [tab, setTab] = useState<StudioTab>(props.initialTab ?? "agent");
-  const [idea, setIdea] = useState("");
+  const localIdea = useState("");
+  const [idea, setIdea] = props.phoneIdea ?? localIdea;
+  const prompt = useRef<HTMLTextAreaElement>(null);
   const [restartingId, setRestartingId] = useState<string | null>(null);
   const [logsApp, setLogsApp] = useState<InstalledApp | null>(null);
   const starterTemplates = [
@@ -221,150 +185,7 @@ export function CreateAppStudio(
     setRestartingId(null);
   };
 
-  if (phone)
-    return (
-      <section data-pac-create-app-window="" data-pac-market-studio="">
-        <div data-pac-market-segments="" role="group" aria-label={gt`Create App sections`}>
-          <button
-            type="button"
-            aria-pressed={tab === "agent"}
-            onClick={() => setTab("agent")}
-          >{gt`Create`}</button>
-          <button
-            type="button"
-            aria-pressed={tab === "mine"}
-            onClick={() => setTab("mine")}
-          >{gt`My apps`}</button>
-          <button
-            type="button"
-            aria-pressed={tab === "manual"}
-            onClick={() => setTab("manual")}
-          >{gt`Developer`}</button>
-        </div>
-        {tab === "agent" ? (
-          <>
-            <div data-pac-market-art="create">
-              <strong>{gt`What app would you like to build?`}</strong>
-            </div>
-            <form
-              data-pac-market-idea=""
-              onSubmit={(event) => {
-                event.preventDefault();
-                triggerCreate(idea);
-              }}
-            >
-              <textarea
-                value={idea}
-                aria-label={gt`What app would you like to build?`}
-                placeholder={gt`e.g. Pomodoro focus timer with daily stats`}
-                rows={2}
-                onChange={(event) => setIdea(event.target.value)}
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm text-muted-foreground">~/pac-apps/</span>
-                <button type="submit">
-                  <ArrowUpRightIcon size={17} />
-                  {gt`Start`}
-                </button>
-              </div>
-            </form>
-            <h2>{gt`Start from a template`}</h2>
-            <div data-pac-market-group="">
-              {starterTemplates.map((template) => {
-                const Icon = icons[template.id];
-                return (
-                  <button
-                    type="button"
-                    key={template.id}
-                    data-pac-market-category={template.id}
-                    onClick={() => setIdea(template.prompt)}
-                  >
-                    <span aria-hidden>
-                      <Icon size={18} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-left">{template.title}</span>
-                    <ChevronRightIcon size={16} />
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : tab === "mine" ? (
-          <>
-            <h2>{gt`Custom apps`}</h2>
-            {customApps.length ? (
-              customApps.map((app) => (
-                <article key={app.id} data-pac-market-custom="">
-                  <div data-pac-market-row="">
-                    <button type="button" onClick={() => props.onOpenApp(app)}>
-                      <DesktopGlyph kind="app" appId={app.id} icon={app.icon} size={60} />
-                      <span>
-                        <strong>{app.title}</strong>
-                        <small>
-                          {app.version} · {stateLabel(gt, app.state)}
-                        </small>
-                      </span>
-                    </button>
-                    <div data-pac-market-action="">
-                      <button type="button" onClick={() => props.onOpenApp(app)}>{gt`Open`}</button>
-                    </div>
-                  </div>
-                  <p>{app.id}</p>
-                  {app.error && (
-                    <p role="alert" className="text-destructive">
-                      {appFailure(app.error)}
-                    </p>
-                  )}
-                  <div className="flex items-center">
-                    {props.onIterateWithAgent && (
-                      <button type="button" onClick={() => props.onIterateWithAgent?.(app)}>
-                        <MessageSquarePlusIcon size={18} />
-                        {gt`Iterate with Agent`}
-                      </button>
-                    )}
-                    <span className="flex-1" />
-                    <button
-                      type="button"
-                      aria-label={gt`Restart`}
-                      disabled={restartingId !== null || !props.api}
-                      onClick={() => void restartCustomApp(app)}
-                    >
-                      {restartingId === app.id ? <Spinner /> : <RotateCwIcon size={18} />}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={gt`Logs`}
-                      disabled={!props.api}
-                      onClick={() => setLogsApp(app)}
-                    >
-                      <FileTextIcon size={18} />
-                    </button>
-                  </div>
-                </article>
-              ))
-            ) : (
-              <button
-                type="button"
-                className="w-full py-8 text-(--pac-touch-blue)"
-                onClick={() => setTab("agent")}
-              >{gt`Create app`}</button>
-            )}
-          </>
-        ) : (
-          <CreateAppWizard
-            api={props.api}
-            onCreated={
-              props.onCreated ??
-              ((app) => {
-                props.onChanged();
-                props.onOpenApp(app);
-              })
-            }
-          />
-        )}
-        <CustomAppLogsDialog api={props.api} app={logsApp} onClose={() => setLogsApp(null)} />
-      </section>
-    );
+
   return (
     <div
       data-pac-create-app-window=""
@@ -428,7 +249,7 @@ export function CreateAppStudio(
                   </h3>
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     <T>
-                      Your Agent writes a lightweight PAC App in ~/pac-apps/ with live web UI,
+                      Your Agent writes a lightweight app for PAC in ~/pac-apps/ with live web UI,
                       persistent /data storage, and /mcp tools so you and Agents can use it anytime.
                     </T>
                   </p>
@@ -507,8 +328,8 @@ export function CreateAppStudio(
                   </p>
                   <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
                     <T>
-                      Use /create-app in chat or pick a template to build your first AI-native PAC
-                      App.
+                      Use /create-app in chat or pick a template to build your first AI-native app
+                      for PAC.
                     </T>
                   </p>
                 </div>

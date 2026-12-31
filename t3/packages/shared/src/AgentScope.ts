@@ -11,6 +11,8 @@ export interface AgentProcess {
 }
 
 export interface AgentScopeShape {
+  /** Rebalance running and future agent scopes on Linux user managers. */
+  readonly setPerformanceMode?: (enabled: boolean) => Effect.Effect<void>;
   /** On macOS the native monitor can only identify an agent tree by its live root PID. */
   readonly processes?: {
     readonly roots: ReadonlyMap<number, AgentProcess>;

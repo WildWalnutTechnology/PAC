@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Plain bookkeeping next to the file service.
 /**
- * 5.6 / 5.7 for writes that bypass the file service: T3 thread events give
+ * For writes outside the file service (5.6 / 5.7), thread events give
  * 来源 per changed file and, at the end of a run, 会话产出 with a version for
  * files outside code repositories. Also feeds the session search index.
  */
@@ -28,7 +28,7 @@ export interface ThreadTrackerOptions {
   projects?: () => Promise<PacProject[]>;
   /** Bot that owns a thread (bots module), if any. */
   botForThread?: (threadId: string) => Promise<{ botId: string; name?: string } | undefined>;
-  /** Thread title when we never saw it in an event (T3 thread bridge). */
+  /** Thread title when we never saw it in an event (workspace thread bridge). */
   readTitle?: (threadId: string) => Promise<string | undefined>;
   /** Where files attached to a workspace message are copied (上传). */
   uploads?: UploadsFolder;
@@ -272,7 +272,7 @@ export class ThreadTracker {
       } catch {
         continue;
       }
-      // Code repositories have Git and T3 checkpoints; only explicit registration makes their files outputs.
+      // Code repositories have Git and workspace checkpoints. Only explicitly registered files count as outputs.
       if (await insideGitRepo(abs, this.files.paths.home)) continue;
       // Hidden runtime folders (.claude, .t3, ...) are not outputs either.
       if (rel.split("/").some((part) => part.startsWith("."))) continue;

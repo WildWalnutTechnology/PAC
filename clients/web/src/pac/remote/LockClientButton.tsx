@@ -1,3 +1,4 @@
+
 import { useGT } from "gt-react";
 import { LockKeyholeIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -20,7 +21,7 @@ export function LockClientButton() {
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
   if (!lock) return null;
-  const label = gt`Lock PAC App`;
+  const label = gt`Lock PAC`;
   const confirm = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -65,15 +66,13 @@ export function LockClientButton() {
               <p
                 role="alert"
                 className="text-sm text-destructive"
-              >{gt`Could not lock PAC App. Try again.`}</p>
+              >{gt`Could not lock PAC. Try again.`}</p>
             )}
           </DialogHeader>
           <DialogFooter>
-            <PillButton
-              tone="ghost"
-              disabled={busy}
-              onClick={() => setOpen(false)}
-            >{gt`Cancel`}</PillButton>
+            <PillButton tone="ghost" disabled={busy} onClick={() => setOpen(false)}>
+              {(gt`Cancel`)}
+            </PillButton>
             <PillButton disabled={busy} onClick={() => void confirm()}>
               {label}
             </PillButton>

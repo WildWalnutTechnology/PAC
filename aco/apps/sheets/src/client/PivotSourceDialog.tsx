@@ -108,12 +108,12 @@ export function PivotSourceDialog({ ctx, pivot, close }: Props) {
   const [manual, setManual] = useState<Mapping>({});
   const sheet = sheets.find((s) => s.id === sheetId);
   const values = sheet && ctl.valuesOf(sheet.id);
-  const original = useMemo(() => prior ? pivotFields(pivot.source, prior, ctl.valuesOf(prior.id)) : [], [prior, ctl, pivot]);
+  const original = useMemo(() => prior ? pivotFields(pivot.source, prior, ctl.valuesOf(prior.id), pivot.locale) : [], [prior, ctl, pivot]);
   const inputs = useMemo(() => pivotInputs(pivot, original), [pivot, original]);
   const area = sheet && range.trim() !== "全选" && parseSelectionAddress(range, sheet);
   const address = area ? formatRange(area) : "";
-  const fields = useMemo(() => sheet && address ? pivotFields({ sheet: sheet.id, range: address }, sheet, values) : [],
-    [sheet, values, address]);
+  const fields = useMemo(() => sheet && address ? pivotFields({ sheet: sheet.id, range: address }, sheet, values, pivot.locale) : [],
+    [sheet, values, address, pivot.locale]);
   const mapping = { ...suggestFields(pivot, inputs, fields, false), ...manual };
   const pick = (value: string) => {
     setRange(value.toUpperCase());

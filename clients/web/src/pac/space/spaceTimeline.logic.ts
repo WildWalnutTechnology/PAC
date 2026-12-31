@@ -1,5 +1,5 @@
 import { fileKind } from "../files/files.logic";
-import type { SpaceEvent, SpaceOverview } from "./spaceOverview.types";
+import type { SpaceEvent, SpaceRecords } from "./spaceOverview.types";
 
 export function outputKind(event: SpaceEvent) {
   return event.output && fileKind({ name: event.output.path, type: "file" });
@@ -7,7 +7,7 @@ export function outputKind(event: SpaceEvent) {
 
 /** Keep the full graph for search and the inspector, but don't turn a single
  * delivery into a session update, several checkpoints and a file notification. */
-export function projectTimeline(overview: SpaceOverview, selectedId: string | null) {
+export function projectTimeline(overview: SpaceRecords, selectedId: string | null) {
   const sessions = new Set(overview.nodes.filter((n) => n.sessionRootId).map((n) => n.id));
   const roots = new Set(overview.nodes.filter((n) => n.sessionRootId === n.id).map((n) => n.id));
   const covered = new Set<string>();

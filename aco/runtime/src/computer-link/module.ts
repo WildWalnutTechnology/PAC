@@ -17,6 +17,8 @@ import {
   type PacProjectDeviceTarget,
 } from "@t3tools/pac-contracts";
 
+import type { IngressConfig } from "../ingress/client.ts";
+import { readIngressConfig } from "../ingress/module.ts";
 import {
   json,
   PAC_MCP_CONTENT,
@@ -75,18 +77,30 @@ const DEVICE_PRIMARY_EAGER_TOOLS = new Set([
   "pac_target_sync",
 ]);
 
-export type ComputerLinkModuleOptions = Partial<
+export interface ComputerLinkModuleOptions extends Partial<
   Pick<
     ComputerLinkOptions,
-    "env" | "fetch" | "run" | "probeSocks" | "spawnSftp" | "sftpTimeoutMs" | "clock"
+    | "env"
+    | "fetch"
+    | "run"
+    | "probeSocks"
+    | "spawnSftp"
+    | "spawnRemoteHash"
+    | "sftpTimeoutMs"
+    | "clock"
   >
->;
+> {
+  /** null: not configured. Omitted: read from the environment and /etc/pac/runtime.env. */
+  config?: IngressConfig | null;
+  /** 0 turns the periodic sync off (tests ask with `?refresh=1`). */
+  syncEveryMs?: number;
+}
 
 const deviceProp = { type: "string", description: "设备名，即 `ssh <名字>` 里的名字" };
 const screenDeviceProp = {
   type: "string",
   description:
-    "用户 @ 指定的设备别名。仅本地 Agent 操作它所在的 PAC App 用 @local。不可填 VNC Agent 电脑或擅自换机。",
+    "用户 @ 指定的设备别名。仅本地 Agent 操作它所在的 PAC 用 @local。不可填 VNC Agent 电脑或擅自换机。",
 };
 const wsDeviceProp = {
   type: "string",
@@ -183,6 +197,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
   let configStore: ProjectDeviceConfigStore | undefined;
   let workspaceSvc: DeviceWorkspaceService | undefined;
   let unsubscribeEvents: (() => void) | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const threadProjectMap = new Map<string, { projectId?: string; workspaceRoot?: string }>();
   const projectRootMap = new Map<string, string>();
   const link = (): ComputerLinkService => {
@@ -251,6 +266,10 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
     return tools;
   };
   let devicesCache: { at: number; devices: PacLinkedDevice[] } | undefined;
+  const clearDeviceCache = () => {
+    devicesCache = undefined;
+    workspaceSvc?.wsRpc.clearUnsupported();
+  };
   const devicesCached = async (): Promise<PacLinkedDevice[]> => {
     if (devicesCache && Date.now() - devicesCache.at < DEVICES_CACHE_MS) {
       return devicesCache.devices;
@@ -307,9 +326,13 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
     name: "computer-link",
 
     async start(ctx) {
+      const config =
+        options.config === null
+          ? undefined
+          : (options.config ?? readIngressConfig({ ...process.env, PAC_INGRESS: undefined }));
       runtimeCtx = ctx;
       configStore = new ProjectDeviceConfigStore(ctx.dataDir);
-      workspaceSvc = new DeviceWorkspaceService();
+      workspaceSvc = new DeviceWorkspaceService(undefined, ctx.dataDir);
       void refreshProjectsCache();
       if (ctx.threadEvents) {
         unsubscribeEvents = ctx.threadEvents.subscribe((event) => {
@@ -326,23 +349,42 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
           }
         });
       }
+      const every = options.syncEveryMs ?? 60_000;
+      const env = options.env ?? process.env;
       service = new ComputerLinkService({
         homeDir: ctx.homeDir,
         dataDir: ctx.dataDir,
         log: ctx.log,
-        config: undefined,
+        config,
+        ...(config && every > 0 && !env.PAC_DESKTOP_DEVICE_DIR && env.ELECTRON_RUN_AS_NODE !== "1"
+          ? { onGatewayRefresh: clearDeviceCache }
+          : {}),
         serverPort: ctx.serverPort,
         ...(options.env ? { env: options.env } : {}),
         ...(options.fetch ? { fetch: options.fetch } : {}),
         ...(options.run ? { run: options.run } : {}),
         ...(options.probeSocks ? { probeSocks: options.probeSocks } : {}),
         ...(options.spawnSftp ? { spawnSftp: options.spawnSftp } : {}),
+        ...(options.spawnRemoteHash ? { spawnRemoteHash: options.spawnRemoteHash } : {}),
         ...(options.sftpTimeoutMs !== undefined ? { sftpTimeoutMs: options.sftpTimeoutMs } : {}),
         ...(options.clock ? { clock: options.clock } : {}),
       });
+      if (!config) {
+        ctx.log.info(
+          "pac.computer-link: not configured (no control plane URL / server id / token)",
+        );
+        return;
+      }
+      if (every <= 0) return;
+      const current = service;
+      void current.sync();
+      timer = setInterval(() => void current.sync(), every);
+      timer.unref?.();
     },
 
     async stop() {
+      if (timer) clearInterval(timer);
+      timer = undefined;
       unsubscribeEvents?.();
       unsubscribeEvents = undefined;
       workspaceSvc?.close();
@@ -410,6 +452,12 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
           });
         },
       },
+      {
+        method: "GET",
+        path: COMPUTER_LINK.screenWindows,
+        handle: async (_request, { params }) =>
+          json({ windows: await link().screenWindows(params.slug!, params.deviceId!) }),
+      },
       // PAC: 远控电脑 switch (设置 · 硬件).
       {
         method: "GET",
@@ -440,7 +488,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
         auth: "session",
         handle: async (request, { params, caller }) => {
           if (caller.kind !== "user")
-            throw new PacHttpError(403, "user_required", "请在 PAC App 中操作设备。");
+            throw new PacHttpError(403, "user_required", "请在 PAC 中操作设备。");
           const result = await link().wakeDevice(
             params.slug!,
             await readJson(request),
@@ -571,7 +619,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
       {
         name: "pac_link_devices",
         description:
-          "列出账户设备的名字、系统、在线状态、SSH 别名和授权。cloudComputers 是同账号的其他云电脑，authorized 为 false 表示尚未授权互联：用 t3_environment_link 请用户点一次授权，不能用 ssh 直连。找设备用 probe:false，省去逐台探测权限和版本。返回 localScreen 时可用它操作本地 Agent 所在的 PAC App。已知用户 @ 的设备别名时直接截图，无需先列设备。",
+          "列出账户设备的名字、系统、在线状态、SSH 别名和授权。cloudComputers 是同账号的其他云电脑，authorized 为 false 表示尚未授权互联：用 t3_environment_link 请用户点一次授权，不能用 ssh 直连。找设备用 probe:false，省去逐台探测权限和版本。返回 localScreen 时可用它操作本地 Agent 所在的 PAC。已知用户 @ 的设备别名时直接截图，无需先列设备。",
         inputSchema: {
           type: "object",
           properties: {
@@ -585,8 +633,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
         handler: async (args) => {
           if (args.refresh === true) {
             await link().sync();
-            devicesCache = undefined;
-            ws().wsRpc.clearUnsupported();
+            clearDeviceCache();
           }
           const localScreen = link().localScreenDevice;
           const state = { ...(await link().state()), ...(localScreen ? { localScreen } : {}) };
@@ -608,7 +655,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
       {
         name: "pac_link_node_update",
         description:
-          "只用于 Linux 服务器上没有 PAC App 的无界面安装：把它的 pac-node 更新到账户现在发布的版本。云电脑经 ssh 把新程序传给设备；设备只装 PAC 签过名的版本，换好后自己重启，新版本起不来会自己换回原来的。设备的 node.updateAvailable 为真时才需要（见 pac_link_devices）。装了 PAC App 的设备（Mac、Windows、Linux 桌面）用 pac_link_app_update。要等设备重启回来，通常一两分钟。",
+          "只用于 Linux 服务器上没有 PAC 的无界面安装：把它的 pac-node 更新到账户现在发布的版本。云电脑经 ssh 把新程序传给设备；设备只装 PAC 签过名的版本，换好后自己重启，新版本起不来会自己换回原来的。设备的 node.updateAvailable 为真时才需要（见 pac_link_devices）。装了 PAC 的设备（Mac、Windows、Linux 桌面）用 pac_link_app_update。要等设备重启回来，通常一两分钟。",
         inputSchema: {
           type: "object",
           properties: { device: deviceProp },
@@ -622,7 +669,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
       {
         name: "pac_link_app_update",
         description:
-          "叫一台设备上的 PAC App 检查并安装新版本（Mac、Windows、Linux 桌面）。App 自己下载，等那台设备上没有远控会话、也没有人在操作时安装并重启；这个工具最多等十分钟，回 updated、current（已是最新）、pending（已下载或还在进行，App 会自己继续）、failed 或 unsupported（无界面 Linux 服务器用 pac_link_node_update，旧版独立桌面节点改装 PAC App；或设备上的 PAC 太旧，要先在那台设备上手动更新一次）。",
+          "叫一台设备上的 PAC 检查并安装新版本（Mac、Windows、Linux 桌面）。App 自己下载，等那台设备上没有远控会话、也没有人在操作时安装并重启；这个工具最多等十分钟，回 updated、current（已是最新）、pending（已下载或还在进行，App 会自己继续）、failed 或 unsupported（无界面 Linux 服务器用 pac_link_node_update，旧版独立桌面节点改装 PAC；或设备上的 PAC 太旧，要先在那台设备上手动更新一次）。",
         inputSchema: {
           type: "object",
           properties: { device: deviceProp },
@@ -720,16 +767,28 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
       {
         name: "pac_link_screen_info",
         description:
-          "用户设备的屏幕与键鼠现在能不能用：这个系统支不支持（supported）、有几块显示器和各自的大小、设备上的屏幕与键鼠开关、系统给 PAC 的「屏幕录制」和「辅助功能」许可（Mac 才有），以及还缺什么（advice）。开关和许可只能由用户在那台设备上打开。",
+          "用户设备的屏幕与键鼠现在能不能用：这个系统支不支持（supported）、有几块显示器和各自的大小、设备上的屏幕与键鼠开关、系统给 PAC 的「屏幕录制」和「辅助功能」许可（Mac 才有），以及还缺什么（advice）。开关和许可只能由用户在那台设备上打开。Mac 还会返回 desktopState。需要解锁时先用 pac_link_screen_show 请求整屏解锁。已授权的同一对话可以自动解锁，无需再次询问。此工具只检查状态，不接收密码。",
         inputSchema: {
           type: "object",
-          properties: { device: screenDeviceProp },
+          properties: {
+            device: screenDeviceProp,
+            waitForUnlock: {
+              type: "boolean",
+              description:
+                "仅在已发起远程 Mac 解锁请求后使用。被动等待最多 45 秒，仍需核对 desktopState。",
+            },
+          },
           required: ["device"],
           additionalProperties: false,
         },
         readOnly: true,
         approval: "never",
-        handler: async (args) => link().screenInfo(requireString(args, "device")),
+        handler: async (args) => {
+          if (args.waitForUnlock !== undefined && typeof args.waitForUnlock !== "boolean") {
+            throw new PacHttpError(400, "invalid_argument", "waitForUnlock 要是布尔值。");
+          }
+          return link().screenInfo(requireString(args, "device"), args.waitForUnlock === true);
+        },
       },
       {
         name: "pac_link_screen_snapshot",
@@ -781,7 +840,8 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
         description:
           "在用户设备上操作鼠标和键盘：按顺序执行一组动作（点击、移动、拖动、滚动、输入文字、Mac 的 cmd+l 或 Windows 的 ctrl+l 等快捷键、等待）。" +
           "每批输入前先看同一设备、同一显示器的最新整屏图，坐标按该图左上角 0,0 计算。先等 pac_link_screen_snapshot 或上批回图完成。" +
-          "只执行用户要求的操作。将无需中途判断的步骤合并，传 snapshot:true 在同一次调用中返回操作后整屏，直接核对。后续操作依赖新画面时先看返回图。结果未知或回图失败时只重新截图，切勿重复输入。" +
+          "只执行用户要求的操作。每次调用要花几秒，把无需中途判断的步骤合并成一次（例如点输入框、输入文字、按回车），传 snapshot:true 在同一次调用中返回操作后整屏，直接核对。后续操作依赖新画面时先看返回图。" +
+          "结果带 settled 的设备会先等界面反应再截图：约 0.7 秒内有变化就等到画面停下，总共最多约 1.5 秒，在这台设备上不用为此加 wait。要等网络或更慢的结果时仍加 wait。settled:false 表示画面还在变。unchanged:true 表示画面暂时没变，不代表操作没生效，先重新截图核对，不要直接重做。userActive:true 表示动作已全部执行，但期间有人也用了键鼠，看图核对，下一步前先问用户。结果未知或回图失败时只重新截图，切勿重复输入。" +
           "有人正在设备前用键鼠时，输入不执行，结果是 error: user_active：停下来，过一会儿再截图看看或问用户，不要连着重试。设备的 screen.supported 为假时不能用。",
         inputSchema: {
           type: "object",
@@ -896,7 +956,7 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
       {
         name: "pac_link_screen_show",
         description:
-          "在用户正在看的 PAC App 里，把这台设备的实时画面拉到对话右侧栏，用户能直接看到并远程操作。" +
+          "请求在当前对话右侧栏展示设备实时画面。用户要求解锁 Mac、遇到系统授权弹窗或需要用户接手时先调用，不传 window。shown=true 仅表示请求已受理，无法确认客户端已显示。" +
           "用户说「展示」「给我看看」某台设备，或者在那台设备上编译、运行好一个 App 要用户看效果时调用。" +
           "给 window 时只显示那一个窗口：iOS/iPadOS 模拟器写 ios-simulator，安卓模拟器写 android-emulator，" +
           "其他 App 写程序名或 pac_link_windows 列出的窗口 id；Mac 桌面 App 想看整个屏幕时不给 window。" +
@@ -905,6 +965,11 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
           type: "object",
           properties: {
             device: screenDeviceProp,
+            requestUnlock: {
+              type: "boolean",
+              description:
+                "用户要求解锁或已授权本对话自动解锁时设为 true，不能同时传 window。直连控制端有有效授权就自动提交，无需再次询问。首次由用户在远控窗口输入并选择是否授权。禁止在聊天或工具中索取密码。用 pac_link_screen_info 的 waitForUnlock 核实结果。",
+            },
             window: {
               type: "string",
               description:
@@ -916,7 +981,26 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
         },
         readOnly: true,
         approval: "never",
-        handler: async (args) => {
+        handler: async (args, caller) => {
+          if (args.requestUnlock !== undefined && typeof args.requestUnlock !== "boolean") {
+            throw new PacHttpError(400, "invalid_argument", "requestUnlock 要是布尔值。");
+          }
+          if (args.requestUnlock === true) {
+            if (args.window !== undefined) {
+              throw new PacHttpError(400, "invalid_window", "解锁 Mac 需要展示整屏。");
+            }
+            if (
+              caller.kind !== "thread" ||
+              !caller.threadId ||
+              !(await computerUseState(ctx)).enabled
+            ) {
+              throw new PacHttpError(
+                403,
+                "unlock_unavailable",
+                "请在已开启远控电脑工具的对话中请求解锁。",
+              );
+            }
+          }
           const window =
             args.window === undefined ? undefined : requireString(args, "window").trim();
           if (window !== undefined && !isWindowQuery(window)) {
@@ -926,7 +1010,11 @@ export function createComputerLinkModule(options: ComputerLinkModuleOptions = {}
               "window 要是窗口 id、程序名或模拟器别名。",
             );
           }
-          return link().screenShow(requireString(args, "device"), window || undefined);
+          return link().screenShow(
+            requireString(args, "device"),
+            window || undefined,
+            args.requestUnlock === true,
+          );
         },
       },
       {

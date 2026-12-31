@@ -146,6 +146,7 @@ export function FileSelectionToolbar({
   const view = useOwnerWindow();
   const portalContainer = usePortalContainer();
   const quoteSlot = use(FileQuoteSlot);
+  const setQuoteContainer = quoteSlot?.setContainer;
 
   const isStale =
     activeSelection !== null &&
@@ -265,7 +266,7 @@ export function FileSelectionToolbar({
         }
       }}
     >
-      {quoteSlot && <div ref={quoteSlot.setContainer} className="contents" />}
+      {setQuoteContainer && <div ref={setQuoteContainer} className="contents" />}
       <Button
         type="button"
         size="sm"

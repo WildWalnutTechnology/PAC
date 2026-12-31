@@ -1,3 +1,4 @@
+
 import type { DesktopHandback } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
 import { type ReactElement, useRef, useState } from "react";
@@ -79,7 +80,10 @@ export function DesktopHandbackDialog(props: {
       }}
     >
       <DialogTrigger render={props.trigger} />
-      <DialogPopup data-phone-handback="" showCloseButton={false}>
+      <DialogPopup
+        data-phone-handback=""
+        showCloseButton={false}
+      >
         <DialogHeader>
           <DialogTitle>{props.paused ? gt`Resume draft` : gt`Hand back control`}</DialogTitle>
           <DialogDescription>{props.title}</DialogDescription>
@@ -145,11 +149,9 @@ export function DesktopHandbackDialog(props: {
           )}
         </DialogPanel>
         <DialogFooter>
-          <Button
-            disabled={busy}
-            variant="outline"
-            onClick={() => setOpen(false)}
-          >{gt`Cancel`}</Button>
+          <Button disabled={busy} variant="outline" onClick={() => setOpen(false)}>
+            {(gt`Cancel`)}
+          </Button>
           <Button
             ref={submitButton}
             disabled={busy}

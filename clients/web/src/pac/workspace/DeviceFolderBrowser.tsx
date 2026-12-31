@@ -16,6 +16,7 @@ import type { PacApi } from "../api";
 import { useApiGet } from "../desktop/useApiGet";
 import { pacLinkPath } from "./computerLink.logic";
 import { FileListGlyph } from "../files/FileThemeIcon";
+
 import { PacSkeletonRows } from "../cache/PacLoading";
 
 /**
@@ -44,6 +45,7 @@ export function PacDeviceFolderBrowser(props: {
   readonly fill?: boolean;
 }) {
   const gt = useGT();
+
   const [path, setPath] = useState(props.initialPath);
   const [typed, setTyped] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
@@ -177,18 +179,25 @@ export function PacDeviceFolderBrowser(props: {
               </div>
             ))
           : null}
-        {loading ? <PacSkeletonRows /> : null}
-        {shown !== undefined && listing.error === null && folders.length + files.length === 0 ? (
-          <p className="px-2 py-1.5 text-muted-foreground text-sm">
-            {pickFile ? <T>Nothing here.</T> : <T>No folders here.</T>}
-          </p>
-        ) : null}
-        {listing.error ? (
-          <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
-            {listing.error.message}
-          </p>
-        ) : null}
+        {((
+          <>
+            {loading ? <PacSkeletonRows /> : null}
+            {shown !== undefined &&
+            listing.error === null &&
+            folders.length + files.length === 0 ? (
+              <p className="px-2 py-1.5 text-muted-foreground text-sm">
+                {pickFile ? <T>Nothing here.</T> : <T>No folders here.</T>}
+              </p>
+            ) : null}
+            {listing.error ? (
+              <p role="alert" className="px-2 py-1.5 text-destructive-foreground text-sm">
+                {listing.error.message}
+              </p>
+            ) : null}
+          </>
+        ))}
       </div>
+
       {props.onPick ? (
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={props.onCancel}>

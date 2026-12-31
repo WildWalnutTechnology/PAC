@@ -1,47 +1,134 @@
+# PAC · Personal Agent Computer
+
+**PAC 是一台你和 Agent 共用的云电脑。** 在本地打开 PAC App，让 Claude Code 复现一个失败的测试，就可以合上电脑去忙别的事。云端运行着 ACO（AgentCloudOS）。回来时，打开原来的项目，就能看到那次对话、终端输出和改过的文件。
+
+[English](README.md) &nbsp; · &nbsp; [功能介绍](#用-pac-做什么) &nbsp; · &nbsp; [让 Agent 安装](#agent-提示词) &nbsp; · &nbsp; [手动安装](#在服务器构建-aco) &nbsp; · &nbsp; [工程指南](#工程指南) &nbsp; · &nbsp; [使用许可](#商用授权)
+
 <p align="center">
-  <strong>PAC · Personal Agent Computer</strong>　 · 　<a href="#开始部署">开始部署</a>　 · 　<a href="#agent-提示词">Agent 提示词</a>　 · 　<a href="https://www.pac.computer/">官网</a>　 · 　<a href="README.md">English</a>　 · 　<a href="#商用授权">商用授权</a>
+  <img src="docs/showcase/pac-hero-zh.jpg" width="720" alt="PAC 云电脑桌面，可打开文件、终端和应用中心">
 </p>
 
-![一台为你和 AI 共同打造的云电脑。PAC 桌面、文件、终端、应用中心与四款办公应用。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-hero-zh.jpg)
+**[在 pac.computer 购买配好的云电脑 ↗](https://www.pac.computer/computers/new)** &nbsp; · &nbsp; [比较套餐](https://www.pac.computer/pricing) &nbsp; · &nbsp; [用自己的服务器部署](#开始部署)
 
-**把项目留在自己的服务器上。** 在电脑上打开 PAC App，接着上次的对话改代码、看文件、跑测试。你可以合上电脑再回来，服务器上的 ACO（AgentCloudOS）和正在运行的任务仍可继续。任务等待授权、模型额度耗尽或主机停机会影响运行。
+要让任务在断开连接后继续执行，请把 ACO 配成常驻服务。遇到需要你批准的操作、模型额度耗尽或主机关机时，任务仍可能暂停。
 
-**自部署版无需 PAC 账号。** 在 App 里手动添加自己的服务器，通过 SSH 隧道连接。你负责主机、存储、网络和模型费用。[查看部署步骤](#开始部署) · [本地看图](docs/showcase/README.md) · [查看版本](https://github.com/WildWalnutTechnology/PAC/releases)
+## 用 PAC 做什么
 
-![PAC ADE 把 Agent 对话、项目和工作文件放在一起。可在同一个项目中切换 CLI。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-ade-zh.jpg)
+### 在 PAC ADE 里和 Claude 一起写代码
 
-在服务器上给运行 ACO 的系统用户安装并登录自己的 Claude Code、Codex 等 CLI。把一条失败的测试交给 Agent，打开终端复现，再逐行看它改了什么。你决定哪些命令可以执行、哪些修改留下。
+PAC ADE 把对话、项目文件、终端和 Git 改动放在同一个开发环境里。比如，让 **Claude Code** 先复现一个问题，你可以看它执行的命令，再逐行检查代码差异，决定保留哪些修改。在同一个项目里也能切换到 Codex 等其他 Agent。各工具在云端分别登录自己的账号。
 
-![从日光咖啡节的活动企划到任务分工。用 PAC Docs 写方案，用 PAC Board 画思维导图。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-plan-zh.jpg)
+<p align="center">
+  <img src="docs/showcase/pac-ade-zh.jpg" width="590" alt="PAC ADE 中的项目、Agent 对话和模型选择">
+</p>
 
-![用 PAC Sheets 汇总收入与成本、绘制趋势图，再用日历安排活动筹备和开幕日程。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-data-zh.jpg)
+### 给 BOT 分工，给 Agent 一个专用邮箱
 
-在服务器准备好 Docker 后，从「应用中心」按需构建和安装这四款应用。每款应用的数据卷单独保存。想自己开发应用，可以从 [App SDK](aco/app-sdk/README.md) 开始。[查看应用安装与备份说明](aco/apps/README.md)
+**PAC BOT** 可以分角色工作，按计划执行固定任务，也能一起进群讨论。比如，一个 BOT 整理用户反馈，一个复现问题，另一个根据验证结果起草更新说明。
 
-![私人云盘。你上传的素材和 Agent 生成的文件都在自己的服务器上。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-drive-zh.jpg)
+**Agent 专属邮箱**让 Agent 有自己的邮件地址。开通后，它可以检索来信、读取附件，在额度内回复或发送邮件。先用 `pac_mail_status` 查看邮箱地址、收发状态和剩余额度。自托管源码包含邮件工具，安装 ACO 不会自动开通邮箱。发送前请核对收件人和附件。
 
-![本地 PAC App 的添加服务器窗口。给服务器起名，粘贴一次性配对链接即可连接。](https://github.com/WildWalnutTechnology/PAC/releases/download/v0.2.0/pac-connect-zh.jpg)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/pac-bots-dark-zh.webp">
+    <img src="docs/showcase/pac-bots-light-zh.webp" width="760" alt="多个 PAC BOT 在群聊里一起定位草稿丢失的原因">
+  </picture>
+</p>
+
+### 用 AI 原生应用把想法做成作品
+
+办一场咖啡节，从活动策划、收支测算到海报和招商演示，你和 Agent 都能直接编辑同一份作品。
+
+| 应用 | 可以一起做的事 |
+| --- | --- |
+| [**PAC Design**](aco/apps/paper/) | 用组件搭活动落地页，让 Agent 调整网格，再用不同宽度预览排版。 |
+| [**PAC Art**](aco/apps/art/) | 把参考图放上画布，用已配置的图像工具生成几版海报，选一张继续修改、导出。 |
+| [**PAC Docs**](aco/apps/docs/) | 起草活动策划书，在段落旁批注，需要时恢复历史版本。 |
+| [**PAC Sheet**](aco/apps/sheets/) | 用公式测算门票收入和场地成本，再做图表和数据透视表。应用列表里显示为 **PAC Sheets**。 |
+| [**PAC PPT**](aco/apps/slides/) | 调整幻灯片、图表和演讲备注，直接放映，或保存为 PPTX、导出 PDF。 |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/showcase/pac-ppt-dark-zh.webp">
+    <img src="docs/showcase/pac-ppt-light-zh.webp" width="760" alt="PAC PPT 中的幻灯片编辑区、格式工具和备注栏">
+  </picture>
+</p>
+
+[查看全部九款应用](aco/apps/README.md) &nbsp; · &nbsp; [产品图集](docs/showcase/README.md) &nbsp; · &nbsp; [开发自己的应用](aco/app-sdk/README.md)
+
+<details>
+<summary>展开看咖啡节方案、预算、日历和项目文件</summary>
+
+![用 PAC Docs 写活动方案，在 PAC Board 里拆解分工](docs/showcase/pac-plan-zh.jpg)
+
+![在 PAC Sheets 里分析收支，用日历安排开幕日程](docs/showcase/pac-data-zh.jpg)
+
+![自己上传的素材和 Agent 生成的文件都保存在云电脑上](docs/showcase/pac-drive-zh.jpg)
+
+</details>
 
 ## 开始部署
 
-**服务器负责运行任务，电脑负责打开工作区。** 两边各克隆一次同一个仓库。第一次要构建和配对，以后只要 ACO 在运行、SSH 隧道已连通，就能从 PAC App 打开保存的服务器。
+**云电脑最低配置为 4 核 CPU、8 GB 内存。** 建议使用独立的 x86_64 Linux 主机，构建前至少留出 20 GB 可用磁盘。项目、容器和备份需要额外空间。大项目、镜像构建和多个 BOT 同时运行时，建议增加内存。
 
-[让 Agent 帮我部署](#agent-提示词) · [云端构建](#在服务器构建-aco) · [本地构建](#本地构建-pac-app) · [连接和验收](#手动添加服务器) · [第一次使用 Agent](#第一次使用-agent) · [排查问题](#排查问题)
-
-| 位置 | 准备什么 | 运行什么 |
+| 位置 | 准备什么 | 在这里运行什么 |
 | --- | --- | --- |
-| 云端 | **最低 4 核 CPU、8 GB 内存**。建议 x86_64 Linux，预留约 20 GB 可用空间，另留项目与备份空间。需要能通过 SSH 登录的专用普通用户 | Node.js 26.5.0 或更高的 26.x、pnpm 12.26.0、Git、ACO。需要 AI 对话时，在这里配置自己的模型 CLI |
-| 本地 | 带图形桌面的 macOS、Windows 或 Linux，可访问 GitHub 和 npm，能通过 SSH 登录云端 | Git、Node.js 26.5.0 或更高的 26.x、随附的 npm、SSH 客户端、PAC App |
+| 云电脑 | Debian 13 或 Ubuntu Server 24.04 LTS，能通过 SSH 登录的普通用户，Git、Node.js 26.x（至少 26.5.0）、pnpm 12.26.0 | ACO、项目文件、模型 CLI 和可选应用 |
+| 本地电脑 | 带图形桌面的 macOS、Windows 或 Linux，Git、Node.js 26.x（至少 26.5.0）、npm、SSH 客户端 | PAC App 和连接云端的 SSH 隧道 |
 
-**实测环境**为两台独立的 Debian 13 x86_64 主机，各 4 核 8 GiB，Node.js 26.15.1。已验证构建、首次配对、创建文件夹、退出重启和 SSH 断线恢复。下文也提供 Ubuntu Server 24.04 LTS 的安装指引。基础部署无需 Docker，可选办公应用才需要它。
+**想直接开始做项目？** [去 pac.computer 选购已经配好的 PAC 云电脑](https://www.pac.computer/computers/new)，可以跳过下面的源码部署。已有 Linux 服务器，也可以按下文自托管，通过 SSH 连接，无需 PAC 账号。两台机器都要能访问 GitHub 和软件包源。基础部署无需 Docker。
+
+[让 Agent 安装](#agent-提示词) · [部署云端](#在服务器构建-aco) · [安装本地](#本地构建-pac-app) · [配对验收](#手动添加服务器) · [第一次使用 Agent](#第一次使用-agent) · [排查问题](#排查问题)
 
 > **权限和费用。** 配对后的设备可以用服务端用户的权限执行命令和访问文件。不要用 root 运行 ACO，也不要把 13773 或 3774 开放到公网。主机、流量和模型费用由部署者承担。只验证连接和文件时，无需配置模型。
 
 > **产品分析默认开启。** 首次连接后，PAC 通过美国的 PostHog 接收随机标识、功能事件、操作结果和版本等信息。事件不含聊天、文件内容或密钥。可在首次提示或「设置 → 数据与隐私 → 使用数据」关闭。希望首次连接就不发送数据，请在服务器把下方构建命令换成 `VITE_PAC_POSTHOG_TOKEN='' pnpm build`。[查看字段、网络信息和退出方式](shared/pac-analytics/README.md)
 
+### Agent 提示词
+
+#### A · 从本机安装云端和桌面端
+
+把下面整段交给**能在本地执行命令并通过 SSH 连接服务器的编程 Agent**，先替换前三行。最方便的是提供已配置好的 SSH 别名，例如 `pac-box`。也可以给出 `普通用户名@主机地址`、端口、核对过的主机指纹和必要的密钥文件**路径**。
+
+| 手里有什么 | 交给 Agent 前怎么准备 |
+| --- | --- |
+| SSH 密钥或密码 | 通过服务商提供的独立渠道核对主机指纹，先自己登录一次。把密钥加载到本机 SSH Agent，或在 SSH 终端提示时亲自输入密码。 |
+| 只有 root 账号和密码 | 自己在私密终端登录，安装系统依赖并创建专用普通用户。Debian 或 Ubuntu 可以执行 `adduser pac`。配置好新用户的 SSH 登录，在另一个终端验证后，用普通用户运行 PAC。 |
+| sudo 提示、模型登录或配对链接 | 分别在终端、模型供应商的授权页面和 PAC App 内完成。root 密码、sudo 密码、私钥内容、密钥口令、验证码和配对链接都不要写进对话、脚本或日志。 |
+
+```text
+SSH 目标为 pac@server.example.com，也可以换成我配置好的别名。
+SSH 端口为 22，提供别名时沿用本机 SSH 配置。
+认证方式为本机 SSH Agent，主机指纹为 <已核对的 SHA256 指纹>。
+请根据 https://github.com/WildWalnutTechnology/PAC 当前的 README，帮我安装 PAC。
+两台机器各用独立的 ~/PAC 目录。执行时标明本地和云端。
+核对 SSH 主机指纹，不匹配就停止。保留主机校验。
+不要索取或输出密码、私钥、口令、验证码、配对链接或会话数据。
+需要密码或 sudo 时给出命令，由我自己在私密终端输入。
+先检查目录、端口和现有服务，不覆盖已有文件，不丢弃本地修改，不停止其他服务，
+不改 SSH、防火墙和账户设置，不购买服务。
+云端检查 x86_64 Linux、至少 4 核 8 GB 内存、20 GB 可用磁盘和非 root 用户。
+按 README 核对系统依赖、Git、Node 26.x（至少 26.5.0）、npm 和 pnpm 12.26.0。
+克隆 main，记下完整提交号，两端使用同一提交。
+在云端仓库根目录依次运行 pnpm install --frozen-lockfile 和 pnpm build。
+保持 pnpm start 运行，抑制标准输出，避免配对信息进入日志。
+验证服务只监听回环地址，http://127.0.0.1:13773/ 返回 HTTP 200。未经许可不设置常驻服务。
+本地确认 Git、Node 26.x、npm、SSH 和图形桌面。在 clients/desktop 里依次执行
+npm ci、npm run build、npm start，确认显示「添加服务器」。
+在本地保持以下隧道，按我的信息替换 SSH 目标和端口。
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 pac@server.example.com
+确认本地也返回 HTTP 200。引导我另开 SSH 终端，在云端 ~/PAC 亲自运行 pnpm pair，
+把链接直接粘贴到 PAC App。不要读取或转述这个链接。
+引导我在「文件 → 文稿」新建 pac-check，重新连接后确认目录还在。
+不安装可选应用，不发邮件，不调用付费模型。最后列出两端提交号、工具版本、构建结果、
+应用位置、重连和停止方式，以及未验证项。
+```
+
+**只装一端？** 可以直接复制[云端安装、本地安装或连接排障提示词](#更多-agent-提示词)。希望手动操作，按下面的步骤依次执行。
+
 ### 在服务器构建 ACO
 
-**1. 在本机打开终端 A，登录云端。** 以下示例的 `pac@server.example.com` 代表「普通用户名@服务器地址」，每处都应换成自己的值。首次连接前，通过服务商控制台等可信渠道核对主机指纹。如果 SSH 端口是 2222，在每条 `ssh` 命令的 `ssh` 后加 `-p 2222`。
+**1. 在本机打开终端 A，登录云端。** 以下示例的 `pac@server.example.com` 代表「普通用户名@服务器地址」，每处都应换成自己的值。首次连接前，通过服务商提供的独立渠道核对主机指纹。如果 SSH 端口是 2222，在每条 `ssh` 命令的 `ssh` 后加 `-p 2222`。
 
 ```sh
 ssh pac@server.example.com
@@ -62,7 +149,7 @@ df -h "$HOME"
 
 ```sh
 sudo apt update
-sudo apt install -y git ca-certificates curl xz-utils python3 build-essential
+sudo apt install -y git ca-certificates curl xz-utils python3 build-essential libatomic1
 ```
 
 切回运行 ACO 的普通用户。若 `node --version` 缺失、低于 26.5.0 或不是 26.x，请先按 [Linux x64 安装步骤](docs/ubuntu.md#2-安装-nodejs-和-pnpm) 在用户目录安装 Node 和 pnpm。已有合适的 Node 时，只需补上缺少的 pnpm。若已装好 pnpm 12.26.0，跳过第三行。
@@ -82,7 +169,7 @@ pnpm --version
 cd "$HOME"
 git clone https://github.com/WildWalnutTechnology/PAC.git
 cd PAC
-git rev-parse --short HEAD
+git rev-parse HEAD
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start
@@ -107,7 +194,7 @@ ssh -V
 cd "$HOME"
 git clone https://github.com/WildWalnutTechnology/PAC.git
 cd PAC/clients/desktop
-git rev-parse --short HEAD
+git rev-parse HEAD
 npm ci
 npm run build
 npm start
@@ -164,6 +251,13 @@ test -d "$HOME/.pac-community/workspace/Documents/pac-check" && echo "PAC OK"
 **下次连接**时，确认云端 ACO 仍在运行，重新打开终端 C 的隧道，启动 PAC App 并点击已保存的服务器。只有会话失效时才需生成新链接，选择「重新配对」。移除服务器仅清除本机的连接记录和会话，服务器上的文件仍保留。
 
 <details>
+<summary>查看配对界面</summary>
+
+![本地 PAC App 的添加服务器窗口，填写名称并粘贴一次性配对链接](docs/showcase/pac-connect-zh.jpg)
+
+</details>
+
+<details>
 <summary><strong>添加第二台机器，或用浏览器打开</strong></summary>
 
 每台机器使用不同的本地端口。例如第二台服务器仍监听 13773，在本机用 23773 连接。
@@ -184,6 +278,8 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:23773:127.0.0.1:13773 user@seco
 
 1. 选择 Codex 或 Claude Code。「未安装」时展开「安装」，确认工具名称后安装。如果工具尚未启用，先点「启用」或「添加 Agent」。
 2. 回到云端 SSH 终端，用**运行 ACO 的普通用户**选下面一组命令登录。若 CLI 已登录，可直接刷新状态。刚安装完找不到命令时，先运行 `export PATH="$HOME/.local/bin:$PATH"`。
+
+**还要让 PAC BOT 使用同一个模型工具？** 登录前先[指定独立的模型配置目录](docs/ubuntu.md#5-让-bot-使用模型工具)，让 SSH 里的 CLI 和 ACO 服务使用同一路径。只在 SSH 里登录，BOT 可能仍然提示需要授权。
 
 **使用 Codex**，在本机浏览器完成设备授权。
 
@@ -209,34 +305,33 @@ claude auth login
 不要修改其他文件、安装软件、联网或提交 Git。没有写入权限时直接说明。
 ```
 
-### Agent 提示词
+## 工程指南
 
-**还没装 PAC？** 在已有的编程助手里使用以下提示词。能从本机 SSH 到云端时用 A。两台机器分别运行助手时，先用 B，再用 C。把 `pac@server.example.com` 换成真实的 SSH 目标。每段都可以单独复制。[已经连上了，试试第一条对话](#第一次使用-agent)。
+### 安装时构建了什么
 
-#### A · 从本机完成两端部署
+1. **云端构建。** `pnpm install --frozen-lockfile` 按[工作区清单](pnpm-workspace.yaml)和[锁文件](pnpm-lock.yaml)安装依赖。保留 Python 3、Make 和 C/C++ 编译工具，以便终端等原生模块需要时能在本机编译。[构建脚本](tools/build.mjs)用自托管配置构建[渲染层](clients/web/)，打包 [ACO 服务端](aco/server/)，再把界面复制到 `aco/server/dist/client`。构建后要保留源码目录和已安装的依赖。
+2. **启动和配对。** [启动脚本](tools/start.mjs)以普通用户运行 `aco/server/dist/bin.mjs`，监听 `127.0.0.1:13773`。HTTP 和 WebSocket 都走 SSH 隧道。设备通道使用本机 `3774` 端口。`pnpm pair` 读取同一份状态，签发五分钟内有效的一次性链接。无需配置中继或开放公网 Web 端口。
+3. **本地桌面。** [clients/desktop](clients/desktop/) 是通过 SSH 连接的 Electron 客户端。`npm ci` 读取它自己的锁文件，`npm run build` 按当前系统和 CPU 架构打包。开发者还可以查看 [PAC App 原生宿主构建说明](clients/native/README.md)和[客户端共用模块](clients/packages/)。仓库根目录的 `pnpm build:native` 单独构建宿主和预加载脚本，不会打包上述 SSH 客户端，也不会签名安装包。
+4. **ACO 系统。** [aco/runtime](aco/runtime/) 负责文件、Agent、BOT、邮箱和应用管理。[技能](aco/skills/)和[命令行工具](aco/runtime/src/toolkit/cli/)供 Agent 调用。[设备服务](shared/pac-node/)用 Go 编写，版本见该目录的 `go.mod`。[系统安装](aco/image/)与[更新工具](aco/release/)供制作镜像时使用。`python3 aco/image/self-host/build.py ./aco-host` 可以在新路径生成运维工具。普通用户按上文部署无需执行装机脚本或配置签名更新。
 
-```text
-请从当前电脑部署 PAC Community，并通过 SSH 连接我的云服务器。
-SSH 目标为 pac@server.example.com
-仓库地址为 https://github.com/WildWalnutTechnology/PAC.git
-先读仓库的 README.zh-CN.md。把每一步标明为「云端」或「本机」。
-先检查两端现状，已有目录先核对 origin、提交和未提交修改，不能覆盖或重置。
-若已有 ACO、端口被占用、主机指纹变化或没有 SSH 权限，先说明情况再继续。
+### 按需启用功能
 
-云端使用专用普通用户。检查至少 4 核 8 GB、磁盘空间、Git、编译工具、
-Node.js 26.5.0 以上的 26.x 和 pnpm 12.26.0。缺少管理员权限时列出所需操作。
-首次部署时把上述仓库克隆到云端 ~/PAC。在这里依次执行 pnpm install --frozen-lockfile、pnpm build、pnpm start。
-只监听回环地址，保持服务运行，隐藏包含配对信息的输出。
-在本机另行克隆同一提交，在 clients/desktop 运行 npm ci、npm run build、npm start。
-在本机单独保持这条隧道，把末尾地址换成上面的 SSH 目标。
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 pac@server.example.com
+| 功能 | 依赖和验证方法 |
+| --- | --- |
+| Claude Code、Codex | 用运行 ACO 的用户安装和登录。在 SSH 终端检查 CLI，确保常驻服务使用同样的 `PATH`，再做一次[文件读写测试](#第一次使用-agent)。 |
+| PAC BOT | x86_64 Linux 需要 Bash、Git、npm、Corepack 和位于 `/usr/bin/bwrap` 的 Bubblewrap。根目录运行 `pnpm build:bots`，脚本检查用户命名空间，拉取锁定版本的 OpenMausBot 子模块，将界面和服务端构建到 `.pac-build/openmausbot/`。请先[准备 BOT 工具](docs/ubuntu.md#4-可选的-bot-工具)，预留额外内存和磁盘。等任务结束后重启 ACO，接入支持的模型，先试一个 BOT 再设置定时任务。 |
+| AI 原生应用 | 在独立环境安装 Docker Engine 和 Buildx。确认运行 ACO 的用户可以执行 `docker info` 和 `docker buildx version`，再到应用中心按需构建本地镜像。生成图片还需配置兼容的工具和授权。[应用依赖和构建步骤](aco/apps/README.md) |
+| Agent 专属邮箱 | [邮件模块](aco/runtime/src/mail/)需要已开通的邮箱。未接入的自托管机器会提示邮件服务尚未配置。 |
 
-确认云端和本机都能从 http://127.0.0.1:13773/ 得到 HTTP 200。
-让我本人在第二个 SSH 终端进入 ~/PAC 执行 pnpm pair，粘贴到 App 并连接。
-不要代我读取或转发配对链接、私钥、密码或验证码，不要打开公网端口或购买服务。
-配对后指导我在「文件 → 文稿」新建 pac-check，重连后确认它仍在。
-汇报两端提交、构建结果、App 路径、隧道状态及未完成项。没有实测的内容不要写成通过。
-```
+### 常驻运行、备份和恢复
+
+首次连接后，先停止自己的前台进程，再按[常驻服务说明](docs/ubuntu.md#3-首次启动与持久运行)配置 systemd 用户服务。下次访问时重新建立 SSH 隧道。
+
+- **数据目录**默认为 `~/.pac-community/`。`workspace/` 放工作文件，`state/` 放服务端数据，`system/` 放 Agent 状态。自定义 `PAC_DATA_DIR` 时，启动和配对要指定同一绝对路径。
+- **升级前**先让任务完成，停止服务并记录 `git rev-parse HEAD`。完整备份数据目录，另存应用卷和 CLI 配置。在干净的工作树执行 `git pull --ff-only`，两端按相同提交重新构建，复验原有连接和文件。[备份、更新和回退](docs/operations.md#备份更新与回退)
+- **构建自检。** 在空闲的 Linux 测试机上以普通用户进入根目录，依次运行 `pnpm test`、`pnpm build` 和 `pnpm test:smoke`。请在 `pnpm start` 之前自检，确保 3774 端口空闲。自检使用临时用户数据目录和回环端口，检查界面资源、首次配对、链接重复使用被拒绝、应用目录、重启后的文件和会话恢复以及退出登录。SSH 隧道和桌面窗口需另行验证。
+
+### 更多 Agent 提示词
 
 <details>
 <summary><strong>B · 只交给云服务器上的 Agent</strong></summary>
@@ -299,19 +394,22 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:13773:127.0.0.1:13773 pac@serve
 | --- | --- |
 | 新 SSH 窗口里的 Node 版本不对，或找不到 pnpm | 云端运行 `node -v` 和 `command -v pnpm`。按本指南安装过 Node 时，先执行 `export PATH="$HOME/.local/pac-node26/bin:$PATH"` |
 | `npm ci` 失败，或看不到 App | 本机确认当前目录是 `PAC/clients/desktop`，可以访问 npm 和 GitHub，且在有图形界面的系统里启动。先看第一条报错 |
-| 隧道提示 `Address already in use` | 本机检查是否已有隧道，或按下面的多服务器示例换本地端口。不要直接终止未知进程 |
+| Linux 启动时提示 `SUID sandbox helper` | 请用普通用户在支持 Electron 沙箱的图形桌面上启动。如果系统策略不允许，可按上文方法用浏览器配对，或换用兼容的桌面环境。保留沙箱保护 |
+| 隧道提示 `Address already in use` | 本机检查是否已有隧道，或按上面的多服务器示例换本地端口。不要直接终止未知进程 |
 | 「无法连接」 | 先在云端、再在本机分别执行第 7 步的 HTTP 检查。云端失败先看 ACO。只有本机失败时检查终端 C |
 | 链接失效或已使用 | 用同一云端用户重新运行 `pnpm pair`。已保存的条目选「重新配对」 |
 | 提示连接到另一台服务器 | 停止配对，核实 SSH 目标和转发端口。确认主机确实已更换后再添加新条目 |
 
-### 数据、更新和功能范围
-
-- ACO 数据默认在服务器的 `~/.pac-community/`。CLI 凭据和容器数据卷需要另外管理。[备份、换端口、更新与故障排查](docs/operations.md)
-- PAC App 通过本地 SSH 转发的 HTTP 和 WebSocket 访问工作区。无需 PAC 登录、官方中继、WebRTC、STUN 或 TURN。连接管理使用本机保存的独立会话。每个服务器应使用自己的专属系统用户。
-- 本版包含桌面客户端、浏览器工作区、ACO 服务端、App SDK 和四款可选应用。未提供远程图形控制、OpenMausBot 服务、托管记忆推理、PAC Router、自动装机、云电脑购买和自动更新。配图包含官网工作区示例和社区版实拍，应用示例数据为虚构内容。
-
 ## 商用授权
+
+本仓库公开 PAC App 桌面端和云端 ACO 系统源码。Mobile 版本仍在优化中，暂不开源。
 
 PAC 原创部分允许个人项目、非商业教学和研究免费使用、修改及分享。企业内部业务、客户付费项目、商业集成、收费托管或转售，需要事先签订书面许可并支付约定的版权许可费。请联系 [support@pac.computer](mailto:support@pac.computer?subject=PAC%20commercial%20license)，说明用途和部署规模。
 
 [社区许可](LICENSE)只适用于 PAC 原创部分。[第三方组件](THIRD_PARTY_NOTICES.md)保留各自授权。PAC 工作区基于 [T3 Code](https://github.com/pingdotgg/t3code) 的 [MIT 许可源码](t3/LICENSE)独立开发，属于非官方衍生项目，与 T3 Tools, Inc. 无隶属、维护或背书关系。
+
+## 致谢
+
+PAC 从 [T3 Code](https://github.com/pingdotgg/t3code) 出发。感谢它的贡献者打下工作区的基础，感谢 [OpenMausBot](https://github.com/milind-soni/OpenMausBot) 为 BOT 提供运行能力，感谢 [Drawnix](https://github.com/plait-board/drawnix) 带来的画板与思维导图，以及 [Paper Shaders](https://github.com/paper-design/shaders) 带来的画布效果。
+
+同时感谢 [EverOS](https://github.com/EverMind-AI/EverOS)、[OpenTV](https://github.com/nexu-io/opentv)、[OpenDesign](https://github.com/nexu-io/open-design)、[Ghostty](https://github.com/ghostty-org/ghostty)、[Electron](https://github.com/electron/electron)、[Node.js](https://github.com/nodejs/node)、[React](https://github.com/facebook/react)、[Effect](https://github.com/Effect-TS/effect)、[Vite](https://github.com/vitejs/vite)、[pnpm](https://github.com/pnpm/pnpm)、[Go](https://go.dev/)、[VLC](https://www.videolan.org/vlc/) 以及[第三方声明](THIRD_PARTY_NOTICES.md)中列出的依赖、字体、图标和音效作者。谢谢每一位维护代码、参与测试、翻译和撰写文档的人。

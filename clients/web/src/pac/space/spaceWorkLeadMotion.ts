@@ -252,14 +252,20 @@ export function animateLead(
     };
   }
 
+  let routing = false;
   function* perform(): Generator<Step> {
     const results = visibleSessions(pane, origin, event.returning);
-    if (results.length) yield signals(results, true);
+    if (results.length) {
+      routing = true;
+      yield signals(results, true);
+    }
     const outgoing = visibleSessions(pane, origin, event.sending);
     if (outgoing.length) {
+      routing = true;
       if (event.serial) yield* deliver(outgoing);
       else yield signals(outgoing, false);
     }
+    routing = false;
     if (outgoing.length || (results.length && mode !== "done")) return;
     if (mode === "desk") yield* coding(3600);
     if (mode === "rest") {
@@ -316,7 +322,9 @@ export function animateLead(
   let last = performance.now();
   let elapsed = 0;
   function tick(now: number) {
-    if (step.done) {
+    // A phone can hide the target list without resizing the stage. Drop only
+    // routes tied to its old coordinates, keeping the normal work sweep alive.
+    if (step.done || (routing && pane.hidden)) {
       stop();
       return;
     }

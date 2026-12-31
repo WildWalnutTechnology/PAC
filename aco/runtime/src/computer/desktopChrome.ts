@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/global-timers -- Each short-lived loopback exchange is bounded.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-fetch -- Each short-lived loopback exchange is bounded.
 import { isRecord, PacHttpError, sleep } from "../util.ts";
 import type { DesktopBridge } from "./service.ts";
 import type { SessionEnv, X11Tools } from "./x11.ts";
@@ -66,6 +66,19 @@ async function withChrome<T>(
       socket.close();
     };
     void next.promise.then(close, close);
+  }
+}
+
+/** The number of open tabs, without attaching to one. */
+export async function countChromeTabs(endpoint: string): Promise<number | undefined> {
+  try {
+    const list = new URL("/json/list", endpoint.replace(/^ws/, "http"));
+    const response = await fetch(list, { signal: AbortSignal.timeout(1000) });
+    const targets: unknown = await response.json();
+    if (!Array.isArray(targets)) return undefined;
+    return targets.filter((target) => isRecord(target) && target.type === "page").length;
+  } catch {
+    return undefined;
   }
 }
 

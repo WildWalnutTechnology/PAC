@@ -13,7 +13,7 @@ import type { PanelKind } from "./Panels";
 import { CHART_TYPES } from "./Chart";
 import { FUNCS } from "./FormulaInput";
 import { FUNCTION_CATEGORIES } from "../shared/formula.js";
-import { usePhoneLayout } from "./theme";
+import { useCompactControls } from "./theme";
 import { PhoneTools, type PhoneActions } from "./PhoneTools";
 
 export type ToolbarProps = {
@@ -280,7 +280,7 @@ function LineSample({ s }: { s: string }) {
 }
 
 function ToolStrip({ children }: { children: React.ReactNode }) {
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -616,18 +616,18 @@ function EditingToolbar(p: Props & { fullscreen: boolean }) {
     act(ui("快捷键"), "shortcuts", <I.keyboard />),
   ];
   const formulaItems: MenuItem[] = [
-    { label: ui("求和"), shortcut: "SUM", onClick: () => p.autoSum("SUM") },
-    { label: ui("平均值"), shortcut: "AVERAGE", onClick: () => p.autoSum("AVERAGE") },
-    { label: ui("计数"), shortcut: "COUNT", onClick: () => p.autoSum("COUNT") },
-    { label: ui("最大值"), shortcut: "MAX", onClick: () => p.autoSum("MAX") },
-    { label: ui("最小值"), shortcut: "MIN", onClick: () => p.autoSum("MIN") },
+    { label: ui("求和"), detail: "SUM", onClick: () => p.autoSum("SUM") },
+    { label: ui("平均值"), detail: "AVERAGE", onClick: () => p.autoSum("AVERAGE") },
+    { label: ui("计数"), detail: "COUNT", onClick: () => p.autoSum("COUNT") },
+    { label: ui("最大值"), detail: "MAX", onClick: () => p.autoSum("MAX") },
+    { label: ui("最小值"), detail: "MIN", onClick: () => p.autoSum("MIN") },
     "-",
     ...(FUNCTION_CATEGORIES as string[]).map((cat) => ({
       label: ui(cat + "函数"),
       submenu: FUNCS.filter((f) => f.category === cat).map((f) => ({ label: f.name, onClick: () => p.autoSum(f.name) })),
     })),
   ];
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const [preferCollapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("pac-sheets-toolbar") === "collapsed";
@@ -638,7 +638,7 @@ function EditingToolbar(p: Props & { fullscreen: boolean }) {
 
   const collapsed = phone || preferCollapsed;
   if (p.phone && p.phone.tool !== "tools") {
-    if (p.phone.editing) return null;
+    if (p.phone.editing || p.phone.tool === "view") return null;
     return <PhoneTools p={p} actions={p.phone} insert={insertItems} views={[filterAction, ...viewItems]} />;
   }
   return (

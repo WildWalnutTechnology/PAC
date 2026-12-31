@@ -17,6 +17,7 @@ import {
   currentBotRoster,
   highlightBot,
   notifyBotUnreadStale,
+  pickInBotMenu,
   setBotRoster,
   setLiveBotUnreadCount,
   showBotRosterOf,
@@ -462,7 +463,7 @@ function configureDocument(
   if (request.roster) url.searchParams.set("pacRoster", "1");
   else {
     url.searchParams.set("pacPhone", "1");
-    if (window.__pacFormFactor === "phone") url.searchParams.set("pacHostBar", "1");
+
   }
 }
 
@@ -566,12 +567,25 @@ export function presentPhoneBot(slot: HTMLElement) {
   finishWarmup();
   const lot = parkingLot();
   const measure = () => {
-    const { top, left: slotLeft, width, height } = slot.getBoundingClientRect();
+    const rect = slot.getBoundingClientRect();
+    const html = document.documentElement;
+    // The slot moves with #root, but the portal is its sibling. A keyboard
+    // resize during a drag must not bake the drawer transform into its layout.
+    const root =
+      html.dataset.pacIos === "phone" && document.querySelector("[data-phone-session-drawer]")
+        ? slot.closest<HTMLElement>("#root")
+        : null;
+    const page = root?.getBoundingClientRect();
+    const scale = root && page?.width && root.offsetWidth ? page.width / root.offsetWidth : 1;
+    const top = (rect.top - (page?.top ?? 0)) / scale;
+    const width = rect.width / scale;
+    const height = rect.height / scale;
     // A phone push translates the page transiently. A Duo's asymmetric inset
     // and companion list are permanent, including when both panes have equal size.
-    const left = document.documentElement.hasAttribute("data-pac-duo")
-      ? slotLeft
-      : Math.max(0, (document.documentElement.clientWidth - width) / 2);
+    const left = html.hasAttribute("data-pac-duo")
+      ? (rect.left - (page?.left ?? 0)) / scale
+      : Math.max(0, (html.clientWidth - width) / 2);
+    lot.style.setProperty("--pac-bot-drawer-origin", `${-left}px calc(50dvh - ${top}px)`);
     Object.assign(lot.style, {
       top: top + "px",
       left: left + "px",
@@ -622,6 +636,7 @@ export function presentPhoneBot(slot: HTMLElement) {
       if (element) element.inert = false;
       lot.style.translate = "";
       lot.style.transition = "";
+      lot.style.removeProperty("--pac-bot-drawer-origin");
       delete lot.dataset.pacPhoneBotSurface;
       Object.assign(lot.style, {
         top: "0",
@@ -812,7 +827,9 @@ function onMessage(event: MessageEvent) {
       if (message.type === "open" && typeof message.id === "string") {
         navigation?.controller.abort();
         navigation = null;
-        resumeId = null;
+        // Creating a room can resolve before its membership reaches the phone frame.
+        // Retry the selection once, when the frame reports that specific room.
+        resumeId = message.newRoom === true ? message.id : null;
         resuming = false;
         if (state?.selection?.id !== message.id || targetId) waitForBot(message.id);
         else confirmed();
@@ -848,6 +865,18 @@ function onMessage(event: MessageEvent) {
   if (data.type === "selected" && targetThread && data.thread !== targetThread) return;
   if (data.type === "roster-menu-closed") restoreMenuFrame();
   if (
+    data.type === "department-renamed" &&
+    typeof data.from === "string" &&
+    typeof data.to === "string"
+  )
+    pickInBotMenu({ pick: "department-renamed", from: data.from, to: data.to });
+  if (data.type === "roster-pick" && typeof data.id === "string") {
+    if (data.pick === "rename" || data.pick === "new-department")
+      pickInBotMenu({ pick: data.pick, id: data.id });
+    else if (data.pick === "department" && typeof data.name === "string")
+      pickInBotMenu({ pick: data.pick, id: data.id, name: data.name });
+  }
+  if (
     (data.type === "bot-created" || data.type === "bot-create-failed") &&
     typeof data.request === "string"
   ) {
@@ -880,7 +909,10 @@ function onMessage(event: MessageEvent) {
       selected !== targetId &&
       (!resuming || items.some((item) => item.id === targetId))
     ) {
-      if (resumeId) {
+      if (
+        resumeId === targetId &&
+        (resuming || items.some((item) => item.id === targetId && item.kind === "group"))
+      ) {
         resumeId = null;
         postToBotFrame({ type: "open", id: targetId });
       }
@@ -900,7 +932,13 @@ function onMessage(event: MessageEvent) {
     setBotRoster(currentPlace, {
       items,
       menus: data.menus === true,
+      canCreateBot: data.canCreateBot === true,
       selected,
+      ...(Array.isArray(data.departments) && {
+        departments: data.departments.filter(
+          (name: unknown): name is string => typeof name === "string" && !!name.trim(),
+        ),
+      }),
     });
   }
   if (data.type === "selected") {

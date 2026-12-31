@@ -1,10 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Reads /proc, ps and docker outside Effect.
+/**
+ * 桌面 · 清理与优化: who holds the memory (app containers and processes outside them) and the
+ * guards pac-agent keeps on a cloud computer. Reads only; ending processes is in processes.ts.
+ */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import type { PacMemoryReport, PacMemoryUser } from "@t3tools/pac-contracts";
+import type { PacMemoryReport, PacMemoryUser, PacResourceGuards } from "@t3tools/pac-contracts";
 
 import { parseDockerSize } from "../files/usage.ts";
 import { hostPlatform, isRecord } from "../util.ts";
@@ -22,6 +26,27 @@ export function parseMeminfo(text: string): Record<string, number> {
     if (match) out[match[1]!] = Number(match[2]) * (line.includes("kB") ? 1024 : 1);
   }
   return out;
+}
+
+/**
+ * macOS `vm_stat` -> what programs can still get. The files a Mac keeps in memory do not count as
+ * used, as in its own Activity Monitor.
+ */
+export function parseVmStat(text: string, totalBytes: number): number | undefined {
+  const pages = (name: string) => Number(new RegExp(`^${name}:\\s+(\\d+)`, "m").exec(text)?.[1]);
+  const used =
+    pages("Anonymous pages") -
+    pages("Pages purgeable") +
+    pages("Pages wired down") +
+    pages("Pages occupied by compressor");
+  const available = totalBytes - used * Number(/page size of (\d+) bytes/.exec(text)?.[1]);
+  return available >= 0 && available <= totalBytes ? available : undefined;
+}
+
+/** What programs can still get, where neither a control group nor /proc/meminfo tells. */
+export async function freeMemory(): Promise<number> {
+  const stat = hostPlatform() === "darwin" ? await run("vm_stat", [], 2000) : undefined;
+  return parseVmStat(stat ?? "", NodeOS.totalmem()) ?? NodeOS.freemem();
 }
 
 /** Merges processes by name; `stoppable` holds the pids the widget may end. */
@@ -90,6 +115,29 @@ export function parseDockerStats(text: string, self?: string): PacMemoryUser[] {
   return out;
 }
 
+/** "SystemMaxUse=500M" in a journald drop-in -> bytes. */
+export function parseJournalCap(text: string): number | null {
+  const match = /^\s*SystemMaxUse\s*=\s*(\d+(?:\.\d+)?)\s*([KMGT]?)/im.exec(text);
+  if (!match) return null;
+  const unit = { "": 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3, T: 1024 ** 4 }[
+    match[2]!.toUpperCase()
+  ];
+  return Math.round(Number(match[1]) * (unit ?? 1));
+}
+
+/** pac-agent's state file -> the last automatic cleanup. */
+export function parseCareState(text: string): PacResourceGuards["lastAutoClean"] {
+  try {
+    const state = JSON.parse(text) as unknown;
+    const last = isRecord(state) ? state.lastAutoClean : undefined;
+    if (!isRecord(last) || typeof last.at !== "string") return null;
+    const freed = Number(last.freedBytes);
+    return { at: last.at, freedBytes: Number.isFinite(freed) && freed > 0 ? freed : 0 };
+  } catch {
+    return null;
+  }
+}
+
 const run = (command: string, args: string[], timeout: number) =>
   new Promise<string | undefined>((resolve) => {
     NodeChildProcess.execFile(command, args, { timeout, maxBuffer: 4 << 20 }, (error, stdout) =>
@@ -101,9 +149,40 @@ const readText = (path: string) => NodeFS.promises.readFile(path, "utf8").catch(
 
 export interface MemoryPaths {
   proc: string;
+  journalDropIn: string;
+  careState: string;
+  agent: string;
 }
 
-export const MEMORY_PATHS: MemoryPaths = { proc: "/proc" };
+export const MEMORY_PATHS: MemoryPaths = {
+  proc: "/proc",
+  journalDropIn: "/etc/systemd/journald.conf.d/50-pac.conf",
+  careState: "/var/lib/pac-agent/resource-care.json",
+  agent: "/opt/pac/bin/aco-updater",
+};
+
+async function guards(paths: MemoryPaths): Promise<PacResourceGuards | null> {
+  if (hostPlatform() !== "linux") return null;
+  const managed =
+    NodeFS.existsSync(paths.agent) ||
+    (paths.agent === MEMORY_PATHS.agent && NodeFS.existsSync("/opt/pac/bin/pac-agent"));
+  if (!managed) return null;
+  const [active, swaps, dropIn, state] = await Promise.all([
+    run("systemctl", ["is-active", "earlyoom"], 3000),
+    readText(NodePath.join(paths.proc, "swaps")),
+    readText(paths.journalDropIn),
+    readText(paths.careState),
+  ]);
+  const installed = ["/usr/bin/earlyoom", "/usr/sbin/earlyoom"].some((bin) =>
+    NodeFS.existsSync(bin),
+  );
+  return {
+    earlyoom: active?.trim() === "active" ? "active" : installed ? "inactive" : "missing",
+    zram: /\/dev\/zram/.test(swaps ?? ""),
+    journalCapBytes: dropIn ? parseJournalCap(dropIn) : null,
+    lastAutoClean: state ? parseCareState(state) : null,
+  };
+}
 
 export async function readMemoryReport(
   paths: MemoryPaths = MEMORY_PATHS,
@@ -111,15 +190,16 @@ export async function readMemoryReport(
 ): Promise<PacMemoryReport> {
   const linux = hostPlatform() === "linux";
   const group = paths.proc === MEMORY_PATHS.proc ? await computerCgroup() : undefined;
-  const [meminfoText, processes, docker, scoped] = await Promise.all([
+  const [meminfoText, processes, docker, guard, scoped] = await Promise.all([
     linux ? readText(NodePath.join(paths.proc, "meminfo")) : Promise.resolve(undefined),
     listProcesses(paths.proc),
     group ? undefined : run("docker", ["stats", "--no-stream", "--format", "{{json .}}"], 8000),
+    guards(paths),
     group && containerMemory(group),
   ]);
   const meminfo = parseMeminfo(meminfoText ?? "");
   const totalBytes = scoped?.totalBytes ?? meminfo.MemTotal ?? NodeOS.totalmem();
-  const availableBytes = scoped?.availableBytes ?? meminfo.MemAvailable ?? NodeOS.freemem();
+  const availableBytes = scoped?.availableBytes ?? meminfo.MemAvailable ?? (await freeMemory());
   const cacheBytes = (meminfo.Buffers ?? 0) + (meminfo.Cached ?? 0) + (meminfo.SReclaimable ?? 0);
   const swapTotal = meminfo.SwapTotal ?? 0;
   const containers = parseDockerStats(docker ?? "", NodeOS.hostname());
@@ -139,7 +219,7 @@ export async function readMemoryReport(
         : null,
     top,
     ...(docker !== undefined ? { containers } : {}),
-    guards: null,
+    guards: guard,
     checkedAt: now.toISOString(),
   };
 }

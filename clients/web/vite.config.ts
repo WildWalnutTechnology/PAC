@@ -417,7 +417,7 @@ function bootstrapTitlePlugin(): Plugin {
         development,
       });
       const baseName = process.env.VITE_PAC_PRODUCT === "1" ? "Pac" : "T3 Code";
-      const title = baseName === "Pac" ? "Pac" : formatAppDisplayName({ baseName, stageLabel });
+      const title = baseName === "Pac" ? "PAC" : formatAppDisplayName({ baseName, stageLabel });
       return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
     },
   };
@@ -496,6 +496,8 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     define: {
+      // Library feature detection should select the non-WebRTC path in the SSH build.
+      ...(process.env.VITE_PAC_COMMUNITY === "1" ? { RTCPeerConnection: "undefined" } : {}),
       // PAC: match the desktop build switch independently of the browser product flag.
       "import.meta.env.PAC_DESKTOP_PRODUCT": JSON.stringify(
         process.env.PAC_PRODUCT === "0" ? "0" : "1",

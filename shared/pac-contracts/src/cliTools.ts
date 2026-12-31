@@ -276,6 +276,8 @@ export interface PacCliToolsReport {
 
 export interface PacCliToolUpdateResult {
   ok: boolean;
+  /** Optional so older computers and existing update responses remain compatible. */
+  installFailure?: "package-present" | "permission" | "network" | "timeout" | "manager" | "missing-command";
   /** The upgrade's output or a credential-free installation diagnostic. */
   output: string;
   /** The tool as scanned after the operation, if present. */

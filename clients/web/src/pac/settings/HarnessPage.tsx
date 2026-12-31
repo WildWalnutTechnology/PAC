@@ -185,7 +185,7 @@ export default function HarnessPage(
                   (item.shared && !isPacliProvider(shown) && item.provider.driver === shown.driver),
               );
               return (
-                <div key={id}>
+                <div key={id} data-pac-settings-row="">
                   <AgentConnectionRow
                     {...overview}
                     provider={shown}

@@ -1,0 +1,223 @@
+.art-overview {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  bottom: var(--overview-bottom, 58px);
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - var(--overview-bottom, 58px) - 52px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  overflow: hidden;
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: var(--float);
+  font-size: 12px;
+}
+.art-overview header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+}
+.art-overview header strong {
+  font-size: 13px;
+}
+.art-overview header small {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.art-overview button {
+  min-width: 27px;
+  min-height: 27px;
+  color: var(--muted);
+}
+.art-overview button:hover {
+  color: var(--ink);
+}
+.art-overview :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.overview-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  padding: 12px;
+  color: var(--muted);
+}
+#minimap {
+  width: 242px;
+}
+.overview-map {
+  position: relative;
+  height: 145px;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--canvas);
+  border-radius: 8px;
+  touch-action: none;
+  cursor: grab;
+}
+.overview-map:active {
+  cursor: grabbing;
+}
+.overview-map[tabindex="-1"] {
+  cursor: default;
+}
+.overview-map canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.map-window {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--blue);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel) 65%, transparent);
+  pointer-events: none;
+}
+#generated-files {
+  width: 320px;
+  height: 424px;
+}
+.overview-filters,
+.overview-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.overview-filters select {
+  min-width: 0;
+  width: 31%;
+  flex: 1;
+  padding: 0 6px;
+  height: 28px;
+  font-size: 12px;
+  border-radius: 7px;
+  text-overflow: ellipsis;
+  background: var(--soft);
+}
+.overview-filters select:first-child {
+  flex: 1.25;
+}
+.overview-search {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.overview-search:focus-within {
+  border-color: var(--accent);
+}
+.overview-search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+.overview-search input:focus-visible {
+  outline: none;
+}
+.overview-files {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+.overview-files [role="listitem"] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9px;
+}
+.overview-files [role="listitem"]:is(:hover, :focus-within) {
+  background: var(--soft);
+}
+.overview-files [data-overview-action="preview"] {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  gap: 9px;
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--text);
+}
+.overview-files [data-overview-action="preview"] > span:last-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+.overview-files b,
+.overview-files small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
+}
+.overview-files small {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.overview-thumb {
+  position: relative;
+  overflow: hidden;
+  background: var(--hover);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 45px;
+  height: 45px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.overview-thumb video + svg {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 3px;
+  width: 16px;
+  height: 16px;
+  color: white;
+  background: #0009;
+  border-radius: 50%;
+}
+.overview-thumb :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-width: 0;
+  min-height: 0;
+}
+.overview-files [data-overview-action="more"] {
+  width: 100%;
+  margin-top: 5px;
+}
+@container (min-width: 620px) {
+  #page-comments:not([hidden]) ~ .art-overview {
+    right: 292px;
+  }
+}
+@container (max-width: 325px) {
+  .art-overview {
+    right: 6px;
+    max-width: calc(100% - 12px);
+  }
+  .overview-filters {
+    flex-wrap: wrap;
+  }
+  .overview-filters select:first-child {
+    flex-basis: 100%;
+  }
+  .overview-thumb {
+    width: 32px;
+    height: 32px;
+  }
+}

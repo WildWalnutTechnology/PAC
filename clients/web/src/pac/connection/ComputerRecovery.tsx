@@ -1,4 +1,4 @@
-import { isPhoneGate } from "../account/PhoneGate";
+
 import type {
   PacComputerChecks,
   PacComputerPowerAction,
@@ -239,7 +239,7 @@ export function useComputerRecovery(input: {
   };
   const actionLabel = {
     ...powerActionLabels(gt),
-    "restart-app": <T>Restart PAC App</T>,
+    "restart-app": <T>Restart PAC</T>,
     "restart-runtime": gt`Restart ACO service`,
     "reset-network": gt`Repair cloud network`,
     restore: gt`Restore from snapshot`,
@@ -403,7 +403,7 @@ export function useComputerRecovery(input: {
   const showExit = !input.showControls && rescue && promoted !== "restart" && canRun("restart");
   const groups: ReadonlyArray<readonly [string, readonly Control[]]> = input.showControls
     ? [
-        [gt`This device`, ["restart-app"]],
+        [(gt`This device`), ["restart-app"]],
         [target, ["restart-runtime", "start", "restart", "shutdown"]],
       ]
     : [
@@ -469,7 +469,7 @@ export function useComputerRecovery(input: {
         )}
         <MenuPopup
           align="end"
-          data-pac-phone-account-menu={isPhoneGate() ? "" : undefined}
+          data-pac-phone-account-menu={(undefined)}
           className={input.showControls ? "min-w-48" : undefined}
         >
           {available.map((group, index) => (
@@ -574,7 +574,7 @@ export function useComputerRecovery(input: {
       : command === "restart-app"
         ? {
             title: actionLabel[command],
-            description: gt`PAC App restarts. Local Agent sessions and terminals stop. Your cloud computers keep running.`,
+            description: gt`PAC restarts. Local Agent sessions and terminals stop. Your cloud computers keep running.`,
           }
         : powerActionConfirm(gt, command);
   const confirmation =
@@ -594,7 +594,7 @@ export function useComputerRecovery(input: {
         onOpenChange={(open) => !open && !busy && setConfirming(null)}
       >
         <AlertDialogPopup
-          data-pac-phone-alert={isPhoneGate() ? "control" : undefined}
+          data-pac-phone-alert={(undefined)}
           data-danger={
             command &&
             command !== "restart-app" &&
@@ -603,14 +603,19 @@ export function useComputerRecovery(input: {
               ? true
               : undefined
           }
-          bottomStickOnMobile={!isPhoneGate()}
+          bottomStickOnMobile={!false}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
+            <AlertDialogTitle>
+
+              {confirm?.title}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              <strong className="block wrap-anywhere">
-                {command === "restart-app" ? gt`This device` : target}
-              </strong>
+              {((
+                <strong className="block wrap-anywhere">
+                  {command === "restart-app" ? gt`This device` : target}
+                </strong>
+              ))}
               {confirm?.description}
               {input.remoteControl && (
                 <span className="block">{gt`This will disconnect active sessions on this cloud computer.`}</span>

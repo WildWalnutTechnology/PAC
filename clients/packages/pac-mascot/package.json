@@ -2,7 +2,7 @@
   "name": "@pac/mascot",
   "version": "0.1.0",
   "private": true,
-  "description": "PAC App 的 Bot 头像，包含职业人物、3D 角色和精灵。",
+  "description": "PAC 的 Bot 头像，包含职业人物、3D 角色和精灵。",
   "type": "module",
   "exports": {
     ".": {

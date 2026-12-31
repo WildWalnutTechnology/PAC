@@ -1,0 +1,200 @@
+/* Desktop settings group related rows on one quiet card. Phones and tablets keep the
+   touch cards from phoneSettings.css and touchPanels.css. */
+html:not([data-pac-compact], [data-pac-touch]) [data-pac-settings-body] {
+  --pac-settings-card: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+  --pac-settings-track: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --pac-settings-thumb: #ffffff;
+  --pac-settings-card-inset: 20px;
+
+  [data-pac-settings-contents] {
+    gap: 32px;
+  }
+
+  [data-pac-settings-title],
+  section > [data-settings-scroll-target]:has(h2) {
+    padding-bottom: 12px;
+    border-bottom: 0;
+  }
+
+  [data-pac-settings-title] > h2,
+  [data-settings-scroll-target] h2 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  /* Consecutive rows join into one card. A row inside another row, group or card stays flat. */
+  :is([data-pac-settings-row], [data-pac-settings-block] > [data-slot="settings-row"]):not(
+    .rounded-pac-card *,
+    [data-pac-settings-row] *,
+    [data-slot="settings-group"] *
+  ) {
+    position: relative;
+    min-height: 56px;
+    padding: 10px var(--pac-settings-card-inset);
+    border: 0;
+    border-radius: var(--radius-pac-card);
+    background: var(--pac-settings-card);
+
+    &:has(+ :is([data-pac-settings-row], [data-slot="settings-row"])) {
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    :is([data-pac-settings-row], [data-slot="settings-row"]) + & {
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0 var(--pac-settings-card-inset) auto;
+        height: 1px;
+        background: var(--pac-settings-divider);
+      }
+    }
+
+    /* A preview introduces the row below it, so nothing separates them. */
+    [data-pac-settings-row="preview"] + &::before {
+      content: none;
+    }
+
+    &[data-pac-settings-row="preview"] {
+      padding-top: 20px;
+    }
+
+    /* A row that wraps another row lets the inner one set the spacing. */
+    &:has(> [data-pac-settings-line]:first-child) {
+      padding-block: 2px;
+    }
+
+    &:focus {
+      outline-offset: -2px;
+    }
+  }
+
+  :is([data-slot="settings-group"], [data-pac-settings-block] > dl, [data-pac-login-list]):not(
+    .rounded-pac-card *,
+    [data-provider-detail] *
+  ) {
+    padding-inline: var(--pac-settings-card-inset);
+    border-radius: var(--radius-pac-card);
+    background: var(--pac-settings-card);
+
+    > :last-child {
+      border-bottom: 0;
+    }
+  }
+
+  /* Cards that do not join keep a gap. */
+  [data-pac-settings-block] > :is(section, dl) + *,
+  [data-pac-settings-block] > :not([data-pac-settings-title]) + :is(section, dl),
+  [data-pac-settings-block] > p + :is([data-pac-settings-row], [data-slot="settings-row"]),
+  [data-pac-settings-plain] + [data-pac-settings-row],
+  :is([data-pac-settings-row], [data-slot="settings-row"]) + .rounded-pac-card,
+  .rounded-pac-card + [data-pac-settings-row] {
+    margin-top: 12px;
+  }
+
+  [data-pac-settings-fold] {
+    min-height: 56px;
+    padding: 10px var(--pac-settings-card-inset);
+    border: 0;
+    border-radius: var(--radius-pac-card);
+    background: var(--pac-settings-card);
+  }
+
+  [data-pac-segmented] {
+    border-color: transparent;
+    background: var(--pac-settings-track);
+
+    > [aria-checked="true"] {
+      background: var(--pac-settings-thumb);
+      color: var(--foreground);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    }
+  }
+
+  /* The value reads after its slider instead of competing with the label. */
+  [data-slot="settings-row"] output:has(+ .settings-slider) {
+    order: 1;
+    min-width: 40px;
+    padding: 0;
+    background: none;
+    font-family: inherit;
+    font-size: var(--text-pac-sm);
+    text-align: end;
+  }
+
+  [data-pac-font-card] {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px var(--pac-settings-card-inset) 20px;
+    border-radius: var(--radius-pac-card);
+    background: var(--pac-settings-card);
+
+    [data-pac-font-controls] {
+      width: 100%;
+    }
+  }
+}
+
+html.dark:not([data-pac-compact], [data-pac-touch]) [data-pac-settings-body] {
+  --pac-settings-card: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --pac-settings-track: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --pac-settings-thumb: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+/* Miniature windows for the colour modes. They show both appearances at once, so their
+   colours are fixed instead of following the current theme. */
+[data-pac-mode-pane] {
+  --pane: #ffffff;
+  --side: #f1f1f3;
+  --bar: #dcdce0;
+  --strong: #c4c4ca;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  background: var(--pane);
+
+  &[data-pac-mode-pane="dark"] {
+    --pane: #18181b;
+    --side: #0f0f11;
+    --bar: #3a3a40;
+    --strong: #5a5a61;
+  }
+
+  > span {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px;
+
+    &:first-child {
+      flex: 0 0 32%;
+      padding-inline: 8px;
+      background: var(--side);
+    }
+  }
+
+  i {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--bar);
+
+    &:first-child {
+      width: 70%;
+      background: var(--strong);
+    }
+
+    &[data-composer] {
+      height: 18px;
+      margin-top: auto;
+      border-radius: 6px;
+      background: var(--side);
+    }
+  }
+}

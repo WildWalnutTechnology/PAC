@@ -1,0 +1,22 @@
+{
+  "admin.stats.entry_per_day_of_week": "Nach Wochentag (Durchschnitt: %.2f Artikel)",
+  "admin.stats.entry_per_hour": "Nach Stunde (Durchschnitt: %.2f Artikel)",
+  "admin.stats.entry_per_month": "Nach Monat (Durchschnitt: %.2f Artikel)",
+  "admin.stats.entry_repartition": "Artikelverteilung",
+  "admin.stats.repartition": "Artikelverteilung: %s",
+  "conf.query.filter.order": "Sortieren nach",
+  "conf.reading.title_opens_website": "Beim Klick auf den Artikeltitel die Originalseite öffnen",
+  "conf.sharing.deprecated": "Dieser Dienst ist veraltet und wird in einer <a href=\"https://freshrss.github.io/FreshRSS/en/users/08_sharing_services.html\" title=\"Weitere Informationen in der Dokumentation\" target=\"_blank\">zukünftigen FreshRSS-Version</a> entfernt.",
+  "gen.action.demote": "Adminrechte entziehen",
+  "gen.action.promote": "Zum Admin machen",
+  "gen.action.purge": "Alle Artikel löschen",
+  "gen.action.read_in_freshrss": "In FreshRSS lesen",
+  "gen.readme.contribute": "Mitwirken",
+  "gen.readme.language": "Sprache",
+  "gen.readme.translated": "Fortschritt",
+  "gen.short.damn": "Fehler",
+  "sub.feed.kind.html_xpath.item.help": "Beispiel: <code>//div[@class=\"news-item\"]</code>",
+  "sub.feed.unicityCriteria.forced": "<span title=\"Die gewählte Regel auch dann beibehalten, wenn der Feed doppelte Artikel enthält.\">Auswahl beibehalten</span>",
+  "sub.menu.stats.repartition": "Artikelverteilung",
+  "user.password.provided_password_too_long": "Das eingegebene Passwort ist zu lang."
+}

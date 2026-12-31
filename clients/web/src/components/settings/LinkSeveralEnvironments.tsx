@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import {
   linkBatchBlockLabel,
   linkBatchCandidates,
@@ -441,7 +443,7 @@ export function LinkSeveralEnvironmentsDialog({
         </DialogPanel>
         <DialogFooter variant="bare">
           <DialogClose disabled={busy} render={<Button variant="outline" type="button" />}>
-            {outcomes.size > 0 ? gt`Done` : gt`Cancel`}
+            {outcomes.size > 0 ? gt`Done` : (gt`Cancel`)}
           </DialogClose>
           {outcomes.size > 0 && !busy && chosen.length === 0 ? null : (
             <Button form={formId} type="submit" disabled={busy || chosen.length === 0}>

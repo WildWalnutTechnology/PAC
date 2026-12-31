@@ -1,4 +1,6 @@
 import { trackSubmission } from "../submissionAnalytics";
+
+import { TouchLoading } from "../cache/PhoneLoading";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -192,7 +194,9 @@ function ForwardPanel({
         <DialogPanel>
           <div className="flex flex-col gap-3 text-sm">
             {list.loading ? (
-              <p role="status">{gt`Loading…`}</p>
+              <p role="status">
+                <TouchLoading />
+              </p>
             ) : list.error ? (
               <InlineError error={list.error} />
             ) : !deviceId ? (
@@ -244,10 +248,9 @@ function ForwardPanel({
                       </div>
                       {confirm === item.callId ? (
                         <div className="flex gap-1">
-                          <PillButton
-                            tone="ghost"
-                            onClick={() => setConfirm(null)}
-                          >{gt`Cancel`}</PillButton>
+                          <PillButton tone="ghost" onClick={() => setConfirm(null)}>
+                            {(gt`Cancel`)}
+                          </PillButton>
                           <PillButton
                             tone="danger"
                             onClick={() => void change(item)}

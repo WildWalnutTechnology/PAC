@@ -15,6 +15,7 @@ import { formatFullTimestamp } from "~/timestampFormat";
 import "./spaceWorkClock.css";
 
 interface RulerProps {
+  readonly showCurrent: boolean;
   readonly decisions?: ReadonlyMap<number, { session?: string }>;
   readonly captions: ReadonlyMap<number, string>;
   readonly moments: readonly number[];
@@ -22,7 +23,14 @@ interface RulerProps {
   readonly onChange: (at: number | null) => void;
 }
 
-export function SpaceTimeRuler({ moments, at, onChange, captions, decisions }: RulerProps) {
+export function SpaceTimeRuler({
+  moments,
+  at,
+  onChange,
+  captions,
+  decisions,
+  showCurrent,
+}: RulerProps) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
@@ -170,22 +178,25 @@ export function SpaceTimeRuler({ moments, at, onChange, captions, decisions }: R
   }
   return (
     <div data-work-clock="" data-dragging={dragging || preview !== null || undefined}>
-      <button
-        type="button"
-        data-clock-return=""
-        disabled={at === null}
-        aria-label={at === null ? current : m(msg("Jump to latest"))}
-        onClick={() => {
-          resetPreview();
-          onChange(null);
-          track.current?.focus({ preventScroll: true });
-        }}
-      >
-        {at === null ? <CalendarDaysIcon size={15} /> : <RotateCcwIcon size={15} />}
-        <span>{at === null ? current : m(msg("Jump to latest"))}</span>
-      </button>
+      {(showCurrent || at !== null) && (
+        <button
+          type="button"
+          data-clock-return=""
+          disabled={at === null}
+          aria-label={at === null ? current : m(msg("Jump to latest"))}
+          onClick={() => {
+            resetPreview();
+            onChange(null);
+            track.current?.focus({ preventScroll: true });
+          }}
+        >
+          {at === null ? <CalendarDaysIcon size={15} /> : <RotateCcwIcon size={15} />}
+          <span>{at === null ? current : m(msg("Jump to latest"))}</span>
+        </button>
+      )}
       <div
         ref={track}
+        className="col-start-2"
         role="slider"
         tabIndex={0}
         data-clock-track=""

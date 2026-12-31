@@ -3,11 +3,7 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { isThreadRoutePathname } from "~/threadRoutes";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
-import {
-  threadUndoNoticeSummary,
-  undoLatestThreadAction,
-  useThreadUndoNotice,
-} from "~/hooks/showThreadUndoNotice";
+
 import { readProjects, useProject, useQuietThreadShell, useServerConfigs } from "~/state/entities";
 import { initialSpaceProject, spaceProjects } from "../space/projectSpace";
 import { pacProjectKey } from "./workspaceSidebar.logic";
@@ -17,8 +13,8 @@ import { WorkspaceLayoutSync } from "./WorkspaceLayoutSync.tsx";
 import { WorkProjectSidebar } from "./WorkProjectSidebar";
 import { PAC_ICON_RAIL_WIDTH_PX } from "@t3tools/pac-bridge";
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
-import { toastManager } from "~/components/ui/toast";
+import { useGT } from "gt-react";
+
 import { type ComponentProps, type CSSProperties, useEffect, useState } from "react";
 
 import { Sidebar, SidebarRail, useSidebar } from "../../components/ui/sidebar";
@@ -40,39 +36,26 @@ import {
 import { useChatNavigation } from "./chatNavigation";
 import { openWorkFromRail } from "../workspace/workLanding";
 import { matchesPacWorkspace, usePacWorkspaceId } from "../workspaceScope";
-import { rememberPhoneTab } from "../connection/phoneStartup";
+
 import { usePacWarmup } from "../warmup";
 import { PacIconRail } from "./PacIconRail";
+
 import { PacQuotaSummary } from "./PacQuotaSummary";
 import { PacWorkspaceSidebar } from "./PacWorkspaceSidebar";
+import { usePacSystemAlerts } from "./usePacSystemAlerts";
 import { NotchSource } from "../notch/NotchSource";
 import { useNotchSetting } from "../notch/notchPreference";
+import { BotFrameWarmup } from "../bots/BotFrameWarmup";
 import { PacBotSidebar } from "../bots/PacBotSidebar";
-import { showDesktop, useDesktopCache } from "../desktop/desktopStore";
-import {
-  closePhonePanelPage,
-  PhoneBackButton,
-  usePhoneDetailChrome,
-  usePhoneEdgeSwipeBack,
-} from "./PhoneNavigation";
+import { PhoneBackButton } from "./PhoneNavigation";
 import { usePacComputer } from "../usePacApi";
-import { ViewCapture } from "../touch/ViewCapture";
-import { PacMobileTabBar } from "./PacMobileTabBar";
-import { usePacCompact, usePaperTouch } from "./pacPhone";
-import { PhoneSessionDrawer } from "../touch/PhoneSessionDrawer";
-import { PhoneDock } from "../touch/PhoneDock";
-import { DuoWorkspace } from "../touch/DuoWorkspace";
-import { useDuoLayout } from "../touch/useDuoLayout";
-import { phoneWorkLocation, type LibraryOrigin } from "../touch/phoneWorkNavigation";
-import { trackPhoneThreadVisit } from "../touch/phoneThreadVisit";
-import {
-  isLibrarySection,
-  RECENTS_PATH,
-  requestPhoneLibrary,
-  useTouchNavigation,
-} from "../touch/navigation";
-import "../touch/touchPages.css";
-import "../touch/touchPanels.css";
+
+import { isPacPhoneDevice, usePacCompact } from "./pacPhone";
+
+
+import { isLibrarySection } from "../touch/navigation";
+
+
 import { markWindowRest } from "./windowRest";
 
 export { PAC_ICON_RAIL_WIDTH_PX };
@@ -114,38 +97,9 @@ export interface PacShellProps {
 
 export function PacShell(props: PacShellProps) {
   const gt = useGT();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listen for native file-transfer and draft attachment results.
-  useEffect(() => {
-    if (!window.__pacFormFactor) return;
-    const attached = () => {
-      toastManager.add({ type: "success", title: gt`Screenshot added to draft`, timeout: 2400 });
-    };
-    const failed = () => {
-      toastManager.add({ type: "error", title: gt`Download failed` });
-    };
-    window.addEventListener("pac:download-failed", failed);
-    window.addEventListener("pac:capture-attached", attached);
-    return () => {
-      window.removeEventListener("pac:download-failed", failed);
-      window.removeEventListener("pac:capture-attached", attached);
-    };
-  }, [gt]);
   const pathname = useRouterState({ select: (state) => shownLocation(state).pathname });
   const page = pacPageOfPath(pathname);
   const compact = usePacCompact();
-  const touch = usePaperTouch();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- portal menus and full-screen panels share the native touch tokens.
-  useEffect(() => {
-    if (!touch) return;
-    document.documentElement.setAttribute("data-pac-touch", "");
-    return () => document.documentElement.removeAttribute("data-pac-touch");
-  }, [touch]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks <html> for the phone layout CSS (pacPhone.css)
-  useEffect(() => {
-    if (!compact) return;
-    document.documentElement.setAttribute("data-pac-compact", "");
-    return () => document.documentElement.removeAttribute("data-pac-compact");
-  }, [compact]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks <html> for windowRest.css while nobody is looking at this window
   useEffect(markWindowRest, []);
   if (page !== null && (page.id === "app" || page.id === "remote")) {
@@ -156,27 +110,7 @@ export function PacShell(props: PacShellProps) {
 
 /** Remain reachable when archiving replaces the thread with a fresh draft. The notice
  * store owns dismissal, grouping and announcements, including on a computer switch. */
-function TouchThreadUndo() {
-  const gt = useGT();
-  const resolve = useMessages();
-  const notice = useThreadUndoNotice((state) => state.notice);
-  if (!notice) return null;
-  return (
-    <div
-      data-pac-thread-undo=""
-      className="fixed top-[calc(var(--pac-safe-top,0px)+52px)] left-1/2 z-[95] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-popover ps-4 pe-1 text-sm text-popover-foreground shadow-md"
-    >
-      <span className="min-w-0 truncate">{threadUndoNoticeSummary(notice, resolve)}</span>
-      <button
-        type="button"
-        className="min-h-11 min-w-11 shrink-0 rounded-full px-3 font-semibold active:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
-        onClick={undoLatestThreadAction}
-      >
-        {gt`Undo`}
-      </button>
-    </div>
-  );
-}
+
 
 function PacMainShell(
   props: PacShellProps & {
@@ -190,39 +124,24 @@ function PacMainShell(
     useSidebar();
   const router = useRouter();
   const { pathname, page } = props;
-  const touch = usePaperTouch();
   const compact = usePacCompact();
-  const nav = useTouchNavigation();
-  const duo = useDuoLayout();
-  // WKWebView can keep the keyboard open after removing the focused child document.
-  // Release it before the route changes, while the editing context still exists.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observe impending route changes, including edge swipes and history navigation
-  useEffect(() => {
-    if (!window.__pacFormFactor) return;
-    return router.subscribe("onBeforeLoad", ({ pathChanged }) => {
-      if (pathChanged && document.activeElement instanceof HTMLIFrameElement)
-        document.activeElement.blur();
-    });
-  }, [router]);
-  const phoneDock = compact && !duo && window.__pacFormFactor !== "tablet";
-  const devices = phoneDock && page?.id === "desktop" && page.subpath === "devices";
-  const library = touch && page?.id === "desktop" && isLibrarySection(page.subpath);
+
+  const duo = null;
+  const phoneDock = false;
+  const devices = false;
+  const library = false;
+  usePacSystemAlerts();
   const [notchEnabled] = useNotchSetting();
-  const warm = usePacWarmup();
+  const warm = usePacWarmup(phoneDock);
   const { computer } = usePacComputer();
   const selectedId = computer?.environmentId;
-  const workPosition = useRouterState({
-    select: (state) => shownLocation(state).state.pacPhoneWork,
-  });
-  const hash = useRouterState({ select: (state) => shownLocation(state).hash });
-  const [listOrigin, setListOrigin] = useState<LibraryOrigin | null>(null);
   const inWorkspace = page === null && !isAppModalPage(pathname);
   const paths = useChatNavigation();
   const workspaceId = usePacWorkspaceId();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep one live detail reader across phone list navigation within this workspace.
-  useEffect(() => trackPhoneThreadVisit(router), [router]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the open phone tab available to a replacement WebKit process.
-  useEffect(() => rememberPhoneTab(workspaceId, pathname), [workspaceId, pathname]);
+
   const { shownTarget } = useShownThreadRouteTarget();
   const thread = useQuietThreadShell(shownTarget?.kind === "server" ? shownTarget.threadRef : null);
   const draft = useComposerDraftStore((store) =>
@@ -249,44 +168,6 @@ function PacMainShell(
     isMobile && phoneListTab !== null && (routeActive === "workspace" || routeActive === "bots")
       ? phoneListTab
       : routeActive;
-  // A conversation can be restored directly without a prior list route. Keep
-  // the first resolved list when a tap opens a thread from another project.
-  const directList =
-    duo && inWorkspace && selectedId && project?.environmentId === selectedId
-      ? active === "bots"
-        ? "work"
-        : "chats"
-      : null;
-  const list =
-    page?.id === "desktop" && (page.subpath === "chats" || page.subpath === "work")
-      ? page.subpath
-      : null;
-  // Resolve Back and the companion from the same route before rendering either.
-  // Only a detail can inherit a previous origin, and never across computers.
-  const origin: LibraryOrigin | null =
-    !touch || !isMobile
-      ? null
-      : list
-        ? {
-            computer: selectedId,
-            section: list,
-            hash,
-            position: workPosition?.computer === selectedId ? workPosition : undefined,
-          }
-        : page !== null
-          ? null
-          : listOrigin?.computer === selectedId && listOrigin
-            ? listOrigin
-            : directList
-              ? { computer: selectedId, section: directList, hash: "" }
-              : null;
-  if (
-    listOrigin?.computer !== origin?.computer ||
-    listOrigin?.section !== origin?.section ||
-    listOrigin?.hash !== origin?.hash ||
-    listOrigin?.position !== origin?.position
-  )
-    setListOrigin(origin);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remember the resolved thread, not a temporary landing or an unresolved session.
   useEffect(() => {
     // Back can show a thread from another computer without changing the selected computer.
@@ -296,9 +177,20 @@ function PacMainShell(
         ? isThreadRoutePathname(pathname, shownTarget.threadRef)
         : shownTarget?.kind === "draft" &&
           pathname === "/draft/" + encodeURIComponent(shownTarget.draftId);
+
     if (projectThread && matchesThread && shownTarget) paths.rememberWork(shownTarget);
     else if (inWorkspace && project && matchesThread) paths.rememberChat(pathname);
-  }, [selectedId, inWorkspace, pathname, paths, project, projectThread, shownTarget]);
+  }, [
+    selectedId,
+    inWorkspace,
+    pathname,
+    paths,
+    project,
+    projectThread,
+    shownTarget,
+    phoneDock,
+    router,
+  ]);
   const navigate = (destination: PacRailDestination) => {
     if (destination === "space" && !spaceEnabled) return;
     if (isMobile) {
@@ -325,7 +217,7 @@ function PacMainShell(
     if (destination === "space") {
       // Navigate in one commit when the desktop already knows which project Space will open.
       const project =
-        !touch && !PAC_SPACE_COLLABORATION_ENABLED && computer?.status === "online"
+        (!PAC_SPACE_COLLABORATION_ENABLED) && computer?.status === "online"
           ? initialSpaceProject(
               spaceProjects(readProjects(), configs, computer.environmentId),
               computer.environmentId,
@@ -368,59 +260,23 @@ function PacMainShell(
   const sessionStack =
     isMobile &&
     showSidebar &&
-    active !== "space" &&
-    (!touch || page !== null || shownTarget !== null);
-  usePhoneDetailChrome({ enabled: sessionStack, listOpen: openMobile });
-  const desktopStack = useDesktopCache(
-    (isMobile || touch) && page?.id === "desktop" ? (computer?.environmentId ?? null) : null,
-  ).stack.length;
-  const tabRoot =
-    page?.id === "desktop" ? desktopStack === 0 : page?.id === "files" && page.subpath === "";
+    active !== "space";
+
   const backToList = () => {
-    if (closePhonePanelPage()) return;
-    if (phoneDock && requestPhoneLibrary(projectThread ? "work" : "chats")) return;
-    if (touch && origin?.section === "work" && origin.computer === selectedId)
-      void router.navigate(phoneWorkLocation(origin.hash, origin.position));
-    else if (touch) nav.section(origin?.section ?? (active === "bots" ? "work" : "chats"));
-    else setOpenMobile(true);
+
+    setOpenMobile(true);
   };
-  const phoneBack = !isMobile
-    ? null
-    : devices ||
-        library ||
-        (touch && page?.id === "files" && (!page.subpath || page.subpath === RECENTS_PATH))
-      ? nav.home
-      : touch && page?.id === "bots" && !sessionStack
-        ? () => nav.section("assistants")
-        : sessionStack
-          ? openMobile
-            ? null
-            : backToList
-          : page?.id === "desktop" && desktopStack > 0 && computer
-            ? () => showDesktop(computer.environmentId)
-            : !tabRoot && window.history.length > 1
-              ? () => router.history.back()
-              : null;
-  usePhoneEdgeSwipeBack(
-    phoneBack,
-    phoneDock && sessionStack && !openMobile && selectedId
-      ? projectThread
-        ? "work"
-        : "chats"
-      : null,
-  );
+
+
   const backLabel =
     active === "bots"
       ? gt({ context: "PAC phone tab: projects and their sessions" })`Workspace`
       : active === "space"
         ? PAC_SPACE_NAME
-        : phoneDock
-          ? gt({ context: "PAC phone tab: conversations" })`Chats`
-          : gt({ context: "PAC phone tab: conversations" })`Explore`;
+        : (gt({ context: "PAC phone tab: conversations" })`Explore`);
   if (page !== null && PAC_FULLSCREEN_PAGES.has(page.id)) {
     return null;
   }
-  const home = touch && !devices && page?.id === "desktop" && !library && desktopStack === 0;
   const section =
     page?.id === "desktop" && isLibrarySection(page.subpath)
       ? page.subpath
@@ -430,107 +286,37 @@ function PacMainShell(
           ? "assistants"
           : // The router changes location just before the matched thread is
             // available. Keep the same list mounted through that intermediate frame.
-            phoneDock && inWorkspace && project
-            ? projectThread
-              ? "work"
-              : "chats"
-            : sessionStack || (duo && inWorkspace && origin)
-              ? (origin?.section ?? (active === "bots" ? "work" : "chats"))
-              : null;
+            (sessionStack
+              ? (active === "bots" ? "work" : "chats")
+              : null);
   const back =
     sessionStack && !openMobile ? (
       <PhoneBackButton
-        library={phoneDock}
+        library={false}
         label={
-          phoneDock
-            ? gt`Navigation`
-            : section === "chats"
-              ? gt({ context: "PAC phone tab: conversations" })`Explore`
-              : backLabel
+          ((section === "chats"
+                ? gt({ context: "PAC phone tab: conversations" })`Explore`
+                : backLabel))
         }
         onBack={backToList}
       />
     ) : null;
   return (
     <>
-      {duo && (
-        <DuoWorkspace
-          key={selectedId + "/" + section}
-          layout={duo}
-          section={section}
-          library={library}
-          origin={origin}
-          change={setListOrigin}
-          home={home}
-          back={duo.edge !== "bottom" ? back : null}
-        />
-      )}
-      {phoneDock && selectedId && <PhoneSessionDrawer key={selectedId} computer={selectedId} />}
-      {touch && <TouchThreadUndo />}
+
       {notchEnabled && window.desktopBridge?.pac?.notch && <NotchSource key={selectedId} />}
-      {sessionStack && !openMobile ? (
-        <>
-          {(!duo || duo.edge === "bottom") && back}
-          <ViewCapture placement="session" />
-        </>
-      ) : null}
-      {isMobile || touch ? (
-        <PacMobileTabBar
-          active={active}
-          hidden={phoneDock ? !selectedId : touch || (sessionStack && !openMobile)}
-          onNavigate={(destination) => {
-            if (destination === "desktop" && computer && active === "desktop") {
-              // The Desktop tab opens on the desktop itself; tapped again, it goes back home.
-              showDesktop(computer.environmentId);
-            }
-            void navigate(destination);
-          }}
-          onWarm={warm}
-        >
-          {phoneDock && selectedId ? (
-            <PhoneDock
-              key={selectedId}
-              computer={selectedId}
-              current={
-                devices
-                  ? "devices"
-                  : section === "assistants"
-                    ? "chats"
-                    : active === "space"
-                      ? "work"
-                      : section
-              }
-            />
-          ) : null}
-        </PacMobileTabBar>
-      ) : null}
-      {!duo && !home && (
-        <PacIconRail
+      {back}
+      <PacIconRail
           windowControlsInset={props.windowControlsInset}
-          sideDock={
-            !touch || isMobile
-              ? undefined
-              : page?.id === "desktop" && isLibrarySection(page.subpath)
-                ? page.subpath
-                : page?.id === "files"
-                  ? "files"
-                  : page?.id === "bots" && active !== "bots"
-                    ? "assistants"
-                    : active === "workspace"
-                      ? "chats"
-                      : active === "bots"
-                        ? "work"
-                        : null
-          }
           active={active}
           onNavigate={navigate}
           onWarm={warm}
           quota={isMobile ? null : <PacQuotaSummary placement="rail" />}
         />
-      )}
-      {selectedId && <WorkspaceLayoutSync environmentId={selectedId} />}
+      {selectedId && !isPacPhoneDevice() && <WorkspaceLayoutSync environmentId={selectedId} />}
       {selectedId && <WorkCardWarmup environmentId={selectedId} project={project} />}
-      {showSidebar && (!duo || openMobile || active === "space") && (
+      <BotFrameWarmup phone={compact} enabled={!isMobile || compact} />
+      {showSidebar && (true) && (
         <div className="relative z-10 h-dvh light:bg-sidebar [clip-path:inset(0)] [contain:layout] [&_[data-slot=sidebar-container]]:border-sidebar-foreground/6">
           <Sidebar
             side="left"

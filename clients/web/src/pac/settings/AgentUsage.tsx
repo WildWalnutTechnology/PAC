@@ -35,6 +35,8 @@ import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { readEnvironment, readEnvironmentProviders } from "~/state/environments";
 import * as Equal from "effect/Equal";
 import { useManagedPolicy } from "~/state/managedPolicy";
+import { PacRouterUsage } from "../memory/PacRouterUsage";
+import { isPacliProvider } from "../pacli.logic";
 import { agentBilling, agentIdentity, remainingLabel, usageWindowName } from "./agentBilling.logic";
 import {
   accountUsage,
@@ -415,6 +417,7 @@ export function AgentUsage({ environmentId, computer, providers, detail }: Usage
       focused={!!selected}
     />
   ));
+  const hasRouter = selected ? isPacliProvider(selected) : usage.connections.some(isPacliProvider);
   if (detail && !selected)
     return (
       <SettingsLine
@@ -561,6 +564,21 @@ export function AgentUsage({ environmentId, computer, providers, detail }: Usage
 
       {!selected && !billingFirst && !!usage.other.length && (
         <SettingsBlock title={gt`Billing and access`}>{billingSources}</SettingsBlock>
+      )}
+      {(!selected || hasRouter) && (
+        <PacRouterUsage
+          pooled
+          renderUnavailable={(content) => {
+            if (!content)
+              return hasRouter ? <SettingsNote>{gt`Balance unavailable`}</SettingsNote> : null;
+            if (hasRouter) return content;
+            return (
+              <CollapsibleSettingsBlock title={gt`Shared PAC credit`}>
+                {content}
+              </CollapsibleSettingsBlock>
+            );
+          }}
+        />
       )}
       {!selected && (
         <>

@@ -1,5 +1,5 @@
 # Build from the repo root (the SDK comes in through a named build context):
-#   docker build --build-context sdk=aco/app-sdk --build-context pac-mindmap=aco/apps/mindmap -t localhost/pac-community/board:dev aco/apps/board
+#   docker build --build-context sdk=aco/app-sdk --build-context pac-mindmap=aco/apps/mindmap -t pac/board:dev aco/apps/board
 
 # 依赖里 SDK 是 file:../../app-sdk，所以构建上下文摆成
 # /repo/aco/{app-sdk, apps/board} 让 file: 路径能解到。
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=pac-board-build,target=/repo/aco/apps/board/node_modul
 FROM node:22-alpine
 # Noto CJK：服务端 SVG → PNG 导出时中文才能渲染出来
 RUN apk add --no-cache font-noto-cjk
-ENV NODE_ENV=production PORT=8080 PAC_LISTEN_HOST=0.0.0.0 PAC_DATA_DIR=/data
+ENV NODE_ENV=production PORT=8080 PAC_DATA_DIR=/data
 WORKDIR /app
 COPY --from=production-deps /repo/aco/apps/board/node_modules ./node_modules
 RUN rm -f node_modules/@t3tools/pac-app-sdk

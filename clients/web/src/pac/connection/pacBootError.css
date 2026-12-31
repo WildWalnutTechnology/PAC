@@ -117,6 +117,20 @@
   background: rgb(0 0 0 / 48%);
 }
 
+/* The boot fallback can run before the app theme or dialog CSS loads. */
+html[data-pac-ios="phone"] #pac-boot-error dialog {
+  background: #fff;
+  &::backdrop {
+    background: rgb(0 0 0 / 32%);
+  }
+}
+html.dark[data-pac-ios="phone"] #pac-boot-error dialog {
+  background: #28282c;
+  &::backdrop {
+    background: rgb(0 0 0 / 48%);
+  }
+}
+
 #pac-boot-error h2 {
   font-size: 17px;
   font-weight: 600;

@@ -1,3 +1,5 @@
+// PAC: Keep the phone cancellation glyph scoped to action labels.
+
 import { mSource, msg, useGT, plural, part } from "gt-react";
 
 import { composerTargetKey, type ComposerThreadTarget } from "../../composerDraftStore";
@@ -46,7 +48,7 @@ export function heldComposerSendBannerItem(
         onPointerDown={(event) => event.preventDefault()}
         onClick={input.onCancel}
       >
-        {resolve(msg("Cancel"))}
+        {(resolve(msg("Cancel")))}
       </Button>
     ),
   };

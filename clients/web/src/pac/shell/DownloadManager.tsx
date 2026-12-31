@@ -1,9 +1,18 @@
+
 import { useGT } from "gt-react";
 import { DownloadIcon, XIcon } from "lucide-react";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { getFormattingLocale } from "~/i18n/runtime";
 import { formatBytes } from "~/lib/formatBytes";
 import { useDownloads } from "../files/downloads";
+
+function remainingTime(seconds: number) {
+  const format = new Intl.RelativeTimeFormat(getFormattingLocale(), { style: "short" });
+  if (seconds < 60) return format.format(Math.ceil(seconds), "second");
+  if (seconds < 3600) return format.format(Math.ceil(seconds / 60), "minute");
+  return format.format(Math.ceil(seconds / 3600), "hour");
+}
 
 export function DownloadManager() {
   const gt = useGT();
@@ -63,7 +72,10 @@ export function DownloadManager() {
                       <TooltipPopup>{item.name}</TooltipPopup>
                     </Tooltip>
                     <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground tabular-nums">
-                      <span>{labels[item.state]}</span>
+                      <span>
+
+                        {labels[item.state]}
+                      </span>
                       {item.state === "receiving" && (
                         <span>
                           {formatBytes(item.loaded)}
@@ -71,6 +83,18 @@ export function DownloadManager() {
                         </span>
                       )}
                     </div>
+                    {item.state === "receiving" && item.bytesPerSecond !== undefined && (
+                      <div className="mt-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground tabular-nums">
+                        <span>{formatBytes(item.bytesPerSecond)}/s</span>
+                        {item.total !== null &&
+                          item.loaded < item.total &&
+                          item.bytesPerSecond > 0 && (
+                            <span>
+                              ≈ {remainingTime((item.total - item.loaded) / item.bytesPerSecond)}
+                            </span>
+                          )}
+                      </div>
+                    )}
                     {item.state === "receiving" && percent !== null && (
                       <div
                         role="progressbar"

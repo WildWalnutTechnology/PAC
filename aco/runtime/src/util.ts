@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers, effecttsgo/extends-native-error -- Plain helpers shared by PAC modules outside Effect.
-/** Small helpers shared by PAC modules. No Effect, no T3 imports. */
+/** Small helpers shared by PAC modules. No Effect, no server imports. */
 import * as NodeCrypto from "node:crypto";
 
 import { errorLines, errorText, type ErrorTemplate } from "./locale/routeErrors.ts";

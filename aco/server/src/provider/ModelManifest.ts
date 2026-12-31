@@ -4,6 +4,7 @@ import {
   type ProviderDriverKind,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -15,6 +16,7 @@ import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { modelManifestSource } from "@t3tools/pac-aco-runtime/modelManifestSource.ts"; // PAC
 import { ServerConfig } from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { hasValidClaudeManifestAdapters } from "./ClaudeModelManifest.ts";
@@ -25,12 +27,9 @@ import {
 } from "./providerCompatibility.ts";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 
-const MODEL_MANIFEST_URL =
-  "https://raw.githubusercontent.com/pingdotgg/t3code/main/apps/server/src/provider/model-manifest.json";
-
 const MANIFEST_TTL_MS = 60 * 60 * 1000;
 
-/** GitHub's raw CDN caches about this long, so a shorter window buys nothing. */
+/** Limit repeated refreshes when the model picker opens. */
 const MANIFEST_ON_DEMAND_TTL_MS = 5 * 60 * 1000;
 
 /** Back off failed fetches so offline health checks do not each wait on the network. */
@@ -168,6 +167,7 @@ export function resolveProviderCatalog(
 }
 
 const ManifestCacheFile = Schema.Struct({
+  source: Schema.String,
   fetchedAtMs: Schema.Number,
   manifest: ModelManifestSchema,
 });
@@ -207,6 +207,11 @@ const BundledOnlyModelManifest: ModelManifest["Service"] = {
 const layerBundledOnly = Layer.succeed(ModelManifest, BundledOnlyModelManifest);
 
 export const make = Effect.gen(function* () {
+  // PAC: ACO ships a validated catalog. Never contact an upstream repository by default.
+  const source = modelManifestSource(
+    yield* Config.String("PAC_MODEL_MANIFEST_URL").pipe(Effect.orElseSucceed(() => "")),
+  );
+  if (!source) return BundledOnlyModelManifest;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const config = yield* ServerConfig;
@@ -227,7 +232,7 @@ export const make = Effect.gen(function* () {
         Effect.flatMap((raw) => decodeManifestCache(raw)),
         Effect.catchCause(() => Effect.succeed(null)),
       );
-      if (fromDisk === null) return;
+      if (fromDisk === null || fromDisk.source !== source) return;
       if (manifestUpdatedAtMs(BUNDLED_MODEL_MANIFEST) > manifestUpdatedAtMs(fromDisk.manifest)) {
         return;
       }
@@ -254,7 +259,7 @@ export const make = Effect.gen(function* () {
     if (settings !== null && !settings.enableProviderUpdateChecks) return manifest;
 
     lastAttemptMs = now;
-    const fetched = yield* httpClient.get(MODEL_MANIFEST_URL).pipe(
+    const fetched = yield* httpClient.get(source).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.json),
       Effect.flatMap((json) => decodeManifest(json)),
@@ -268,7 +273,7 @@ export const make = Effect.gen(function* () {
 
     manifest = fetched;
     fetchedAtMs = now;
-    yield* encodeManifestCache({ fetchedAtMs: now, manifest: fetched }).pipe(
+    yield* encodeManifestCache({ source, fetchedAtMs: now, manifest: fetched }).pipe(
       Effect.flatMap((contents) => writeFileStringAtomically({ filePath: cachePath, contents })),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),

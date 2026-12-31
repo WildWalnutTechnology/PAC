@@ -1,13 +1,15 @@
+import { isCommunity } from "../community";
 import type { ServerProvider } from "@t3tools/contracts";
 import { cleanSearch as clean, searchAgents } from "./agentSearch.logic";
 import { mSource, msg, type Msg } from "gt-react";
 
 import { searchSettings, type SettingsSearchItem } from "~/components/settings/settingsSearch";
+import { PAC_ROUTER_NAME } from "../website";
 import { MEMORY_NAV } from "../memory/memoryNav.logic";
 import {
+  isUnavailableSection,
   PAC_SETTINGS_DOMAIN_LABELS,
   PAC_SETTINGS_IN_MEMORY,
-  isUnavailableSection,
   PAC_SETTINGS_NAV,
   pacSettingsSection,
   pacSettingsSubpathForLegacyPath,
@@ -52,7 +54,7 @@ const destinations: readonly Destination[] = [
     aliases: [msg("Automatically update installed apps")],
     subpath: "updates",
     keywords: msg(
-      "Update PAC App ACO system upgrade installed apps automatic updates check for updates",
+      "Update PAC ACO system upgrade installed apps automatic updates check for updates",
     ),
   },
   {
@@ -114,13 +116,29 @@ const destinations: readonly Destination[] = [
   {
     title: msg("Media generation"),
     subpath: "media-generation",
-    keywords: "Codex Antigravity",
+    keywords: msg(
+      "Generate images video audio music song default priority order Codex Antigravity PaxAI Veo Suno MiniMax Pacli PAC Router MCP",
+    ),
   },
   {
     title: msg("Images"),
     aliases: [msg("Image model")],
     subpath: "media-generation",
     targetId: "media-image",
+  },
+  {
+    title: msg("Videos"),
+    aliases: [msg("Video model")],
+    subpath: "media-generation",
+    targetId: "media-video",
+  },
+  { title: msg("Audio"), subpath: "media-generation", targetId: "media-audio" },
+  {
+    title: msg("API credit"),
+    aliases: [PAC_ROUTER_NAME, msg("Balance"), msg("Top up")],
+    subpath: "account/credit",
+    targetId: "api-credit",
+    keywords: msg("API credit usage balance top up model pricing"),
   },
   {
     title: msg("Usage limits"),
@@ -156,7 +174,11 @@ const destinations: readonly Destination[] = [
     subpath: "agents/defaults/threads",
     targetId: "compact-idle-threads",
   },
-  { title: msg("Interface"), subpath: "appearance/interface" },
+  {
+    title: msg("Colours & fonts"),
+    aliases: [msg("Interface")],
+    subpath: "appearance/interface",
+  },
   {
     title: msg("Colour mode"),
     aliases: [msg("Colours")],
@@ -227,7 +249,7 @@ const destinations: readonly Destination[] = [
   {
     title: msg("Chat display"),
     aliases: [msg("Chat layout, rendering and motion")],
-    subpath: "appearance/interface/all",
+    subpath: "appearance/chat",
     targetId: "appearance-interface",
   },
   { title: msg("Chat"), subpath: "workspace/chat" },
@@ -261,16 +283,38 @@ const destinations: readonly Destination[] = [
   },
   {
     title: msg("Event notifications"),
-    aliases: [msg("System notification")],
+    aliases: [msg("Email notifications"), msg("System notification")],
     subpath: "notifications",
     targetId: "notification-events",
     keywords: msg("Alerts approval task finished"),
   },
   { title: msg("Inside the App"), subpath: "notifications", targetId: "in-app-notifications" },
   { title: msg("Local Agent"), subpath: "device", keywords: msg("This device permissions") },
-  { title: msg("Account"), subpath: "account", keywords: msg("Sign out") },
+  {
+    title: msg("Account information"),
+    aliases: [msg("My friends")],
+    subpath: "account/profile",
+  },
+  {
+    title: msg("Subscriptions & bills"),
+    aliases: [msg("Subscriptions"), msg("Manage subscriptions")],
+    subpath: "account/billing",
+    targetId: "subscriptions",
+  },
+  {
+    title: msg("Bill history"),
+    aliases: [msg("Bills"), msg("View bills"), "Billing"],
+    keywords: msg("See and download your invoices."),
+    subpath: "account/billing",
+    targetId: "bills",
+  },
+  {
+    title: msg("Account & subscription"),
+    subpath: "account",
+    keywords: msg("PAC account billing sign in subscription plan sign out switch account"),
+  },
   { title: msg("Experimental features (Labs)"), subpath: "about/labs", targetId: "labs" },
-  { title: msg("Versions"), subpath: "about", targetId: "app-version", keywords: "PAC App ACO" },
+  { title: msg("Versions"), subpath: "about", targetId: "app-version", keywords: "PAC ACO" },
   {
     title: msg("Send feedback"),
     subpath: "about",
@@ -282,6 +326,11 @@ const destinations: readonly Destination[] = [
     subpath: "about/licenses",
     targetId: "open-source-licenses",
     keywords: "licenses",
+  },
+  {
+    title: msg("Activity manager"),
+    subpath: "performance",
+    keywords: msg("Power mode"),
   },
   {
     title: msg("Switch cloud computer"),
@@ -360,7 +409,7 @@ const destinations: readonly Destination[] = [
     title: msg("Connection status"),
     subpath: "network",
     keywords: msg(
-      "Connection mode auto relay only direct network public egress IP latency network interfaces",
+      "Connection mode direct auto PAC Channel relay network public egress IP latency network interfaces",
     ),
   },
   {
@@ -373,6 +422,11 @@ const destinations: readonly Destination[] = [
     })`Shared egress`,
     subpath: "network/egress",
     keywords: msg("Proxy exit IP address mihomo"),
+  },
+  {
+    title: msg({ context: "PAC settings section: the user's own proxy" })`Proxy`,
+    subpath: "proxy",
+    keywords: msg("Home IP residential proxy HTTP SOCKS5 exit IP Agent computer terminal"),
   },
   {
     title: msg("Source control & PRs"),
@@ -525,7 +579,7 @@ export function searchPacSettings(
   const results: NavSearchMatch[] = [];
   const seen = new Set<string>();
   const append = (title: string, subpath: string, targetId?: string, group?: string | Msg) => {
-    if (isUnavailableSection(subpath) || targetId === "switch-computer") return;
+    if (isUnavailableSection(subpath) || (isCommunity && targetId === "switch-computer")) return;
     if (Object.hasOwn(PAC_SETTINGS_IN_MEMORY, subpath)) {
       results.push({ key: subpath, title, sectionLabel: "AIOS", subpath });
       return;

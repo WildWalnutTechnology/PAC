@@ -4,7 +4,13 @@ import { usePaperTouch } from "../shell/pacPhone";
 
 /** One pending hold per listing, including when a virtual row is reused. */
 export function useItemMenuGesture<Item>(
-  keyAttribute: "data-path" | "data-pac-project-key" | "data-pac-thread-key" | "data-touch-app",
+  keyAttribute:
+    | "data-path"
+    | "data-pac-project-key"
+    | "data-pac-thread-key"
+    | "data-touch-app"
+    | "data-window-key"
+    | "data-pac-touch-bot",
   onMenu: (entry: Item, point: { readonly x: number; readonly y: number }) => void,
 ) {
   const touch = usePaperTouch();
@@ -16,6 +22,8 @@ export function useItemMenuGesture<Item>(
     x: number;
     y: number;
     timer: ReturnType<typeof setTimeout>;
+    deadline: number;
+    open: () => void;
   } | null>(null);
   const menuOpened = useRef(false);
   const cancelHold = useStableCallback(() => {
@@ -43,16 +51,20 @@ export function useItemMenuGesture<Item>(
           return;
         const { clientX: x, clientY: y, currentTarget } = event;
         const identity = currentTarget.getAttribute(keyAttribute);
+        const open = () => {
+          hold.current = null;
+          if (!currentTarget.isConnected || currentTarget.getAttribute(keyAttribute) !== identity)
+            return;
+          menuOpened.current = true;
+          onMenu(entry, { x, y });
+        };
+        const delay = 500;
         hold.current = {
           x,
           y,
-          timer: setTimeout(() => {
-            hold.current = null;
-            if (!currentTarget.isConnected || currentTarget.getAttribute(keyAttribute) !== identity)
-              return;
-            menuOpened.current = true;
-            onMenu(entry, { x, y });
-          }, 500),
+          deadline: event.timeStamp + delay,
+          open,
+          timer: setTimeout(open, delay),
         };
       },
       onPointerMove: (event: PointerEvent) => {
@@ -61,7 +73,23 @@ export function useItemMenuGesture<Item>(
           cancelHold();
       },
       onPointerCancel: cancelHold,
-      onPointerUp: cancelHold,
+      onPointerUp: (event: PointerEvent) => {
+        const pending = hold.current;
+        cancelHold();
+        // WebKit can deliver the release before a delayed timer. Only desktop
+        // tiles opt in, and movement or cancellation must still win.
+        if (
+          pending &&
+          event.isPrimary &&
+          event.timeStamp >= pending.deadline &&
+          keyAttribute === "data-touch-app" &&
+          event.currentTarget.closest(
+            "[data-phone-desktop], [data-phone-panel][data-home-overlay]",
+          ) &&
+          Math.hypot(event.clientX - pending.x, event.clientY - pending.y) <= 10
+        )
+          pending.open();
+      },
       onPointerLeave: cancelHold,
       onLostPointerCapture: cancelHold,
       onTouchEnd: (event: TouchEvent) => {

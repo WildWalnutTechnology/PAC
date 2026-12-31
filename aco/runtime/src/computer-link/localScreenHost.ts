@@ -11,7 +11,7 @@ import type { LinkCommandResult } from "./service.ts";
 const STDIN = 0x69;
 const EOF = 0x63;
 const unavailable = () =>
-  new PacHttpError(503, "pac_app_not_running", "请先打开这台 Mac 上的 PAC App。");
+  new PacHttpError(503, "pac_app_not_running", "请先打开这台 Mac 上的 PAC。");
 
 export function runLocalScreenHost(
   path: string,
@@ -42,7 +42,7 @@ export function runLocalScreenHost(
       socket.destroy();
       reject(
         sent
-          ? new PacHttpError(502, "device_unreachable", "PAC App 的屏幕连接已中断。")
+          ? new PacHttpError(502, "device_unreachable", "PAC 的屏幕连接已中断。")
           : unavailable(),
       );
     };

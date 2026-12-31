@@ -1,6 +1,10 @@
+// PAC: keep the message actions inside the scrolling transcript.
+import { BotReplies } from "~/pac/mention/BotReplies";
+import { phoneMessageActions } from "~/pac/touch/phoneMessageActions";
 // PAC: use the Paper disclosure transition.
 import { PacMorphIcon } from "~/pac/PacMorphIcon";
-import { isPacProduct } from "~/pac/product";
+import { isPacProduct, productName } from "~/pac/product"; // PAC: match the accessible author to the visible label.
+
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
@@ -144,6 +148,7 @@ function LoneMessageImage({
   const frame = natural ? loneImageFrameSize(natural) : null;
   return (
     <TranscriptAttachmentImage
+      single // PAC: use the cached aspect ratio before the browser decodes the photo.
       attachmentId={attachmentId}
       environmentId={environmentId}
       ref={measure}
@@ -427,7 +432,16 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
       ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
         <AutomationMessageRow row={row} note={note} />
       ) : (
-        <UserTimelineRow row={row} note={note} />
+        <>
+          <UserTimelineRow row={row} note={note} />
+          {isPacProduct() && !row.message.linkedSender && (
+            <BotReplies
+              text={row.message.text}
+              environmentId={ctx.activeThreadEnvironmentId}
+              messageId={row.message.id}
+            />
+          )}
+        </>
       )}
     </>
   );
@@ -537,7 +551,10 @@ function AutomationMessageRow({
       </div>
       {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
       {expanded ? (
-        <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
+        <div
+          {...phoneMessageActions()}
+          className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100"
+        >
           <div className="flex shrink-0 items-center gap-2">
             {scheduledTaskId ? (
               <Link
@@ -681,7 +698,7 @@ function UserTimelineRow({
   const userMessage = resolveUserMessagePresentation(row.message);
   const ownerAuthor =
     use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
-  const author = userMessage.attribution === "t3code" ? "T3 Code" : ownerAuthor;
+  const author = userMessage.attribution === "t3code" ? productName() : ownerAuthor;
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";
   const [expanded, setExpanded] = useState(false);
@@ -1086,13 +1103,14 @@ function UserTimelineRow({
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
         label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
       >
-        {formatDayAwareTimestamp(
-          row.message.createdAt,
-          ctx.timestampFormat,
-          undefined,
-          undefined,
-          m,
-        )}
+        {/* PAC: match the assistant receipt on iPhone, retaining the date in the tooltip. */}
+        {(formatDayAwareTimestamp(
+              row.message.createdAt,
+              ctx.timestampFormat,
+              undefined,
+              undefined,
+              m,
+            ))}
       </SharedTooltipTrigger>
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
         {typeof revertTurnCount === "number" && (
@@ -1125,6 +1143,7 @@ function UserTimelineRow({
   const footerActions =
     !folded || expanded ? (
       <div
+        {...phoneMessageActions()}
         className={cn(
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
@@ -1359,6 +1378,7 @@ function UserTimelineRow({
         ) : null}
         {floatActions ? (
           <div
+            {...phoneMessageActions()}
             className={cn(
               "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
               ACTIONS_REVEAL_CLASS_NAME,

@@ -294,7 +294,7 @@ export function useComposerMenuItems({
                 type: "slash-command",
                 command: "create-app",
                 label: "/create-app",
-                description: gt`Create a personal PAC App with live UI and MCP tools`,
+                description: gt`Create a personal app for PAC with live UI and MCP tools`,
               },
             ] as const)
           : []),

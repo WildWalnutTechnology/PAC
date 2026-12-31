@@ -95,7 +95,7 @@ export const make = Effect.fn("makeProcessDiagnostics")(function* () {
           pid: input.pid,
           signal: input.signal,
           signaled: false,
-          message: Option.some("Refusing to signal the Pac server process."),
+          message: Option.some("Refusing to signal the PAC server process."),
         };
       }
       const current = yield* telemetry.refresh.pipe(Effect.option);
@@ -128,7 +128,7 @@ export const make = Effect.fn("makeProcessDiagnostics")(function* () {
           pid: input.pid,
           signal: input.signal,
           signaled: false,
-          message: Option.some(`Process ${input.pid} is not a signalable Pac backend descendant.`),
+          message: Option.some(`Process ${input.pid} is not a signalable PAC backend descendant.`),
         };
       }
       return yield* Effect.try({

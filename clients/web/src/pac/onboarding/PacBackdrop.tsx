@@ -3,6 +3,8 @@
  */
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 
+import { useRenderedAppearance } from "~/hooks/useTheme";
+import LetterGlitch from "./letter-glitch/LetterGlitch.jsx";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 
@@ -17,7 +19,19 @@ export function PickerGlitchField({
 }: {
   readonly mode: "connecting" | "scrolling" | "static";
 }) {
-  return <div aria-hidden className="pac-grid-field" data-motion={mode} />;
+  const active = mode === "connecting";
+  const appearance = useRenderedAppearance();
+  return (
+    <LetterGlitch
+      lightMode={appearance === "light"}
+      speed={active ? 1 : 0}
+      scrollSpeed={mode === "scrolling" ? 10 : 0}
+      baseOpacity={active ? 0.16 : 0.32}
+      interactive={active}
+      clickEffect={active ? "tear" : "none"}
+      intro={active}
+    />
+  );
 }
 
 export function PacBackdrop(props: {

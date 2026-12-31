@@ -1,10 +1,11 @@
 import { ui, uiLocale } from "./i18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { I } from "@t3tools/pac-mindmap/icons";
 import { apiUrl } from "./api";
 import { useBoardSearch } from "./useBoardSearch";
 import type { BoardMeta } from "./BoardSidebar";
 import { BoardIcon } from "./BoardIcon";
+import hero from "./board-hero.jpg";
 
 export function BoardDialog({
   title,
@@ -12,6 +13,7 @@ export function BoardDialog({
   close,
   full,
   confirm,
+  confirmLabel = ui("完成"),
   disabled = false,
   confirmDisabled = false,
 }: {
@@ -20,6 +22,7 @@ export function BoardDialog({
   close: () => void;
   full?: boolean;
   confirm?: () => void;
+  confirmLabel?: string;
   disabled?: boolean;
   confirmDisabled?: boolean;
 }) {
@@ -56,19 +59,16 @@ export function BoardDialog({
             <BoardIcon icon="close" />
           </button>
           <h2>{title}</h2>
-          {confirm && (
-            <button
-              type="button"
-              className="board-circle"
-              disabled={disabled || confirmDisabled}
-              onClick={confirm}
-              aria-label={ui("完成")}
-            >
-              <BoardIcon icon="check" />
-            </button>
-          )}
         </header>
         {children}
+        {confirm && (
+          <footer>
+            <button type="button" disabled={disabled} onClick={close}>{ui("取消")}</button>
+            <button type="button" disabled={disabled || confirmDisabled} onClick={confirm}>
+              {confirmLabel}
+            </button>
+          </footer>
+        )}
       </div>
     </dialog>
   );
@@ -111,7 +111,7 @@ export function BoardRecordActions({
   return (
     <BoardDialog
       title={action === "menu" ? record.title : action === "rename" ? ui("重命名") : ui("删除画板")}
-      close={close}
+      close={action === "menu" ? close : () => { setAction("menu"); setFailed(false); }}
       disabled={busy}
     >
       {action === "menu" ? (
@@ -149,14 +149,18 @@ export function BoardRecordActions({
             <p>{ui("确定删除「{0}」吗？删除后无法恢复。", record.title)}</p>
           )}
           {failed && <p role="alert">{ui("操作失败，请重新打开画板并重试。")}</p>}
-          <button
-            className="board-primary"
-            type="submit"
-            data-danger={action === "remove" || undefined}
-            disabled={busy || (action === "rename" && !title.trim())}
-          >
-            {busy ? ui("处理中…") : action === "remove" ? ui("确认删除") : ui("保存")}
-          </button>
+          <footer>
+            <button type="button" disabled={busy} onClick={() => { setAction("menu"); setFailed(false); }}>
+              {ui("取消")}
+            </button>
+            <button
+              type="submit"
+              data-danger={action === "remove" || undefined}
+              disabled={busy || (action === "rename" && !title.trim())}
+            >
+              {busy ? ui("处理中…") : action === "remove" ? ui("确认删除") : ui("保存")}
+            </button>
+          </footer>
         </form>
       )}
     </BoardDialog>
@@ -189,38 +193,64 @@ function goHome() {
   }
 }
 
+const starters = [
+  { tool: "pen", label: ui("自由绘制") },
+  { tool: "mind", label: ui("思维导图") },
+  { tool: "text", label: ui("输入文字") },
+] as const;
+export type BoardStart = (typeof starters)[number]["tool"];
+
 export function PhoneBoardLibrary({
   boards,
   ready,
   failed,
+  stale,
+  refresh,
   retry,
   create,
   importMap,
   open,
   actions,
+  library,
 }: {
   boards: BoardMeta[];
+  library: { query: string | null; grid: boolean; scroll: number; beforeSearch: number };
   ready: boolean;
   failed: boolean;
+  stale: boolean;
+  refresh: () => void;
   retry: () => void;
-  create: (mind?: boolean) => Promise<void>;
+  create: (kind?: BoardStart | boolean) => Promise<void>;
   importMap: () => void;
   open: (id: string, match?: BoardMeta["match"]) => Promise<unknown>;
   actions: PhoneBoardActions;
 }) {
-  const [query, setQuery] = useState<string | null>(null);
+  const [query, setQuery] = useState(library.query);
+  const list = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<BoardMeta>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(library.grid);
+  const search = useRef<HTMLInputElement>(null);
+  const searching = query !== null;
+  const empty = ready && !boards.length && !searching;
+  const closeSearch = () => {
+    library.scroll = library.beforeSearch;
+    setQuery(null);
+  };
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = library.scroll;
+  }, [library, searching]);
   const { items: visible, pending, failed: searchFailed } = useBoardSearch(boards, query);
-  const launch = async (item?: BoardMeta, mind?: boolean) => {
+  const [mapMenu, setMapMenu] = useState(false);
+  const launch = async (item?: BoardMeta, tool?: BoardStart | boolean) => {
     if (busy) return;
     setError("");
     setBusy(true);
+    Object.assign(library, { query, grid, scroll: list.current?.scrollTop ?? 0 });
     try {
       if (item) await open(item.id, item.match);
-      else await create(mind);
+      else await create(tool);
     } catch {
       setError(item ? ui("画板打开失败，请重试。") : ui("新建画板失败，请重试。"));
     } finally {
@@ -228,95 +258,122 @@ export function PhoneBoardLibrary({
     }
   };
   return (
-    <main className="board-library" aria-busy={busy || !ready}>
+    <main ref={list} className="board-library" aria-busy={busy || (!ready && !failed)}>
       <header>
-        {(window.parent !== window || window.history.length > 1) && (
-          <button type="button" className="board-circle" onClick={goHome} aria-label={ui("返回")}>
+        {(searching || window.parent !== window || window.history.length > 1) && (
+          <button type="button" className="board-circle" onClick={searching ? closeSearch : goHome} aria-label={ui("返回")}>
             <BoardIcon icon="back" />
           </button>
         )}
-        <button type="button" className="board-circle board-create-map" disabled={busy || !ready}
-          aria-label={ui("新建思维导图")} onClick={() => void launch(undefined, true)}>
-          <BoardIcon icon="mind" />
-        </button>
-        <button type="button" className="board-circle" disabled={busy || !ready} aria-label={ui("导入思维导图")} onClick={importMap}>
-          <I.upload size={21} />
-        </button>
-        <button
-          type="button"
-          className="board-circle"
-          onClick={() => setQuery(query === null ? "" : null)}
-          aria-label={query === null ? ui("搜索画板") : ui("关闭搜索")}
-        >
-          <BoardIcon icon={query === null ? "search" : "close"} />
-        </button>
-        <button
-          type="button"
-          disabled={busy || !ready}
-          className="board-circle"
-          onClick={() => void launch()}
-          aria-label={ui("新建画板")}
-        >
-          <BoardIcon icon="plus" />
-        </button>
-      </header>
-      <h1>PAC Board</h1>
-      {query === null ? (
-        <button
-          type="button"
-          className="board-hero"
-          disabled={busy || !ready}
-          onClick={() => void launch()}
-        >
-          <strong>{ui("新建画板")}</strong>
-          <span className="board-circle">
-            <BoardIcon icon="plus" size={26} />
-          </span>
-        </button>
-      ) : (
-        <label className="board-search">
-          <BoardIcon icon="search" />
-          <input
-            type="search"
-            aria-label={ui("搜索画板")}
-            placeholder={ui("搜索画板或主题")}
-            maxLength={4096}
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === "Enter" && query.trim() && visible.length) void launch(visible[0]);
-              if (event.key === "Escape") setQuery(null);
-            }}
-          />
-        </label>
-      )}
-      <div className="board-list-title">
-        <h2>{ui("我的画板")}</h2>
-        <button
-          type="button"
-          aria-label={grid ? ui("切换为列表") : ui("切换为网格")}
-          onClick={() => setGrid(!grid)}
-        >
-          {grid ? ui("网格") : ui("列表")}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {failed ? (
-        <p role="alert">
-          {ui("画板加载失败")}{" "}
-          <button type="button" onClick={retry}>
-            {ui("重试")}
+        {searching ? (
+          <div className="board-search">
+            <BoardIcon icon="search" />
+            <input
+              ref={search}
+              type="search"
+              aria-label={ui("搜索画板")}
+              placeholder={ui("搜索画板或主题")}
+              maxLength={4096}
+              autoFocus={library.query === null}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                if (list.current) list.current.scrollTop = 0;
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape") closeSearch();
+                if (event.key === "Enter" && query.trim() && visible.length) void launch(visible[0]);
+                else if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+            {query && (
+              <button type="button" aria-label={ui("清除搜索")} onClick={() => { setQuery(""); search.current?.focus(); }}>
+                <BoardIcon icon="close" size={18} />
+              </button>
+            )}
+          </div>
+        ) : ready && !empty && (
+          <>
+            <div className="board-pill board-library-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  library.beforeSearch = list.current?.scrollTop ?? 0;
+                  library.scroll = 0;
+                  library.query = null;
+                  setQuery("");
+                }}
+                aria-label={ui("搜索画板")}
+              >
+                <BoardIcon icon="search" />
+              </button>
+              <button type="button" onClick={() => setGrid(!grid)} aria-label={grid ? ui("切换为列表") : ui("切换为网格")}>
+                <BoardIcon icon={grid ? "list" : "grid"} />
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              className="board-circle board-new"
+              onClick={() => void launch()}
+              aria-label={ui("新建画板")}
+            >
+              <BoardIcon icon="plus" size={24} />
+            </button>
+          </>
+        )}
+        {!searching && ready && (
+          <button type="button" className="board-circle board-mind" disabled={busy} aria-label={ui("思维导图")} onClick={() => setMapMenu(true)}>
+            <BoardIcon icon="mind" />
           </button>
+        )}
+      </header>
+      {mapMenu && (
+        <BoardDialog title={ui("思维导图")} close={() => setMapMenu(false)}>
+          <div className="board-group">
+            <button type="button" onClick={() => { setMapMenu(false); void launch(undefined, true); }}>
+              <BoardIcon icon="mind" />{ui("新建思维导图")}
+            </button>
+            <button type="button" onClick={() => { setMapMenu(false); importMap(); }}>
+              <I.upload size={21} />{ui("导入思维导图")}
+            </button>
+          </div>
+        </BoardDialog>
+      )}
+      {!searching && <h1>PAC Board</h1>}
+      {error && <p role="alert">{error}</p>}
+      {failed || stale ? (
+        <p role="alert">
+          {failed ? ready ? ui("无法打开指定画板") : ui("画板列表加载失败") : ui("画板列表未更新")}{" "}
+          <button type="button" onClick={failed ? retry : refresh}>{ui("重试")}</button>
         </p>
       ) : !ready ? (
-        <p role="status">{ui("加载中…")}</p>
+        <p role="status">{ui("正在读取画板…")}</p>
+      ) : null}
+      {busy && <p role="status" className="board-progress">{ui("正在打开画板…")}</p>}
+      {empty ? (
+        <>
+          <button type="button" className="board-hero" disabled={busy} onClick={() => void launch()}>
+            <img alt="" src={hero} />
+            <strong>{ui("新建画板")}</strong>
+            <span className="board-circle"><BoardIcon icon="plus" size={26} /></span>
+          </button>
+          <h2>{ui("快速开始")}</h2>
+          <div className="board-starters">
+            {starters.map(({ tool, label }) => (
+              <button key={tool} type="button" disabled={busy} onClick={() => void launch(undefined, tool)}>
+                <BoardIcon icon={tool} size={28} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
       ) : searchFailed ? (
         <p role="alert">{ui("主题搜索失败，仅显示标题匹配。")}</p>
       ) : pending && !visible.length ? (
         <p role="status">{ui("搜索中…")}</p>
-      ) : !visible.length ? (
+      ) : searching && !visible.length ? (
         <p role="status">{query ? ui("没有匹配的画板") : ui("还没有画板")}</p>
       ) : null}
       <ul data-grid={grid || undefined}>
@@ -325,17 +382,23 @@ export function PhoneBoardLibrary({
             <button
               type="button"
               className="board-open"
-              aria-label={item.match ? item.title + "，" + item.match.snippet : item.title}
+              aria-label={item.match
+                ? item.title + (uiLocale === "zh" ? "，" : uiLocale === "ja" ? "、" : ", ") + item.match.snippet
+                : item.title}
               disabled={busy}
               onClick={() => void launch(item)}
             >
-              <img
-                loading="lazy"
-                alt=""
-                draggable={false}
-                src={apiUrl(`api/boards/${item.id}/thumb.svg?v=${item.version}`)}
-              />
-              <span>
+              {item.elementCount === 0 ? (
+                <span className="board-blank-preview" aria-hidden="true"><BoardIcon icon="pen" size={26} /></span>
+              ) : (
+                <img
+                  loading="lazy"
+                  alt=""
+                  draggable={false}
+                  src={apiUrl(`api/boards/${item.id}/thumb.svg?v=${item.version}`)}
+                />
+              )}
+              <span className="board-caption">
                 <strong>{item.title || ui("未命名画板")}</strong>
                 {item.match ? <small>{item.match.snippet}</small> : <time dateTime={item.updatedAt}>{boardDate(item.updatedAt)}</time>}
               </span>

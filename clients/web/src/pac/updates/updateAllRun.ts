@@ -145,7 +145,7 @@ async function updateSystem(
       state: "failed",
       detail:
         isPacApiError(outcome.error) && outcome.error.code === "not_managed"
-          ? m(msg("This computer's runtime is not installed by Pac."))
+          ? m(msg("This computer's runtime is not installed by PAC."))
           : errorText(outcome.error),
     });
   } else {
@@ -852,7 +852,7 @@ async function updatePacApp(bridge: DesktopBridge, pacApp: PacAppUpdateInfo): Pr
         const result = await restartPacApp(() => {
           showDesktopStep({
             state: "running",
-            detail: m(msg("Restarting Pac App…")),
+            detail: m(msg("Restarting PAC…")),
             progress: { phase: "restarting" },
           });
           return installDesktopUpdate(bridge, pacApp.to);

@@ -1,0 +1,10 @@
+"NSLocalNetworkUsageDescription" = "PAC はリモート環境の利用や、ターミナルやコーディングエージェントによるコマンドの実行のために、ローカルネットワーク上のデバイスに接続します。";
+"NSCalendarsUsageDescription" = "PAC で実行するコマンドがカレンダーへのアクセスを必要とする場合があります。";
+"NSCalendarsFullAccessUsageDescription" = "PAC で実行するコマンドがカレンダーの予定を読み書きする場合があります。";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "PAC で実行するコマンドがカレンダーに予定を追加する場合があります。";
+"NSScreenCaptureUsageDescription" = "ウインドウ撮影のショートカットを使うと、PAC はアクティブなウインドウを撮影します。";
+"NSCameraUsageDescription" = "PAC は、ターミナルやコーディングエージェントが実行するコマンドにカメラの使用を許可します。";
+"NSMicrophoneUsageDescription" = "PAC は、ターミナルやコーディングエージェントが実行するコマンドにマイクの使用を許可します。";
+"NSAppleEventsUsageDescription" = "PAC は、ターミナルやコーディングエージェントが実行するコマンドにほかのアプリの操作を許可します。";
+"NSSpeechRecognitionUsageDescription" = "Apple Speech を選択すると、PAC はこの Mac 上で音声入力を文字に変換します。";
+"NSAudioCaptureUsageDescription" = "PAC はシステムオーディオに合わせてチャットのタイムラインを動かします。";

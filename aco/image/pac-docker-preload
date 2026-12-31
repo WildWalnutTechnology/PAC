@@ -1,0 +1,49 @@
+#!/bin/bash
+# Load preloaded PAC app Docker image archives once Docker is running, then remove each archive.
+set -euo pipefail
+
+dir="${PAC_PRELOAD_DIR:-/opt/pac/preloaded-images}"
+[ -d "$dir" ] || exit 0
+
+shopt -s nullglob
+# A bundle is a single docker-save archive. Keep it for the next attempt after
+# checksum, load or tag verification failures, including partial Docker imports.
+if [ -f "$dir/apps.zst" ]; then
+  here=$(cd "$(dirname "$0")" && pwd)
+  (
+    cd "$dir"
+    test -s apps.tsv
+    sha256sum --check --status apps.sha256
+    zstd -q -dc apps.zst | python3 -I -B "$here/restore-preloads.py" apps.json | docker load
+    while IFS=$'\t' read -r slug tag config; do
+      [[ $slug =~ ^[a-z0-9][a-z0-9._-]*$ && $tag =~ ^[a-z0-9] && $config =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+      docker image inspect "$tag" >/dev/null
+    done <apps.tsv
+    rm -f -- apps.zst
+  )
+fi
+# A previous attempt may have stopped just after removing the loaded bundle.
+rm -f -- "$dir/apps.sha256" "$dir/apps.tsv" "$dir/apps.json"
+archives=("$dir"/*.tar.gz)
+if [ "${#archives[@]}" -eq 0 ]; then
+  rmdir "$dir" 2>/dev/null || true
+  exit 0
+fi
+
+failed=0
+for archive in "${archives[@]}"; do
+  echo "[pac-docker-preload] loading $(basename "$archive")"
+  if docker load -i "$archive"; then
+    rm -f "$archive"
+  else
+    echo "[pac-docker-preload] failed to load $(basename "$archive"); will retry" >&2
+    failed=1
+  fi
+done
+
+if [ "$failed" -eq 0 ]; then
+  rmdir "$dir" 2>/dev/null || true
+  echo "[pac-docker-preload] all preloaded app images loaded"
+  exit 0
+fi
+exit 1

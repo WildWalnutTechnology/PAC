@@ -16,6 +16,7 @@ import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 // PAC: morph the shared control in the PAC product.
 import { PacMorphIcon } from "~/pac/PacMorphIcon";
+
 import { isPacProduct } from "~/pac/product";
 import { Atom } from "effect/reactivity";
 
@@ -83,6 +84,7 @@ function GuestShareDialog({
 }) {
   const gt = useGT();
   const activeShare = useThreadGuestShare(threadRef);
+
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
   );
@@ -132,15 +134,18 @@ function GuestShareDialog({
             <T>Share with guest</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
-              reasoning. Each message they send waits for you.
-            </T>
+            {((
+              <T>
+                The guest sees the thread as you do, including command output and the agent&apos;s
+                reasoning. Each message they send waits for you.
+              </T>
+            ))}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
+
           {state.status === "created" ? (
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <Input
                 data-broadcast-field
                 readOnly
@@ -159,14 +164,14 @@ function GuestShareDialog({
                 {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
               </Button>
             </div>
-          ) : (
+          ) : ((
             <p className="text-muted-foreground text-sm">
               {activeShare !== null
                 ? gt`A new link ends the current one.`
                 : gt`The link works once and expires in 24 hours.`}
             </p>
-          )}
-          {state.status === "failed" ? (
+          ))}
+          {(state.status === "failed") ? (
             <p role="alert" className="text-destructive text-xs">
               {state.message}
             </p>
@@ -192,6 +197,7 @@ function GuestShareDialog({
                 onClick={() => void create()}
                 disabled={!canCreate || state.status === "creating"}
               >
+
                 {state.status === "creating" ? gt`Creating...` : gt`Create link`}
               </Button>
             </>

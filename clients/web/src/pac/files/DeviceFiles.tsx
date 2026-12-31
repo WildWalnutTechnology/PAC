@@ -6,10 +6,18 @@ import {
 } from "@t3tools/pac-contracts";
 import { useGT } from "gt-react";
 import { ArrowUpIcon, UploadIcon } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { PacSearchInput } from "../PacSearchInput";
+
 import { PacPageMessage } from "../PacPageFrame";
 import type { PacApi } from "../api";
 import { PacFileRowsSkeleton } from "../PacSkeletons";
@@ -20,13 +28,14 @@ import {
   useRemoteTransfers,
   type RemoteTransfers,
 } from "../remote/RemoteFiles";
-import { usePacCompact } from "../shell/pacPhone";
+
 import { pacLinkPath } from "../workspace/computerLink.logic";
 import { FileGridRows, GRID_ITEM_CLASS, GridSkeleton } from "./FileViews";
+import { type ViewMode } from "./FilesViewControls";
 import { FileFormatIcon } from "./FileFormatIcon";
 import { FilesViewControls, useFileFilterOptions, useFilesViewMode } from "./FilesViewControls";
 import { FolderPreview } from "./FolderContentsIcon";
-import { PhoneFilesHeader } from "./PhoneFilesHeader";
+
 import { matchesFilter, type FileFilter } from "./files.logic";
 import { FileGridName, KindIcon } from "./parts";
 
@@ -42,6 +51,7 @@ type DeviceFilesProps = {
   onNavigate: (path: string) => void;
   onSearchInputMount: (input: HTMLInputElement | null) => void;
   onPlaces: () => void;
+  phoneBack?: (() => void) | undefined;
   windowControls?: ReactNode;
 };
 
@@ -53,25 +63,44 @@ export function DeviceFiles(props: DeviceFilesProps & { canPinDeviceFiles: boole
   if (!props.canPinDeviceFiles || openedId !== props.device.id) {
     return (
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {props.windowControls}
-        <PacPageMessage
-          title={
-            props.canPinDeviceFiles
-              ? gt`Connection unverified`
-              : gt`Update ACO to transfer files securely.`
-          }
-        />
+        {((
+          props.windowControls
+        ))}
+        {((
+          <PacPageMessage
+            title={
+              props.canPinDeviceFiles
+                ? gt`Connection unverified`
+                : gt`Update ACO to transfer files securely.`
+            }
+          />
+        ))}
       </section>
     );
   }
   return <DeviceTransfers {...props} />;
 }
 
+type DeviceVisit = {
+  readonly search: string;
+  readonly filter: FileFilter;
+  readonly view: ViewMode;
+  readonly top: number;
+};
+
 function DeviceTransfers(props: DeviceFilesProps) {
+  // Keep searches local to this verified device registration and this screen.
+  const [visits, setVisits] = useState<ReadonlyMap<string, DeviceVisit>>(() => new Map());
   const transfers = useRemoteTransfers(props.api, props.device);
   return (
     <section className="@container/files relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <DeviceDirectory key={props.path} {...props} transfers={transfers} />
+      <DeviceDirectory
+        key={props.path}
+        {...props}
+        transfers={transfers}
+        visit={visits.get(props.path)}
+        remember={(visit) => setVisits((previous) => new Map(previous).set(props.path, visit))}
+      />
       <RemoteTransferList transfers={transfers} />
     </section>
   );
@@ -80,23 +109,34 @@ function DeviceTransfers(props: DeviceFilesProps) {
 function DeviceDirectory({
   onSearchInputMount,
   ...props
-}: DeviceFilesProps & { transfers: RemoteTransfers }) {
+}: DeviceFilesProps & {
+  transfers: RemoteTransfers;
+  visit: DeviceVisit | undefined;
+  remember: (visit: DeviceVisit) => void;
+}) {
   const gt = useGT();
-  const phone = usePacCompact();
+
+
   const endpoint = pacLinkPath(COMPUTER_LINK.boundBrowse, {
     slug: props.device.slug,
     deviceId: props.device.id,
   });
   const listing = useApiGet<PacDeviceDirectory>(props.api, endpoint, { path: props.path });
   const [view, setView] = useFilesViewMode("grid");
-  const [filter, setFilter] = useState<FileFilter>("all");
+  const [filter, setFilter] = useState<FileFilter>(props.visit?.filter ?? "all");
   const options = useFileFilterOptions();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(props.visit?.search ?? "");
   const [typedPath, setTypedPath] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const directory = listing.data;
+  const ready = !!directory;
+  const [restoreTop] = useState(props.visit?.view === view ? props.visit.top : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restore after the asynchronous device directory is rendered.
+  useLayoutEffect(() => {
+    if (ready && grid.current && restoreTop > 0) grid.current.scrollTop = restoreTop;
+  }, [ready, restoreTop]);
   const needle = search.trim().toLocaleLowerCase();
   const entries =
     directory?.entries.filter(
@@ -160,8 +200,10 @@ function DeviceDirectory({
   }, [props.api, endpoint, folderPaths, grid, view]);
 
   const open = (entry: PacDeviceDirectoryEntry) => {
-    if (entry.kind === "directory") props.onNavigate(entry.path);
-    else void props.transfers.download(entry);
+    if (entry.kind === "directory") {
+
+      props.onNavigate(entry.path);
+    } else void props.transfers.download(entry);
   };
   const currentPath = directory?.path ?? props.path;
   const title =
@@ -173,24 +215,7 @@ function DeviceDirectory({
 
   return (
     <>
-      {phone ? (
-        <PhoneFilesHeader
-          title={title}
-          back={up ? () => props.onNavigate(up) : props.onPlaces}
-          viewMode={view}
-          onViewMode={setView}
-          filter={filter}
-          onFilter={setFilter}
-          filterOptions={options}
-          search={{
-            value: search,
-            label: gt`Search files…`,
-            onChange: setSearch,
-            onInputMount: onSearchInputMount,
-          }}
-          actions={[{ label: gt`Upload`, run: upload, disabled: !directory }]}
-        />
-      ) : (
+      {((
         <header
           data-pac-section-header=""
           className={cn(
@@ -268,7 +293,7 @@ function DeviceDirectory({
             </button>
           </div>
         </header>
-      )}
+      ))}
       <input
         type="file"
         hidden
@@ -283,16 +308,20 @@ function DeviceDirectory({
       />
       <div
         ref={grid}
+        data-phone-device-files={(undefined)}
         className={cn("min-h-0 flex-1 overflow-auto pt-1 pb-6", view === "grid" ? "px-6" : "px-3")}
         onClick={(e) => {
           if (e.target === e.currentTarget) setSelected(null);
         }}
       >
-        {listing.error && (
-          <p role="alert" className="p-3 text-sm text-muted-foreground">
-            {listing.error.message} <button onClick={listing.reload}>{gt`Try again`}</button>
-          </p>
-        )}
+        {((
+          listing.error && (
+            <p role="alert" className="p-3 text-sm text-muted-foreground">
+              {listing.error.message}{" "}
+              <button type="button" onClick={listing.reload}>{gt`Try again`}</button>
+            </p>
+          )
+        ))}
         {!directory && !listing.error ? (
           view === "grid" ? (
             <GridSkeleton />
@@ -300,9 +329,11 @@ function DeviceDirectory({
             <PacFileRowsSkeleton />
           )
         ) : null}
-        {directory && entries.length === 0 && (
-          <p className="px-6 py-16 text-center text-sm text-muted-foreground">{gt`Nothing here.`}</p>
-        )}
+        {directory &&
+          entries.length === 0 &&
+          (((
+            <p className="px-6 py-16 text-center text-sm text-muted-foreground">{gt`Nothing here.`}</p>
+          )))}
         {directory && entries.length > 0 && (
           <FileGridRows
             label={gt`Folders`}
@@ -318,6 +349,7 @@ function DeviceDirectory({
                   role="gridcell"
                   key={entry.path}
                   aria-label={entry.name}
+                  aria-description={(undefined)}
                   data-path={entry.path}
                   data-folder-path={folder ? entry.path : undefined}
                   aria-selected={selected === entry.path}
@@ -328,16 +360,18 @@ function DeviceDirectory({
                   }
                   onClick={(e) => {
                     setSelected(entry.path);
-                    if (phone || e.detail === 0) open(entry);
+                    if ((e.detail === 0)) open(entry);
                   }}
                   onDoubleClick={() => {
-                    if (!phone) open(entry);
+                    open(entry);
                   }}
                 >
                   {view === "list" ? (
                     <>
                       <KindIcon entry={meta} />
-                      <span className="truncate">{entry.name}</span>
+                      {((
+                        <span className="truncate">{entry.name}</span>
+                      ))}
                     </>
                   ) : folder ? (
                     <FolderPreview
@@ -365,6 +399,7 @@ function DeviceDirectory({
           />
         )}
       </div>
+
     </>
   );
 }

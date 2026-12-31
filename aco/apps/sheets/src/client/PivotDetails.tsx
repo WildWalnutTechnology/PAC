@@ -32,7 +32,7 @@ function readDetails({ ctl }: cmd.Ctx, target: DetailTarget) {
     const values = ctl.valuesOf(source.id);
     const ref = refName(target.c, target.r);
     const detail = pivotDetail(host, pivot, source, values, ref);
-    const fields = pivotFields(pivot.source, source, values);
+    const fields = pivotFields(pivot.source, source, values, pivot.locale);
     const result = displayValue(detail.value, host.styles[ref]?.nf).text;
     return { ...detail, source, area, fields, values, ref, result };
   } catch (error) {

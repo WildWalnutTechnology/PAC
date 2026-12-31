@@ -62,17 +62,31 @@ export function SearchModal({
   const [rangeDays, setRangeDays] = useState<0 | 1 | 7 | 30 | 90>(0);
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [sel, setSel] = useState(0);
+  const [completed, setCompleted] = useState("");
+  const [failed, setFailed] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(initialAdvanced);
   useEffect(() => {
+    setCompleted("");
+    setFailed("");
     if (!q.trim() || readDocumentLink(q)) return setHits([]);
     let live = true;
     const t = setTimeout(() => {
-      api.search(q).then((h) => live && setHits(h));
+      api.search(q).then((h) => {
+        if (!live) return;
+        setHits(h);
+        setCompleted(q);
+      }, () => {
+        if (!live) return;
+        setHits([]);
+        setFailed(q);
+      });
     }, 120);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, retry]);
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
   const hasFilters = tab !== "all" || onlyMine || !!ownerQ.trim() || !!folderQ.trim() || rangeDays > 0;
   const clearAll = () => {
@@ -146,7 +160,9 @@ export function SearchModal({
   };
 
   const ref = readDocumentLink(q);
-  const rows = ref
+  const waiting = phone && !ref && !!q.trim() && completed !== q && failed !== q;
+  const unavailable = phone && !!q.trim() && failed === q;
+  const rows = waiting || unavailable ? [] : ref
     ? [{ ...ref, title: byId.get(ref.id)?.title || ui("打开文档"), snippet: ui("在当前云电脑上打开"), doc: byId.get(ref.id) }]
     : q.trim()
     ? groupedHits.map((h) => ({ id: h.docId, blockId: blockAnchor(h.blockId, h.topicId), title: h.title, snippet: h.snippet === h.title ? "" : h.snippet, doc: byId.get(h.docId) }))
@@ -156,7 +172,11 @@ export function SearchModal({
 
   const listEl = (
     <div className="search-results">
-      {rows.length === 0 && <div className="panel-empty small">{q.trim() || hasFilters ? ui("没有找到相关内容") : ui("还没有打开过文档")}</div>}
+      {waiting && <div className="pd-empty" role="status">{ui("正在搜索…")}</div>}
+      {unavailable && <div className="pd-empty" role="alert">
+        {ui("搜索失败")}<button className="pd-button pd-retry" onClick={() => { setFailed(""); setRetry((v) => v + 1); }}>{ui("重试")}</button>
+      </div>}
+      {!waiting && !unavailable && rows.length === 0 && <div className="panel-empty small">{q.trim() || hasFilters ? ui("没有找到相关内容") : ui("还没有打开过文档")}</div>}
       {rows.map((r, i) => (
         <div
           key={`${r.id}-${r.blockId ?? "doc"}-${i}`}
@@ -188,7 +208,9 @@ export function SearchModal({
         <I.search size={18} />
         <input
           autoFocus
-          placeholder={ui("搜索")}
+          placeholder={phone ? ui("搜索文档或粘贴链接") : ui("搜索")}
+          aria-label={ui("搜索文档")}
+          enterKeyHint="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -199,6 +221,11 @@ export function SearchModal({
             if (e.key === "ArrowUp") {
               e.preventDefault();
               setSel((s) => Math.max(0, s - 1));
+            }
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && phone && advanced && filtersOpen) {
+              setFiltersOpen(false);
+              e.currentTarget.blur();
+              return;
             }
             if (e.key === "Enter" && !e.nativeEvent.isComposing && rows[sel]) {
               onOpen(rows[sel].id, rows[sel].blockId);
@@ -233,12 +260,12 @@ export function SearchModal({
       {!advanced ? (
         <>
           {(phone || !q.trim()) && (
-            <button type="button" className="search-adv-entry" onClick={() => setAdvanced(true)}>
+            <button type="button" className="search-adv-entry" onClick={() => { setAdvanced(true); setFiltersOpen(true); }}>
               <span className="search-adv-badge"><I.search size={14} /></span>
               <span>{ui("高级搜索")}</span>
             </button>
           )}
-          <div className="search-section">{q.trim() ? ui("搜索结果({0})", rows.length) : ui("最近浏览")}</div>
+          <div className="search-section">{waiting || unavailable ? ui("搜索结果") : q.trim() ? ui("搜索结果({0})", rows.length) : ui("最近浏览")}</div>
           {listEl}
           {!q.trim() && (
             <button type="button" className="search-foot" onClick={() => setAdvanced(true)}>
@@ -263,8 +290,12 @@ export function SearchModal({
               </button>
             ))}
           </div>
+          {phone && <button className="pd-button pd-filter-switch" aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(!filtersOpen)}>
+            <I.filter size={19} />{filtersOpen ? ui("查看结果") : hasFilters ? ui("修改筛选") : ui("筛选")}
+          </button>}
           <div className="search-adv-body">
-            <div className="search-adv-main">
+            {(!phone || !filtersOpen) && <div className="search-adv-main">
               {!q.trim() ? (
                 <div className="search-empty-tabs">
                   <button type="button" className={emptyTab === "viewed" ? "on" : ""} onClick={() => setEmptyTab("viewed")}>
@@ -275,11 +306,11 @@ export function SearchModal({
                   </button>
                 </div>
               ) : (
-                <div className="search-section">{ui("搜索结果({0})", rows.length)}</div>
+                <div className="search-section">{waiting || unavailable ? ui("搜索结果") : ui("搜索结果({0})", rows.length)}</div>
               )}
               {listEl}
-            </div>
-            <aside className="search-adv-filters">
+            </div>}
+            {(!phone || filtersOpen) && <aside className="search-adv-filters">
               <div className="search-filter-group">
                 <div className="search-filter-label">{ui("所有者")}</div>
                 <label className="search-filter-check">
@@ -323,7 +354,7 @@ export function SearchModal({
                   </label>
                 ))}
               </div>
-            </aside>
+            </aside>}
           </div>
         </>
       )}

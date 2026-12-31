@@ -94,7 +94,7 @@ export const NODES_V2 = {
   run: "/pac/nodes/run", // POST DeviceRunRequest -> NDJSON stream of DeviceRunEvent
 } as const;
 
-/** Local CLI (`pac`) routes: authenticated with the token in ~/.config/pac/cli.json, not a T3 session. */
+/** Local CLI (`pac`) routes authenticate with the token in ~/.config/pac/cli.json. */
 export const PAC_CLI = {
   run: "/pac/cli/run", // POST DeviceRunRequest -> NDJSON DeviceRunEvent
   devices: "/pac/cli/devices", // GET -> { devices: DeviceDetail[] }

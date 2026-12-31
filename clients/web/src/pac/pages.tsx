@@ -3,9 +3,9 @@
  * (routes/_chat.pac.$.tsx), the icon rail and the shell all read it; a page only fills in its
  * own folder's index.tsx. See README.md.
  */
-import { PhoneBotOpening } from "./bots/PhoneBotOpening";
+
 import { usePacCompact } from "./shell/pacPhone";
-import { RemoteScreenLoading } from "./remote/RemoteScreenLoading";
+import { RemoteAccessLoading, RemoteScreenLoading } from "./remote/RemoteScreenLoading";
 import { useGT } from "gt-react";
 import { type ComponentType, Suspense } from "react";
 import { pageModule, PageSlot } from "./pageModule";
@@ -34,8 +34,6 @@ export interface PacPageProps {
 type PageModule = { readonly default: ComponentType<PacPageProps> };
 type PageChunk = PacPageId | "work";
 
-const loadDesktop = () => import("./desktop").then((module) => ({ default: module.DesktopPage }));
-
 const LOADERS: Record<PageChunk, () => Promise<PageModule>> = {
   work: () =>
     import("./workspace/WorkProjectLanding").then((module) => ({
@@ -46,12 +44,12 @@ const LOADERS: Record<PageChunk, () => Promise<PageModule>> = {
   create: () => import("./create").then((module) => ({ default: module.CreateAppPage })),
   space: () => import("./space").then((module) => ({ default: module.SpacePage })),
   docs: () => import("./docs").then((module) => ({ default: module.DocsPage })),
-  desktop: loadDesktop,
+  desktop: () => import("./desktop").then((module) => ({ default: module.DesktopPage })),
   memory: () => import("./memory").then((module) => ({ default: module.MemoryPage })),
-  computers: loadDesktop,
+  computers: () => import("./settings/ComputersPage"),
   settings: () => import("./settings").then((module) => ({ default: module.SettingsPage })),
-  onboarding: loadDesktop,
-  remote: loadDesktop,
+  onboarding: () => import("./onboarding").then((module) => ({ default: module.OnboardingPage })),
+  remote: () => import("./remote").then((module) => ({ default: module.RemotePage })),
   app: () =>
     import("./desktop/StandaloneAppPage").then((module) => ({ default: module.StandaloneAppPage })),
 };
@@ -63,7 +61,12 @@ const PAGES = new Map(
 /** The initial settings panel and the route code can arrive in parallel. */
 export async function preloadPacPage(id: PageChunk): Promise<void> {
   const main = PAGES.get(id)!.preload();
-  const panel = id === "settings" ? SETTINGS_PANELS.general : null;
+  const panel =
+    id === "computers"
+      ? SETTINGS_PANELS.hardware
+      : id === "settings"
+        ? SETTINGS_PANELS.general
+        : null;
   // The project column is a second lazy boundary inside Space.
   const overview = id === "space" ? import("./space/SpaceProjectOverview").catch(() => {}) : null;
   await Promise.all([main, panel?.preload(), overview]);
@@ -108,10 +111,11 @@ function PacPageFallback(props: { readonly id: PacPageId; readonly subpath: stri
         </PacPageFrame>
       );
     case "remote":
-    case "app":
       return <RemoteScreenLoading />;
+    case "app":
+      return <RemoteAccessLoading />;
     case "bots":
-      if (compact && !isBotWorkPath(props.subpath)) return <PhoneBotOpening path={props.subpath} />;
+      {}
       if (isBotWorkPath(props.subpath)) {
         return (
           <div className="flex min-h-0 flex-1 bg-pac-base">

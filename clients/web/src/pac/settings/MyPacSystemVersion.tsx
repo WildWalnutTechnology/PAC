@@ -26,7 +26,8 @@ import {
   systemUpdateTimeoutText,
 } from "../updates/systemUpdateCopy";
 import { runSystemUpdate, UPDATE_REQUESTED, type SystemUpdatePhase } from "./systemUpdate";
-import { useSystemUpdate } from "./useSystemUpdate";
+import { RuntimeChannelSwitch } from "./RuntimeChannelSwitch";
+import { saveRuntimeChannel, useSystemUpdate } from "./useSystemUpdate";
 import { UpdateProgress as UpdateProgressBar } from "../updates/UpdateProgress";
 import { releaseLine, systemVersionView, type PacRuntimeRelease } from "./systemVersion.logic";
 import {
@@ -44,7 +45,7 @@ import { UpdateIcon, UpdateRow } from "./UpdateRows";
 export function SystemVersionBlock({ compact = false }: { readonly compact?: boolean } = {}) {
   const gt = useGT();
   const locale = useLocale();
-  const { api, source, current, phase, releases, healthy, hasDetails, reload, loading } =
+  const { api, source, current, phase, releases, channel, healthy, hasDetails, reload, loading } =
     useSystemUpdate();
   const view = systemVersionView(current, releases);
   const appRestarting = usePacAppRestarting();
@@ -159,12 +160,19 @@ export function SystemVersionBlock({ compact = false }: { readonly compact?: boo
               : view.latest
                 ? null
                 : !hasDetails
-                  ? gt`Sign in to the Pac App to see the latest version.`
+                  ? gt`Sign in to PAC to see the latest version.`
                   : gt`The account service has not named a latest version.`
         }
         status={statusText}
         action={available || waitingForIdle ? updateButton : null}
       >
+        {channel ? (
+          <RuntimeChannelSwitch
+            key={channel.computerId}
+            value={channel.value}
+            save={(next) => saveRuntimeChannel(channel.computerId, next)}
+          />
+        ) : null}
         <UpdateProgress phase={phase} />
         {view.whatsNew.length > 0 ? (
           <details className="group/notes" open={view.status === "available"}>
@@ -234,7 +242,7 @@ export function SystemVersionBlock({ compact = false }: { readonly compact?: boo
                   ? gt`This cloud computer runs the latest version.`
                   : null
                 : !hasDetails
-                  ? gt`Sign in to the Pac App to see the latest version.`
+                  ? gt`Sign in to PAC to see the latest version.`
                   : gt`The account service has not named a latest version.`
         }
         control={
@@ -247,10 +255,21 @@ export function SystemVersionBlock({ compact = false }: { readonly compact?: boo
         }
       />
 
+      {channel ? (
+        <RuntimeChannelSwitch
+          key={channel.computerId}
+          value={channel.value}
+          save={(next) => saveRuntimeChannel(channel.computerId, next)}
+        />
+      ) : null}
+
       <UpdateProgress phase={phase} />
 
       {view.whatsNew.length > 0 ? (
-        <div className="flex flex-col gap-3 border-b border-foreground/6 py-3.5">
+        <div
+          data-pac-settings-row=""
+          className="flex flex-col gap-3 border-b border-foreground/6 py-3.5"
+        >
           <span className="text-sm font-medium text-foreground">
             {view.status === "available"
               ? gt`What's new`
@@ -268,7 +287,7 @@ export function SystemVersionBlock({ compact = false }: { readonly compact?: boo
       ) : null}
 
       {view.changelog.length > 0 ? (
-        <details className="group border-b border-foreground/6 py-3">
+        <details data-pac-settings-row="" className="group border-b border-foreground/6 py-3">
           <summary className="cursor-pointer text-sm font-medium text-foreground">
             {gt`Changelog`}
             <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -302,7 +321,7 @@ function UpdateProgress(props: { readonly phase: SystemUpdatePhase }) {
   if (phase.kind === "failed") {
     return isPacApiError(phase.error) && phase.error.code === "not_managed" ? (
       <SettingsNote boxed>
-        <T>This computer's runtime is not installed by Pac, so it cannot be updated from here.</T>
+        <T>This computer's runtime is not installed by PAC, so it cannot be updated from here.</T>
       </SettingsNote>
     ) : (
       <InlineError error={phase.error} />

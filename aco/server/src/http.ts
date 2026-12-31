@@ -653,11 +653,17 @@ export const layerBrowserApiCors = Layer.unwrap(
     });
     // PAC: /pac/* routes also take PUT, PATCH and DELETE (src/pac/index.ts).
     const pacAllowedMethods = [...browserApiCorsAllowedMethods, "HEAD", "PUT", "PATCH", "DELETE"];
-    // PAC: resume authenticated event streams after a connection drop.
-    const pacAllowedHeaders = [...browserApiCorsAllowedHeaders, "last-event-id"];
+    // PAC: resume authenticated event streams and validate each part of a file download.
+    const pacAllowedHeaders = [
+      ...browserApiCorsAllowedHeaders,
+      "last-event-id",
+      "if-range",
+      "x-pac-space-grant",
+    ];
     const pacWildcardCors = HttpMiddleware.cors({
       allowedMethods: pacAllowedMethods,
       allowedHeaders: pacAllowedHeaders,
+      exposedHeaders: browserApiCorsExposedHeaders,
       maxAge: 600,
     });
     const devCors = devOrigin
@@ -676,6 +682,7 @@ export const layerBrowserApiCors = Layer.unwrap(
           credentials: true,
           allowedMethods: pacAllowedMethods,
           allowedHeaders: pacAllowedHeaders,
+          exposedHeaders: browserApiCorsExposedHeaders,
           maxAge: 600,
         })
       : undefined;

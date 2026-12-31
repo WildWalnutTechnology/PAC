@@ -10,10 +10,10 @@ import { randomUUID } from "node:crypto";
 
 import {
   createMcpServer,
+  ProjectedStore,
   readJsonBody,
   readVisitor,
   sendJson,
-  VersionedStore,
 } from "@t3tools/pac-app-sdk";
 
 import {
@@ -50,7 +50,12 @@ const DATA_DIR = process.env.PAC_DATA_DIR ?? "/data";
 const VERSION = JSON.parse(await readFile(join(here, "../../pac-app.json"), "utf8")).version;
 const EXPORT_TIMEOUT_MS = 15_000;
 
-const store = await new VersionedStore(join(DATA_DIR, "boards")).init();
+const boardMetadata = (d) => ({
+  id: d.id, title: d.title, version: d.version,
+  elementCount: (d.children ?? []).length,
+  updatedAt: d.updatedAt, updatedBy: d.updatedBy,
+});
+const store = await new ProjectedStore(join(DATA_DIR, "boards"), boardMetadata).init();
 const comments = await mindComments(DATA_DIR, getBoard);
 
 // ------------------------------------------------------------- SSE viewers
@@ -92,15 +97,10 @@ function notFound(message) {
   return Object.assign(new Error(message), { status: 404, code: "not_found" });
 }
 
-const boardMetadata = (d) => ({
-  id: d.id, title: d.title, version: d.version,
-  elementCount: (d.children ?? []).length,
-  updatedAt: d.updatedAt, updatedBy: d.updatedBy,
-});
 const library = boardSearch(() => store.list(), boardMetadata);
 async function listBoards(query = "") {
   const q = String(query ?? "").trim();
-  const all = q ? await library.search(q) : (await store.list()).map(boardMetadata);
+  const all = q ? await library.search(q) : await store.listProjected();
   all.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   return all;
 }
@@ -706,6 +706,6 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, process.env.PAC_LISTEN_HOST ?? "127.0.0.1", () => {
+server.listen(PORT, process.env.PAC_LISTEN_HOST, () => {
   console.log(`pac.board ${VERSION} listening on :${server.address().port}, data at ${DATA_DIR}`);
 });

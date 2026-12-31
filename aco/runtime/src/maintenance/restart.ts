@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Reads /proc and the environment outside Effect.
 /**
- * How this runtime can ask its own service manager for a restart: T3 installs it as the systemd
+ * The runtime can ask its service manager for a restart. The CLI installs it as the systemd
  * user unit t3code.service (Linux) or the launchd job com.t3tools.t3code.service (macOS). A system
  * unit or a dev server cannot restart itself from here.
  */

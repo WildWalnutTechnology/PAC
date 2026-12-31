@@ -1,10 +1,10 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { formatWorkingDurationLabel } from "@t3tools/client-runtime/state/models";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, useGT, useMessages } from "gt-react";
 import {
-  ChevronDownIcon,
   ChevronRightIcon,
   CheckIcon,
   CircleAlertIcon,
@@ -40,7 +40,7 @@ function Elapsed({
   );
 }
 
-function useActivityLabels(): Record<string, string> {
+export function useActivityLabels(): Record<string, string> {
   const gt = useGT();
   const m = useMessages();
   return {
@@ -232,7 +232,7 @@ export function WorkProgressCard(props: {
           className="flex w-full items-center justify-center gap-1 border-t border-border py-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           {expanded ? gt`Show less` : gt`Show all`}
-          <ChevronDownIcon aria-hidden size={13} className={cn(expanded && "rotate-180")} />
+          <PacMorphIcon name={expanded ? "down" : "right"} size={14} />
         </button>
       )}
     </article>

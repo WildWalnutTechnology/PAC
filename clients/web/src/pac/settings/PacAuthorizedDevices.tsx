@@ -1,3 +1,4 @@
+import { TouchLoading } from "../cache/PhoneLoading";
 import {
   AuthAccessReadScope,
   type AuthClientSession,
@@ -20,6 +21,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { clientDisplayLabel } from "../product";
 import { InlineError, PillButton, SettingsLine, SettingsNote } from "./ui";
 
 /** 已授权设备: the clients signed in to this computer (upstream's client sessions), revocable. */
@@ -65,12 +67,16 @@ export function PacAuthorizedDevices(props: { readonly environmentId: Environmen
   };
   return (
     <>
-      {changes.isPending && !event ? <SettingsNote>{gt`Loading…`}</SettingsNote> : null}
+      {changes.isPending && !event ? (
+        <SettingsNote>
+          <TouchLoading page />
+        </SettingsNote>
+      ) : null}
       {sessions.map((session) => {
         // oxlint-disable-next-line t3code/no-rpc-permission-bypass -- the session record names its device `client`; no RPC here.
         const { client: device } = session;
         const name =
-          device.label ??
+          clientDisplayLabel(device.label) ??
           ([device.os, device.browser].filter(Boolean).join(" · ") || gt`Unknown device`);
         const last = session.lastConnectedAt ?? session.issuedAt;
         return (

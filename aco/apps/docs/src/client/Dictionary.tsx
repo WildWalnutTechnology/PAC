@@ -1,6 +1,10 @@
 import { ui } from "./i18n.js";
+// 词典（飞书「在文档中使用词典功能」）：选中词语后点工具栏的「词典」，
+// 先看本文档词条块里的定义，再看英文释义（音标、词性、例句）和百科摘要。
+
 import React, { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { api, type DictResult } from "./api.js";
 import { Popover, useEditable } from "./ui.js";
 import { I } from "./icons.js";
 import { domSelection } from "./textSelection.js";
@@ -110,11 +114,30 @@ function docTerms(editor: Editor, q: string) {
 }
 
 export function DictPanel({ editor, query, onClose }: { editor: Editor; query: string; onClose: () => void }) {
+  const [res, setRes] = useState<DictResult | null>(null);
+  const [err, setErr] = useState("");
   const local = docTerms(editor, query);
+  useEffect(() => {
+    let live = true;
+    setRes(null);
+    setErr("");
+    api.dict(query).then((r) => live && setRes(r), (e) => live && setErr(e instanceof Error ? e.message : ui("查询失败")));
+    return () => {
+      live = false;
+    };
+  }, [query]);
+  const en = res?.english;
+  const wiki = res?.wiki;
   return (
     <div className="dict-pop" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="dict-head">
-        <span className="dict-word">{query}</span>
+        <span className="dict-word">{en?.word ?? query}</span>
+        {en?.phonetic && <span className="dict-phonetic">{en.phonetic}</span>}
+        {en?.audio && (
+          <button className="icon-btn dict-say" title={ui("朗读")} onClick={() => new Audio(en.audio).play().catch(() => {})}>
+            🔊
+          </button>
+        )}
       </div>
       {local.map((t, i) => (
         <div key={`l${i}`} className="dict-sec">
@@ -122,7 +145,31 @@ export function DictPanel({ editor, query, onClose }: { editor: Editor; query: s
           <div className="dict-def">{t.definition || ui("（未填写释义）")}</div>
         </div>
       ))}
-      {!local.length && <div className="muted small dict-empty">{ui("没有找到「{0}」的释义", query)}</div>}
+      {!res && !err && <div className="muted small dict-loading">{ui("查询中…")}</div>}
+      {err && <div className="muted small">{err}</div>}
+      {en?.meanings.map((m) => (
+        <div key={m.pos} className="dict-sec">
+          <div className="dict-label">{m.pos}</div>
+          <ol className="dict-defs">
+            {m.defs.map((d, i) => (
+              <li key={i}>
+                {d.text}
+                {d.example && <div className="dict-example">{d.example}</div>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      {wiki && (
+        <div className="dict-sec">
+          <div className="dict-label">{ui("百科")}{wiki.description ? ` · ${wiki.description}` : ""}</div>
+          <div className="dict-def">{wiki.extract.length > 280 ? `${wiki.extract.slice(0, 280)}…` : wiki.extract}</div>
+          <a className="dict-more" href={wiki.url} target="_blank" rel="noreferrer">
+            {ui("查看更多")}
+          </a>
+        </div>
+      )}
+      {res && !en && !wiki && !local.length && <div className="muted small dict-empty">{ui("没有找到「{0}」的释义", query)}</div>}
     </div>
   );
 }

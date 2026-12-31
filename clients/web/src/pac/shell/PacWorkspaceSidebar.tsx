@@ -28,14 +28,12 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope, AuthTerminalOperateScope, AuthTerminalReadScope, CommandId, EnvironmentId, ThreadId, type ContextMenuItem, type ContextMenuSource, type EditorId, type ScopedThreadRef } from "@t3tools/contracts";
 import {
-  AuthOrchestrationOperateScope,
-  CommandId,
-  EnvironmentId,
-  ThreadId,
-  type EditorId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+  remoteActionUsesScreen,
+  type PacLinkedDevice,
+  type PacRemoteWindowAction,
+} from "@t3tools/pac-contracts";
 import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { use, useRef, useState } from "react";
@@ -43,7 +41,10 @@ import { use, useRef, useState } from "react";
 import { isCommandPaletteOpen, openCommandPalette } from "../../commandPaletteBus";
 import { canShareWithGuestAtom } from "../../components/chat/guestShareAvailability";
 import { titleRegenerationToast } from "../../components/threadTitleRegenerationToast";
-import { canMarkLatestRunUnread } from "../../components/threadActionMenu.logic";
+import {
+  canMarkLatestRunUnread,
+  type ThreadActionMenuId,
+} from "../../components/threadActionMenu.logic";
 import { sidebarProviderEntriesAtom } from "../../components/Sidebar";
 import { resolveAdjacentThreadId, threadShortcutContext } from "../../components/Sidebar.logic";
 import { useSidebar } from "../../components/ui/sidebar";
@@ -102,14 +103,14 @@ import {
 import { buildPacMultiSelectMenuItems, runSelectedThreadAction } from "./pacMultiSelectMenu.logic";
 import type { SidebarThreadSummary } from "../../types";
 import { usePacNewProjectDialog } from "../newProjectDialog";
-import { usePacApisFor } from "../usePacApi";
+import { selectPacComputer, usePacApisFor } from "../usePacApi";
 import {
   WorkspaceBotDialog,
   WorkspaceLeadDialog,
   type WorkspaceBotTarget,
 } from "../bots/WorkspaceBotDialog";
 import { useBotAppNewBot } from "../bots/botAppNewBot";
-import { WORK_TASKS_SUBPATH, isBotWorkPath, pacPageOfPath } from "../pages.logic";
+import { WORK_TASKS_SUBPATH, isBotWorkPath, pacPageOfPath, pacPagePath } from "../pages.logic";
 import {
   openWorkspaceBot as showWorkspaceBot,
   openWorkspaceSpace,
@@ -121,7 +122,7 @@ import type { WorkspaceScreenTarget } from "./WorkspaceScreen";
 import { usePacWorkspaceSidebarStore } from "./workspaceSidebarStore";
 import { useChatNavigation } from "./chatNavigation";
 import { usePacCompact } from "./pacPhone";
-import { PhoneChats } from "../touch/PhoneChats";
+
 import { PhoneDrawerContext } from "../touch/navigation";
 import { navigateToThread } from "../touch/phoneThreadVisit";
 import { findPacLinkedPlace } from "../workspace/computerLink.logic";
@@ -131,8 +132,12 @@ import {
   usePacComputerLink,
   usePacComputerLinks,
 } from "../workspace/useComputerLink";
+import { savedPacEnvironments } from "../account/PacAccountHost";
 import { usePacSnapshot } from "../account/pacAccountStore";
 import { PAC_NAVIGATION_REUSE_MS } from "../cache/pacCache";
+import { prepareRemoteScreen } from "../connection/remoteScreenDirect";
+import { useOpenRemoteScreen } from "../remote/openRemoteScreen";
+import { bridgeComputerFor } from "../settings/data.logic";
 import { useAppComputerDesktop } from "./useAppComputerDesktop";
 import { usePacSidebarThreads } from "./usePacSidebarThreads";
 import {
@@ -143,6 +148,11 @@ import {
 } from "./PacWorkspacePanel";
 import { deviceGroupPhase, useSidebarDeviceChecks } from "./useSidebarDeviceChecks";
 import {
+  buildWorkComputerActionItems,
+  resolveWorkComputerCapabilities,
+  type WorkComputerActionId,
+} from "./workComputerActions.logic";
+import {
   buildPacProjectMenuItems,
   PAC_EDITOR_LABEL_BY_ID,
   resolvePacProjectPaths,
@@ -151,6 +161,7 @@ import { pacShortcutLabel } from "./relativeTime.logic";
 import {
   pacProjectKey,
   pacThreadKey,
+  resolvePacThreadAttention,
   resolvePacThreadStatus,
   type PacComputer,
 } from "./workspaceSidebar.logic";
@@ -220,6 +231,7 @@ function registerPacSidebarCommands(
 }
 
 interface ThreadMenuRequest {
+  readonly fork?: (() => void) | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly position: { readonly x: number; readonly y: number };
   readonly nonce: number;
@@ -233,9 +245,10 @@ function ThreadMenuHost(props: {
   readonly request: ThreadMenuRequest;
   readonly onStartRename: (threadRef: ScopedThreadRef) => void;
 }) {
-  const { threadRef, position } = props.request;
+  const gt = useGT();
+  const { threadRef, position, fork } = props.request;
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(threadRef.environmentId));
-  const { openMenu } = useThreadActionMenu({
+  const { openMenu, readMenu } = useThreadActionMenu({
     threadRef,
     projectCwd: null,
     onStartRename: () => props.onStartRename(threadRef),
@@ -246,7 +259,30 @@ function ThreadMenuHost(props: {
     // Strict mode attaches the ref twice; the menu opens once.
     if (node === null || opened.current) return;
     opened.current = true;
-    openMenu(position);
+    const canFork = () =>
+      readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+    if (!fork || !canFork()) return openMenu(position);
+    const api = readLocalApi();
+    const menu = readMenu();
+    if (!api || !menu) return openMenu(position);
+    const items: ContextMenuItem<ThreadActionMenuId | "work-fork">[] = [
+      {
+        id: "work-fork",
+        label: (gt({ context: "PAC sidebar: fork a session" })`Fork session`),
+        icon: "git-branch",
+      },
+      ...menu.items,
+    ];
+    const inWorkspace = captureThreadWorkspace();
+    void (async () => {
+      const clicked = await settlePromise(() => api.contextMenu.show(items, position));
+      if (clicked._tag === "Failure" || clicked.value === null || !inWorkspace(threadRef)) return;
+      if (clicked.value === "work-fork") {
+        if (canFork()) fork();
+        return;
+      }
+      await menu.run(clicked.value);
+    })();
   });
   return <span ref={openOnMount} hidden />;
 }
@@ -274,9 +310,7 @@ export function PacWorkspaceSidebar({
   const compact = usePacCompact();
   const Panel =
     panel ??
-    (compact && !projectsOnly && !spaceProject
-      ? PhoneChats
-      : PacWorkspacePanel<EnvironmentProject, SidebarThreadSummary>);
+    ((PacWorkspacePanel<EnvironmentProject, SidebarThreadSummary>));
   const { isMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const closeDrawer = use(PhoneDrawerContext)?.close;
   const tasksActive = useLocation({
@@ -496,7 +530,8 @@ export function PacWorkspaceSidebar({
   const deviceLink = usePacComputerLink(currentComputer?.id ?? null, PAC_NAVIGATION_REUSE_MS);
   const localDeviceSlug = deviceLink.devices.find((device) => device.isLocal)?.slug;
   const links = usePacComputerLinks();
-  const localNode = usePacSnapshot()?.deviceNode ?? null;
+  const snapshot = usePacSnapshot();
+  const localNode = snapshot?.deviceNode ?? null;
   const localHostname = localNode?.hostname;
   const linkedProjects = projects.flatMap((project) => {
     const place = findPacLinkedPlace(links[project.environmentId], project.workspaceRoot);
@@ -523,7 +558,12 @@ export function PacWorkspaceSidebar({
     PacComputer & { phase: ReturnType<typeof deviceGroupPhase> }
   >();
   const desktop = useAppComputerDesktop();
+  const openRemoteScreen = useOpenRemoteScreen();
   const screenTargets = new Map<string, WorkspaceScreenTarget>();
+  const linkedEntryByGroup = new Map<
+    string,
+    { readonly environmentId: EnvironmentId; readonly device: PacLinkedDevice }
+  >();
   const hostsByDeviceGroup = new Map<string, Set<EnvironmentId>>();
   const computerIdByProjectKey = new Map<string, string>();
   for (const { environmentId, device } of linkedDevices) {
@@ -561,6 +601,10 @@ export function PacWorkspaceSidebar({
           ? { threadRef: desktop.panelThread }
           : {}),
       });
+      linkedEntryByGroup.set(groupId, {
+        environmentId,
+        device: deviceChecks.device(environmentId, device.id) ?? device,
+      });
     }
   }
   for (const { project, place } of linkedProjects) {
@@ -588,6 +632,8 @@ export function PacWorkspaceSidebar({
   };
 
   const resolveStatus = (thread: SidebarThreadSummary) => resolvePacThreadStatus(withVisit(thread));
+  const resolveAttention = (thread: SidebarThreadSummary, todo: boolean) =>
+    resolvePacThreadAttention(withVisit(thread), todo);
 
   const startNewThread = useStableCallback(() => {
     closeDrawer?.();
@@ -630,8 +676,10 @@ export function PacWorkspaceSidebar({
     environmentId: string,
     threadId: string,
     position: { readonly x: number; readonly y: number },
+    fork?: () => void,
   ) => {
     setMenuRequest((current) => ({
+      fork,
       threadRef: toThreadRef(environmentId, threadId),
       position,
       nonce: (current?.nonce ?? 0) + 1,
@@ -829,6 +877,7 @@ export function PacWorkspaceSidebar({
             workspaceRoot: copyPath,
             environmentLabel,
           };
+          const unloadedThreadCount = readUnloadedThreadCount([member], allThreads);
           const { projectThreads, confirmationMessage } = planProjectRemoval(
             {
               members: [member],
@@ -836,12 +885,14 @@ export function PacWorkspaceSidebar({
               hasOtherMembers: false,
               displayName: project.title,
               threads: allThreads,
-              unloadedThreadCount: readUnloadedThreadCount([member], allThreads),
+              unloadedThreadCount,
             },
             resolveMessage,
           );
+          let message = confirmationMessage;
+
           const confirmed = await settlePromise(() =>
-            api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+            api.dialogs.confirm(message, { variant: "destructive" }),
           );
           if (confirmed._tag === "Failure" || !confirmed.value || !inWorkspace(project)) return;
           const result = await deleteProject({
@@ -1157,6 +1208,120 @@ export function PacWorkspaceSidebar({
     })();
   };
 
+  const deviceReconnectByGroup = new Map(
+    [...hostsByDeviceGroup].flatMap(([groupId, hosts]) =>
+      [...hosts].some((id) => availableHosts.has(id))
+        ? [[groupId, () => deviceChecks.retry(hosts)] as const]
+        : [],
+    ),
+  );
+
+  const resolveComputerCapabilities = (computer: PacComputer) => {
+    const entry = linkedEntryByGroup.get(computer.id);
+    if (entry) {
+      const canOpenTerminal =
+        readEnvironmentScope(entry.environmentId, AuthOrchestrationOperateScope) &&
+        readEnvironmentScope(entry.environmentId, AuthTerminalReadScope) &&
+        readEnvironmentScope(entry.environmentId, AuthTerminalOperateScope);
+      return resolveWorkComputerCapabilities({
+        computer,
+        linkedDevice: { device: entry.device, canOpenTerminal },
+        canReconnect: deviceReconnectByGroup.has(computer.id),
+        canManageDevices: true,
+      });
+    }
+    return resolveWorkComputerCapabilities({
+      computer,
+      linkedDevice: null,
+      canOpenDesktop: true,
+      canManageDevices: true,
+    });
+  };
+
+  const runComputerAction = (
+    computer: PacComputer,
+    action: WorkComputerActionId,
+    event?: { readonly timeStamp: number },
+  ) => {
+    switch (action) {
+      case "remote-control":
+      case "view-only":
+      case "transfer-files":
+      case "remote-terminal": {
+        const entry = linkedEntryByGroup.get(computer.id);
+        if (!entry) return;
+        const remoteAction: PacRemoteWindowAction =
+          action === "remote-control"
+            ? "control"
+            : action === "view-only"
+              ? "view"
+              : action === "transfer-files"
+                ? "files"
+                : "terminal";
+        if (remoteActionUsesScreen(remoteAction)) {
+          const bridgeComputerId = snapshot
+            ? (bridgeComputerFor(
+                entry.environmentId,
+                savedPacEnvironments(environments),
+                snapshot.computers,
+              )?.id ?? null)
+            : null;
+          prepareRemoteScreen(bridgeComputerId, entry.device.id);
+        }
+        const canPrepare =
+          deviceChecks.canPrepareScreen(entry.environmentId) ||
+          links[entry.environmentId]?.canPrepareScreen === true;
+        const probeApi = canPrepare ? (availableHosts.get(entry.environmentId) ?? null) : null;
+        openRemoteScreen(
+          {
+            environmentId: entry.environmentId,
+            deviceId: entry.device.id,
+            slug: entry.device.slug,
+            name: entry.device.name,
+            ...(remoteAction === "control" ? {} : { action: remoteAction }),
+            ...(event ? { clickedAt: performance.timeOrigin + event.timeStamp } : {}),
+          },
+          probeApi,
+        );
+        if (isMobile) setOpenMobile(false);
+        return;
+      }
+      case "open-desktop":
+        if (isMobile) setOpenMobile(false);
+        desktop.open(computer.id);
+        return;
+      case "check-again":
+        deviceReconnectByGroup.get(computer.id)?.();
+        return;
+      case "manage-devices": {
+        const targetEnvId = linkedEntryByGroup.get(computer.id)?.environmentId ?? computer.id;
+        if (enteredId === null || enteredId === targetEnvId) selectPacComputer(targetEnvId);
+        if (isMobile) setOpenMobile(false);
+        void router.navigate({ to: pacPagePath("computers") });
+        return;
+      }
+    }
+  };
+
+  const openComputerMenu = (
+    computer: PacComputer,
+    position: { readonly x: number; readonly y: number },
+    source: ContextMenuSource,
+  ) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const items = buildWorkComputerActionItems(
+      resolveComputerCapabilities(computer),
+      resolveMessage,
+    );
+    if (items.length === 0) return;
+    void (async () => {
+      const clicked = await settlePromise(() => api.contextMenu.show(items, position, source));
+      if (clicked._tag === "Failure" || clicked.value === null) return;
+      runComputerAction(computer, clicked.value);
+    })();
+  };
+
   return (
     <div
       ref={spaceProject ? undefined : commandsRef}
@@ -1242,15 +1407,12 @@ export function PacWorkspaceSidebar({
         computers={[...computers, ...deviceComputers.values()]}
         providerEntriesByEnvironment={providerEntriesByEnvironment}
         computerIdByProjectKey={computerIdByProjectKey}
-        deviceReconnectByGroup={
-          new Map(
-            [...hostsByDeviceGroup].flatMap(([groupId, hosts]) =>
-              [...hosts].some((id) => availableHosts.has(id))
-                ? [[groupId, () => deviceChecks.retry(hosts)] as const]
-                : [],
-            ),
-          )
-        }
+        deviceReconnectByGroup={deviceReconnectByGroup}
+        workComputerActions={{
+          getCapabilities: resolveComputerCapabilities,
+          onAction: runComputerAction,
+          onContextMenu: openComputerMenu,
+        }}
         scratchProjectKeys={scratchProjectKeys}
         deviceByProjectKey={deviceByProjectKey}
         onSetPinned={async (thread, pinned) => {
@@ -1475,6 +1637,7 @@ export function PacWorkspaceSidebar({
         renamingThreadKey={renamingThreadKey}
         renamingProjectKey={renamingProjectKey}
         resolveStatus={resolveStatus}
+        resolveAttention={resolveAttention}
         onNewThread={startNewThread}
         onNewProject={(target, onSpaceCreated) => {
           const { open } = usePacNewProjectDialog.getState();

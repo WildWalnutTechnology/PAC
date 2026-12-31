@@ -1,8 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Reads local hostname and project Git status/history.
+import { BotInvitations } from "./botInvitations.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodeUtil from "node:util";
 import {
+  isProjectLayoutSnapshot,
   MAX_WORK_FOLLOWUPS,
   WORK_SUMMARY_VERSION,
   SPACE,
@@ -20,6 +22,8 @@ import {
   type PacRuntimeContext,
 } from "../module.ts";
 import { isRecord, PacHttpError, readJson } from "../util.ts";
+import { spaceIdentityRoutes, type SpaceIdentityOptions } from "./identity.ts";
+import { FactoryService, factoryRoutes } from "../factory/service.ts";
 import { federateSpaces } from "./federation.ts";
 import { parseCommitLine, SpaceGitService } from "./gitRepo.ts";
 import { spaceTurnContext } from "./supervisor/turnContext.ts";
@@ -89,6 +93,7 @@ export interface SpaceBotSessions {
     tools: readonly string[],
   ): { text: string; supervisor: boolean };
   isSupervisor?(project: PacProject, botId: string): boolean;
+  forgetSupervisorThread?(projectId: string, botId: string, thread: string): void;
   runSupervisorTool?(
     project: PacProject,
     botId: string,
@@ -100,7 +105,9 @@ export interface SpaceBotSessions {
   assignSession(project: PacProject, threadId: string, botId: string): boolean;
 }
 
-export function createSpaceModule(): PacModule {
+export function createSpaceModule(options: SpaceIdentityOptions = {}): PacModule {
+  let invitations: BotInvitations | undefined;
+  let factory: FactoryService | undefined;
   let map: WorkMap | undefined;
   let removeGuide: (() => void) | undefined;
   const workMap = () => {
@@ -221,6 +228,9 @@ export function createSpaceModule(): PacModule {
         runSupervisorTool(project, botId, thread, name, run) {
           return workMap().supervisor.runTool(project, botId, thread, name, run);
         },
+        forgetSupervisorThread(projectId, botId, thread) {
+          workMap().collaboration.forgetSupervisorThread(projectId, botId, thread);
+        },
         isSupervisor(project, botId) {
           return workMap().lead(project) === botId;
         },
@@ -232,10 +242,22 @@ export function createSpaceModule(): PacModule {
         },
       } satisfies SpaceBotSessions);
     },
-    async activate() {
+    async activate(ctx) {
       workMap();
+      factory = new FactoryService(ctx, space());
+      factory.activate();
+      invitations = new BotInvitations(ctx, workMap(), space());
+      invitations.start();
+    },
+    async drain() {
+      await invitations?.stop();
+      await factory?.drain();
     },
     async stop() {
+      await invitations?.stop();
+      invitations = undefined;
+      await factory?.close();
+      factory = undefined;
       removeGuide?.();
       map?.close();
       map = undefined;
@@ -291,9 +313,10 @@ export function createSpaceModule(): PacModule {
         },
       },
     ],
-    routes: () =>
-      federateSpaces(
+    routes: () => {
+      const routes = federateSpaces(
         [
+          ...factoryRoutes(() => factory),
           ...(["GET", "POST"] as const).map((method): import("../module.ts").PacHttpRoute => ({
             method,
             auth: "session",
@@ -318,6 +341,11 @@ export function createSpaceModule(): PacModule {
                     sandboxError,
                   });
                 }
+                const message = url.searchParams.get("invitation");
+                if (message && invitations)
+                  return json(
+                    invitations.read(project, message, url.searchParams.get("botId") ?? ""),
+                  );
                 const botId = url.searchParams.get("botId");
                 return json(
                   botId === null
@@ -354,6 +382,14 @@ export function createSpaceModule(): PacModule {
                 });
               if (data.kind === "team" || data.kind === "unassign")
                 return json(collaboration.edit(project, data));
+              if (data.kind === "invite" && invitations)
+                return json(
+                  await invitations.register(
+                    project,
+                    data,
+                    id ? space().assertEditorAccess(actor, id).id : null,
+                  ),
+                );
               if (data.kind === "send") return json(await collaboration.send(project, data));
               throw new PacHttpError(400, "invalid_argument", "Unknown Space operation.");
             },
@@ -585,6 +621,31 @@ export function createSpaceModule(): PacModule {
         ],
         space,
         relay,
-      ),
+      );
+      // Personal layout is never routed through a shared project's relay.
+      for (const method of ["GET", "POST"] as const) {
+        routes.push({
+          method,
+          path: SPACE.layout,
+          auth: "session",
+          async handle(request, { sessionId, caller }) {
+            const actor = principal(sessionId);
+            if (
+              caller.kind !== "user" ||
+              caller.threadId ||
+              caller.botId ||
+              !actor.startsWith("space-account-v1:")
+            )
+              throw new PacHttpError(403, "forbidden", "Verified account required.");
+            if (method === "GET") return json(space().projectLayout(actor));
+            const body = await readJson<unknown>(request);
+            if (!isProjectLayoutSnapshot(body))
+              throw new PacHttpError(400, "invalid_argument", "Invalid project groups.");
+            return json(space().saveProjectLayout(actor, body));
+          },
+        });
+      }
+      return spaceIdentityRoutes(routes, options);
+    },
   };
 }

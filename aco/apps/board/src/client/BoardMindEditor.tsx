@@ -26,7 +26,8 @@ export function MindPicker({ maps, open }: { maps: Topic[]; open: (id: string) =
 type Message = { text: string; action?: Parameters<MindHost["toast"]>[2] };
 type State = { current: Topic; past: Topic[]; future: Topic[] };
 
-export function BoardMindEditor({ root, channel, close, save, boardId, target, targetRev, commentsRev, flush, onSelected, recovered, acknowledge }: {
+export function BoardMindEditor({ phone, root, channel, close, save, boardId, target, targetRev, commentsRev, flush, onSelected, recovered, acknowledge }: {
+  phone: boolean;
   channel: MindChannel;
   recovered: MapHistory["recovered"];
   acknowledge: () => void;
@@ -106,7 +107,7 @@ export function BoardMindEditor({ root, channel, close, save, boardId, target, t
   return (
     <div className="board-mind-note" data-board-block-ui="" data-mind-editor="">
       <MindEditor root={root} readOnly={false} host={{
-        history, toast, pins, comment, presence: { peers, report: channel.report }, onSelected, exit: close, closeBoard: close, target, targetRev,
+        phone, history, toast, pins, comment, presence: { peers, report: channel.report }, onSelected, exit: close, closeBoard: close, target, targetRev,
         copyLink: (item) => {
           const ref = boardId + "#mind-" + root.id + "." + item.id;
           return "[" + ui("思维笔记") + "](pac-app:pac.board?target=" + encodeURIComponent(ref) + ")";

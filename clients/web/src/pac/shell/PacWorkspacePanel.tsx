@@ -1,3 +1,4 @@
+
 import type { SpaceSummary } from "@t3tools/pac-contracts";
 import { AgentStrip, WorkspaceThreadFamily } from "./AgentStrip";
 import { SpaceSidebar } from "../space/SpaceSidebar";
@@ -25,7 +26,7 @@ import {
   type SidebarHistory,
 } from "./SidebarRows";
 import { ProjectBotCollapsedAvatars } from "../bots/ProjectBotRows";
-import { PacSidebarAddButton } from "./PacSidebarAddButton";
+
 import {
   useWorkspaceBots,
   WorkspaceLead,
@@ -37,6 +38,8 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import {
+  lazy,
+  Suspense,
   useState,
   useRef,
   useImperativeHandle,
@@ -70,6 +73,7 @@ import {
   PacLocalTag,
   pacConnectionTone,
   usePacConnectionLabel,
+  type WorkComputerActions,
 } from "./PacComputerFilter";
 import {
   PacBranchConnectorList,
@@ -88,7 +92,9 @@ import { useThreadTodoStore } from "~/threadTodoStore";
 
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderSettledShelf";
 import { ProjectId, type EnvironmentId } from "@t3tools/contracts";
-import type { WorkspaceScreenTarget } from "./WorkspaceScreen";
+import { useOpenWorkspaceScreen, type WorkspaceScreenTarget } from "./WorkspaceScreen";
+import { ScreenPreviewActions } from "./ScreenPreviewActions";
+import { LocalScreenPreview } from "./LocalScreenPreview";
 import { LiveDesktopThumbnail } from "../desktop/LiveDesktopThumbnail";
 import { PacSidebarToolbar, ToolbarButton } from "./PacSidebarToolbar";
 import { useItemMenuGesture } from "../touch/useItemMenuGesture";
@@ -101,6 +107,7 @@ import { ChevronIcon, ComputerIcon, FilesIcon, FolderPlusIcon, PinIcon, PlusIcon
 import {
   buildPacChatModel,
   buildPacSidebarModel,
+  canForkPacThread,
   nextPacVisibleCount,
   PAC_CHAT_SECTION_KEY,
   PAC_PINNED_SECTION_KEY,
@@ -110,6 +117,7 @@ import {
   pacThreadKey,
   resolvePacThreadModelKinds,
   resolvePacThreadProviderStack,
+  type PacAttention,
   type PacComputer,
   type PacProjectNode,
   type PacSidebarProject,
@@ -176,6 +184,7 @@ export interface PacWorkspacePanelProps<P extends PacSidebarProject, T extends P
   readonly computerIdByProjectKey?: ReadonlyMap<string, string>;
   readonly screenTargets?: ReadonlyMap<string, WorkspaceScreenTarget>;
   readonly deviceReconnectByGroup?: ReadonlyMap<string, () => void>;
+  readonly workComputerActions?: WorkComputerActions | undefined;
   readonly onSetPinned?: (thread: T, pinned: boolean) => Promise<boolean>;
   readonly onMoveConversation?: (
     thread: T,
@@ -216,6 +225,7 @@ export interface PacWorkspacePanelProps<P extends PacSidebarProject, T extends P
   readonly renamingThreadKey: string | null;
   readonly renamingProjectKey?: string | null;
   readonly resolveStatus: (thread: T) => PacThreadStatus;
+  readonly resolveAttention?: (thread: T, todo: boolean) => PacAttention | null;
   readonly onNewThread: () => void;
   readonly onNewProject: (
     target?: WorkSectionTarget,
@@ -223,7 +233,9 @@ export interface PacWorkspacePanelProps<P extends PacSidebarProject, T extends P
   ) => void;
   readonly onCollapse: () => void;
   readonly onOpenThread: PacThreadRowProps["onOpen"];
-  readonly onThreadMenu: PacThreadRowProps["onMenu"];
+  readonly onThreadMenu: (
+    ...args: [...Parameters<PacThreadRowProps["onMenu"]>, fork?: () => void]
+  ) => void;
   readonly onMultiThreadMenu?: (
     threadKeys: readonly string[],
     position: { readonly x: number; readonly y: number },
@@ -567,7 +579,13 @@ interface ProjectReorderBindings {
   };
 }
 
-function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThread>(props: {
+export function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThread>(props: {
+  readonly phone?: {
+    readonly open: () => void;
+    readonly actions: ReactNode;
+    readonly visible: boolean;
+    readonly observe: (element: HTMLElement | null) => void | (() => void);
+  };
   readonly node: PacProjectNode<P, T>;
   readonly dropProps?: ReturnType<typeof targetProps> | undefined;
   readonly reorder?: ProjectReorderBindings | undefined;
@@ -642,13 +660,24 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
   const activeRootIsRunning = activeStatus === "running" || activeStatus === "background";
   const containsActive = activeGroup !== undefined || Boolean(props.draftNode);
 
-  const { lead, members, pending } = useWorkspaceBots(props.bots ? node.project : undefined);
+  const deferred =
+    !!props.phone && !props.phone.visible && !!props.bots && !!node.project.workspaceRoot;
+  const {
+    lead,
+    members,
+    pending: loadingBots,
+    retry,
+  } = useWorkspaceBots(props.bots ? node.project : undefined, deferred);
+  // A card with no team lookup must use the empty lead and its shorter header.
+  const pending = !!props.bots && !!node.project.workspaceRoot && (loadingBots || deferred);
   const openBot = (id: string) => props.bots?.onOpen(node.project, id);
   const selectedBotId = props.bots?.selectedBotId;
   const canManageBots =
     !!node.project.workspaceRoot && !offline && props.bots?.canManage?.(node.project) !== false;
   const manageLead =
-    props.bots?.onLead && canManageBots ? () => props.bots?.onLead?.(node.project) : undefined;
+    props.bots?.onLead && canManageBots && !pending && !retry
+      ? () => props.bots?.onLead?.(node.project)
+      : undefined;
   const hideBadge = props.work && !compact;
   const srComputerName = props.device
     ? props.device.isLocal
@@ -660,11 +689,17 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
         : node.computer.label
       : null;
 
-  const hasSessions = Boolean(props.draftNode) || groups.length > 0 || node.hiddenCount > 0;
+  const hasSessions =
+    Boolean(props.draftNode) ||
+    groups.length > 0 ||
+    node.hiddenCount > 0 ||
+    Boolean(props.phone && props.history);
 
   return (
     <li
       className="min-w-0"
+      ref={props.phone?.observe}
+      data-phone-team-deferred={deferred ? "" : undefined}
       data-pac-work-card={props.work ? "" : undefined}
       data-pac-folder-card=""
       data-pac-folder-active={containsActive ? "true" : undefined}
@@ -681,7 +716,12 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
             onOpen={openBot}
           />
         ) : props.work ? (
-          <EmptyWorkspaceLead pending={pending} onClick={manageLead} />
+          <EmptyWorkspaceLead
+            pending={pending}
+            onClick={manageLead}
+            phone={!!props.phone}
+            retry={retry}
+          />
         ) : null}
         {props.renaming ? (
           <div data-pac-folder-tab="" data-pac-project-key={node.key}>
@@ -712,7 +752,7 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
             render={
               <button
                 type="button"
-                aria-expanded={node.expanded}
+                aria-expanded={props.phone ? undefined : node.expanded}
                 aria-description={warning}
                 data-pac-folder-tab=""
                 className={cn(
@@ -722,13 +762,15 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
                 data-pac-project-key={node.key}
                 {...props.reorder?.handleProps}
                 {...(props.onMenu ? gesture.bind(node.project, true) : {})}
-                onClick={() => props.onToggle(node.key, node.expanded)}
+                onClick={props.phone?.open ?? (() => props.onToggle(node.key, node.expanded))}
               >
-                <ChevronIcon
-                  direction={node.expanded ? "down" : "right"}
-                  size={13}
-                  className="shrink-0 text-sidebar-foreground/50"
-                />
+                {!props.phone && (
+                  <ChevronIcon
+                    direction={node.expanded ? "down" : "right"}
+                    size={13}
+                    className="shrink-0 text-sidebar-foreground/50"
+                  />
+                )}
                 <span
                   className={cn(
                     "min-w-0 truncate text-sm leading-5 font-semibold",
@@ -736,7 +778,11 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
                     offline ? "text-sidebar-muted-foreground" : "text-sidebar-foreground",
                   )}
                 >
-                  {node.project.title}
+                  {props.phone ? (
+                    node.project.title
+                  ) : (
+                    node.project.title
+                  )}
                 </span>
                 {warning && (
                   <TriangleAlertIcon
@@ -763,6 +809,17 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
               </button>
             }
           />
+        )}
+        {props.phone && (
+          <button
+            type="button"
+            aria-expanded={node.expanded}
+            aria-label={(node.expanded ? gt`Collapse` : gt`Expand`) + " · " + node.project.title}
+            className="flex size-11 shrink-0 self-center items-center justify-start rounded-lg ps-1.25 text-sidebar-muted-foreground active:bg-sidebar-row-hover"
+            onClick={() => props.onToggle(node.key, node.expanded)}
+          >
+            <ChevronIcon direction={node.expanded ? "down" : "right"} size={18} />
+          </button>
         )}
         <PacFolderCurveSvg />
         <div data-pac-folder-pocket="">
@@ -795,11 +852,12 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
               <ComputerIcon machine="desktop" size={16} />
             </button>
           )}
-          {props.onNewThreadInProject || props.onNewQuickChatInProject ? (
+          {props.phone || props.onNewThreadInProject || props.onNewQuickChatInProject ? (
             <PacProjectAddMenu
+              phoneActions={props.phone?.actions}
               projectTitle={node.project.title}
               onMore={
-                compact && props.onMenu ? (point) => props.onMenu?.(node.project, point) : undefined
+                (undefined)
               }
               onNewConversation={
                 props.onNewThreadInProject ? () => props.onNewThreadInProject?.(node) : undefined
@@ -849,7 +907,7 @@ function ProjectFolderCard<P extends PacSidebarProject, T extends PacSidebarThre
                 <ProjectFolderBranchGroup
                   key={pacThreadKey(group.root)}
                   group={group}
-                  work={props.work}
+                  work={props.work && !props.phone}
                   activeThreadKey={props.activeThreadKey}
                   activeRootKey={activeRootKey}
                   resolveStatus={props.resolveStatus}
@@ -999,6 +1057,57 @@ function ProjectRow<P extends PacSidebarProject, T extends PacSidebarThread>(pro
   );
 }
 
+const DeviceScreen = lazy(() =>
+  import("../remote").then((module) => ({ default: module.DeviceScreen })),
+);
+
+function RemoteDevicePreview({
+  screen,
+  onControl,
+}: {
+  screen: Extract<WorkspaceScreenTarget, { kind: "device" }>;
+  onControl?: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const [playing, setPlaying] = useState(false);
+  return (
+    <div className="relative grid aspect-video w-full place-items-center overflow-hidden bg-sidebar-foreground/4">
+      {playing && screen.slug ? (
+        <Suspense fallback={<span>{gt`Connecting…`}</span>}>
+          <DeviceScreen
+            embedded
+            thumbnail
+            slug={screen.slug}
+            panelDeviceId={screen.deviceId}
+            environmentId={screen.environmentId}
+            onClose={() => setPlaying(false)}
+          />
+        </Suspense>
+      ) : (
+        <button
+          type="button"
+          className="pac-sidebar-row text-sm hover:bg-sidebar-row-hover"
+          onClick={() => setPlaying(true)}
+        >
+          {gt`View screen of ${{ device: screen.computer.label }}`}
+        </button>
+      )}
+      <div className="absolute right-2 bottom-2">
+        <ScreenPreviewActions
+          onControl={
+            onControl &&
+            (() => {
+              setPlaying(false);
+              onControl();
+            })
+          }
+          onStop={playing ? () => setPlaying(false) : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ComputerGroup(props: {
   readonly work?: boolean;
   readonly computer: PacComputer;
@@ -1014,7 +1123,25 @@ function ComputerGroup(props: {
   const gt = useGT();
   const connectionLabel = usePacConnectionLabel();
   const { computer } = props;
-  const preview = props.showPreview ? props.preview : undefined;
+  const openScreen = useOpenWorkspaceScreen();
+  const { screen } = props;
+  const showPreview = props.showPreview ?? true;
+  const onControl = showPreview && screen && openScreen ? () => openScreen(screen) : undefined;
+  const preview = !showPreview ? undefined : computer.isLocal ? (
+    <LocalScreenPreview
+      compact
+      deviceId={screen?.kind === "device" ? screen.deviceId : undefined}
+      onControl={onControl}
+    />
+  ) : screen?.kind === "device" && screen.slug ? (
+    <RemoteDevicePreview
+      key={JSON.stringify([screen.environmentId, screen.deviceId])}
+      screen={screen}
+      onControl={onControl}
+    />
+  ) : (
+    props.preview
+  );
   const showReconnect = computer.phase === "check-failed" && props.onReconnect !== undefined;
   return (
     <li className="min-w-0 overflow-hidden rounded-pac-card border border-sidebar-border bg-sidebar-control-surface">
@@ -1056,9 +1183,21 @@ function ComputerGroup(props: {
               className="col-start-3 row-start-1 shrink-0 text-sidebar-muted-foreground"
             />
           </button>
+          {!preview && !props.collapsed && onControl && (
+            <div className="mr-2">
+              <ScreenPreviewActions onControl={onControl} />
+            </div>
+          )}
         </div>
         {!props.collapsed && preview && (
-          <div className="relative mx-2 mb-2 overflow-hidden rounded-lg">{preview}</div>
+          <div className="relative mx-2 mb-2 overflow-hidden rounded-lg">
+            {preview}
+            {!computer.isLocal && screen?.kind !== "device" && onControl && (
+              <div className="absolute right-2 bottom-2">
+                <ScreenPreviewActions onControl={onControl} />
+              </div>
+            )}
+          </div>
         )}
         {showReconnect ? (
           <div className="px-3 pb-2 ps-11">
@@ -1094,7 +1233,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
   const [computerCardsEnabled] = useSidebarComputerCardsSetting();
   const compact = usePacCompact();
   const touch = usePaperTouch();
-  const showComputerCards = !touch && !props.spaceProject && computerCardsEnabled;
+  const showComputerCards = (!props.spaceProject) && computerCardsEnabled;
   const projectSection = SECTION_PROJECTS;
   const preferredGrouping = usePacWorkspaceSidebarStore((store) => store.grouping);
   const grouping = props.spaceProject || props.workGroups ? "project" : preferredGrouping;
@@ -1147,8 +1286,8 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
   const [filterOpen, setFilterOpen] = useState(false);
 
   const rowHeight = useMediaQuery("(pointer: coarse)") ? 44 : 36;
-  // Match the two-line compact header in touchPages.css when estimating offscreen cards.
-  const folderHeader = compact ? 60 : 48;
+  // Match the two-line compact header in pacWorkspaceFolder.css when estimating offscreen cards.
+  const folderHeader = (48);
   const chatView = !props.projectsOnly && !props.spaceProject;
   const rows = props.listedThreads ?? props.threads;
   const chatHost = chatView ? props.appComputer?.environmentId : undefined;
@@ -1279,6 +1418,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
     environmentId: string,
     threadId: string,
     position: { readonly x: number; readonly y: number },
+    fork?: () => void,
   ) => {
     if (
       activeSelectedThreadKeys.length > 1 &&
@@ -1291,7 +1431,8 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
     if (selectedThreadKeys.size > 0 && !selectedThreadKeys.has(key)) {
       clearThreadSelection();
     }
-    props.onThreadMenu(environmentId, threadId, position);
+
+    props.onThreadMenu(environmentId, threadId, position, fork);
   };
   const reorderProject = (sourceKey: string, targetKey: string, after: boolean) => {
     if (sourceKey === targetKey) return;
@@ -1403,6 +1544,10 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
   const threadRow = (thread: T, group: string, nested = false) => {
     const key = pacThreadKey(thread);
     const activityAt = resolveThreadActivityTimestamp(thread);
+    const fork =
+      canForkPacThread(thread) && props.onForkThread
+        ? () => props.onForkThread?.(thread)
+        : undefined;
     return (
       <PacThreadRow
         key={key}
@@ -1430,7 +1575,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
         renaming={key === props.renamingThreadKey}
         onOpen={props.onOpenThread}
         onSelect={(event, envId, tId) => handleThreadSelect(event, key, envId, tId)}
-        onMenu={(envId, tId, position) => handleThreadMenu(key, envId, tId, position)}
+        onMenu={(envId, tId, position) => handleThreadMenu(key, envId, tId, position, fork)}
         onRenameCommit={props.onRenameCommit}
         onRenameCancel={props.onRenameCancel}
       />
@@ -1481,6 +1626,10 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
         : resolvePacThreadProviderStack(thread)
             .map((instanceId) => envProviders.get(instanceId))
             .filter((entry): entry is SidebarProviderEntry => entry !== undefined);
+    const fork =
+      !options.isBranch && ((canForkPacThread(thread))) && props.onForkThread
+        ? () => props.onForkThread?.(thread)
+        : undefined;
     return (
       <PacThreadRow
         key={key}
@@ -1516,15 +1665,13 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
         renaming={key === props.renamingThreadKey}
         onOpen={props.onOpenThread}
         onSelect={(event, envId, tId) => handleThreadSelect(event, key, envId, tId)}
-        onFork={
-          !options.isBranch && props.onForkThread ? () => props.onForkThread?.(thread) : undefined
-        }
+        onFork={fork}
         regeneratingTitle={thread.titleRegeneration != null}
         onRegenerateTitle={
           workActions?.canRefreshTitle(thread) ? () => workActions.refreshTitle(thread) : undefined
         }
         onHoverChange={options.onHoverChange}
-        onMenu={(envId, tId, position) => handleThreadMenu(key, envId, tId, position)}
+        onMenu={(envId, tId, position) => handleThreadMenu(key, envId, tId, position, fork)}
         onRenameCommit={props.onRenameCommit}
         onRenameCancel={props.onRenameCancel}
       />
@@ -1536,14 +1683,15 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
     return (
       <PacAttentionMark
         attention={mostUrgentAttention(
-          all.map((thread) =>
-            visible.has(thread)
-              ? null
-              : pacThreadAttention(
-                  props.resolveStatus(thread),
-                  todoThreadKeys[pacThreadKey(thread)] === true,
-                ),
-          ),
+          all.map((thread) => {
+            if (visible.has(thread) || thread.lineage?.relationshipToParent === "subagent") {
+              return null;
+            }
+            const todo = todoThreadKeys[pacThreadKey(thread)] === true;
+            return props.resolveAttention
+              ? props.resolveAttention(thread, todo)
+              : pacThreadAttention(props.resolveStatus(thread), todo);
+          }),
         )}
       />
     );
@@ -1597,9 +1745,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
           onNewQuickChatInProject={props.onNewQuickChatInProject}
           bots={props.workGroups ? props.workspaceBots : undefined}
           openComputer={
-            compact && props.openAppComputer
-              ? () => props.openAppComputer?.(node.project.environmentId)
-              : undefined
+            (undefined)
           }
           device={props.deviceByProjectKey?.get(node.key)}
           showComputer={showComputer}
@@ -1877,8 +2023,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
     />
   );
   const computerDock =
-    !touch &&
-    model &&
+    (model) &&
     props.projectsOnly &&
     !showComputerCards &&
     grouping === "project" &&
@@ -1894,6 +2039,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
           <WorkComputerList
             computers={props.computers}
             projectCountByComputer={model.projectCountByComputer}
+            actions={props.workComputerActions}
           />
         )}
       </section>
@@ -1939,14 +2085,10 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
               ? gt({ context: "PAC sidebar view: conversations" })`Explore`
               : props.workGroups && !touch
                 ? gt`Workspaces`
-                : touch
-                  ? gt({ context: "PAC phone tab: projects and their sessions" })`Workspace`
-                  : gt({ context: "PAC sidebar view: the workspace" })`Work`
+                : (gt({ context: "PAC sidebar view: the workspace" })`Work`)
           }
           beforeSearch={
-            touch && chatView ? (
-              <PacSidebarAddButton aria-label={newThreadLabel} onClick={props.onNewThread} />
-            ) : chatView ? (
+            (chatView ? (
               <ToolbarButton
                 label={newThreadLabel}
                 shortcut={props.newThreadShortcut}
@@ -1962,7 +2104,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
                     side="bottom"
                     align="end"
                     sideOffset={6}
-                    finalFocus={!props.workGroups.creating}
+                    finalFocus={() => !props.workGroups?.isCreating()}
                   >
                     <MenuItem onClick={() => props.onNewProject()}>
                       <FolderPlusIcon size={16} />
@@ -1975,7 +2117,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
                   </MenuPopup>
                 </Menu>
               )
-            )
+            ))
           }
           onSearch={(event) => {
             event.currentTarget.focus();
@@ -1983,7 +2125,7 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
           }}
           onToggleSidebar={props.onCollapse}
         />
-        {!touch && props.projectsOnly && props.onTasks ? (
+        {(props.projectsOnly) && props.onTasks ? (
           <button
             type="button"
             data-pac-tasks-link=""
@@ -2172,6 +2314,20 @@ export function PacWorkspacePanel<P extends PacSidebarProject, T extends PacSide
                         model.selectedComputerIds.includes(appHostId))
                         ? appComputerCard
                         : null}
+                      {showComputerCards &&
+                        props.localPreviewLabel &&
+                        model.selectedComputerIds === null &&
+                        !props.computers.some((c) => c.isLocal && c.id !== appHostId) && (
+                          <li className="overflow-hidden rounded-pac-card border border-sidebar-border bg-sidebar-control-surface">
+                            <div className="pac-sidebar-row flex items-center gap-2 text-sm font-medium">
+                              <ComputerIcon machine="desktop" size={16} />
+                              <span className="truncate">{props.localPreviewLabel}</span>
+                            </div>
+                            <div className="mx-2 mb-2 overflow-hidden rounded-lg">
+                              <LocalScreenPreview compact />
+                            </div>
+                          </li>
+                        )}
                       {model.computerGroups.map((group) => {
                         if (
                           group === appGroup ||

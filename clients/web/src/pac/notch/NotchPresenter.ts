@@ -2,15 +2,18 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
-import type {
-  HudAgent,
-  DesktopNotchAction,
-  DesktopNotchState,
-  DesktopNotchThread,
+import {
+  DesktopNotchStateSchema,
+  makeSnapshotPublisher,
+  type HudAgent,
+  type DesktopNotchAction,
+  type DesktopNotchState,
+  type DesktopNotchThread,
 } from "@t3tools/pac-bridge";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import type { AtomRegistry } from "effect/reactivity";
+import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
 import { notchNotice } from "./notchNotices";
@@ -70,18 +73,10 @@ export function startNotchPresenter(
   let previous: Parameters<typeof notchNotice>[0];
   let notice: string | undefined;
   let expiryNotice: ReturnType<typeof setTimeout> | undefined;
-  let lastSent: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const send = (state: DesktopNotchState | null) => {
-    const serialized = JSON.stringify(state);
-    if (serialized === lastSent) return;
-    lastSent = serialized;
-    // Forget a failed send so the same state is sent again on the next publish.
-    void notch.setState(state).catch(() => {
-      if (lastSent === serialized) lastSent = null;
-    });
-  };
+  const send = makeSnapshotPublisher(Schema.NullOr(DesktopNotchStateSchema), (state) =>
+    notch.setState(state),
+  );
 
   const publish = () => {
     timer = undefined;

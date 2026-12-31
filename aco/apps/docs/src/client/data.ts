@@ -30,6 +30,22 @@ export const EMOJI_GROUPS: { name: string; list: string[] }[] = [
   },
 ];
 
+// 文档只保存稳定的图名，构建后由 Vite 解析带哈希的完整图和缩略图地址。
+export const COVER_ART = [
+  { id: "flight", title: ui("云间纸飞机") },
+  { id: "coast", title: ui("松林海湾") },
+  { id: "forms", title: ui("棱镜光影") },
+  { id: "summit", title: ui("日照雪山") },
+  { id: "orbit", title: ui("星环漫游") },
+  { id: "reading", title: ui("午后书桌") },
+  { id: "dusk", title: ui("暮色湖畔") },
+].map(({ id, title }) => ({
+  cover: `art:${id}`,
+  title,
+  image: new URL(`./covers/${id}.webp`, import.meta.url).href,
+  thumbnail: new URL(`./covers/${id}-small.webp`, import.meta.url).href,
+}));
+
 export const COVER_PRESETS = [
   "linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%)",
   "linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%)",
@@ -45,11 +61,11 @@ export const COVER_PRESETS = [
   "linear-gradient(160deg, #1f2329 0%, #4e5969 100%)",
 ];
 
-export function coverStyle(cover?: string, y = 50, _size: "image" | "thumbnail" = "image"): React.CSSProperties | null {
+export function coverStyle(cover?: string, y = 50, size: "image" | "thumbnail" = "image"): React.CSSProperties | null {
   if (!cover) return null;
   const m = cover.match(/^gradient:(\d+)$/);
   if (m) return { background: COVER_PRESETS[Number(m[1]) % COVER_PRESETS.length] };
-  const src = cover.startsWith("art:") ? undefined : cover;
+  const src = cover.startsWith("art:") ? COVER_ART.find((item) => item.cover === cover)?.[size] : cover;
   if (!src) return { background: COVER_PRESETS[0] };
   return { backgroundImage: `url("${src}")`, backgroundSize: "cover", backgroundPosition: `center ${y}%` };
 }

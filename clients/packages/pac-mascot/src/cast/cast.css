@@ -269,6 +269,20 @@
   }
 }
 
+/* Pause only the repeating clips, keeping one-shot reactions free to finish. */
+:root[data-pac-window-resting]
+  .pac-cast
+  :is(
+    .pac-cast-rows,
+    .pac-cast-columns,
+    .pac-cast-window,
+    .pac-cast-lens,
+    .pac-cast-pointer,
+    .pac-cast-progress
+  ) {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pac-cast * {
     transition: none;

@@ -1,26 +1,14 @@
+
 import { MAINTENANCE, type PacVersions } from "@t3tools/pac-contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import {
-  BookOpenIcon,
-  CodeIcon,
-  ExternalLinkIcon,
-  FlaskConicalIcon,
-  InfoIcon,
-  MessageCircleIcon,
-} from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useSettingsSearchTargetId } from "~/components/settings/settingsLayout";
-import {
-  PhoneSettingsLogo,
-  SettingsGroup,
-  SettingsIdentity,
-  SettingsLink,
-  SettingsTile,
-} from "./PhoneSettingsRows";
-import { DesktopGlyph } from "../desktop/glyphs";
-import { usePacCompact } from "../shell/pacPhone";
+
+
+import { usePaperTouch } from "../shell/pacPhone";
 import { ThemeLogo } from "../shell/ThemeLogo";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { LabsSettingsPanel } from "~/components/settings/LabsSettingsPanel";
@@ -36,8 +24,9 @@ import { ensureLocalApi } from "~/localApi";
 
 import { PAC_WEBSITE_URL } from "../website";
 import { pacAppVersionLabel } from "../appVersion";
+import { openOnboarding } from "../onboarding/onboardingStore";
 import { pacPagePath } from "../pages.logic";
-import { usePacComputer, usePacResource } from "../usePacApi";
+import { usePacComputer, usePacEnteredComputer, usePacResource } from "../usePacApi";
 import type { PacSettingsPageProps } from "./index";
 import { MinimapMusicSetting } from "./MinimapMusicSetting";
 import { SidebarComputerCardsSetting } from "./SidebarComputerCardsSetting";
@@ -52,6 +41,7 @@ import {
 
 /** 关于与帮助: versions of the App, the computer's runtime and pac-node; help. */
 export default function AboutPage({ rest }: PacSettingsPageProps) {
+  const { iphone, chinese } = { iphone: false, chinese: false };
   const gt = useGT();
   const navigate = useNavigate();
   const [licensesState, setLicensesState] = useState<{
@@ -62,25 +52,28 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
     licensesState && licensesState.rest === rest ? licensesState.open : rest === "licenses";
   const setLicensesOpen = (open: boolean) => setLicensesState({ rest, open });
   const { computer } = usePacComputer();
-  const phone = usePacCompact();
+  const { computer: enteredComputer } = usePacEnteredComputer();
+  const touch = usePaperTouch();
+
   const target = useSettingsSearchTargetId();
   const version = pacAppVersionLabel(useDesktopUpdateState());
-  const versions = usePacResource<PacVersions>(MAINTENANCE.versions);
+  const appOnly = false;
+  const versions = usePacResource<PacVersions>((MAINTENANCE.versions));
   const openSite = (path: string) =>
     void ensureLocalApi().shell.openExternal(`${PAC_WEBSITE_URL}${path}`);
   const v = versions.data;
   const diagnosticText = [
-    `PAC App: ${version}`,
-    computer ? `Cloud computer: ${computer.label}` : null,
+    `PAC: ${version}`,
+    (computer) ? `Cloud computer: ${computer.label}` : null,
     v ? `ACO: ${v.runtime ?? v.t3} (engine ${v.t3}, protocol ${v.protocolVersion})` : null,
     v
-      ? `Pac device service: ${v.pacNode ?? "not installed"} (device protocol ${v.deviceProtocol})`
+      ? `PAC device service: ${v.pacNode ?? "not installed"} (device protocol ${v.deviceProtocol})`
       : null,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const versionsBlock = (
+  const versionsBlock = ((
     <SettingsBlock
       id="app-version"
       title={gt`Versions`}
@@ -94,38 +87,42 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
         />
       }
     >
-      {phone && <SettingsLine title={gt`PAC App`} control={version} />}
-      <SettingsLine
-        title={computer ? gt`ACO on ${{ computer: computer.label }}` : gt`ACO`}
-        control={
-          <code className="font-mono text-xs text-muted-foreground">
-            {v?.runtime ?? v?.t3 ?? (versions.loading ? gt`Loading…` : gt`Unavailable`)}
-          </code>
-        }
-      />
-      <SettingsLine
-        title={gt`Device service`}
-        control={
-          <code className="font-mono text-xs text-muted-foreground">
-            {v
-              ? (v.pacNode ?? gt`Not installed`)
-              : versions.loading
-                ? gt`Loading…`
-                : gt`Unavailable`}
-          </code>
-        }
-      />
-      {v ? (
-        <details className="text-pac-sm leading-5 text-muted-foreground">
-          <summary className="cursor-pointer py-2 pointer-coarse:py-3">{gt`Technical details`}</summary>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 pb-3 wrap-anywhere">
-            <span>{gt`T3 server ${{ t3: v.t3 }} · protocol ${{ protocol: v.protocolVersion }}`}</span>
-            <span>{gt`Device protocol ${{ protocol: v.deviceProtocol }}`}</span>
-          </div>
-        </details>
-      ) : null}
+
+      {((
+        <>
+          <SettingsLine
+            title={computer ? gt`ACO on ${{ computer: computer.label }}` : gt`ACO`}
+            control={
+              <code className="font-mono text-xs text-muted-foreground">
+                {v?.runtime ?? v?.t3 ?? (versions.loading ? gt`Loading…` : gt`Unavailable`)}
+              </code>
+            }
+          />
+          <SettingsLine
+            title={gt`Device service`}
+            control={
+              <code className="font-mono text-xs text-muted-foreground">
+                {v
+                  ? (v.pacNode ?? gt`Not installed`)
+                  : versions.loading
+                    ? gt`Loading…`
+                    : gt`Unavailable`}
+              </code>
+            }
+          />
+          {v ? (
+            <details className="text-pac-sm leading-5 text-muted-foreground">
+              <summary className="cursor-pointer py-2 pointer-coarse:py-3">{gt`Technical details`}</summary>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 pb-3 wrap-anywhere">
+                <span>{gt`T3 server ${{ t3: v.t3 }} · protocol ${{ protocol: v.protocolVersion }}`}</span>
+                <span>{gt`Device protocol ${{ protocol: v.deviceProtocol }}`}</span>
+              </div>
+            </details>
+          ) : null}
+        </>
+      ))}
     </SettingsBlock>
-  );
+  ));
   const experiments = (
     <LabsSettingsPanel>
       <SidebarComputerCardsSetting />
@@ -149,74 +146,7 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
       </DialogPopup>
     </Dialog>
   );
-  if (phone) {
-    const go = (path: string) => void navigate({ to: pacPagePath("settings", path) });
-    return (
-      <SettingsPageBody title={gt({ context: "PAC settings section" })`About & help`}>
-        {rest === "versions" || target === "app-version" ? (
-          versionsBlock
-        ) : rest === "labs" ? (
-          <SettingsBlock id="labs" title={gt`Experimental features (Labs)`}>
-            {experiments}
-          </SettingsBlock>
-        ) : (
-          <>
-            <SettingsIdentity
-              picture={<PhoneSettingsLogo />}
-              title={gt`PAC App`}
-              subtitle={gt`Personal Agent Computer`}
-            />
-            <SettingsGroup>
-              <SettingsLink
-                label={gt`Software update`}
-                icon={<DesktopGlyph appId="pac.settings" kind="app" size={30} />}
-                onClick={() => go("updates")}
-              />
-              <SettingsLink
-                label={gt`Versions`}
-                icon={<SettingsTile icon={InfoIcon} tone="gray" />}
-                onClick={() => go("about/versions")}
-              />
-              <SettingsLink
-                label={gt`Guide`}
-                icon={<SettingsTile icon={BookOpenIcon} tone="blue" />}
-                onClick={() => openSite("/guide")}
-              />
-              <SettingsLink
-                id="feedback"
-                label={gt`Send feedback`}
-                icon={<SettingsTile icon={MessageCircleIcon} tone="green" />}
-                onClick={() => openSite("/feedback")}
-              />
-              <SettingsLink
-                id="open-source-licenses"
-                label={gt`Open source licences`}
-                icon={<SettingsTile icon={CodeIcon} tone="graphite" />}
-                onClick={() => setLicensesOpen(true)}
-              />
-            </SettingsGroup>
-            <SettingsGroup>
-              <SettingsLink
-                label={gt`Experimental features (Labs)`}
-                icon={<SettingsTile icon={FlaskConicalIcon} tone="violet" />}
-                onClick={() => go("about/labs")}
-              />
-            </SettingsGroup>
-            <div data-phone-settings-copy="">
-              <CopyPillButton
-                compact
-                text={diagnosticText}
-                label={gt`Copy diagnostics`}
-                copiedLabel={gt`Copied`}
-                ariaLabel={gt`Copy version diagnostics`}
-              />
-            </div>
-            {licenses}
-          </>
-        )}
-      </SettingsPageBody>
-    );
-  }
+
 
   return (
     <SettingsPageBody title={gt({ context: "PAC settings section" })`About & help`}>
@@ -237,7 +167,7 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
 
       <SettingsBlock title={gt`Help`}>
         <SettingsLine
-          title={gt`Guide`}
+          title={(gt`Guide`)}
           control={
             <PillButton tone="ghost" onClick={() => openSite("/guide")}>
               <ExternalLinkIcon />
@@ -245,9 +175,26 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
             </PillButton>
           }
         />
+        {enteredComputer && !touch ? (
+          <SettingsLine
+            title={gt`Setup guide`}
+            description={gt`Walk through setting up this cloud computer again.`}
+            control={
+              <PillButton
+                tone="ghost"
+                aria-label={gt`Setup guide`}
+                onClick={() => openOnboarding(enteredComputer.environmentId, "welcome")}
+              >
+                <T>Open</T>
+              </PillButton>
+            }
+          />
+        ) : null}
         <SettingsLine
           id="feedback"
-          title={gt`Send feedback`}
+          title={
+            (gt`Send feedback`)
+          }
           control={
             <PillButton onClick={() => openSite("/feedback")}>
               <T>Feedback</T>
@@ -267,7 +214,9 @@ export default function AboutPage({ rest }: PacSettingsPageProps) {
 
       <CollapsibleSettingsBlock
         id="labs"
-        title={gt`Experimental features (Labs)`}
+        title={
+          (gt`Experimental features (Labs)`)
+        }
         description={gt`Early features that may change or move before general release.`}
         forceOpen={rest === "labs"}
       >

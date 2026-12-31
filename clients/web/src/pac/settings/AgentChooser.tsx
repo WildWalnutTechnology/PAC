@@ -336,7 +336,7 @@ export function AgentChooser(props: AgentChooserProps) {
           }
         />
         {open && (install || signIn) && (
-          <div className="border-b border-foreground/6 py-3">
+          <div data-pac-settings-row="" className="border-b border-foreground/6 py-3">
             <HarnessSignIn
               api={api}
               environmentId={environmentId}

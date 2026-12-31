@@ -13,7 +13,7 @@ import type {
 import { ProjectId } from "@t3tools/contracts";
 import type { PacGitHubTaskQuery, PacGitHubTasks } from "@t3tools/pac-bridge";
 import { useGT, useMessages } from "gt-react";
-import { useContext, useState } from "react";
+import { type MouseEvent, useContext, useState } from "react";
 import { ArrowUpRightIcon, CircleDotIcon, SearchIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { resolvePullRequestState } from "~/components/pullRequest/pullRequestPresentation";
@@ -33,7 +33,7 @@ import {
 
 // Keep reads shared between the summary and list, but never revive a previous
 // checkout's cached first page after switching repositories or refreshing.
-function createGitHubPages() {
+export function createGitHubPages() {
   return Atom.family((query: PacGitHubTaskQuery) =>
     Atom.make(
       Effect.promise(
@@ -45,9 +45,9 @@ function createGitHubPages() {
     ).pipe(Atom.withLabel("pac-github-tasks")),
   );
 }
-type Tab = PacGitHubTaskQuery["tab"];
+export type Tab = PacGitHubTaskQuery["tab"];
 type State = PacGitHubTaskQuery["state"];
-type Row = PullRequestListEntry | IssueListEntry | PacGitHubTasks["nodes"][number];
+export type Row = PullRequestListEntry | IssueListEntry | PacGitHubTasks["nodes"][number];
 type Cursors = Readonly<Record<string, string>>;
 
 interface Source {
@@ -60,6 +60,8 @@ interface Source {
   readonly preferLocal: boolean;
   readonly tracked: boolean;
   readonly enabled: boolean;
+  /** The status a list starts with. */
+  readonly defaultState?: State;
 }
 
 export function rowState(row: Row) {
@@ -67,12 +69,16 @@ export function rowState(row: Row) {
   return typeof row.state === "string" ? row.state : row.state.category;
 }
 
-function belongsTo(row: Row, projectId: string, selected: Repository | undefined) {
+const sameHost = (selected: Repository, host: string) =>
+  selected.host.toLowerCase() === host.toLowerCase();
+
+export function belongsTo(row: Row, projectId: string, selected: Repository | undefined) {
   if ("projectId" in row) {
     if (row.projectId !== projectId) return false;
-    return (
-      !selected || sameRepository(selected, row.host, "scope" in row ? row.scope : row.repository)
-    );
+    if (!selected) return true;
+    if (!("scope" in row)) return sameRepository(selected, row.host, row.repository);
+    // A project can track its issues outside its repository's host, such as in Linear.
+    return !sameHost(selected, row.host) || sameRepository(selected, row.host, row.scope);
   }
   return !!selected && sameRepository(selected, "github.com", githubRepository(row.url) ?? "");
 }
@@ -91,15 +97,23 @@ function matchesSearch(row: Row, needle: string) {
 
 // A project can return several checkouts, or both sides of a fork. Follow only this
 // repository's continuation, even when all of its rows have already been returned.
-function repositoryCursors(cursors: Cursors | undefined, selected: Repository | undefined) {
+function repositoryCursors(
+  cursors: Cursors | undefined,
+  selected: Repository | undefined,
+  tab: Tab,
+) {
   if (!selected || !cursors) return cursors;
   const key = (selected.host + " " + selected.repository).toLowerCase();
   return Object.fromEntries(
-    Object.entries(cursors).filter(([name]) => !name.includes(" ") || name.toLowerCase() === key),
+    Object.entries(cursors).filter(([name]) => {
+      const [host = "", scope] = name.split(" ", 2);
+      if (scope === undefined || name.toLowerCase() === key) return true;
+      return tab === "issues" && !sameHost(selected, host);
+    }),
   );
 }
 
-function unavailable(
+export function unavailable(
   result: PullRequestListResult | IssueListResult | null,
   error: string | null | undefined,
   projectId: string,
@@ -110,7 +124,7 @@ function unavailable(
     result?.errors.some((e) => e.projectId === projectId) ||
     (result &&
       ("providers" in result ? result.providers : result.trackers).some(
-        (p) => !p.configured && (!selected || p.host.toLowerCase() === selected.host.toLowerCase()),
+        (p) => !p.configured && (!selected || sameHost(selected, p.host)),
       ))
   );
 }
@@ -125,10 +139,11 @@ export function useProjectTasks({
   preferLocal,
   tracked,
   enabled,
+  defaultState = "all",
 }: Source) {
   const registry = useContext(RegistryContext);
   const [tab, setTab] = useState<Tab>("prs");
-  const [state, setState] = useState<State>("all");
+  const [state, setState] = useState<State>(defaultState);
   const [search, setSearch] = useState("");
   const [githubPage, resetGitHubPages] = useState(createGitHubPages);
   const [page, setPage] = useState<{ past: Row[]; cursors: Cursors }>();
@@ -223,7 +238,7 @@ export function useProjectTasks({
       : undefined
     : needsDesktop
       ? undefined
-      : repositoryCursors(result?.nextCursors, selected);
+      : repositoryCursors(result?.nextCursors, selected, tab);
   const more =
     !!cursors &&
     Object.keys(cursors).length > 0 &&
@@ -280,7 +295,7 @@ export function useProjectTasks({
     branchPr,
     selectTab(next: Tab) {
       setTab(next);
-      setState("all");
+      setState(defaultState);
       setSearch("");
       resetPage();
     },
@@ -301,7 +316,16 @@ export function useProjectTasks({
   };
 }
 
-function OtherRow({ row }: { row: Exclude<Row, PullRequestListEntry> }) {
+/** Opens a row in the App; without it, a row opens in the browser. */
+type OpenRow = (event: MouseEvent<HTMLElement>, row: Row) => void;
+
+function OtherRow({
+  row,
+  onOpen,
+}: {
+  row: Exclude<Row, PullRequestListEntry>;
+  onOpen: OpenRow | undefined;
+}) {
   const resolve = useMessages();
   const issue = "displayKey" in row;
   const status = issue
@@ -316,8 +340,9 @@ function OtherRow({ row }: { row: Exclude<Row, PullRequestListEntry> }) {
     <button
       type="button"
       disabled={!link}
-      onClick={() => {
-        if (link) void ensureLocalApi().shell.openExternal(link);
+      onClick={(event) => {
+        if (onOpen) onOpen(event, row);
+        else if (link) void ensureLocalApi().shell.openExternal(link);
       }}
       className="group flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left enabled:hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pac-focus"
     >
@@ -350,7 +375,7 @@ function OtherRow({ row }: { row: Exclude<Row, PullRequestListEntry> }) {
                 .join(" · ")}
         </span>
       </span>
-      {link && (
+      {link && !onOpen && (
         <ArrowUpRightIcon
           size={14}
           className="mt-0.5 shrink-0 text-pac-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -360,7 +385,14 @@ function OtherRow({ row }: { row: Exclude<Row, PullRequestListEntry> }) {
   );
 }
 
-export function ProjectTasks({ model }: { model: ReturnType<typeof useProjectTasks> }) {
+export function ProjectTasks({
+  model,
+  onOpen,
+}: {
+  model: ReturnType<typeof useProjectTasks>;
+  /** For the rows the project's computer listed; it cannot read the others. */
+  onOpen?: OpenRow;
+}) {
   const gt = useGT();
   const { tab, state, search, all, rows, more, partial, pending, failed } = model;
   const resolve = useMessages();
@@ -422,9 +454,13 @@ export function ProjectTasks({ model }: { model: ReturnType<typeof useProjectTas
         <div className="divide-y divide-border/60">
           {rows.map((row) =>
             "headBranch" in row ? (
-              <RequestRow key={row.url} entry={row} />
+              <RequestRow
+                key={row.url}
+                entry={row}
+                onOpen={onOpen && ((event) => onOpen(event, row))}
+              />
             ) : (
-              <OtherRow key={row.url} row={row} />
+              <OtherRow key={row.url} row={row} onOpen={"closed" in row ? undefined : onOpen} />
             ),
           )}
         </div>

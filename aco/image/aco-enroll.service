@@ -1,0 +1,11 @@
+[Unit]
+Description=Bind this ACO cloud computer to its PAC account
+After=cloud-final.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pac/bin/aco-enroll
+Restart=on-failure
+RestartSec=45s
+TimeoutStartSec=15min

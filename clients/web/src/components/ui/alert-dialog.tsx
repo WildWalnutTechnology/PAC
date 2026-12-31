@@ -1,5 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { useRender } from "@base-ui/react/use-render";
+import { useGT } from "gt-react";
+
 
 import { cn } from "~/lib/utils";
 import {
@@ -60,6 +62,7 @@ function AlertDialogPopup({
   portalContainer?: AlertDialogPrimitive.Portal.Props["container"];
 }) {
   const inheritedContainer = usePortalContainer();
+  const gt = useGT();
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
   const popup = useRender({
     ref: popupRef,
@@ -75,7 +78,11 @@ function AlertDialogPopup({
         initialFocus={initialFocus}
         render={renderRetainedPopup}
         {...props}
-      />
+      >
+        {props.children}
+        {/* PAC: only offer a shortcut when this phone alert has an enabled cancel action. */}
+
+      </AlertDialogPrimitive.Popup>
     ),
   });
   return (

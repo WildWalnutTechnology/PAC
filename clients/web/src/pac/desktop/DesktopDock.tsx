@@ -1,10 +1,12 @@
 import { appWindowTitle } from "../appNames";
 import type { PacOpenAppWindow } from "@t3tools/pac-bridge";
-import { type InstalledApp } from "@t3tools/pac-contracts";
+import type { InstalledApp, PacActivityItem } from "@t3tools/pac-contracts";
 import type { ReactNode } from "react";
 import { useGT } from "gt-react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
+import { behindWindow } from "../activity/activity.logic";
+import type { AppView } from "./appWindows";
 import { canPopOutDesktopApp, findPoppedOutAppWindow } from "./appWindows.logic";
 import { entryKindOf, PAC_APP_IDS, type DesktopTab } from "./desktop.logic";
 import { DockAppIcon, useEntryTitle } from "./glyphs";
@@ -27,6 +29,8 @@ export function DesktopDock(props: {
   visibleWindows: readonly string[];
   poppedOutWindows?: readonly PacOpenAppWindow[] | undefined;
   apps?: readonly InstalledApp[] | undefined;
+  /** What runs on the computer, also without a window. */
+  items?: readonly PacActivityItem[] | undefined;
   rail?: boolean;
   children?: ReactNode;
   active?: string | undefined;
@@ -44,7 +48,8 @@ export function DesktopDock(props: {
     | undefined;
   onFocusPopOut?: ((appId: string, title: string, target?: string) => void) | undefined;
   onDockBack?: ((appId: string, target?: string) => void) | undefined;
-  onCloseWindow?: ((appId: string, target?: string, windowId?: string) => void) | undefined;
+  /** Closes the window and ends what runs behind it. */
+  onClose?: ((view: AppView, title: string) => void) | undefined;
 }) {
   const gt = useGT();
   const titleOf = useEntryTitle();
@@ -92,7 +97,11 @@ export function DesktopDock(props: {
           !poppedOut &&
           window !== undefined &&
           !props.visibleWindows.includes(desktopWindowIdentity(window));
-        const running = window !== undefined || poppedOut !== undefined;
+        const behind = behindWindow({ appId, target });
+        const running =
+          window !== undefined ||
+          poppedOut !== undefined ||
+          (behind !== undefined && props.items?.some(behind) === true);
         const canPopOut =
           !poppedOut && props.onPopOut !== undefined && canPopOutDesktopApp(appId, props.apps);
         return (
@@ -146,7 +155,7 @@ export function DesktopDock(props: {
                                 },
                               ]
                             : []),
-                          ...(running && props.onCloseWindow
+                          ...(running && props.onClose
                             ? [{ id: "close" as const, label: gt`Close` }]
                             : []),
                         ],
@@ -161,7 +170,10 @@ export function DesktopDock(props: {
                         } else if (action === "pop-out") {
                           props.onPopOut?.(appId, title, target, window?.id);
                         } else if (action === "close") {
-                          props.onCloseWindow?.(appId, poppedOut?.target ?? target, window?.id);
+                          props.onClose?.(
+                            { appId, target: poppedOut?.target ?? target, windowId: window?.id },
+                            title,
+                          );
                         } else if (action === "pin") {
                           if (fixed) remove(id);
                           else add(entry);

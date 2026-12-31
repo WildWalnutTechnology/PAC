@@ -7,6 +7,7 @@ interface Download {
   name: string;
   state: State;
   loaded: number;
+  bytesPerSecond?: number;
   total: number | null;
   cancel?: (() => void) | undefined;
 }
@@ -43,7 +44,7 @@ function offerBlob(blob: Blob, name: string) {
 
 export async function saveDownload(
   filename: string,
-  load: (signal: AbortSignal) => Promise<Response | Blob>,
+  load: (signal: AbortSignal, onBytes: (count: number) => void) => Promise<Response | Blob>,
   environmentId: string | null = null,
 ) {
   const name = filename.split(/[\\/]/).at(-1) || "download";
@@ -62,6 +63,7 @@ export async function saveDownload(
 
   let sink: FileSystemWritableFileStream | undefined;
   let choosing = true;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const finish = beginSubmission(environmentId, "file_download");
   try {
     const handle = await chooseFile(name);
@@ -69,7 +71,12 @@ export async function saveDownload(
     update({ state: "receiving", cancel: () => controller.abort() });
     if (handle) sink = await handle.createWritable();
     signal.throwIfAborted();
-    const source = await load(signal);
+    let loaded = 0;
+    let reportsBytes = false;
+    const source = await load(signal, (count) => {
+      reportsBytes = true;
+      loaded += count;
+    });
     signal.throwIfAborted();
     const response = source instanceof Blob ? new Response(source) : source;
     if (!response.ok) throw new Error(response.statusText || String(response.status));
@@ -79,16 +86,23 @@ export async function saveDownload(
       !response.headers.has("content-encoding") && Number.isSafeInteger(length) && length > 0
         ? length
         : null;
-    let loaded = 0;
-    let last = -Infinity;
+    update({ total });
+    // Sample independently of chunk arrival so a stalled download decays to zero.
+    const samples = [{ time: performance.now(), bytes: 0 }];
+    timer = setInterval(() => {
+      const time = performance.now();
+      const first = samples[0]!;
+      const bytesPerSecond = ((loaded - first.bytes) * 1000) / Math.max(1, time - first.time);
+      update({ loaded, total, bytesPerSecond });
+      samples.push({ time, bytes: loaded });
+      if (samples.length > 8) samples.shift();
+    }, 500);
     const stream = response.body?.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, output) {
-          loaded += chunk.byteLength;
-          const now = performance.now();
-          if (now - last >= 100) {
-            update({ loaded, total });
-            last = now;
+          if (!reportsBytes) {
+            loaded += chunk.byteLength;
+            if (loaded === chunk.byteLength) update({ loaded, total });
           }
           output.enqueue(chunk);
         },
@@ -102,6 +116,7 @@ export async function saveDownload(
       blob = await new Response(stream, { headers: response.headers }).blob();
     }
     signal.throwIfAborted();
+    clearInterval(timer);
     update({ state: "saving", loaded, total, cancel: undefined });
     if (sink) await sink.close();
     else if (blob && window.__pacExportFile) await window.__pacExportFile(blob, name);
@@ -114,6 +129,7 @@ export async function saveDownload(
     finish(cancelled ? "cancelled" : "failure");
     if (!cancelled) throw error;
   } finally {
+    clearInterval(timer);
     useDownloads.setState((items) => items.filter((item) => item.id !== id), true);
   }
 }

@@ -381,6 +381,7 @@ export class OpenMausHome {
       threadId?: string | undefined;
       excludeThread?: (threadId: string) => boolean;
       topicPage?: number;
+      dailyDate?: string | undefined;
       validateTarget?: () => boolean;
     } = {},
   ): Promise<NativeMemorySnapshot> {
@@ -402,12 +403,27 @@ export class OpenMausHome {
     const threadId = options.threadId ?? str(bot.threadId);
     const canReadThread = privateTask(bot, threadId) && !options.excludeThread?.(threadId);
     const topicInfos = rows(overview.topics);
+    // Accept only dates listed for this bot. Never pass a client-provided file path upstream.
+    const dailyDates = [
+      ...new Set(
+        rows(overview.logs).flatMap((info) => {
+          const match = /^memory\/log\/(\d{4}-\d{2}-\d{2})\.md$/u.exec(str(info.path));
+          return match?.[1] ? [match[1]] : [];
+        }),
+      ),
+    ]
+      .sort()
+      .reverse();
+    const dailyPath =
+      options.dailyDate && dailyDates.includes(options.dailyDate)
+        ? `memory/log/${options.dailyDate}.md`
+        : undefined;
     // A delete can remove the last page between requests. Always return the current page number.
     const lastPage = Math.max(1, Math.ceil(topicInfos.length / TOPICS_PER_PAGE));
     const topicPage = Math.min(options.topicPage ?? 1, lastPage);
     const start = (topicPage - 1) * TOPICS_PER_PAGE;
     const page = topicInfos.slice(start, start + TOPICS_PER_PAGE);
-    const [files, threadDoc] = await Promise.all([
+    const [files, threadDoc, dailyDoc] = await Promise.all([
       Promise.all(
         page.map(async (info) => {
           const path = str(info.path);
@@ -440,6 +456,16 @@ export class OpenMausHome {
             }))
             .catch(() => null)
         : null,
+      dailyPath
+        ? request(
+            ep,
+            `bots/${encoded}/memory/file?path=${encodeURIComponent(dailyPath)}`,
+            undefined,
+            { signal },
+          )
+            .then((doc) => nativeDoc(doc, dailyPath))
+            .catch(() => null)
+        : null,
     ]);
     checkTarget(options.validateTarget);
     const topics = files.filter((item) => item !== null);
@@ -447,6 +473,7 @@ export class OpenMausHome {
       !upkeep ||
       !Array.isArray(overview.topics) ||
       topics.length !== page.length ||
+      (!!dailyPath && !dailyDoc?.exists) ||
       (canReadThread ? !threadDoc : options.threadId !== undefined);
     const index = object(overview.index);
     const isTemplate = MEMORY_TEMPLATE_HASHES.has(memoryHash(mainDoc.text));
@@ -459,6 +486,8 @@ export class OpenMausHome {
       mainDoc: { ...mainDoc, ...(isTemplate ? { isTemplate } : {}) },
       topics,
       topicPage,
+      ...(dailyDates.length ? { dailyDates } : {}),
+      ...(dailyDoc?.exists ? { dailyDoc } : {}),
       topicPageSize: TOPICS_PER_PAGE,
       topicTotal: topicInfos.length,
       ...(threadDoc && (threadDoc.scoped || threadDoc.text.trim()) ? { threadDoc } : {}),

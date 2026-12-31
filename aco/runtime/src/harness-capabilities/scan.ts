@@ -594,15 +594,29 @@ async function skillsIn(
 }
 
 /** Every skill the Harnesses can load that was put there outside Pac, one row per name. */
-export async function scanHarnessSkills(opts: HarnessScanOptions): Promise<PacHarnessSkillsReport> {
+export function skillRoots(
+  opts: HarnessScanOptions,
+): Array<[string, Omit<PacHarnessOrigin, "file">]> {
   const home = opts.home;
-  const roots: Array<[string, Omit<PacHarnessOrigin, "file">]> = [
+  return [
     [NodePath.join(claudeDir(opts), "skills"), { source: "claude", scope: "user" }],
     [NodePath.join(codexDir(opts), "skills"), { source: "codex", scope: "user" }],
     [NodePath.join(home, ".agents", "skills"), { source: "agents", scope: "user" }],
     [NodePath.join(home, ".gemini", "skills"), { source: "gemini", scope: "user" }],
     [NodePath.join(home, ".config", "opencode", "skills"), { source: "opencode", scope: "user" }],
+    [NodePath.join(home, ".cursor", "skills"), { source: "cursor", scope: "user" }],
+    [NodePath.join(home, ".pi/agent", "skills"), { source: "pi", scope: "user" }],
+    [NodePath.join(home, ".qwen", "skills"), { source: "qwen", scope: "user" }],
+    [NodePath.join(home, ".copilot", "skills"), { source: "copilot", scope: "user" }],
+    [NodePath.join(home, ".config/goose", "skills"), { source: "goose", scope: "user" }],
+    [NodePath.join(home, ".kimi", "skills"), { source: "kimi", scope: "user" }],
+    [NodePath.join(home, ".kimi-code", "skills"), { source: "kimiCode", scope: "user" }],
+    [NodePath.join(home, ".codeium/windsurf", "skills"), { source: "windsurf", scope: "user" }],
   ];
+}
+
+export async function scanHarnessSkills(opts: HarnessScanOptions): Promise<PacHarnessSkillsReport> {
+  const roots = skillRoots(opts);
   for (const plugin of await claudePlugins(opts)) {
     roots.push([
       NodePath.join(plugin.installPath, "skills"),
@@ -615,7 +629,16 @@ export async function scanHarnessSkills(opts: HarnessScanOptions): Promise<PacHa
     ]);
   }
   const found = (await Promise.all(roots.map(([root, origin]) => skillsIn(root, origin)))).flat();
-  return { skills: mergeSkills(found) };
+  // Native aliases of a PAC skill must not create a second key or bypass the off switch.
+  const shared = NodePath.join(opts.home, ".pac", "skills", "shared");
+  const canonical = await NodeFSP.realpath(shared).catch(() => shared);
+  const visible = await Promise.all(
+    found.map(async (entry) => {
+      const target = await NodeFSP.realpath(entry.origin.file).catch(() => undefined);
+      return target && NodePath.dirname(target) === canonical ? undefined : entry;
+    }),
+  );
+  return { skills: mergeSkills(visible.filter((entry) => entry !== undefined)) };
 }
 
 function mergeSkills(found: readonly FoundSkill[]): PacHarnessSkill[] {

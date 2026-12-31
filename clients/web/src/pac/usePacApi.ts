@@ -10,6 +10,8 @@ import * as Option from "effect/Option";
 import { createContext, useContext, useEffect, useEffectEvent } from "react";
 import { useBrowserWorkspace, useSelectedComputer } from "./workspaceScope";
 
+import { readEnvironment } from "~/state/environments";
+import { isPacComputerAlias } from "./connection/computerSync.logic";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import {
   preparedConnectionsAtom,
@@ -91,7 +93,28 @@ function pacApiFromPrepared(
   const existing = apis.get(prepared);
   if (existing) return existing;
   try {
-    const api = new PacApi(pacConnectionFromPrepared(prepared));
+    const connection = pacConnectionFromPrepared(prepared);
+    const issue =
+      typeof window === "undefined" ? undefined : window.desktopBridge?.pac?.issueSpaceGrant;
+    const api = new PacApi(connection, {
+      spaceIdentity: () => {
+        if (!issue || prepared.target._tag !== "SshConnectionTarget") return null;
+        // Wait for the exact saved SSH profile. Missing catalog data must
+        // never turn a purchased computer into a session-only Space.
+        const entry = readEnvironment(prepared.environmentId)?.entry;
+        const profile = entry ? Option.getOrNull(entry.profile) : null;
+        if (
+          profile?._tag !== "SshConnectionProfile" ||
+          profile.connectionId !== prepared.target.connectionId ||
+          profile.environmentId !== prepared.environmentId
+        )
+          throw new Error("Space connection profile unavailable.");
+        const alias = profile.target.alias;
+        if (!isPacComputerAlias(alias)) return null;
+        if (!connection.authorization) throw new Error("Space session unavailable.");
+        return { computerId: alias.slice("pac-".length), issue };
+      },
+    });
     adoptBotSession(api, prepared.descriptor);
     bindPacApiScope(api, prepared.environmentId, () => pacApiFor(prepared.environmentId));
     apis.set(prepared, api);

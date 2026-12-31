@@ -6,7 +6,7 @@ import {
   type FileRoot,
 } from "@t3tools/pac-contracts";
 import { T, useGT } from "gt-react";
-import { ChevronLeftIcon, ChevronRightIcon, FolderIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, FolderIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -23,9 +23,10 @@ import {
 import { Input } from "~/components/ui/input";
 
 import { usePacResource } from "../usePacApi";
+
 import { usePacCompact } from "../shell/pacPhone";
-import { breadcrumb, fileDisplayName, formatSize, moveBlocked, parentPath } from "./files.logic";
-import { PhoneFileArt, PhoneFolderArt } from "./PhoneFileArt";
+import { breadcrumb, formatSize, moveBlocked } from "./files.logic";
+
 import { useRootLabel } from "./labels";
 import { useDayStampFormatter } from "./parts";
 import type { PendingConflict } from "./uploadSession";
@@ -47,7 +48,10 @@ export function ConflictDialog({ conflict }: { conflict: PendingConflict }) {
         if (!open) choose("skip");
       }}
     >
-      <DialogPopup className="sm:max-w-[28rem]" showCloseButton={false}>
+      <DialogPopup
+        className="sm:max-w-[28rem]"
+        showCloseButton={window.__pacFormFactor === "phone"}
+      >
         <DialogHeader>
           <DialogTitle>{gt`“${{ name: conflict.name }}” already exists here`}</DialogTitle>
           <DialogDescription>
@@ -100,9 +104,9 @@ export function ConfirmDialog(props: {
       }}
     >
       <DialogPopup
-        data-pac-files-confirm={phone ? (props.restore ? "restore" : "delete") : undefined}
+        data-pac-files-confirm={(undefined)}
         className="sm:max-w-[26rem]"
-        showCloseButton={!phone}
+        showCloseButton={true}
       >
         <DialogHeader>
           <DialogTitle>{props.title}</DialogTitle>
@@ -113,6 +117,7 @@ export function ConfirmDialog(props: {
             <T>Cancel</T>
           </Button>
           <Button variant={props.restore ? "default" : "destructive"} onClick={props.onConfirm}>
+
             {props.confirm}
           </Button>
         </DialogFooter>
@@ -134,7 +139,7 @@ export function NewTagDialog(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogPopup className="sm:max-w-[22rem]">
+      <DialogPopup data-phone-new-tag="" className="sm:max-w-[22rem]">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -178,6 +183,7 @@ export function MoveDialog(props: {
 }) {
   const gt = useGT();
   const phone = usePacCompact();
+
   const rootLabel = useRootLabel();
   const [folder, setFolder] = useState(props.start);
   const listing = usePacResource<FileListResponse>(FILES.list, {
@@ -196,102 +202,19 @@ export function MoveDialog(props: {
   const first = props.entries[0];
   const current = crumbs.at(-1);
   const parent = crumbs.at(-2);
-  if (phone)
-    return (
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) props.onClose();
-        }}
-      >
-        <DialogPopup
-          variant="fullscreen"
-          showCloseButton={false}
-          data-pac-files-viewer=""
-          data-pac-files-move=""
-        >
-          <header data-pac-files-inspector="">
-            <button
-              type="button"
-              aria-label={gt`Cancel`}
-              data-pac-phone-circle=""
-              onClick={props.onClose}
-            >
-              <XIcon size={22} />
-            </button>
-            <DialogTitle className="flex-1 text-center">{gt`Move`}</DialogTitle>
-            <span className="size-11" />
-          </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5">
-            {first && (
-              <div className="flex min-w-0 items-center gap-5 py-5">
-                <span data-pac-files-thumbnail="">
-                  <PhoneFileArt entry={first} />
-                </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-lg font-medium">
-                    {props.entries.length === 1
-                      ? fileDisplayName(first)
-                      : gt`Move ${{ count: props.entries.length }} items`}
-                  </span>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {parentPath(first.path)}
-                  </span>
-                </span>
-              </div>
-            )}
-            {folder && (
-              <button
-                type="button"
-                className="flex h-11 items-center gap-1 text-base text-(--pac-touch-blue)"
-                onClick={() => setFolder(parent?.path ?? "")}
-              >
-                <ChevronLeftIcon size={18} />
-                {parent?.root ? rootLabel(parent.root) : (parent?.name ?? gt`Locations`)}
-              </button>
-            )}
-            <h2 className="mb-3 truncate text-2xl font-semibold">
-              {current?.root ? rootLabel(current.root) : (current?.name ?? gt`Locations`)}
-            </h2>
-            {listing.error ? (
-              <button
-                type="button"
-                className="min-h-11 text-(--pac-touch-blue)"
-                onClick={listing.reload}
-              >{gt`Retry`}</button>
-            ) : listing.loading && !listing.data ? (
-              <PacLoaderBlock size="sm" />
-            ) : folders.length === 0 ? (
-              <p className="pt-6 text-center text-base text-muted-foreground">
-                <T>No folders inside.</T>
-              </p>
-            ) : (
-              folders.map((entry) => (
-                <button
-                  key={entry.path}
-                  type="button"
-                  data-pac-files-target=""
-                  onClick={() => setFolder(entry.path)}
-                >
-                  <span data-pac-files-thumbnail="">
-                    <PhoneFolderArt name={entry.name} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-left">{entry.name}</span>
-                  <ChevronRightIcon size={16} className="text-muted-foreground" />
-                </button>
-              ))
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={!!blocked || !!listing.error || !listing.data}
-            onClick={() => props.onMove(folder)}
-          >
-            <T>Move here</T>
-          </button>
-        </DialogPopup>
-      </Dialog>
-    );
+  const target = current?.root ? rootLabel(current.root) : (current?.name ?? gt`Locations`);
+  const move = (
+    <button
+      type="button"
+      disabled={!!blocked || !!listing.error || !listing.data}
+      data-variant={(undefined)}
+      onClick={() => props.onMove(folder)}
+    >
+
+      <T>Move here</T>
+    </button>
+  );
+
   return (
     <Dialog
       open

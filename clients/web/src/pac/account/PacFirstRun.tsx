@@ -1,3 +1,4 @@
+
 import { m } from "~/i18n/messages";
 import { connectionFailureSummary } from "../connection/connectionSteps.logic";
 import type { PacComputer, PacPendingComputer, PacSnapshot } from "@t3tools/pac-bridge";
@@ -8,6 +9,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState }
 import { transitionComputerList } from "../connection/transitionComputerList";
 import { ConnectionLog } from "../connection/ConnectionScreen";
 import { useNowMinute } from "~/hooks/useNowMinute";
+import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 
 import { requestConnect, usePacConnection } from "../connection/computerActions";
@@ -28,12 +30,12 @@ import { pacBridge, usePacSnapshot } from "./pacAccountStore";
 import { PacSignInTexture, PacSignInVisual } from "./PacSignInVisual";
 import { type SignInErrorKind, signInErrorKind } from "./signInError.logic";
 import { SetupAccountDetails } from "./SetupAccountDetails";
+import { refreshAccountDetails } from "./useAccountDetails";
+
 import "./pacSignIn.css";
 import { usePaperTouch } from "../shell/pacPhone";
-import { LIST_STATUS, PENDING_DETAIL, PENDING_STATUS } from "./computerLabels";
-import { PhoneComputers } from "./PhoneComputers";
-import { isPhoneGate, PhoneBoot } from "./PhoneGate";
-import { PhoneSignIn } from "./PhoneSignIn";
+import { LIST_STATUS, orderPath, useOrderMessages } from "./computerLabels";
+
 import { PAC_WEBSITE_URL } from "../website";
 
 export { PAC_WEBSITE_URL };
@@ -59,8 +61,7 @@ export function PacFirstRun(props: {
   const gt = useGT();
   const snapshot = usePacSnapshot();
   const touch = usePaperTouch();
-  if (isPhoneGate() && (snapshot === null || snapshot.account.status === "restoring"))
-    return <PhoneBoot />;
+
   if (snapshot === null)
     return (
       <PacBackdrop variant="boot" className="items-center justify-center px-6">
@@ -68,26 +69,8 @@ export function PacFirstRun(props: {
       </PacBackdrop>
     );
   if (snapshot.account.status !== "signed-in") return <SignIn snapshot={snapshot} />;
-  if (isPhoneGate()) {
-    return (
-      props.setup ?? (
-        <PhoneComputers
-          key={snapshot.account.user?.email}
-          snapshot={snapshot}
-          onConnect={props.onConnect ?? requestConnect}
-        />
-      )
-    );
-  }
-  if (touch) {
-    return (
-      <TouchComputers
-        snapshot={snapshot}
-        setup={props.setup}
-        activeId={props.activeComputerId ?? null}
-      />
-    );
-  }
+
+
   return (
     <ChooseComputer
       snapshot={snapshot}
@@ -109,6 +92,9 @@ const SIGN_IN_ERROR = {
   expired: msg(
     "That sign-in took too long or was already used. Sign in again, and return here within two minutes.",
   ),
+  code: msg(
+    "That code is wrong or has expired. Check the browser page, or open the browser again for a new code.",
+  ),
   unreachable: msg("PAC could not be reached. Check the network, then sign in again."),
   intercepted: msg(
     "Something on this network answered in place of PAC. Try another network, or turn off the proxy or VPN.",
@@ -125,20 +111,13 @@ function SignIn({ snapshot }: { readonly snapshot: PacSnapshot }) {
     ? (snapshot.account.errorKind ?? signInErrorKind(snapshot.account.error))
     : null;
   const waiting = snapshot.account.status === "signing-in";
-  const signIn = () => void bridge?.signIn();
+  const signIn = () => {
+    {
+      void bridge?.signIn();
+    }
+  };
   usePacKeys([{ key: "Enter", run: signIn, disabled: waiting }]);
-  if (isPhoneGate()) {
-    return (
-      <PhoneSignIn
-        key={snapshot.account.status + "-" + errorKind}
-        waiting={waiting}
-        errorKind={errorKind}
-        error={
-          errorKind && errorKind !== "other" ? m(SIGN_IN_ERROR[errorKind]) : snapshot.account.error
-        }
-      />
-    );
-  }
+
   return (
     <PacBackdrop variant="sign-in" className="overflow-y-auto">
       <PacSignInVisual
@@ -151,7 +130,7 @@ function SignIn({ snapshot }: { readonly snapshot: PacSnapshot }) {
       >
         <h1 className="flex max-w-lg flex-col items-center gap-3">
           <span className="text-xs font-medium tracking-widest sm:text-sm">
-            {touch ? <T>Sign in</T> : <T>Login to your first</T>}
+            {(<T>Login to your first</T>)}
           </span>{" "}
           <span className="text-2xl leading-tight font-light tracking-wide text-balance sm:text-3xl lg:text-4xl">
             {PRODUCT_NAME}
@@ -179,6 +158,7 @@ function SignIn({ snapshot }: { readonly snapshot: PacSnapshot }) {
             <SignInWaitingActions
               browserOpened={snapshot.account.error === null}
               copyLink={bridge?.copySignInLink}
+              submitCode={bridge?.submitSignInCode}
               onCancel={() => void bridge?.signOut()}
             />
           ) : null}
@@ -191,6 +171,7 @@ function SignIn({ snapshot }: { readonly snapshot: PacSnapshot }) {
 function SignInWaitingActions(props: {
   readonly browserOpened: boolean;
   readonly copyLink: (() => Promise<void>) | undefined;
+  readonly submitCode: ((code: string) => Promise<void>) | undefined;
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
@@ -203,7 +184,7 @@ function SignInWaitingActions(props: {
       {props.browserOpened ? (
         <p role="status">
           <T>
-            Opened in your browser. Sign in there and allow the page to open Pac; this window then
+            Opened in your browser. Sign in there and allow the page to open PAC; this window then
             continues by itself.
           </T>
         </p>
@@ -226,7 +207,7 @@ function SignInWaitingActions(props: {
           </button>
         ) : null}
         <button type="button" className={buttonClass} onClick={props.onCancel}>
-          <T>Cancel</T>
+          {(<T>Cancel</T>)}
         </button>
       </div>
       {copyStatus === "failed" ? (
@@ -234,7 +215,58 @@ function SignInWaitingActions(props: {
           {gt`Could not copy`}
         </p>
       ) : null}
+      {props.submitCode ? <SignInCodeForm submit={props.submitCode} /> : null}
     </div>
+  );
+}
+
+/** The way back in when the browser cannot open the App: its page also shows a short code. */
+function SignInCodeForm(props: { readonly submit: (code: string) => Promise<void> }) {
+  const gt = useGT();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const code = value.replace(/\D/gu, "");
+  const ready = code.length === 8 && !busy;
+  return (
+    <form
+      className="mt-3 flex flex-col items-center gap-2.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!ready) return;
+        setBusy(true);
+        void props
+          .submit(code)
+          .catch(() => undefined)
+          .finally(() => setBusy(false));
+      }}
+    >
+      <label htmlFor="pac-sign-in-code">
+        <T>Browser did not bring you back? Enter the code shown on its page.</T>
+      </label>
+      <div className="flex items-center gap-2">
+        <Input
+          id="pac-sign-in-code"
+          nativeInput
+          font="mono"
+          className="w-36"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={gt`8-digit code`}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          spellCheck={false}
+          disabled={busy}
+        />
+        <PacPillButton
+          variant="outline"
+          type="submit"
+          className="h-8.5 px-4 sm:h-7.5"
+          disabled={!ready}
+        >
+          <T>Sign in</T>
+        </PacPillButton>
+      </div>
+    </form>
   );
 }
 
@@ -250,6 +282,10 @@ function attemptDetail(
 }
 
 const PENDING_TONE = {
+  invoice: "bg-pac-warn",
+  backup: "bg-pac-warn",
+  backing_up: "bg-pac-running-blue",
+  restoring: "bg-pac-running-blue",
   payment: "bg-pac-warn",
   processing: "bg-pac-running-blue",
   setup: "bg-pac-running-blue",
@@ -265,98 +301,69 @@ const LIST_STATUS_TONE = {
   unknown: "bg-pac-dim",
 } as const satisfies Record<PacComputerListStatus, string>;
 
-function TouchComputers({
-  snapshot,
-  setup,
-  activeId,
+function PendingOrders({
+  pending,
+  guideWidth,
+  pickerWidth,
 }: {
-  readonly snapshot: PacSnapshot;
-  readonly setup: ReactNode;
-  readonly activeId: string | null;
+  readonly pending: readonly PacPendingComputer[];
+  readonly guideWidth?: string | undefined;
+  readonly pickerWidth?: string | undefined;
 }) {
   const gt = useGT();
-  const m = useMessages();
-  const attempts = usePacConnection((state) => state.attempts);
-  const now = Date.parse(`${useNowMinute()}Z`);
-  const { computers, account, computersLoaded, computersError } = snapshot;
-  const visible = setup && activeId ? computers.filter((item) => item.id === activeId) : computers;
+  const messages = useOrderMessages(pending);
   return (
-    <PacBackdrop variant="sign-in">
-      <main
-        data-pac-touch-computers=""
-        className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 overflow-y-auto px-5 pt-5 pb-8"
+    <>
+      <ul
+        aria-label={gt`Orders in progress`}
+        data-pac-guide-width={guideWidth}
+        className={cn(
+          "grid w-full gap-3 py-2",
+          pickerWidth,
+          pending.length > 1 && "min-[1440px]:grid-cols-2",
+        )}
       >
-        <header className="flex items-center justify-between gap-3">
-          <SetupAccountDetails
-            compact
-            account={account.user}
-            onSignOut={() => void pacBridge()?.signOut()}
-          />
-          {!setup && (
-            <button
-              type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-pac-card/80 shadow-xs backdrop-blur-lg"
-              aria-label={gt`Refresh`}
-              onClick={() => void pacBridge()?.refreshComputers()}
-            >
-              <RefreshCwIcon size={18} />
-            </button>
-          )}
-        </header>
-        <h1 className="mt-[4dvh] text-pac-mobile-heading font-bold tracking-tight">
-          {setup ? gt`Computers` : gt`Choose a computer`}
-        </h1>
-        <div className="flex flex-col gap-3">
-          {visible.map((item) => {
-            const status = pacComputerListStatus(item, attempts[item.id], now);
-            return (
+        {pending.map((order) => {
+          const { status, detail } = messages(order);
+          return (
+            <li key={order.id} className="contents">
               <button
-                key={item.id}
                 type="button"
                 data-pac-picker-card=""
-                className="flex w-full items-center text-left"
-                disabled={!!setup || !computersLoaded || item.connectionState !== "ready"}
-                onClick={() => requestConnect(item)}
+                data-pac-picker-pending={order.state}
+                onClick={() => openWebsite(orderPath(order))}
               >
-                <span data-pac-picker-machine="" aria-hidden>
+                <span aria-hidden data-pac-picker-machine="">
                   <span />
                 </span>
                 <span className="flex min-w-0 flex-col items-start gap-1">
-                  <span className="w-full truncate text-base font-semibold">{item.label}</span>
                   <span data-pac-picker-status="">
                     <span
                       aria-hidden
-                      className={cn("size-2 shrink-0 rounded-full", LIST_STATUS_TONE[status])}
+                      className={cn("size-2 shrink-0 rounded-full", PENDING_TONE[order.state])}
                     />
-                    {item.connectionState === "switching"
-                      ? gt`Switching…`
-                      : item.connectionState === "unknown"
-                        ? gt`Not ready`
-                        : m(LIST_STATUS[status])}
+                    {status}
                   </span>
+                  <span className="line-clamp-2 text-base leading-6 font-semibold wrap-anywhere">
+                    {order.label || gt`New computer`}
+                  </span>
+                  <span className="text-xs leading-4 text-pac-muted">{detail}</span>
                 </span>
-                {!setup && item.connectionState === "ready" && (
-                  <span data-pac-picker-arrow="" aria-hidden>
-                    <ArrowRightIcon size={17} />
-                  </span>
-                )}
+                <span data-pac-picker-arrow="" aria-label={gt`Open on the website`}>
+                  <ArrowUpRightIcon size={16} aria-hidden />
+                </span>
               </button>
-            );
-          })}
-          {!computersLoaded && <p role="status">{gt`Loading your computers…`}</p>}
-          {computersError ? (
-            <p role="alert" className="text-sm">
-              {connectionFailureSummary(computersError)}
-            </p>
-          ) : computersLoaded && !computers.length && !setup ? (
-            <p className="rounded-3xl bg-pac-card/80 p-5 text-sm leading-6 backdrop-blur-xl">
-              {gt`No computers yet. Finish setup in PAC App on your computer, then refresh this list.`}
-            </p>
-          ) : null}
-          {setup}
-        </div>
-      </main>
-    </PacBackdrop>
+            </li>
+          );
+        })}
+      </ul>
+      {pending.some((order) => order.state === "review") && (
+        <PacPillButton
+          variant="outline"
+          onClick={() => openWebsite("/support")}
+        >{gt`Contact support`}</PacPillButton>
+      )}
+    </>
   );
 }
 
@@ -395,6 +402,7 @@ function ChooseComputer({
   });
   const refresh = () => {
     setInitialArrival(false);
+    refreshAccountDetails();
     onRefresh();
   };
   const [selected, setSelected] = useState(0);
@@ -488,6 +496,18 @@ function ChooseComputer({
             </div>
             <div data-pac-picker-actions="">
               {pickerLog && <ConnectionLog key={current?.id} detail={pickerLog} compact />}
+
+              {!emptyPicker && (
+                <button
+                  type="button"
+                  data-pac-picker-action=""
+                  aria-label={gt`Check orders`}
+                  onClick={() => openWebsite("/computers")}
+                >
+                  <ArrowUpRightIcon aria-hidden size={16} />
+                  <span className="max-sm:sr-only">{gt`Check orders`}</span>
+                </button>
+              )}
               {computers.length > 0 ? (
                 <button type="button" data-pac-picker-action="" onClick={getComputer}>
                   <PlusIcon aria-hidden size={16} />
@@ -585,7 +605,7 @@ function ChooseComputer({
                         ? gt`Finishing setup…`
                         : gt`Switching…`
                       : computer.connectionMode === "gateway"
-                        ? gt`Relay only`
+                        ? gt`PAC Channel`
                         : gt`Auto`}
                   </span>
                 </span>
@@ -600,48 +620,7 @@ function ChooseComputer({
         </div>
       ) : null}
       {setup == null && !focused && pending.length > 0 ? (
-        <ul
-          aria-label={gt`Orders in progress`}
-          data-pac-guide-width={guideWidth}
-          className={cn(
-            "grid w-full gap-3 py-2",
-            pickerWidth,
-            pending.length > 1 && "min-[1440px]:grid-cols-2",
-          )}
-        >
-          {pending.map((order) => (
-            <li key={order.id} className="contents">
-              <button
-                type="button"
-                data-pac-picker-card=""
-                data-pac-picker-pending={order.state}
-                onClick={() => openWebsite(`/computers/${order.id.replace(/^server-/u, "")}`)}
-              >
-                <span aria-hidden data-pac-picker-machine="">
-                  <span />
-                </span>
-                <span className="flex min-w-0 flex-col items-start gap-1">
-                  <span data-pac-picker-status="">
-                    <span
-                      aria-hidden
-                      className={cn("size-2 shrink-0 rounded-full", PENDING_TONE[order.state])}
-                    />
-                    {m(PENDING_STATUS[order.state])}
-                  </span>
-                  <span className="line-clamp-2 text-base leading-6 font-semibold wrap-anywhere">
-                    {order.label || gt`New computer`}
-                  </span>
-                  <span className="text-xs leading-4 text-pac-muted">
-                    {m(PENDING_DETAIL[order.state])}
-                  </span>
-                </span>
-                <span data-pac-picker-arrow="" aria-label={gt`Open on the website`}>
-                  <ArrowUpRightIcon size={16} aria-hidden />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <PendingOrders pending={pending} guideWidth={guideWidth} pickerWidth={pickerWidth} />
       ) : null}
       {!snapshot.computersLoaded && !snapshot.computersError ? (
         <p role="status" className="mt-4 text-sm text-pac-muted">
@@ -667,14 +646,23 @@ function ChooseComputer({
         </div>
       ) : emptyPicker ? (
         <div className="mt-6 flex max-w-md flex-col items-center gap-3 text-center">
+          {((
+            <p className="text-sm text-pac-muted">
+              <T>
+                This account has no computers yet. One you just bought shows up here by itself, even
+                while it is still being set up.
+              </T>{" "}
+              {gt`Already paid? Check your orders and use the same account and sign-in method you used to buy the computer.`}
+            </p>
+          ))}
           <div className="flex flex-wrap justify-center gap-3">
-            <PacPillButton variant="primary" onClick={getComputer}>
-              <PlusIcon size={16} aria-hidden />
-              <T>Buy a computer</T>
-            </PacPillButton>
-            <PacPillButton variant="outline" onClick={() => openWebsite("/computers")}>
+            <PacPillButton variant="primary" onClick={() => openWebsite("/computers")}>
               {gt`Check orders`}
               <ArrowUpRightIcon size={16} aria-hidden />
+            </PacPillButton>
+            <PacPillButton variant="outline" onClick={getComputer}>
+              <PlusIcon size={16} aria-hidden />
+              <T>Buy a computer</T>
             </PacPillButton>
           </div>
         </div>

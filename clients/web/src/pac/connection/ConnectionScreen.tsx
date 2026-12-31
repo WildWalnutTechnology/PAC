@@ -15,9 +15,6 @@ import { useNowSecond } from "~/hooks/useNowSecond";
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { EnvironmentPresentation } from "~/state/environments";
 
-import { isPhoneGate, PhoneBoot } from "../account/PhoneGate";
-import { leavePacComputer } from "../workspaceScope";
-import { PhoneConnection } from "./PhoneConnection";
 import { savedPacEnvironments } from "../account/PacAccountHost";
 import { pacBridge, usePacSnapshot } from "../account/pacAccountStore";
 import { RecoveryTimeline } from "./RecoveryTimeline";
@@ -29,15 +26,10 @@ import {
 } from "./ComputerRecovery";
 import { ConnectionLogDialog } from "./ConnectionLogDialog";
 import { ProgressTrack } from "./ConnectionProgress";
-import {
-  connectionFailureHeadline,
-  connectionFailureSummary,
-  connectionSteps,
-  currentConnectionStep,
-} from "./connectionSteps.logic";
+import { connectionFailureHeadline, connectionSteps, currentConnectionStep } from "./connectionSteps.logic";
 import { reconnectPercent } from "./disconnectDiagnosis.logic";
 import { requestConnect } from "./computerActions";
-import { deniedComputerGrant } from "./computerSync.logic";
+
 import { recoveryLogText } from "./recoveryReport";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { RecoveryHeader, type RecoveryTone } from "./RecoveryHeader";
@@ -433,6 +425,7 @@ export function ComputerLog({
   recovery?: { readonly retry?: (() => void) | undefined };
 }) {
   const gt = useGT();
+  const fullscreen = null === environment.environmentId;
   const { diagnosis, state, observed } = useConnectionDiagnosis(environment);
   const failure = state.lastFailure;
   const headline = connectionFailureHeadline(failure, diagnosis?.headline);
@@ -479,8 +472,8 @@ export function ComputerLog({
   const step = currentConnectionStep(steps)?.id ?? null;
   const recoveryParts = useComputerRecovery({
     computerId: computer?.id ?? null,
-    showControls: isPhoneGate(),
-    accessDenied: isPhoneGate() && state.phase === "blocked" && deniedComputerGrant(failure),
+    showControls: false,
+    accessDenied: false,
     connectionState: computer?.connectionState,
     retry,
     label: computer?.label ?? environment.label,
@@ -527,11 +520,11 @@ export function ComputerLog({
       : environment.connection.phase === "error"
         ? "error"
         : "warning";
-  const phone = !!recovery && isPhoneGate();
+  const phone = !!recovery && false;
   const progress = (
     <ConnectionProgress
       sources={sources ?? recoveryParts?.sources}
-      dialogOnly={phone || dialogOnly}
+      dialogOnly={(dialogOnly)}
       recovery={
         recovery && !phone
           ? {
@@ -554,43 +547,7 @@ export function ComputerLog({
       paused={Boolean(computer && !environment.entry.enabled)}
     />
   );
-  if (phone) {
-    const retryAt = observed ? state.retryAt : null;
-    const pending =
-      environment.connection.phase === "connecting" ||
-      environment.connection.phase === "reconnecting";
-    const stage = environment.connection.awaitingApproval
-      ? "confirming"
-      : retryAt != null || environment.connection.phase === "reconnecting"
-        ? "retrying"
-        : step === "sync" || step === "runtime" || step === "storage"
-          ? step
-          : step === "tunnel"
-            ? "ssh"
-            : "route";
-    return (
-      <PhoneConnection
-        embedded
-        name={computer?.label ?? environment.label}
-        targetOs={
-          environment.serverConfig?.environment.platform.os ??
-          (computer?.id.startsWith("server-") ? "linux" : undefined)
-        }
-        reason={pending || environment.connection.awaitingApproval ? "connecting" : "failed"}
-        stage={stage}
-        stageLabel={phaseLabel}
-        title={recoveryLogText(title)}
-        explanation={environment.connection.awaitingApproval ? gt`Waiting for approval` : null}
-        detail={observedDetail ? connectionFailureSummary(recoveryLogText(observedDetail)) : null}
-        attempt={observed ? state.attempt : 0}
-        retryAt={retryAt}
-        recovery={recoveryParts}
-        log={progress}
-        onRetry={pending && retryAt == null ? undefined : retry}
-        onCancel={leavePacComputer}
-      />
-    );
-  }
+
   return (
     <section
       className={
@@ -657,9 +614,7 @@ export function ConnectionScreen({
       }}
     />
   ));
-  if (isPhoneGate()) {
-    return environments.length ? <div data-phone-recoveries="">{logs}</div> : <PhoneBoot />;
-  }
+
   return (
     <RecoveryScreen dashboard={dashboard}>
       {environments.length === 0 ? (

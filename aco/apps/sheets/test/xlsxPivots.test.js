@@ -26,6 +26,29 @@ const cache = "xl/pivotCache/pivotCacheDefinition1.xml";
 const bytes = (zip) => zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 const strip = (xml) => xml.replace(/ pacp:pivots="[^"]*"/g, "");
 
+test("同一数据源上的不同语言透视表导出原生标题，重新导入后保留语言、空白筛选和取数", async () => {
+  const { doc, src, host, add } = sales();
+  delete src.cells.B3;
+  add({ locale: "de", filters: { 1: ["(Leer)"] } }, "de");
+  add({ at: "F1", locale: "en", filters: { 1: ["(Blanks)"] } }, "en");
+  const out = await toXlsx(doc);
+  const zip = await JSZip.loadAsync(out);
+  for (const [index, title, metric] of [[1, "Wert", "Summe"], [2, "Value", "Sum"]]) {
+    const xml = await zip.file(`xl/pivotTables/pivotTable${index}.xml`).async("string");
+    assert.ok(xml.includes('dataCaption="' + title + '"'));
+    assert.ok(xml.includes('name="' + metric + ': 金额"'));
+    assert.match(xml, /<item x="0" h="1"/);
+  }
+  const [input, report] = await fromXlsx(out);
+  assert.deepEqual(report.pivots.map((p) => p.locale), ["de", "en"]);
+  input.cells.D4 = 30;
+  for (const pivot of report.pivots) applyOp({ sheets: [input, report] }, { type: "pivot", sheet: report.id, id: pivot.id, pivot });
+  assert.equal(report.cells.C5, host.cells.C5);
+  assert.equal(report.cells.G1, host.cells.G1);
+  assert.equal(report.cells.C8, 88);
+  assert.equal(report.cells.G4, 88);
+});
+
 test("多个透视表共用一个 Excel 原生缓存，单表、交叉、多值、筛选和明细可刷新，重分配源标识", async () => {
   const { doc, src, host, add } = sales();
   add({ display: { openPanel: false } }, "simple");

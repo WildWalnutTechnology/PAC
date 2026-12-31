@@ -51,7 +51,9 @@ const saved = (page) => page.locator(".save-state.saved").waitFor({ state: "atta
 const frames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 async function newPage(t, options = {}) {
-  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1280, height: 760 }, ...options });
+  // isMobile 仅设置视口行为。未指定设备时用 Android 验证短边与触控兜底，避免继承运行机器的桌面 UA。
+  const mobile = options.isMobile ? { userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile Safari/537.36" } : {};
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1280, height: 760 }, ...mobile, ...options });
   context.setDefaultTimeout(useWebKit ? 20000 : 10000);
   const errors = [];
   context.on("page", (page) => page.on("pageerror", (error) => errors.push(error.message)));
@@ -199,6 +201,32 @@ test("手机触屏选格，旋转并缩短编辑区后可提交公式、取消�
   assert.equal(cells.B7, undefined);
 });
 
+test("iPad 误带手机链接仅在分屏收起编辑工具，切换宽度后保留工作表并返回平板列表", async (t) => {
+  const split = { width: 460, height: 760 };
+  const { page, url, write } = await fixture(t, {}, [], {
+    hasTouch: true, isMobile: true, viewport: split, userAgent: "Mozilla/5.0 (Macintosh) PAC-iPad/1.0",
+  });
+  await page.goto(url + "&pac_layout=phone");
+  await ready(page);
+  await page.locator("[data-sheets-compact-editor] .ph-tools").waitFor();
+  assert.equal(await page.locator("[data-sheets-phone]").count(), 0);
+  await bar(page).tap();
+  await page.locator(".ph-keys").waitFor();
+  await button(page, "取消编辑").tap();
+  await write(() => button(page, "新建工作表").tap());
+  const selected = page.getByRole("tab", { selected: true, name: "Sheet2" });
+  await selected.waitFor();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.locator(".ph-tools").waitFor({ state: "detached" });
+  await selected.waitFor();
+  await page.setViewportSize(split);
+  await page.locator("[data-sheets-compact-editor] .ph-tools").waitFor();
+  await selected.waitFor();
+  await button(page, "返回").tap();
+  await page.locator(".home-nav").waitFor();
+  assert.equal(await page.locator("[data-sheets-phone], [data-sheets-compact-editor], .ph-home").count(), 0);
+});
+
 test("手机加载模板后新建和导入仍可见，切换工作表无需先收键盘", async (t) => {
   const { page } = await newPage(t, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 735 } });
   await page.goto(base);
@@ -251,10 +279,12 @@ test("手机模板中心通过宿主切换导航，返回文件列表和桌面�
   await ready(app);
   await button(app, "返回").tap();
   await app.locator(".ph-preview .chart-view").waitFor();
-  await button(app, "搜索").tap();
-  await app.getByRole("searchbox", { name: "搜索表格" }).fill("销售业绩");
+  const search = app.getByRole("searchbox", { name: "搜索表格或粘贴链接" });
+  await search.tap();
+  await search.fill("销售业绩");
   await app.locator(".ph-file").first().waitFor();
-  await button(app, "取消搜索").tap();
+  await search.fill("");
+  await app.locator(".ph-preview .chart-view").waitFor();
   await button(app, "返回").tap();
   await page.waitForFunction(() => window.messages.some((m) => m.type === "pac.app.home" && m.appId === "pac.sheets"));
   const stored = await (await context.request.get(base + "api/workbooks/" + created.id)).json();
@@ -2556,7 +2586,7 @@ test("手机分享面板在每种语言下都能看清权限和复制按钮", as
 
 test("全网可看：没有域名先引导设置，域名好了自动给链接；访客只读，停止后收起内容", async (t) => {
   const identity = (kind, id) => ({ "x-pac-visitor": JSON.stringify({ kind, id, label: id }) });
-  const guestUrl = "https://pc-1.example.test/pac/app/pac.sheets/~guest/", setupUrl = "https://www.example.test/computers/s1";
+  const guestUrl = "https://pc-1.pac.computer/pac/app/pac.sheets/~guest/", setupUrl = "https://www.example.test/computers/s1";
   const none = { ...identity("user", "owner"), "x-pac-public-access": JSON.stringify({ state: "none", setupUrl }) };
   const { page, url, read } = await fixture(t, { title: "对外价目" }, [
     { type: "setCells", cells: { A1: "单价", B1: 12, B2: "=B1*2" } },

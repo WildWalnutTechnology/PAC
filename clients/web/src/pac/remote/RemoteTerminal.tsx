@@ -16,12 +16,7 @@ import { useEnvironmentScope } from "~/state/session";
 import type { GhosttyTerminalSurface } from "@t3tools/terminal-ghostty/surface";
 import { isPacApiError, type PacApi } from "../api";
 import { usePacCompact, usePaperTouch } from "../shell/pacPhone";
-import {
-  PhoneTerminalBar,
-  PhoneTerminalEnded,
-  TerminalKeyboardButton,
-  TerminalKeys,
-} from "../touch/TerminalKeys";
+
 import { PillButton } from "../settings/ui";
 import { pacLinkPath } from "../workspace/computerLink.logic";
 
@@ -119,32 +114,13 @@ export function RemoteTerminal(props: TerminalProps) {
     <section
       ref={root}
       data-pac-remote-terminal=""
-      data-pac-phone-terminal={phone ? "" : undefined}
+      data-pac-phone-terminal={(undefined)}
       data-thread-terminal-drawer=""
       data-keybinding-capture=""
       aria-label={gt`Remote terminal`}
       className="absolute inset-0 z-30 flex min-h-0 flex-col bg-background text-foreground"
     >
-      {phone ? (
-        <PhoneTerminalBar
-          root={root}
-          computer={props.device.name}
-          tabs={
-            allowed
-              ? tabs.map(({ id }) => ({ id: String(id), number: String(id), label: label(id) }))
-              : []
-          }
-          activeId={allowed ? String(current) : null}
-          keyboard={allowed}
-          onSelect={(id) => setCurrent(Number(id))}
-          onAdd={allowed && tabs.length < 6 ? add : null}
-          newLabel={gt`New Terminal`}
-          onCloseTab={allowed && tabs.length > 1 ? (id) => remove(Number(id)) : null}
-          onBack={props.onClose}
-          onClose={props.onClose}
-          closeLabel={gt`Disconnect all terminals`}
-        />
-      ) : (
+      {((
         <header className="flex min-h-11 shrink-0 items-center gap-1 border-b border-border px-2 py-1">
           <TerminalIcon className="mx-1 size-4 shrink-0" />
           <span className="max-w-[25%] truncate text-sm font-medium">{props.device.name}</span>
@@ -194,7 +170,7 @@ export function RemoteTerminal(props: TerminalProps) {
               >
                 <PlusIcon className="size-4" />
               </TerminalAction>
-              {touch && <TerminalKeyboardButton root={root} />}
+
             </>
           )}
           <TerminalAction
@@ -206,7 +182,7 @@ export function RemoteTerminal(props: TerminalProps) {
             <XIcon className="size-4" />
           </TerminalAction>
         </header>
-      )}
+      ))}
       {allowed ? (
         tabs.map(({ id, attempt }) => (
           <TerminalSession
@@ -222,7 +198,7 @@ export function RemoteTerminal(props: TerminalProps) {
       ) : (
         <p role="alert" className="p-4 text-sm">{gt`This connection cannot control terminals.`}</p>
       )}
-      {allowed && touch && <TerminalKeys key={current} root={root} />}
+
     </section>
   );
 }
@@ -248,7 +224,7 @@ function TerminalSession(props: {
   const touch = usePaperTouch();
   const phone = usePacCompact();
   const shouldFocus = useEffectEvent(
-    () => visible && (!touch || document.documentElement.hasAttribute("data-pac-keyboard")),
+    () => visible && (true),
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tabs keep their PTY while only the selected canvas paints and accepts input
@@ -380,9 +356,7 @@ function TerminalSession(props: {
       className="flex min-h-0 flex-1 flex-col bg-(--terminal-background)"
     >
       <div ref={mount} className="relative min-h-0 flex-1 overflow-hidden" />
-      {phone && phase === "ended" ? (
-        <PhoneTerminalEnded onOpen={props.restart} />
-      ) : (
+      {((
         phase !== "open" && (
           <div
             role="status"
@@ -402,7 +376,7 @@ function TerminalSession(props: {
             )}
           </div>
         )
-      )}
+      ))}
     </div>
   );
 }

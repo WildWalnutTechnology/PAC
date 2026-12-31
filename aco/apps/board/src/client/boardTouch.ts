@@ -3,15 +3,18 @@ import { flushSync } from "react-dom";
 import { getFirstTextEditor } from "@plait/common";
 import { Transforms } from "slate";
 import { BasicShapes } from "@plait/draw";
+import { isBoardPhone } from "./phoneLayout.js";
 import {
   BoardTransforms, getHitElementByPoint, getRectangleByElements, getSelectedElements, getViewportOrigination, isHitSelectedRectangle, isSelectedElement,
   type PlaitOptionsBoard, type WithHandPluginOptions,
-  PlaitBoard, PlaitPluginKey, PlaitPointerType, toHostPoint, toViewBoxPoint,
+  PlaitBoard, PlaitPluginKey, PlaitPointerType, toHostPoint, toViewBoxPoint, updateViewportOffset,
 } from "@plait/core";
 
-const touch = navigator.maxTouchPoints > 0 || matchMedia("(any-pointer: coarse)").matches;
 // Classify the screen before the soft keyboard can resize a tablet workspace.
-const phoneScreen = Math.min(screen.width, screen.height) <= 500;
+const coarse = navigator.maxTouchPoints > 0 || matchMedia("(any-pointer: coarse)").matches;
+const phoneScreen = isBoardPhone(navigator.userAgent, new URLSearchParams(location.search).get("pac_layout"),
+  Math.min(screen.width, screen.height), coarse);
+const touch = phoneScreen || coarse;
 
 /** Fit the visible drawing area between the floating phone controls. */
 export function fitPhoneBoard(board: PlaitBoard) {
@@ -22,7 +25,7 @@ export function fitPhoneBoard(board: PlaitBoard) {
   if (width < 80 || height < 205) return;
   const area = getRectangleByElements(board, board.children, true);
   const top = 62;
-  const bottom = width > height ? 74 : 150;
+  const bottom = 84;
   const available = height - top - bottom;
   if (available < 64 || !area.width || !area.height) return;
   const zoom = Math.min(1, (width - 32) / area.width, available / area.height);
@@ -30,6 +33,11 @@ export function fitPhoneBoard(board: PlaitBoard) {
     area.x + area.width / 2 - width / (2 * zoom),
     area.y + area.height / 2 - (top + available / 2) / zoom,
   ], zoom);
+  // Plait may coalesce a resize with scrolling or a previous fit at the
+  // same zoom. Reapply the current offset once the new SVG viewBox is live.
+  requestAnimationFrame(() => {
+    if (phoneScreen && host.isConnected && board.viewport.zoom === zoom) updateViewportOffset(board);
+  });
 }
 
 function layout() {

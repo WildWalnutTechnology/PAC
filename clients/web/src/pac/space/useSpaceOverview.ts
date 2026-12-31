@@ -2,6 +2,8 @@ import {
   presentThreadShell,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { usePacCompact } from "../shell/pacPhone";
+
 import {
   createEnvironmentRpcCommand,
   executeAtomQuery,
@@ -43,8 +45,12 @@ import {
 import { environmentPresentations } from "~/state/presentation";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderSettledShelf";
 import { threadFamilies } from "~/state/threads";
-import { sortPacThreadsByActivity } from "../shell/workspaceSidebar.logic";
-import { projectTeamBots, useProjectBotList } from "../bots/ProjectBotRows";
+import { pacProjectKey, sortPacThreadsByActivity } from "../shell/workspaceSidebar.logic";
+import { useStoredThreadOrders } from "../shell/usePacThreadOrders";
+
+import { usePacWorkspaceSidebarStore } from "../shell/workspaceSidebarStore";
+import { confirmedTeam, projectTeamBots, workspaceLead } from "../shell/workspaceTeam.logic";
+import { useProjectBotList } from "../bots/ProjectBotRows";
 import {
   clientId,
   currentPacApi,
@@ -61,10 +67,13 @@ import { findPacLinkedPlace } from "../workspace/computerLink.logic";
 import { readPacComputerLinkState, usePacComputerLinks } from "../workspace/useComputerLink";
 import {
   buildSpaceOverview,
+  reusableCheckpoints,
+  type CachedCheckpoints,
   latestSpacePrompt,
   projectSessionRoots,
   projectMemoryScope,
   type SpaceCheckpoints,
+  type SpaceRevision,
 } from "./spaceOverview.logic";
 import { itemsFromMessage } from "./companyContent.logic";
 import { sessionEvidence, withSessionEvidence, type SessionEvidence } from "./spaceSessionEvidence";
@@ -98,7 +107,7 @@ async function readWithConcurrencyLimit<T>(
 function useProjectFamilies(environmentId: EnvironmentId, roots: string, generation: number) {
   const [state, setState] = useState({ roots: "", generation, failed: false });
   const refreshed = useRef(generation);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep omitted idle subagents in T3's filtered shell list while this project is open.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep omitted idle subagents in the filtered shell list while this project is open.
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -130,7 +139,9 @@ function useProjectFamilies(environmentId: EnvironmentId, roots: string, generat
   };
 }
 
-type Revision = readonly [ThreadId, string | null, string | null, string | null];
+/** One entry per session, so a new revision replaces the old one. */
+type CheckpointCache = Map<ThreadId, CachedCheckpoints>;
+
 function useProjectChanges(
   environmentId: EnvironmentId,
   projectId: string,
@@ -147,9 +158,9 @@ function useProjectChanges(
     const changes = new Map<string, SpaceCheckpoints>();
     const cache = evidenceReaders.get(scope)?.checkpoints;
     if (cache) {
-      for (const row of JSON.parse(revisions) as Revision[]) {
-        const cached = cache.get(JSON.stringify(row));
-        if (cached && cached.at >= reuseAfter) changes.set(row[0], cached.value);
+      for (const row of JSON.parse(revisions) as SpaceRevision[]) {
+        const cached = reusableCheckpoints(cache.get(row[0]), row, reuseAfter);
+        if (cached) changes.set(row[0], cached);
       }
     }
     return { scope, revisions: "", generation, changes, failed: false };
@@ -159,20 +170,18 @@ function useProjectChanges(
     if (pending) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const rows = JSON.parse(revisions) as Revision[];
+    const rows = JSON.parse(revisions) as SpaceRevision[];
     const changes = new Map<string, SpaceCheckpoints>();
     const cache = evidenceReader(scope).checkpoints;
     if (refreshed.current !== generation) {
       refreshed.current = generation;
       cache.clear();
     }
-    const keep = new Set<string>();
+    const keep = new Set<ThreadId>();
     let failed = false;
     void readWithConcurrencyLimit(rows, signal, async (row) => {
       const [threadId] = row;
-      const key = JSON.stringify(row);
-      const cached = cache.get(key);
-      let entry = cached && cached.at >= reuseAfter ? cached.value : undefined;
+      let entry = reusableCheckpoints(cache.get(row[0]), row, reuseAfter);
       if (!entry) {
         const result = await runAtomCommand(
           appAtomRegistry,
@@ -194,13 +203,13 @@ function useProjectChanges(
         }
         const { checkpoints, checkpointScopes } = result.value;
         entry = { checkpoints, checkpointScopes };
-        cache.set(key, { value: entry, at: Date.now() });
+        cache.set(threadId, { revision: JSON.stringify(row), value: entry, at: Date.now() });
       }
-      keep.add(key);
+      keep.add(threadId);
       changes.set(threadId, entry);
     }).then(() => {
       if (signal.aborted) return;
-      for (const key of cache.keys()) if (!keep.has(key)) cache.delete(key);
+      for (const id of cache.keys()) if (!keep.has(id)) cache.delete(id);
       setState({ scope, revisions, generation, changes, failed });
     });
     return () => controller.abort();
@@ -332,7 +341,7 @@ function createReadSlots(size: number) {
 // Reads outlive one candidate list and one visit. Paging, archives and thread families
 // reshape the list while it loads, and a return visit asks for the same revisions.
 interface EvidenceReader {
-  readonly checkpoints: Map<string, { value: SpaceCheckpoints; at: number }>;
+  readonly checkpoints: CheckpointCache;
   readonly results: Map<string, SessionEvidence>;
   readonly inflight: Map<
     string,
@@ -584,17 +593,81 @@ function useSessionEvidence(
   return { entries: preview?.data ?? entries, pending, messagePreview: !!preview };
 }
 
-export function useSpaceOverview(
+// React Compiler keeps a value only while no other hook runs between its plain uses, so each step
+// below ends as the result of its own hook. Without that, every stop of the ruler and every
+// render of the page would build the whole project again.
+function useLinkedPlace(environmentId: EnvironmentId, workspace: string) {
+  const links = usePacComputerLinks();
+  return findPacLinkedPlace(links[environmentId], workspace);
+}
+
+function useSessionRecords(
+  recorded: SpaceOverview["events"],
+  entries: ReadonlyMap<string, SessionEvidence> | undefined,
+  home: string | undefined,
+) {
+  const gt = useGT();
+  const sessions = Array.from(entries?.values() ?? []);
+  const workTurns = sessions.flatMap((data) => data.workTurns ?? []);
+  const quotes = sessions.flatMap((data) =>
+    data.quotes.map((quote) => ({ ...quote, actor: gt`You` })),
+  );
+  return { sessions, workTurns, quotes, events: withSessionEvidence(recorded, entries, home) };
+}
+
+function useProjectThreads(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  connected: boolean,
+  shellThreadFamilies: boolean,
+  generation: number,
+) {
+  const phone = usePacCompact();
+  const archived = useArchivedThreadSnapshots(connected ? [environmentId] : []);
+  const shelf = useOlderSettledShelf({
+    scopes: [{ environmentId, projectIds: [projectId] }],
+    expanded: true,
+    visibleCount: Number.MAX_SAFE_INTEGER,
+  });
+  const older = shelf.environments.get(environmentId);
+  const more = Boolean(older?.older?.counts.get(projectId) && older.pages.frontier);
+  const live = useQuietThreadShells().filter(
+    (t) => t.environmentId === environmentId && t.projectId === projectId,
+  );
+  useOlderSettledShelfGrowth({ ...shelf, visibleCount: more ? shelf.visibleCount : 0 }, live);
+  const paging = shelf.loading || (more && !shelf.failed);
+  const roots = new Set(live.map((t) => t.lineage.rootThreadId));
+  const families = useProjectFamilies(
+    environmentId,
+    JSON.stringify((!paging) && shellThreadFamilies ? [...roots].sort() : []),
+    generation,
+  );
+  const allThreads = [
+    ...archived.snapshots.flatMap(({ snapshot }) =>
+      snapshot.threads
+        .filter((t) => t.projectId === projectId)
+        .map((t) => presentThreadShell(environmentId, t)),
+    ),
+    ...live,
+  ];
+  const threads = sortPacThreadsByActivity([
+    ...new Map(
+      ((allThreads)).map((t) => [t.id, t]),
+    ).values(),
+  ]);
+  return { threads, archived, shelf, families, paging };
+}
+
+function useProjectRecords(
   input: SpaceOverviewInput & { canWrite: boolean },
   addedFiles: readonly string[],
-  focusedId?: string,
-): SpaceOverview {
+  generation: number,
+) {
   const gt = useGT();
   const { environmentId, workspace, api } = input;
-  const [generation, setGeneration] = useState(0);
+  const phone = usePacCompact();
   const projectId = ProjectId.make(input.projectId);
-  const links = usePacComputerLinks();
-  const linked = findPacLinkedPlace(links[environmentId], workspace);
+  const linked = useLinkedPlace(environmentId, workspace);
   const projectRoot = linked?.remotePath ?? workspace;
   const scope = evidenceScope(api, environmentId, projectId, projectRoot, input.canWrite);
   const config = useServerConfigs().get(environmentId);
@@ -606,35 +679,16 @@ export function useSpaceOverview(
         })
       : null,
   );
-  const live = useQuietThreadShells().filter(
-    (t) => t.environmentId === environmentId && t.projectId === projectId,
-  );
-  const archived = useArchivedThreadSnapshots(config ? [environmentId] : []);
-  const shelf = useOlderSettledShelf({
-    scopes: [{ environmentId, projectIds: [projectId] }],
-    expanded: true,
-    visibleCount: Number.MAX_SAFE_INTEGER,
-  });
-  const older = shelf.environments.get(environmentId);
-  const more = Boolean(older?.older?.counts.get(projectId) && older.pages.frontier);
-  useOlderSettledShelfGrowth({ ...shelf, visibleCount: more ? shelf.visibleCount : 0 }, live);
-  const paging = shelf.loading || (more && !shelf.failed);
-  const roots = new Set(live.map((t) => t.lineage.rootThreadId));
-  const families = useProjectFamilies(
+  const { threads, archived, shelf, families, paging } = useProjectThreads(
     environmentId,
-    JSON.stringify(!paging && config?.shellThreadFamilies ? [...roots].sort() : []),
+    projectId,
+    !!config,
+    !!config?.shellThreadFamilies,
     generation,
   );
-  const allThreads = [
-    ...archived.snapshots.flatMap(({ snapshot }) =>
-      snapshot.threads
-        .filter((t) => t.projectId === projectId)
-        .map((t) => presentThreadShell(environmentId, t)),
-    ),
-    ...live,
-  ];
-  const threads = sortPacThreadsByActivity([...new Map(allThreads.map((t) => [t.id, t])).values()]);
-  const revisions: Revision[] = threads.map((t) => [
+  const user = usePacWorkspaceSidebarStore((state) => state.userKey);
+  const [orders, setOrders] = useStoredThreadOrders(user);
+  const revisions: SpaceRevision[] = threads.map((t) => [
     t.id,
     t.latestRun?.runId ?? null,
     t.latestRun?.status ?? null,
@@ -649,7 +703,6 @@ export function useSpaceOverview(
     paging || families.loading || archived.isLoading,
   );
   const botList = useProjectBotList(environmentId, true);
-  const bots = botList.data?.bots ?? [];
   const roster = usePacCachedRead<SpaceTeam>({
     api,
     scope: environmentId,
@@ -658,7 +711,6 @@ export function useSpaceOverview(
     persist: false,
     reportRefreshErrors: true,
   });
-  const team = Array.isArray(roster.data?.members) ? roster.data : undefined;
   const refreshTeam = useEffectEvent(() => {
     if (!roster.loading && !document.hidden) roster.reload();
   });
@@ -672,6 +724,7 @@ export function useSpaceOverview(
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  const timeoutMs = (undefined);
   const rootsRead = usePacCachedRead<{ roots: FileRoot[] }>({
     api,
     scope: environmentId,
@@ -679,12 +732,14 @@ export function useSpaceOverview(
     path: FILES.roots,
     reuseMs: PAC_NAVIGATION_REUSE_MS,
     revalidateOnReuse: true,
+    timeoutMs,
   });
   const artifacts = usePacCachedRead<{ artifacts: FileArtifact[] }>({
     api,
     scope: environmentId,
     persist: false,
     path: FILE_ROUTES.artifacts,
+    timeoutMs,
     query: { limit: artifactLimit },
     reuseMs: PAC_NAVIGATION_REUSE_MS,
     revalidateOnReuse: true,
@@ -707,15 +762,28 @@ export function useSpaceOverview(
     persist: false,
     path: SPACE.projectAgent(projectId),
   });
+  const delegatedUnderParent = useDelegatedUnderParent();
+  const project = { environmentId, id: projectId };
+  const orderKey = pacProjectKey(project);
+  const order = (undefined);
+  const bots = botList.data?.bots ?? [];
+  const team = roster.error ? undefined : confirmedTeam(roster.data);
+  const lead = workspaceLead(
+    team,
+    bots,
+    !!roster.error || (!team && !roster.loading) || botList.failed,
+    !!botList.data,
+  );
   const homeRoot = rootsRead.data?.roots?.find((root) => root.id === "project:" + projectId)?.path;
   const overview = buildSpaceOverview(
     {
       ...input,
       projectFiles: [...addedFiles, ...(files.data?.entries.map((entry) => entry.path) ?? [])],
       threads,
-      delegatedUnderParent: useDelegatedUnderParent(),
+      threadOrder: order,
+      delegatedUnderParent,
       bots,
-      defaultBots: projectTeamBots(bots, workspace, team),
+      defaultBots: projectTeamBots(bots, team),
       linked,
       homeRoot,
       changes: history.changes,
@@ -725,11 +793,75 @@ export function useSpaceOverview(
     },
     gt,
   );
+  return {
+    overview,
+    connected: !!config,
+    threads,
+    archived,
+    shelf,
+    families,
+    paging,
+    phone,
+    projectId,
+    projectRoot,
+    scope,
+    files,
+    order,
+    orderKey,
+    setOrders,
+    history,
+    botList,
+    roster,
+    team,
+    leadState: lead.state,
+    rootsRead,
+    artifacts,
+    memories,
+    historyNotes,
+    homeRoot,
+  };
+}
+
+export function useSpaceOverview(
+  input: SpaceOverviewInput & { canWrite: boolean },
+  addedFiles: readonly string[],
+  focusedId?: string,
+): SpaceOverview {
+  const gt = useGT();
+  const { environmentId, workspace } = input;
+  const [generation, setGeneration] = useState(0);
+  const {
+    overview,
+    connected,
+    threads,
+    archived,
+    shelf,
+    families,
+    paging,
+    phone,
+    projectId,
+    projectRoot,
+    scope,
+    files,
+    order,
+    orderKey,
+    setOrders,
+    history,
+    botList,
+    roster,
+    team,
+    leadState,
+    rootsRead,
+    artifacts,
+    memories,
+    historyNotes,
+    homeRoot,
+  } = useProjectRecords(input, addedFiles, generation);
   // Keep the overview bounded, including forks and bot sessions, without subscribing to chat.
   // Start with the threads already known: the first decision comes from recent
   // sessions, which never wait on older pages or archives.
   const candidates: EvidenceRequest[] = [];
-  if (config) {
+  if (connected) {
     const event = overview.events.find((row) => row.id === focusedId);
     const source = event?.nodeIds.find((id) => id.startsWith("session:"));
     // Recent branches can push the session that delivered the file out of
@@ -772,7 +904,11 @@ export function useSpaceOverview(
     homeRoot && workspace.endsWith("/" + homeRoot)
       ? workspace.slice(0, -homeRoot.length - 1)
       : undefined;
-  const events = withSessionEvidence(overview.events, evidence.entries, home);
+  const { sessions, workTurns, quotes, events } = useSessionRecords(
+    overview.events,
+    evidence.entries,
+    home,
+  );
   const partial =
     (roster.error && roster.error.status !== 404) ||
     shelf.failed ||
@@ -787,7 +923,6 @@ export function useSpaceOverview(
   const sessionsLoading = paging || archived.isLoading || evidence.pending || families.loading;
   const timelineLoading =
     sessionsLoading || history.loading || artifacts.loading || rootsRead.loading;
-  const sessions = Array.from(evidence.entries?.values() ?? []);
   // Without a user prompt, late files and checkpoints cannot create a stop.
   // With one, a delivery might be its only result. Wait for it if the clock
   // has no decision yet, so the one-shot entrance always finds its ruler.
@@ -801,6 +936,11 @@ export function useSpaceOverview(
     entranceReady,
     events,
     team,
+    leadState,
+    retryLead: () => {
+      roster.reload();
+      void botList.reload();
+    },
     canDispatch: input.canWrite && !!team && !roster.error,
     leadId: team?.leadId,
     projectItems: [
@@ -817,8 +957,8 @@ export function useSpaceOverview(
         message.user ? [] : itemsFromMessage(message.text, undefined, message.at),
       ),
     ],
-    workTurns: sessions.flatMap((data) => data.workTurns ?? []),
-    quotes: sessions.flatMap((data) => data.quotes.map((quote) => ({ ...quote, actor: gt`You` }))),
+    workTurns,
+    quotes,
     moreFiles: Boolean(files.data?.truncated),
     homeRoot,
     refresh: () => {

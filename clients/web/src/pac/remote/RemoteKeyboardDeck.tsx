@@ -1,12 +1,6 @@
+import { PacMorphIcon } from "../PacMorphIcon";
 import { useGT } from "gt-react";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  PlusIcon,
-  Undo2Icon,
-  XIcon,
-} from "lucide-react";
+import { CheckIcon, PlusIcon, Undo2Icon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -212,7 +206,7 @@ function KeyboardDeck({ deviceId, mac, send, onClose }: KeyboardDeckProps) {
                 setCollapsed(!collapsed);
               }}
             >
-              {collapsed ? <ChevronUpIcon /> : <ChevronDownIcon />}
+              <PacMorphIcon name={collapsed ? "up" : "down"} />
             </button>
             <button
               type="button"

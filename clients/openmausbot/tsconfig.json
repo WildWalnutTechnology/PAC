@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "@/components/bot-panel/FileFormatArt": ["../web/src/pac/files/FileFormatArt.tsx"],
+      "@/components/PacAvatar": ["./PacAvatar.tsx"],
+      "@/pac-mascot/*": ["../packages/pac-mascot/src/*"],
+      "@/*": ["./upstream/src/*"],
+      "react": ["../web/node_modules/@types/react"],
+      "react/*": ["../web/node_modules/@types/react/*"],
+      "lucide-react": ["../web/node_modules/lucide-react"]
+    }
+  },
+  "include": ["*.ts", "*.tsx"]
+}

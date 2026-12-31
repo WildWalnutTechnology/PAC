@@ -41,6 +41,7 @@ import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { resolveHour12 } from "../../timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { PacRouterUsage } from "../../pac/memory/PacRouterUsage"; // PAC: account-wide usage.
 import { usePacWorkspaceId } from "../../pac/workspaceScope"; // PAC: limits and credit redemption follow the workspace.
 import { environmentPresentations } from "../../state/presentation";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
@@ -550,6 +551,8 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
+            {/* PAC: shared account credit is independent of the usage filters. */}
+            <PacRouterUsage pooled />
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (

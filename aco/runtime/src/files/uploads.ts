@@ -2,8 +2,8 @@
 /**
  * 上传 (`~/Documents/PAC/上传`): one folder for everything the user uploads. The Bot page's 「+」
  * uploads straight into it through the file service; files attached to a message in the workspace
- * live in T3's attachment store under opaque ids, so a readable copy is put here when the message
- * is sent. The copy is a clone where the disk supports it, and stays when T3 drops the thread.
+ * live in the server's attachment store under opaque ids, so a readable copy is put here when the message
+ * is sent. The copy is a clone where the disk supports it, and stays when the server drops the thread.
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -67,12 +67,12 @@ export class UploadsFolder {
     try {
       NodeFS.mkdirSync(this.dir, { recursive: true });
     } catch {
-      // read-only home: uploads still land in T3's store
+      // Uploads still reach the attachment store when the home directory is read-only.
     }
   }
 
   /**
-   * Copies a message's attachments into 上传 (each attachment once, however often T3 re-reports
+   * Copies a message's attachments into 上传 (each attachment once, however often the server re-reports
    * the message) and records the thread as their 来源. Returns the home-relative paths written.
    */
   async collect(

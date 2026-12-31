@@ -1,3 +1,4 @@
+
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -219,7 +220,7 @@ export function CreateBotDialog(props: {
         if (!busy) props.onOpenChange(open);
       }}
     >
-      <DialogPopup data-pac-task-dialog="" className="sm:max-w-[440px]">
+      <DialogPopup aria-busy={busy} data-pac-task-dialog="" className="sm:max-w-[440px]">
         {/* Enter can commit IME input in any field. Only activate creation from its button. */}
         <div className="flex min-h-0 flex-col">
           <DialogHeader>
@@ -486,7 +487,7 @@ export function CreateBotDialog(props: {
               disabled={busy}
               onClick={() => props.onOpenChange(false)}
             >
-              {gt`Cancel`}
+              {(gt`Cancel`)}
             </Button>
             <Button
               type="button"

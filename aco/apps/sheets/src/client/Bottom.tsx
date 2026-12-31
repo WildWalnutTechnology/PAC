@@ -12,11 +12,11 @@ import type { SheetLayout } from "./layout";
 import type { Selection, Sheet, Value } from "./types";
 import { ColorPicker, Menu, MenuItem, Popover, confirmDialog, toast } from "./ui";
 import type { WorkbookController } from "./workbook";
-import { usePhoneLayout } from "./theme";
+import { useCompactControls } from "./theme";
 
 export function SheetTabs({ ctl, activeId, onSwitch, focusGrid, editingFormula }: { ctl: WorkbookController; activeId: string; onSwitch: (id: string) => void; focusGrid: () => void; editingFormula: boolean }) {
   const sheets = ctl.doc.sheets;
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -303,7 +303,7 @@ function SheetList({ sheets, activeId, readOnly, onSelect, onToggle }: {
   onSelect: (s: Sheet) => void;
   onToggle: (s: Sheet) => void;
 }) {
-  const phone = usePhoneLayout();
+  const phone = useCompactControls();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState<string | null>(activeId);
   const listId = useId();
